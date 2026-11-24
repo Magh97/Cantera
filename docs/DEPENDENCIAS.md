@@ -32,6 +32,9 @@ Inventario esperado, política de versiones y las que se decidió no usar. Una d
 | Zod | 4 | Validación de formularios y respuestas | Duplica la validación del servidor; es intencional, la del cliente es UX |
 | IBM Plex Sans, Serif, Mono | self-hosted | Tipografía | Se sirven como archivos, no desde un CDN |
 | oxlint | última estable | Análisis de estilo del cliente | Reemplaza la cadena ESLint + plugins; si se abandona, ESLint 9 con `typescript-eslint` es la salida |
+| Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.4 | Persistencia y migraciones | Su versión de EF Core manda: el proveedor y EF se actualizan juntos |
+| Testcontainers.PostgreSql | 4.x | PostgreSQL real por prueba de integración | Solo en pruebas; requiere Docker en la máquina de desarrollo |
+| dotnet-ef | 10.0.4 | Herramienta de migraciones, fijada en `.config/dotnet-tools.json` | Se instala con `dotnet tool restore`, no global |
 
 ## 3. Pruebas
 

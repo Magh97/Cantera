@@ -27,7 +27,7 @@ Target: under 60 minutes, excluding the PostgreSQL install (NFR-6.1).
 | 4 | Set the connection string, the storage root, the public URL and the licence path | The configuration has no secret in plain text beyond the connection string |
 | 5 | Register the service: `sc create` on Windows or a systemd unit on Linux | `sc query` or `systemctl status` shows running |
 | 6 | Start the service; migrations apply on start | `GET /health/ready` returns 200 |
-| 7 | Put TLS in front: Caddy, IIS or nginx with the client's certificate | A browser shows a valid certificate |
+| 7 | Install the certificate and set `Tls:CertificatePath` plus `Tls__CertificatePassword`; Kestrel terminates TLS itself, so a reverse proxy is optional and only used when the client already runs one | `curl https://<host>/api/v1/health/live` answers 200 with a valid chain |
 | 8 | Activate the licence file | `GET /license` shows seats and expiry |
 | 9 | Create the first administrator through the provisioning command | Sign-in works and `GET /auth/me` lists Administrador |
 | 10 | Import the staff roster from CSV and configure SMTP and the mailbox | A test send arrives; a test poll returns zero new messages |

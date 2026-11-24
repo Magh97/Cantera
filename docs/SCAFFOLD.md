@@ -45,8 +45,11 @@ cantera/
 ├── docs/                            this set
 ├── scripts/
 │   ├── publish.ps1                  self-contained win-x64 and linux-x64
+│   ├── dev-db.ps1                   PostgreSQL 18 in Docker, developer machine only
+│   ├── dev-cert.ps1                 the cantera.local certificate, trusted per user
 │   ├── install.ps1 / install.sh
 │   └── backup.ps1 / backup.sh
+├── certs/                           TLS material, git-ignored
 ├── .github/workflows/
 │   ├── docs.yml                     the four documentation gates
 │   └── build.yml                    restore, build, test, publish

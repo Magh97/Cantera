@@ -29,14 +29,15 @@ test-results/
 
 # Local configuration and secrets
 appsettings.Local.json
-appsettings.Development.json
 .env
 .env.*
 !/.env.example
+certs/
 *.pfx
 *.key
 *.lic
 *.snk
+*.cer
 
 # Local data
 storage/

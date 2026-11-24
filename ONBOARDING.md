@@ -46,14 +46,24 @@ dotnet test
 npm --prefix web ci
 npm --prefix web run lint
 npm --prefix web run build
-pwsh scripts/publish.ps1
+powershell -ExecutionPolicy Bypass -File scripts/publish.ps1
 
-# Run the API on port 5080; the client proxies /api to it
+# Local infrastructure: Docker runs on the developer machine only (ADR-0001)
+powershell -ExecutionPolicy Bypass -File scripts/dev-db.ps1     # PostgreSQL 18 on 5432
+powershell -ExecutionPolicy Bypass -File scripts/dev-cert.ps1   # cantera.local, trusted for the current user
+
+# Database
+dotnet tool restore
+dotnet ef database update -p src/Cantera.Infrastructure -s src/Cantera.Api
+
+# Run the API over TLS on https://cantera.local:7080; the client proxies /api to it
 dotnet run --project src/Cantera.Api
 npm --prefix web run dev
 ```
 
-The API has no endpoint yet: T-002 brings the host with TLS, T-008 the health probes. Testcontainers and the PostgreSQL fixture arrive with T-004; until then Docker is needed only for that task. The gates themselves are described in [`.agents/skills/docs-pipeline/SKILL.md`](.agents/skills/docs-pipeline/SKILL.md).
+`scripts/dev-db.ps1` needs Docker; the client's host does not (ADR-0001). Without the certificate the API falls back to `http://localhost:5080` in Development and refuses to start in Production. Production takes the certificate password and the connection string from the host: `Tls__CertificatePassword` and `ConnectionStrings__Default`, or an `appsettings.Production.json` next to the binary.
+
+The gates themselves are described in [`.agents/skills/docs-pipeline/SKILL.md`](.agents/skills/docs-pipeline/SKILL.md).
 
 ## 4. The rules of this repository
 

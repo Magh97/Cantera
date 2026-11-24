@@ -15,6 +15,9 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The first wave decomposed into 48 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2` and `0.1.3`.
 - The four documentation gates the set references, written as four Python scripts under `.agents/skills/docs-pipeline/` with no third-party dependency.
 - The solution scaffold (T-001): five .NET projects, four test projects, React 19 with Vite 7 and TypeScript strict, one publication script and two CI workflows.
+- The host with TLS (T-002): Kestrel terminates TLS for `cantera.local`, the static client is served by the same binary, and the Windows and systemd install scripts are written.
+- The first migration (T-003): seven tables, `uuid` keys, `timestamptz`, and `enable` plus `force` row-level security with one policy per table.
+- The isolation test (T-004): a real PostgreSQL 18 in Testcontainers, an application role that is not the owner, and three tests over an unfiltered query.
 
 ### Changed
 
@@ -22,6 +25,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The screening module grew from knockout questions per vacancy to a versioned questionnaire tree with dependent questions and job-specific sections.
 - The publication model was defined as rendered text plus a record, not an integration, after reviewing the partner requirements of LinkedIn and Indeed.
 - Client linting is oxlint rather than the ESLint plugin chain: one binary, no config to maintain, and the project has no custom rule to carry.
+- TLS is terminated by Kestrel with the client's certificate rather than by a proxy in front (T-002). One binary and one service registration (NFR-8.4) beats a second component; a proxy stays optional for clients that already run one.
 
 ### Decided
 
