@@ -16,7 +16,7 @@ public sealed class RefreshToken
 
     public Guid FamilyId { get; set; }
 
-    public DateTimeOffset IssuedAt { get; private set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset IssuedAt { get; private set; }
 
     public DateTimeOffset ExpiresAt { get; set; }
 

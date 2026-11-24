@@ -32,5 +32,5 @@ public sealed class AuditEntry
 
     public Guid CorrelationId { get; set; }
 
-    public DateTimeOffset OccurredAt { get; private set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset OccurredAt { get; private set; }
 }

@@ -15,7 +15,7 @@ internal sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
         builder.Property(role => role.TenantId).HasColumnName("tenant_id").IsRequired();
         builder.Property(role => role.Key).HasColumnName("key").IsRequired();
         builder.Property(role => role.Name).HasColumnName("name").IsRequired();
-        builder.Property(role => role.Fixed).HasColumnName("fixed");
+        builder.Property(role => role.Fixed).HasColumnName("fixed").HasDefaultValue(true);
 
         builder.HasIndex(role => new { role.TenantId, role.Key }).IsUnique();
     }

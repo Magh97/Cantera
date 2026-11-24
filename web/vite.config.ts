@@ -10,8 +10,11 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:5080',
+        // The API listens on TLS as soon as the certificate exists (scripts/dev-cert.ps1).
+        // The certificate is trusted per user, so the agent needs no exception.
+        target: 'https://localhost:7080',
         changeOrigin: false,
+        secure: false,
       },
     },
   },

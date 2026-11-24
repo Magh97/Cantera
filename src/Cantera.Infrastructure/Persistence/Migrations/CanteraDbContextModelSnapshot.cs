@@ -68,8 +68,10 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnName("ip");
 
                     b.Property<DateTimeOffset>("OccurredAt")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("occurred_at");
+                        .HasColumnName("occurred_at")
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Reason")
                         .HasColumnType("text")
@@ -103,8 +105,10 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnName("family_id");
 
                     b.Property<DateTimeOffset>("IssuedAt")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("issued_at");
+                        .HasColumnName("issued_at")
+                        .HasDefaultValueSql("now()");
 
                     b.Property<DateTimeOffset?>("RevokedAt")
                         .HasColumnType("timestamp with time zone")
@@ -146,7 +150,9 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     b.Property<bool>("Fixed")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
+                        .HasDefaultValue(true)
                         .HasColumnName("fixed");
 
                     b.Property<string>("Key")
@@ -178,12 +184,16 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     b.Property<bool>("Active")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
+                        .HasDefaultValue(true)
                         .HasColumnName("active");
 
                     b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -195,7 +205,9 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnName("external_subject");
 
                     b.Property<short>("FailedAttempts")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("smallint")
+                        .HasDefaultValue((short)0)
                         .HasColumnName("failed_attempts");
 
                     b.Property<string>("FullName")
@@ -212,7 +224,9 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnName("mfa_secret_enc");
 
                     b.Property<bool>("MustChangePassword")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
+                        .HasDefaultValue(false)
                         .HasColumnName("must_change_password");
 
                     b.Property<string>("PasswordHash")
@@ -256,7 +270,9 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     b.Property<bool>("Active")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
+                        .HasDefaultValue(true)
                         .HasColumnName("active");
 
                     b.Property<string>("Address")
@@ -264,13 +280,17 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnName("address");
 
                     b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Currency")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasMaxLength(3)
                         .HasColumnType("character(3)")
+                        .HasDefaultValue("MXN")
                         .HasColumnName("currency")
                         .IsFixedLength();
 
@@ -298,7 +318,9 @@ namespace Cantera.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Timezone")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("text")
+                        .HasDefaultValue("America/Mexico_City")
                         .HasColumnName("timezone");
 
                     b.HasKey("Id");
@@ -316,7 +338,9 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnName("tenant_id");
 
                     b.Property<short>("ApprovalLevels")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("smallint")
+                        .HasDefaultValue((short)2)
                         .HasColumnName("approval_levels");
 
                     b.Property<string>("BackupDestination")
@@ -324,7 +348,9 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnName("backup_destination");
 
                     b.Property<short>("BackupHour")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("smallint")
+                        .HasDefaultValue((short)2)
                         .HasColumnName("backup_hour");
 
                     b.Property<string>("MailboxHost")
@@ -344,15 +370,21 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnName("mailbox_user");
 
                     b.Property<short>("OfferValidityDays")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("smallint")
+                        .HasDefaultValue((short)5)
                         .HasColumnName("offer_validity_days");
 
                     b.Property<short>("RetentionMonths")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("smallint")
+                        .HasDefaultValue((short)24)
                         .HasColumnName("retention_months");
 
                     b.Property<short>("SlaBusinessDays")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("smallint")
+                        .HasDefaultValue((short)5)
                         .HasColumnName("sla_business_days");
 
                     b.Property<string>("SmtpHost")
@@ -376,7 +408,9 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnName("smtp_user");
 
                     b.Property<long>("StorageQuotaBytes")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
+                        .HasDefaultValue(10737418240L)
                         .HasColumnName("storage_quota_bytes");
 
                     b.HasKey("TenantId");

@@ -16,7 +16,7 @@ internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refre
         builder.Property(token => token.UserId).HasColumnName("user_id").IsRequired();
         builder.Property(token => token.TokenHash).HasColumnName("token_hash").IsRequired();
         builder.Property(token => token.FamilyId).HasColumnName("family_id").IsRequired();
-        builder.Property(token => token.IssuedAt).HasColumnName("issued_at");
+        builder.Property(token => token.IssuedAt).HasColumnName("issued_at").HasDefaultValueSql("now()").ValueGeneratedOnAdd();
         builder.Property(token => token.ExpiresAt).HasColumnName("expires_at");
         builder.Property(token => token.RotatedAt).HasColumnName("rotated_at");
         builder.Property(token => token.RevokedAt).HasColumnName("revoked_at");

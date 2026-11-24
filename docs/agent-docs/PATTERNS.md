@@ -38,6 +38,7 @@ public sealed class ApproveRequest(CanteraDbContext db, ICurrentUser user, IAudi
      with check (tenant_id = current_setting('app.tenant_id')::uuid);
 5. Add the table to the isolation test fixture.
 6. Migration is additive and reversible; never edit a shipped migration.
+7. Rebuild before running the tests. `migrations add` rewrites the model snapshot but the test assemblies still hold the previous one, and `Database.Migrate` refuses to run with `PendingModelChangesWarning`.
 ```
 
 ## 3. A screen

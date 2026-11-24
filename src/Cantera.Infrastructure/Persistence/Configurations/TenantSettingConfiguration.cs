@@ -12,10 +12,10 @@ internal sealed class TenantSettingConfiguration : IEntityTypeConfiguration<Tena
         builder.HasKey(setting => setting.TenantId);
 
         builder.Property(setting => setting.TenantId).HasColumnName("tenant_id").ValueGeneratedNever();
-        builder.Property(setting => setting.OfferValidityDays).HasColumnName("offer_validity_days");
-        builder.Property(setting => setting.RetentionMonths).HasColumnName("retention_months");
-        builder.Property(setting => setting.SlaBusinessDays).HasColumnName("sla_business_days");
-        builder.Property(setting => setting.ApprovalLevels).HasColumnName("approval_levels");
+        builder.Property(setting => setting.OfferValidityDays).HasColumnName("offer_validity_days").HasDefaultValue((short)5);
+        builder.Property(setting => setting.RetentionMonths).HasColumnName("retention_months").HasDefaultValue((short)24);
+        builder.Property(setting => setting.SlaBusinessDays).HasColumnName("sla_business_days").HasDefaultValue((short)5);
+        builder.Property(setting => setting.ApprovalLevels).HasColumnName("approval_levels").HasDefaultValue((short)2);
         builder.Property(setting => setting.MailboxHost).HasColumnName("mailbox_host");
         builder.Property(setting => setting.MailboxPort).HasColumnName("mailbox_port");
         builder.Property(setting => setting.MailboxUser).HasColumnName("mailbox_user");
@@ -25,8 +25,8 @@ internal sealed class TenantSettingConfiguration : IEntityTypeConfiguration<Tena
         builder.Property(setting => setting.SmtpUser).HasColumnName("smtp_user");
         builder.Property(setting => setting.SmtpSecretEncrypted).HasColumnName("smtp_secret_enc");
         builder.Property(setting => setting.SmtpSender).HasColumnName("smtp_sender");
-        builder.Property(setting => setting.StorageQuotaBytes).HasColumnName("storage_quota_bytes");
-        builder.Property(setting => setting.BackupHour).HasColumnName("backup_hour");
+        builder.Property(setting => setting.StorageQuotaBytes).HasColumnName("storage_quota_bytes").HasDefaultValue(10_737_418_240L);
+        builder.Property(setting => setting.BackupHour).HasColumnName("backup_hour").HasDefaultValue((short)2);
         builder.Property(setting => setting.BackupDestination).HasColumnName("backup_destination");
 
         builder.ToTable(table => table.HasCheckConstraint(

@@ -26,5 +26,5 @@ public sealed class Tenant
 
     public bool Active { get; set; } = true;
 
-    public DateTimeOffset CreatedAt { get; private set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset CreatedAt { get; private set; }
 }

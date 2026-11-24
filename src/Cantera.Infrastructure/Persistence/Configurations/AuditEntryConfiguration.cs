@@ -23,7 +23,7 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         builder.Property(entry => entry.Reason).HasColumnName("reason");
         builder.Property(entry => entry.Ip).HasColumnName("ip").HasColumnType("inet");
         builder.Property(entry => entry.CorrelationId).HasColumnName("correlation_id").IsRequired();
-        builder.Property(entry => entry.OccurredAt).HasColumnName("occurred_at");
+        builder.Property(entry => entry.OccurredAt).HasColumnName("occurred_at").HasDefaultValueSql("now()").ValueGeneratedOnAdd();
 
         builder.HasIndex(entry => new { entry.TenantId, entry.OccurredAt });
         builder.HasIndex(entry => new { entry.Entity, entry.EntityId });

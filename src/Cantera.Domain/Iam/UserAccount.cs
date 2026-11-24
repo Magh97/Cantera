@@ -28,5 +28,5 @@ public sealed class UserAccount
 
     public bool Active { get; set; } = true;
 
-    public DateTimeOffset CreatedAt { get; private set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset CreatedAt { get; private set; }
 }
