@@ -1,0 +1,25 @@
+using Cantera.Application.Abstractions;
+using Cantera.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Cantera.Infrastructure;
+
+public static class InfrastructureServiceCollectionExtensions
+{
+    /// <summary>
+    /// Registers persistence. The connection string is read once per tenant scope;
+    /// secrets stay in <c>tenant_setting</c> and never in appsettings (STACK.md).
+    /// </summary>
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString("Default")
+            ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
+
+        services.AddDbContext<CanteraDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddScoped<ICurrentTenant, CurrentTenant>();
+
+        return services;
+    }
+}

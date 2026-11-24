@@ -29,3 +29,11 @@ dotnet_diagnostic.CA2007.severity = none
 
 [*.md]
 trim_trailing_whitespace = false
+
+# EF Core writes these files; formatting them by hand is a fight with the generator.
+[src/Cantera.Infrastructure/Persistence/Migrations/*.cs]
+generated_code = true
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1062.severity = none
+dotnet_diagnostic.IDE0161.severity = none
+dotnet_diagnostic.IDE0300.severity = none
