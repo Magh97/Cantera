@@ -1,0 +1,710 @@
+# Data model
+
+Forty-four tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
+
+**Related:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`API.md`](API.md) · [`SPEC.md`](SPEC.md) · ADR [`0002`](adr/0002-tenancy-single-schema-rls.md), [`0007`](adr/0007-uuidv7-money-and-time.md)
+
+---
+
+## 1. Conceptual model
+
+Six clusters, each owning its tables:
+
+```
+TENANT ── IAM ── AUD ── SYS
+   │
+   └── ORG ── TPL ── REQ ── JOB ── CVS ── CAN ── PIP ── SCR ── ITV ── OFF ── CTR
+                                                     │
+                                                    NOT ── RPT (views)
+```
+
+| Cluster | Tables | Notes |
+| :--- | :--- | :--- |
+| Tenant and identity | 8 | `tenant`, `tenant_setting`, `license`, `user_account`, `role`, `user_role`, `refresh_token`, `audit_log` |
+| Organization and catalogs | 10 | `org_unit`, `position`, `employee`, `job_template`, `job_template_responsibility`, `job_template_skill`, `publication_channel`, `publication_template`, `document_type`, `job_template_document` |
+| Request and vacancy | 5 | `headcount_request`, `request_approval`, `vacancy`, `vacancy_channel`, `publication_record` |
+| Intake and candidate | 5 | `intake`, `stored_file`, `candidate`, `candidate_consent`, `candidate_event` |
+| Questionnaire and pipeline | 11 | `questionnaire`, `questionnaire_question`, `questionnaire_condition`, `vacancy_questionnaire`, `screening_decision`, `pipeline_stage`, `application`, `stage_transition`, `interview`, `interview_panel`, `interview_feedback` |
+| Closing and messaging | 5 | `offer`, `contract`, `hiring_document`, `notification_template`, `notification_log` |
+
+---
+
+## 2. Conventions
+
+| Convention | Rule |
+| :--- | :--- |
+| Identifier | `uuid` generated in the application as UUIDv7. Time-ordered, index-friendly, no sequence contention |
+| Tenant column | `tenant_id uuid not null` on every table except `tenant`; part of the primary key of join tables |
+| Money | `numeric(19,4)`; the currency lives on `tenant.currency` and is never stored per row |
+| Time | `timestamptz`, always UTC. Presentation uses `tenant.timezone`. Business-day arithmetic uses a calendar per tenant |
+| Text | `text` with `check (length(...) <= n)`; no `varchar(n)` |
+| Soft delete | Only `active boolean` on catalogs and users. Business records are never deleted, they change state |
+| Audit | Trigger-based `audit_log` insert from the application layer, not a database trigger on every table: the entry needs the actor and the reason |
+| Isolation | `alter table ... enable row level security` plus one policy per table: `using (tenant_id = current_setting('app.tenant_id')::uuid)` |
+
+The isolation pattern, applied identically to all 39 tenant tables:
+
+```sql
+create policy tenant_isolation on candidate
+  using (tenant_id = current_setting('app.tenant_id')::uuid)
+  with check (tenant_id = current_setting('app.tenant_id')::uuid);
+```
+
+`app.tenant_id` is set with `set local` inside the request transaction and reset on release. A connection returned to the pool without a tenant reads zero rows rather than everything.
+
+---
+
+## 3. Physical schema
+
+```sql
+-- ============================================================ Tenant
+create table tenant (
+  id            uuid primary key,
+  slug          text not null unique check (slug ~ '^[a-z0-9-]{3,40}$'),
+  legal_name    text not null,
+  rfc           text,
+  address       text,
+  phone         text,
+  timezone      text not null default 'America/Mexico_City',
+  currency      char(3) not null default 'MXN',
+  logo_key      text,
+  active        boolean not null default true,
+  created_at    timestamptz not null default now()
+);
+
+create table tenant_setting (
+  tenant_id             uuid primary key references tenant(id),
+  offer_validity_days   smallint not null default 5,
+  retention_months      smallint not null default 24,
+  sla_business_days     smallint not null default 5,
+  approval_levels       smallint not null default 2 check (approval_levels between 1 and 2),
+  mailbox_host          text,
+  mailbox_port          integer,
+  mailbox_user          text,
+  mailbox_secret_enc    bytea,
+  smtp_host             text,
+  smtp_port             integer,
+  smtp_user             text,
+  smtp_secret_enc       bytea,
+  smtp_sender           text,
+  storage_quota_bytes   bigint not null default 10737418240,
+  backup_hour           smallint not null default 2,
+  backup_destination    text
+);
+
+create table license (
+  id            uuid primary key,
+  tenant_id     uuid not null references tenant(id),
+  license_key   text not null,
+  seats         integer not null,
+  issued_at     date not null,
+  expires_at    date,
+  signature     bytea not null,
+  activated_at  timestamptz,
+  unique (tenant_id)
+);
+
+-- ============================================================ Identity
+create table user_account (
+  id                  uuid primary key,
+  tenant_id           uuid not null references tenant(id),
+  email               text not null,
+  full_name           text not null,
+  password_hash       text,
+  external_subject    text,
+  mfa_secret_enc      bytea,
+  failed_attempts     smallint not null default 0,
+  locked_until        timestamptz,
+  must_change_password boolean not null default false,
+  active              boolean not null default true,
+  created_at          timestamptz not null default now()
+);
+create unique index user_account_email_uq on user_account (tenant_id, lower(email));
+
+create table role (
+  id          uuid primary key,
+  tenant_id   uuid not null references tenant(id),
+  key         text not null,
+  name        text not null,
+  fixed       boolean not null default true,
+  unique (tenant_id, key)
+);
+
+create table user_role (
+  tenant_id   uuid not null references tenant(id),
+  user_id     uuid not null references user_account(id),
+  role_id     uuid not null references role(id),
+  primary key (user_id, role_id)
+);
+
+create table refresh_token (
+  id            uuid primary key,
+  tenant_id     uuid not null references tenant(id),
+  user_id       uuid not null references user_account(id),
+  token_hash    text not null unique,
+  family_id     uuid not null,
+  issued_at     timestamptz not null default now(),
+  expires_at    timestamptz not null,
+  rotated_at    timestamptz,
+  revoked_at    timestamptz
+);
+
+create table audit_log (
+  id            uuid primary key,
+  tenant_id     uuid not null references tenant(id),
+  actor_id      uuid,
+  actor_role    text,
+  entity        text not null,
+  entity_id     uuid,
+  action        text not null,
+  before        jsonb,
+  after         jsonb,
+  reason        text,
+  ip            inet,
+  correlation_id uuid not null,
+  occurred_at   timestamptz not null default now()
+);
+
+-- ============================================================ Organization
+create table org_unit (
+  id          uuid primary key,
+  tenant_id   uuid not null references tenant(id),
+  code        text not null,
+  name        text not null,
+  parent_id   uuid references org_unit(id),
+  active      boolean not null default true,
+  unique (tenant_id, code)
+);
+
+create table position (
+  id            uuid primary key,
+  tenant_id     uuid not null references tenant(id),
+  unit_id       uuid not null references org_unit(id),
+  code          text not null,
+  title         text not null,
+  parent_position_id uuid references position(id),
+  single_headcount boolean not null default true,
+  active        boolean not null default true,
+  unique (tenant_id, code)
+);
+
+create table employee (
+  id                uuid primary key,
+  tenant_id         uuid not null references tenant(id),
+  employee_number   text not null,
+  full_name         text not null,
+  work_email        text,
+  position_id       uuid not null references position(id),
+  unit_id           uuid not null references org_unit(id),
+  manager_id        uuid references employee(id),
+  hire_date         date not null,
+  status            text not null default 'active' check (status in ('active','terminated')),
+  termination_type  text check (termination_type in ('voluntary','involuntary')),
+  termination_date  date,
+  termination_reason text,
+  created_at        timestamptz not null default now(),
+  unique (tenant_id, employee_number),
+  check ((status = 'terminated') = (termination_type is not null and termination_date is not null)),
+  check (termination_date is null or termination_date >= hire_date)
+);
+create index employee_active_by_position
+  on employee (tenant_id, position_id) where status = 'active';
+create index employee_manager
+  on employee (tenant_id, manager_id);
+
+-- ============================================================ Catalogs
+create table job_template (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  unit_id         uuid not null references org_unit(id),
+  position_id     uuid not null references position(id),
+  name            text not null,
+  purpose         text not null,
+  description     text not null,
+  salary_min      numeric(19,4) not null,
+  salary_max      numeric(19,4) not null,
+  version         integer not null default 1,
+  active          boolean not null default true,
+  created_by      uuid references user_account(id),
+  updated_by      uuid references user_account(id),
+  updated_at      timestamptz not null default now(),
+  check (salary_max >= salary_min),
+  unique (tenant_id, name, version)
+);
+
+create table job_template_responsibility (
+  id            uuid primary key,
+  tenant_id     uuid not null references tenant(id),
+  template_id   uuid not null references job_template(id) on delete cascade,
+  position      smallint not null,
+  text          text not null,
+  unique (template_id, position)
+);
+
+create table job_template_skill (
+  id            uuid primary key,
+  tenant_id     uuid not null references tenant(id),
+  template_id   uuid not null references job_template(id) on delete cascade,
+  name          text not null,
+  required      boolean not null default true
+);
+
+create table publication_channel (
+  id          uuid primary key,
+  tenant_id   uuid not null references tenant(id),
+  key         text not null,
+  name        text not null,
+  is_builtin  boolean not null default false,
+  active      boolean not null default true,
+  unique (tenant_id, key)
+);
+
+create table publication_template (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  channel_id      uuid not null references publication_channel(id),
+  name            text not null,
+  title_pattern   text not null,
+  body_template   text not null,
+  character_limit integer not null,
+  required_fields jsonb not null default '[]',
+  active          boolean not null default true
+);
+
+create table document_type (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  key             text not null,
+  name            text not null,
+  is_builtin      boolean not null default false,
+  retain_with_candidate boolean not null default true,
+  active          boolean not null default true,
+  unique (tenant_id, key)
+);
+
+create table job_template_document (
+  tenant_id     uuid not null references tenant(id),
+  template_id   uuid not null references job_template(id) on delete cascade,
+  document_type_id uuid not null references document_type(id),
+  required      boolean not null default true,
+  primary key (template_id, document_type_id)
+);
+
+-- ============================================================ Request
+create table headcount_request (
+  id                  uuid primary key,
+  tenant_id           uuid not null references tenant(id),
+  kind                text not null check (kind in ('new','replacement')),
+  unit_id             uuid not null references org_unit(id),
+  template_id         uuid not null references job_template(id),
+  position_id         uuid not null references position(id),
+  headcount           smallint not null check (headcount between 1 and 50),
+  target_start_date   date,
+  justification       text not null,
+  budget_monthly      numeric(19,4) not null,
+  funding_source      text not null,
+  replaces_employee_id uuid references employee(id),
+  on_behalf_of_employee_id uuid references employee(id),
+  status              text not null default 'draft'
+                      check (status in ('draft','pending_approval','approved','rejected','cancelled','filled')),
+  approval_round      smallint not null default 1,
+  requester_id        uuid not null references user_account(id),
+  created_at          timestamptz not null default now(),
+  check (kind <> 'replacement' or replaces_employee_id is not null),
+  check (kind <> 'new' or replaces_employee_id is null),
+  check (on_behalf_of_employee_id is distinct from replaces_employee_id)
+);
+
+create table request_approval (
+  id            uuid primary key,
+  tenant_id     uuid not null references tenant(id),
+  request_id    uuid not null references headcount_request(id),
+  round         smallint not null,
+  level         smallint not null check (level in (1,2)),
+  decision      text not null check (decision in ('approved','rejected')),
+  reason        text,
+  actor_id      uuid not null references user_account(id),
+  role_at_decision text not null,
+  decided_at    timestamptz not null default now(),
+  unique (request_id, round, level)
+);
+
+-- ============================================================ Vacancy
+create table vacancy (
+  id                uuid primary key,
+  tenant_id         uuid not null references tenant(id),
+  request_id        uuid not null references headcount_request(id),
+  template_id       uuid not null references job_template(id),
+  template_version  integer not null,
+  template_snapshot jsonb not null,
+  unit_id           uuid not null references org_unit(id),
+  position_id       uuid not null references position(id),
+  openings          smallint not null check (openings >= 0),
+  filled_count      smallint not null default 0,
+  visibility        text not null default 'external' check (visibility in ('internal','external')),
+  status            text not null default 'open'
+                    check (status in ('open','paused','closed_filled','closed_abandoned')),
+  target_date       date,
+  closed_reason     text,
+  created_at        timestamptz not null default now(),
+  unique (request_id)
+);
+
+create table vacancy_channel (
+  id                    uuid primary key,
+  tenant_id             uuid not null references tenant(id),
+  vacancy_id            uuid not null references vacancy(id) on delete cascade,
+  channel_id            uuid not null references publication_channel(id),
+  publication_template_id uuid not null references publication_template(id),
+  unique (vacancy_id, channel_id)
+);
+
+create table publication_record (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  vacancy_channel_id uuid not null references vacancy_channel(id) on delete cascade,
+  published_at    timestamptz not null,
+  url             text,
+  status          text not null check (status in ('published','paused','closed')),
+  cost            numeric(19,4) not null default 0,
+  recorded_by     uuid not null references user_account(id),
+  check (status <> 'published' or url is not null)
+);
+
+-- ============================================================ Intake and file
+create table stored_file (
+  id            uuid primary key,
+  tenant_id     uuid not null references tenant(id),
+  storage_key   text not null,
+  sha256        char(64) not null,
+  size_bytes    bigint not null check (size_bytes <= 15728640),
+  mime          text not null,
+  original_name text not null,
+  uploaded_by   uuid references user_account(id),
+  created_at    timestamptz not null default now(),
+  unique (tenant_id, sha256)
+);
+
+create table intake (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  message_id      text,
+  from_address    text not null,
+  subject         text,
+  received_at     timestamptz not null,
+  file_id         uuid not null references stored_file(id),
+  status          text not null default 'unrouted'
+                  check (status in ('unrouted','routed','rejected','duplicate')),
+  rejection_reason text,
+  vacancy_id      uuid references vacancy(id),
+  candidate_id    uuid references candidate(id),
+  unique (tenant_id, message_id)
+);
+
+create table candidate (
+  id                uuid primary key,
+  tenant_id         uuid not null references tenant(id),
+  full_name         text not null,
+  email             text not null,
+  phone             text,
+  source_channel_id uuid references publication_channel(id),
+  blocked           boolean not null default false,
+  anonymized_at     timestamptz,
+  last_activity_at  timestamptz not null default now(),
+  created_at        timestamptz not null default now()
+);
+create unique index candidate_email_uq
+  on candidate (tenant_id, lower(email)) where anonymized_at is null;
+
+create table candidate_consent (
+  id            uuid primary key,
+  tenant_id     uuid not null references tenant(id),
+  candidate_id  uuid not null references candidate(id),
+  notice_version text not null,
+  accepted_at   timestamptz not null,
+  evidence      text not null,
+  unique (candidate_id, notice_version)
+);
+
+create table candidate_event (
+  id            uuid primary key,
+  tenant_id     uuid not null references tenant(id),
+  candidate_id  uuid not null references candidate(id),
+  kind          text not null,
+  payload       jsonb not null default '{}',
+  actor_id      uuid references user_account(id),
+  occurred_at   timestamptz not null default now()
+);
+
+-- ============================================================ Pipeline
+create table pipeline_stage (
+  id          uuid primary key,
+  tenant_id   uuid not null references tenant(id),
+  key         text not null,
+  name        text not null,
+  kind        text not null check (kind in ('active','rejected','withdrawn')),
+  position    smallint not null,
+  sla_days    smallint not null default 5,
+  unique (tenant_id, key),
+  unique (tenant_id, position)
+);
+
+create table application (
+  id                uuid primary key,
+  tenant_id         uuid not null references tenant(id),
+  vacancy_id        uuid not null references vacancy(id),
+  candidate_id      uuid not null references candidate(id),
+  current_stage_id  uuid not null references pipeline_stage(id),
+  previous_stage_id uuid references pipeline_stage(id),
+  current_since     timestamptz not null default now(),
+  source_channel_id uuid not null references publication_channel(id),
+  screening_result  text check (screening_result in ('passed','failed','unknown')),
+  status            text not null default 'active' check (status in ('active','closed')),
+  unique (vacancy_id, candidate_id),
+  check (current_stage_id <> previous_stage_id)
+);
+
+-- ============================================================ Questionnaire
+create table questionnaire (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  scope           text not null check (scope in ('general','job')),
+  job_template_id uuid references job_template(id),
+  name            text not null,
+  version         integer not null default 1,
+  active          boolean not null default true,
+  created_at      timestamptz not null default now(),
+  check ((scope = 'job') = (job_template_id is not null))
+);
+create unique index questionnaire_one_active_general
+  on questionnaire (tenant_id) where scope = 'general' and active;
+
+create table questionnaire_question (
+  id                uuid primary key,
+  tenant_id         uuid not null references tenant(id),
+  questionnaire_id  uuid not null references questionnaire(id) on delete cascade,
+  code              text not null,
+  order_no          smallint not null,
+  kind              text not null
+                    check (kind in ('yes_no','single_choice','multi_choice','number','date','text')),
+  prompt            text not null,
+  help              text,
+  required          boolean not null default true,
+  knockout          boolean not null default false,
+  red_flag          boolean not null default false,
+  options           jsonb not null default '[]',
+  expected_value    jsonb,
+  unique (questionnaire_id, code),
+  unique (questionnaire_id, order_no)
+);
+
+create table questionnaire_condition (
+  id                     uuid primary key,
+  tenant_id              uuid not null references tenant(id),
+  question_id            uuid not null unique references questionnaire_question(id) on delete cascade,
+  depends_on_question_id uuid not null references questionnaire_question(id),
+  operator               text not null
+                         check (operator in ('equals','not_equals','in','is_true','is_false','greater_than','less_than')),
+  value                  jsonb,
+  check (question_id <> depends_on_question_id)
+);
+
+create table vacancy_questionnaire (
+  tenant_id             uuid not null references tenant(id),
+  vacancy_id            uuid not null references vacancy(id) on delete cascade,
+  questionnaire_id      uuid not null references questionnaire(id),
+  questionnaire_version integer not null,
+  primary key (vacancy_id, questionnaire_id)
+);
+
+create table screening_decision (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  application_id  uuid not null references application(id),
+  result          text not null check (result in ('passed','failed','unknown')),
+  answers         jsonb not null default '[]',
+  summary         text,
+  reason_code     text,
+  decided_by      uuid not null references user_account(id),
+  decided_at      timestamptz not null default now()
+);
+
+create table stage_transition (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  application_id  uuid not null references application(id),
+  from_stage_id   uuid references pipeline_stage(id),
+  to_stage_id     uuid not null references pipeline_stage(id),
+  actor_id        uuid not null references user_account(id),
+  reason_code     text,
+  occurred_at     timestamptz not null default now()
+);
+
+create table interview (
+  id            uuid primary key,
+  tenant_id     uuid not null references tenant(id),
+  application_id uuid not null references application(id),
+  scheduled_at  timestamptz not null,
+  duration_min  smallint not null default 45,
+  mode          text not null check (mode in ('in_person','phone','video')),
+  location      text,
+  status        text not null default 'scheduled'
+                check (status in ('scheduled','completed','cancelled','no_show')),
+  cancel_reason text,
+  created_by    uuid not null references user_account(id)
+);
+
+create table interview_panel (
+  tenant_id     uuid not null references tenant(id),
+  interview_id  uuid not null references interview(id) on delete cascade,
+  user_id       uuid not null references user_account(id),
+  primary key (interview_id, user_id)
+);
+
+create table interview_feedback (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  interview_id    uuid not null references interview(id),
+  interviewer_id  uuid not null references user_account(id),
+  version         smallint not null default 1,
+  scores          jsonb not null,
+  weighted_score  numeric(4,2),
+  recommendation  text not null check (recommendation in ('hire','no_hire','undecided')),
+  comment         text,
+  submitted_at    timestamptz not null default now(),
+  unique (interview_id, interviewer_id, version)
+);
+
+-- ============================================================ Closing
+create table offer (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  application_id  uuid not null references application(id),
+  salary_monthly  numeric(19,4) not null,
+  start_date      date not null,
+  contract_type   text not null check (contract_type in ('permanent','temporary','internship','other')),
+  benefits        text,
+  band_override_reason text,
+  status          text not null default 'draft'
+                  check (status in ('draft','extended','accepted','declined','expired')),
+  expires_on      date,
+  responded_at    timestamptz,
+  response_evidence text,
+  created_by      uuid not null references user_account(id),
+  unique (application_id)
+);
+
+create table contract (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  application_id  uuid not null references application(id),
+  file_id         uuid not null references stored_file(id),
+  content_hash    char(64) not null,
+  signature_date  date not null,
+  signer_name     text not null,
+  contract_type   text not null check (contract_type in ('permanent','temporary','internship','other')),
+  start_date      date not null,
+  registered_by   uuid not null references user_account(id),
+  registered_at   timestamptz not null default now(),
+  unique (application_id),
+  check (start_date >= signature_date)
+);
+
+create table hiring_document (
+  id                uuid primary key,
+  tenant_id         uuid not null references tenant(id),
+  application_id    uuid not null references application(id),
+  document_type_id  uuid not null references document_type(id),
+  file_id           uuid not null references stored_file(id),
+  version           smallint not null default 1,
+  uploaded_by       uuid not null references user_account(id),
+  uploaded_at       timestamptz not null default now(),
+  unique (application_id, document_type_id, version)
+);
+
+-- ============================================================ Messaging
+create table notification_template (
+  id          uuid primary key,
+  tenant_id   uuid not null references tenant(id),
+  key         text not null,
+  locale      text not null default 'es-MX',
+  subject     text not null,
+  body        text not null,
+  active      boolean not null default true,
+  unique (tenant_id, key, locale)
+);
+
+create table notification_log (
+  id            uuid primary key,
+  tenant_id     uuid not null references tenant(id),
+  template_key  text not null,
+  recipient     text not null,
+  subject_ref   uuid,
+  status        text not null check (status in ('pending','sent','failed','skipped')),
+  attempts      smallint not null default 0,
+  error_detail  text,
+  created_at    timestamptz not null default now(),
+  sent_at       timestamptz
+);
+```
+
+---
+
+## 4. Index strategy
+
+Every index answers a named query. An index without a query is a write cost with no reader.
+
+| Index | Query it answers |
+| :--- | :--- |
+| `application (tenant_id, vacancy_id, current_stage_id, current_since)` | Pipeline view and overdue flag: applications of a vacancy grouped by stage, oldest first |
+| `application (tenant_id, candidate_id)` | Candidate timeline and duplicate detection before creating an application |
+| `application (tenant_id, source_channel_id)` | Source-effectiveness report |
+| `stage_transition (tenant_id, application_id, occurred_at)` | Flow history and time-in-stage calculation |
+| `screening_decision (tenant_id, application_id, decided_at)` | Latest screening decision and the questionnaire answers it was derived from |
+| `headcount_request (tenant_id, status, created_at)` | Approval inbox and requester list |
+| `headcount_request (tenant_id, unit_id)` | Requests per unit for the funnel report |
+| `employee (tenant_id, position_id)` where `status = 'active'` | Resolve the holder of a position and detect an occupied single-headcount position |
+| `employee (tenant_id, manager_id)` | Direct reports of a manager, for a request on behalf of a dependant |
+| `employee (tenant_id, termination_date)` | Terminations by month and type for the workforce report |
+| `vacancy (tenant_id, status, created_at)` | Open vacancy list |
+| `vacancy_channel (tenant_id, channel_id)` | Publication coverage per channel |
+| `candidate (tenant_id, last_activity_at)` where `anonymized_at is null` | Retention sweep |
+| `candidate (tenant_id, full_name)` with `pg_trgm` | Name search in the intake queue |
+| `intake (tenant_id, status, received_at)` | Intake queue, oldest first |
+| `stored_file (tenant_id, sha256)` unique | Deduplication on upload |
+| `audit_log (tenant_id, occurred_at desc)` | Audit viewer, newest first |
+| `audit_log (tenant_id, entity, entity_id)` | Trail of one record |
+| `notification_log (tenant_id, status, created_at)` | Outbox sender and failure list |
+| `contract (tenant_id, signature_date)` | Hires per period for time-to-fill |
+| `refresh_token (token_hash)` unique | Session lookup and replay detection |
+
+Partial indexes are used where the query only reads a subset: `where anonymized_at is null`, `where status = 'pending'`. They are smaller and the planner uses them without a hint.
+
+---
+
+## 5. Deferrals
+
+| Deferred | Trigger | Plan |
+| :--- | :--- | :--- |
+| Monthly partitioning of `audit_log` | 1,000,000 rows or 200 ms on the viewer query | Range partition by month; the table is append-only, so the migration is a copy and a rename |
+| Monthly partitioning of `notification_log` | 500,000 rows | Same pattern |
+| Candidate `tsvector` column with a GIN index | Name search over 50,000 rows exceeds NFR-1.1 | Add a generated column; no application change |
+| Read replica for reports | A report exceeds NFR-1.4 on the production dataset | Reports move to a connection string that points at the replica |
+| Encrypted column for candidate phone | A client requires field-level encryption beyond the volume | Application-level envelope encryption with a per-tenant key |
+
+---
+
+## 6. Seed data
+
+Every tenant is created with:
+
+| Seed | Rows |
+| :--- | :--- |
+| Roles | 5 |
+| Pipeline stages | 8 (6 active, 2 terminal) |
+| Publication channels | 4 (LinkedIn, Indeed, Facebook, Otro) |
+| Document types | 6 (identificación, comprobante de domicilio, constancia fiscal, título o cédula, resultado de antecedentes, otro) |
+| Notification templates | 5 (recibo, rechazo, invitación a entrevista, oferta, contrato registrado) |
+| Rejection reasons | 6 (perfil insuficiente, expectativa salarial, sin respuesta, no se presentó, proceso cerrado, otro) |
+
+A seed is data, not schema: [`OPERATIONS.md`](OPERATIONS.md) documents how to reset it without touching business records.

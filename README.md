@@ -1,0 +1,95 @@
+# Cantera
+
+A recruitment system for a company that hires through an approval, not through an inbox. It covers the process from a request for a new position or a replacement of someone who left, to the vacancy being filled: catalogs, publication, CV intake, an intake questionnaire with dependent questions, screening, interviews, the offer and the registered contract.
+
+**Working name.** Cantera is the name used through this documentation. It is verified against trademark and domain availability before v0.1; the decision is recorded in [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md) (P32).
+
+---
+
+## The thesis
+
+Most recruitment tools model a candidate as a row that moves between columns. That breaks in two places: when the questions depend on the answers, and when someone asks who approved what.
+
+So this design holds three things that the rest follows from:
+
+1. **The questionnaire is a tree, not a form.** A question can depend on the answer to an earlier one, and the tree is evaluated in order. A Driver vacancy asks for a licence; a Developer vacancy asks for certifications; both come from the same versioned definition, and a knockout answer fails while a red-flag answer only marks.
+2. **The process is a chain of evidence.** Every approval records the actor, the role, the level, the reason and the timestamp; the audit log rejects `UPDATE` and `DELETE` at the database; a registered contract stores its hash and recomputes it on read. "Who approved the replacement" is a query, not a memory.
+3. **The system records what happened, it does not pretend to do what it cannot.** A contract is registered, not signed. A publication is rendered and recorded, not pushed through a job-board API. A candidate never gets an account. Each of those boundaries is an ADR with the alternative that was rejected.
+
+**Why it is built this way:** the product is sold as a perpetual licence and installed on the client's server, or hosted by us. That makes offline operation, one binary and tenant isolation architectural constraints rather than features. One part-time author cannot operate a distributed system, so it is a modular monolith with a database-level tenancy guarantee.
+
+## The flow
+
+```
+solicitud ──▶ aprobación ──▶ vacante ──▶ publicación ──▶ CVs ──▶ cuestionario
+   (2 niveles)                 (plantilla)   (LinkedIn,       (buzón)   (dependiente)
+                                              Indeed, FB)
+      │                                                                   │
+      └── baja de un empleado ──▶ reemplazo                               ▼
+                                                                       filtro
+                                                                         │
+   contrato ◀── oferta ◀── finalista ◀── entrevistas ◀───────────────────┘
+   registrado   (banda)     (score)      (panel)
+```
+
+## Stack
+
+.NET 10 · ASP.NET Core · PostgreSQL 18 · EF Core · React 19 + Vite + TypeScript · IBM Plex · xUnit + Testcontainers + Playwright · one self-contained binary, no Docker on the client's host.
+
+## Scope
+
+| Concept | Value |
+| :--- | :--- |
+| Functional requirements | 143 across 17 modules |
+| Non-functional targets | 42 in 8 groups |
+| Releases | 7 themes, 11 slices |
+| Data model | 44 tables, every one with a row-level security policy |
+| API contract | 118 operations, specified before implementation |
+| Decision records | 9 |
+| First wave, task-ready | 48 tasks · 272 h · `0.0.1` and `0.1.x` |
+| Build estimate | 707 h, about 835 with integration |
+
+## Status
+
+Design complete. Implementation not started. The first wave (`0.0.1` through `0.1.3`) is decomposed into atomic tasks; `0.2` through `1.0` are declared and re-decomposed when opened.
+
+Open with a date: the product name (P32), the e-signature provider if a client requires one, and the uptime target for hosted mode. See [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md).
+
+## Where to start
+
+| Reader | Entry point |
+| :--- | :--- |
+| Someone evaluating the design | This page, then [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) and [`docs/adr/`](docs/adr/README.md) |
+| A developer starting the build | [`ONBOARDING.md`](ONBOARDING.md), then [`docs/TASKS.md`](docs/TASKS.md) and [`docs/SCAFFOLD.md`](docs/SCAFFOLD.md) |
+| An AI agent working on the code | [`docs/agent-docs/CONTEXT.md`](docs/agent-docs/CONTEXT.md) |
+| Someone operating an installation | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
+| Someone auditing the reasoning | [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md), which records what was rejected and why |
+
+## Documentation set
+
+| Document | Answers |
+| :--- | :--- |
+| [`REQUIREMENTS.md`](docs/REQUIREMENTS.md) | What it must do, with an ID and a verifiable criterion |
+| [`NFR.md`](docs/NFR.md) | How fast, secure and recoverable, with numbers and a method |
+| [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Modules, boundaries, state machines |
+| [`SCHEMA.md`](docs/SCHEMA.md) | Tables, DDL, indexes and the query each one answers |
+| [`API.md`](docs/API.md) + [`api/openapi.yaml`](docs/api/openapi.yaml) | The contract, before the code |
+| [`UI.md`](docs/UI.md) | Every screen and its empty, error and edge states |
+| [`DESIGN-SYSTEM.md`](docs/DESIGN-SYSTEM.md) | Tokens, motion, prohibitions, voice |
+| [`SECURITY.md`](docs/SECURITY.md) | Threats, controls and the declared gaps |
+| [`FLOWS.md`](docs/FLOWS.md) | The flows that carry correctness, with their failure paths |
+| [`SPEC.md`](docs/SPEC.md) | Business rules, validations, error scenarios, testing |
+| [`TRACEABILITY.md`](docs/TRACEABILITY.md) | Requirement to endpoint to table to test, both directions |
+| [`TASKS.md`](docs/TASKS.md) | The next release in tasks of at most 8 hours |
+| [`RIESGOS.md`](docs/RIESGOS.md) | What can go wrong, its early signal and its mitigation |
+| [`OPERATIONS.md`](docs/OPERATIONS.md) | Install, update, backup, restore, incidents |
+| [`ROADMAP.md`](docs/ROADMAP.md) | Releases, their definition of done and the demo each one enables |
+| [`GLOSSARY.md`](docs/GLOSSARY.md) | The vocabulary and the terms deliberately avoided |
+
+## Verification
+
+```bash
+python .agents/skills/docs-pipeline/scripts/run-all.py .
+```
+
+Four gates: completeness, traceability, cross-consistency and task arithmetic. A set that passes them is complete and internally consistent, which is the floor, not the verdict.

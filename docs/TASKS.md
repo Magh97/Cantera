@@ -1,0 +1,137 @@
+# Plan de tareas — Sistema de Reclutamiento
+
+Ola progresiva. `v0.0` y `v0.1` están desglosadas y verificadas; `v0.2` a `v1.0` se declaran por release y se re-descomponen al abrirse.
+
+**Escala:** 1 h = 1 punto · 3 h = 2 puntos · 8 h = 3 puntos. **Techo:** 8 horas por tarea. Las horas incluyen lectura, pruebas, ejecución, corrección y auto-QA.
+
+**Relacionados:** [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`ROADMAP.md`](ROADMAP.md) · [`TRACEABILITY.md`](TRACEABILITY.md) · [`SCAFFOLD.md`](SCAFFOLD.md) · [`SPEC.md`](SPEC.md)
+
+---
+
+## Cobertura
+
+| Release | Requisitos | Tareas | Horas | Puntos | Estado |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 0.0.1 | 10 | 10 | 54 h | 29 | completa |
+| 0.1.1 | 26 | 20 | 119 h | 59 | completa |
+| 0.1.2 | 13 | 10 | 56 h | 29 | completa |
+| 0.1.3 | 9 | 8 | 43 h | 23 | completa |
+| 0.2.1 | 15 | — | — | — | sin plan |
+| 0.2.2 | 16 | — | — | — | sin plan |
+| 0.3.1 | 7 | — | — | — | sin plan |
+| 0.3.2 | 13 | — | — | — | sin plan |
+| 0.4.1 | 26 | — | — | — | sin plan |
+| 0.5.1 | 6 | — | — | — | sin plan |
+| 1.0.0 | 2 | — | — | — | sin plan |
+
+**Totales de la ola:** 48 tareas · 272 h · 140 puntos de techo. La ola cubre 58 IDs de los 143.
+
+**Nota de calibración.** La primera medición real se toma al cerrar `0.1.3`. Si un cubo duplica su estimación dos veces seguidas, se anota aquí y se corrigen los anclajes del plan, no los puntos en silencio. Las tareas de UI incluyen la corrida de axe y la revisión de teclado, porque una pantalla sin accesibilidad no está terminada.
+
+**Por qué estos cortes.** `0.0.1` prueba la base, el aislamiento y el respaldo antes de escribir dominio. `0.1.1` construye los catálogos sin los cuales nada aguas abajo se puede capturar. `0.1.2` es el control que el cliente compra: la aprobación. `0.1.3` cierra con un texto que el reclutador puede pegar hoy en LinkedIn.
+
+---
+
+## 0.0.1 — Baseline: walking skeleton
+
+**Criterio de done:** dos tenants en una base, una sesión del tenant A no lee una fila del B, los probes responden y un respaldo restaurado en host limpio se cronometra por debajo de 8 horas.
+
+**Requisitos:** TEN-01 · TEN-04 · TEN-06 · IAM-01 · IAM-02 · IAM-05 · IAM-07 · SYS-01 · SYS-02 · SYS-03
+
+| ID | Tarea | Descripción | Traza | Release | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T-001 | Crear la solución, el arnés de calidad y el script de publicación | Solución .NET 10 con proyectos Api, Domain, Application, Infrastructure y Worker; React con Vite y TypeScript estricto; xUnit, Playwright y análisis de estilo; `.gitattributes` con eol=lf | NFR-8.4 | 0.0.1 | 6 h | 3 | — | `dotnet build`, `npm run build` y `dotnet test` pasan en el esqueleto vacío |
+| T-002 | Levantar el host con TLS y el servicio | Instalación de PostgreSQL, publicación autocontenida, unidad de systemd o servicio de Windows y proxy con certificado; sin Docker en el host del cliente | NFR-6.1 | 0.0.1 | 6 h | 3 | T-001 | Una segunda máquina abre `https://<host>/api/v1/health/live` con certificado válido |
+| T-003 | Migración inicial con aislamiento por fila | Tablas tenant, tenant_setting, user_account, role, user_role, refresh_token y audit_log; `tenant_id` en todas y política RLS en cada una | TEN-01, TEN-04 | 0.0.1 | 8 h | 3 | T-002 | La migración aplica desde cero y una consulta sin filtro devuelve solo filas del tenant de la sesión |
+| T-004 | Probar el aislamiento con dos tenants | Fixture de dos tenants con un candidato cada uno; la prueba emite la misma consulta sin filtro bajo ambas sesiones y compara | TEN-04, NFR-4.4 | 0.0.1 | 4 h | 3 | T-003 | La sesión A obtiene 1 fila y la B obtiene 1 fila distinta; ninguna obtiene 2 |
+| T-005 | Implementar login con Argon2id y bloqueo | `POST /auth/login`, hash Argon2id con memoria e iteraciones fijadas, error uniforme, contador de intentos y ventana de 15 minutos | IAM-01, IAM-02 | 0.0.1 | 6 h | 3 | T-003 | Credencial válida devuelve token; el sexto intento devuelve `ACCOUNT_LOCKED` y el minuto 16 con clave válida entra |
+| T-006 | Rotar y revocar sesiones | Refresh de un solo uso con familia, detección de reuso y revocación de toda la familia; acceso de 8 horas | IAM-07, NFR-4.3 | 0.0.1 | 5 h | 3 | T-005 | Reusar un refresh rotado devuelve `TOKEN_REUSED` y el siguiente intento de la familia queda revocado |
+| T-007 | Declarar roles por endpoint e inventariar rutas | Metadatos de rol en cada operación, resolución contra la matriz y prueba que falla cuando una ruta no declara rol | IAM-05 | 0.0.1 | 4 h | 3 | T-005 | Agregar una ruta sin metadato de rol rompe el build |
+| T-008 | Exponer salud y versión | `GET /health/live`, `/health/ready` con `select 1` y timeout de 2 s, `/health/version` con slug, versión y migración | SYS-01, TEN-06 | 0.0.1 | 3 h | 2 | T-003 | Con la base detenida, readiness responde 503 en menos de 5 s y liveness sigue en 200 |
+| T-009 | Montar el shell React y la pantalla de login | Shell con rail, barra superior y `Login` contra la API real; errores con código y `correlationId` visibles | IAM-01 | 0.0.1 | 6 h | 3 | T-002, T-005 | El navegador inicia sesión y una credencial mala muestra `INVALID_CREDENTIALS`, no un texto genérico |
+| T-010 | Programar el respaldo y ensayar la restauración | `pg_dump` diario a la hora configurada, retención de 30 copias y restauración cronometrada en host limpio con bitácora | SYS-02, SYS-03, NFR-3.1 | 0.0.1 | 6 h | 3 | T-003 | El dump aparece en el destino y la bitácora registra una restauración completa medida por debajo de 8 h |
+
+---
+
+## 0.1.1 — Organización, plantilla y catálogos
+
+**Criterio de done:** un tenant tiene unidades, cargos, personal importado desde CSV y los tres catálogos completos, con auditoría en cada cambio; el organigrama se lee en tabla, árbol y grafo sobre los mismos datos.
+
+**Requisitos:** AUD-01 · AUD-03 · IAM-03 · IAM-04 · IAM-06 · ORG-01 · ORG-02 · ORG-03 · ORG-05 · ORG-06 · ORG-07 · ORG-12 · ORG-14 · ORG-15 · ORG-16 · TEN-03 · TPL-01 · TPL-02 · TPL-03 · TPL-04 · TPL-05 · TPL-06 · TPL-07 · TPL-08 · TPL-10 · TPL-11
+
+| ID | Tarea | Descripción | Traza | Release | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T-011 | Migrar unidades, cargos y personal | org_unit con padre, position con línea de reporte y `single_headcount`, employee con número, puesto, unidad, jefe y datos de baja; índices por puesto activo y por jefe | ORG-01, ORG-02, ORG-03, ORG-07 | 0.1.1 | 6 h | 3 | T-003 | La migración crea las tres tablas con sus restricciones y un empleado con jefe se lee completo |
+| T-012 | Implementar unidades y cargos con guardia de ciclo | Endpoints de unidad y cargo; reparentar valida que el nuevo padre no sea descendiente; la baja lógica conserva referencias | ORG-01, ORG-02, ORG-03, ORG-05 | 0.1.1 | 8 h | 3 | T-011 | Reparentar un cargo a su propio descendiente devuelve `ORG_CYCLE` y deja la línea intacta |
+| T-013 | Implementar el alta y la edición de personal | `GET/POST /employees` y `GET/PATCH /employees/{id}`; número único por tenant; el jefe opcional sobrescribe al derivado | ORG-07 | 0.1.1 | 6 h | 3 | T-011 | Dos empleados con el mismo número devuelven `EMPLOYEE_NUMBER_TAKEN` |
+| T-014 | Importar el personal desde CSV | Carga con vista previa, resultado por fila y rechazo del archivo completo si falta una columna del encabezado | ORG-12 | 0.1.1 | 6 h | 3 | T-013 | Un archivo con encabezado incompleto se rechaza sin crear ninguna fila |
+| T-015 | Administrar usuarios y conjuntos de rol | Listar, crear, editar, desactivar y resetear contraseña; roles fijos como conjunto reemplazable | IAM-03, IAM-04, IAM-06 | 0.1.1 | 6 h | 3 | T-005 | Un usuario con dos roles pasa ambas guardias y al quitarle uno pierde el acceso en la siguiente petición |
+| T-016 | Escribir la auditoría y sellarla en la base | Escritor de auditoría dentro de la transacción del cambio y disparador que rechaza UPDATE y DELETE | AUD-01, AUD-03 | 0.1.1 | 5 h | 3 | T-003 | Un `update audit_log` levanta error de la base y el cambio de negocio se revierte |
+| T-017 | Migrar la plantilla de puesto | job_template con banda, versión y autor; responsabilidades ordenadas; competencias con marca de obligatoria | TPL-01, TPL-02, TPL-03, TPL-05 | 0.1.1 | 5 h | 3 | T-011 | Una plantilla con máximo menor al mínimo no se puede insertar |
+| T-018 | Implementar la plantilla con versionado y cargo de reporte | Alta, lectura y edición; la edición incrementa versión y conserva la anterior en las vacantes ya creadas; devuelve el título del cargo de reporte | TPL-01, TPL-02, TPL-03, TPL-04, TPL-05, TPL-06 | 0.1.1 | 8 h | 3 | T-017 | Editar una plantilla usada devuelve versión 2 y la vacante existente sigue mostrando la 1 |
+| T-019 | Implementar canales y plantillas de publicación | Cuatro canales sembrados, alta de canal propio y plantilla por canal con patrón de título, cuerpo, límite y campos requeridos | TPL-07, TPL-08 | 0.1.1 | 6 h | 3 | T-003 | Un texto renderizado sobre el límite devuelve `PUBLICATION_TOO_LONG` sin guardar |
+| T-020 | Implementar tipos de documento y el conjunto por plantilla | Seis tipos sembrados y asignación obligatoria u opcional por plantilla, sin duplicados | TPL-10, TPL-11 | 0.1.1 | 5 h | 3 | T-017 | Repetir un tipo en la misma plantilla devuelve `VALIDATION_FAILED` |
+| T-021 | Implementar la configuración del tenant | Lectura y edición de nombre legal, RFC, zona, moneda, vigencia de oferta, retención, SLA y niveles de aprobación | TEN-03 | 0.1.1 | 4 h | 3 | T-003 | Cambiar los días de vigencia aplica en la siguiente oferta creada, sin reiniciar el servicio |
+| T-022 | Impedir el uso de unidades y cargos dados de baja | Baja lógica que conserva el histórico y bloquea la selección en documentos nuevos | ORG-06 | 0.1.1 | 3 h | 2 | T-012 | Un cargo dado de baja no aparece al crear una vacante y sigue resolviendo en la solicitud histórica |
+| T-023 | Construir la lista y el editor de plantillas de puesto | Pantalla de catálogo y editor con propósito, descripción, responsabilidades reordenables, competencias y banda | TPL-01, TPL-02, TPL-03 | 0.1.1 | 8 h | 3 | T-018 | Un editor guarda y la lista muestra la versión y la banda con cifras alineadas |
+| T-024 | Construir canales, plantillas de publicación y tipos de documento | Pantallas de catálogo con contador de caracteres real y marca de tipo en uso | TPL-07, TPL-08, TPL-10 | 0.1.1 | 6 h | 3 | T-019, T-020 | El contador bloquea el guardado al pasar el límite y el mensaje nombra el límite del canal |
+| T-025 | Construir el catálogo de personal y la importación | Lista con búsqueda por nombre y número, detalle con jefe y puesto, y pantalla de importación con vista previa | ORG-07, ORG-12 | 0.1.1 | 6 h | 3 | T-013, T-014 | La vista previa muestra el resultado por fila antes de confirmar la importación |
+| T-026 | Construir el árbol de unidades y la lista de cargos | Árbol con reparentado y lista de cargos con ocupantes y marca de plaza única | ORG-01, ORG-02, ORG-03 | 0.1.1 | 6 h | 3 | T-012 | Reparentar a un descendiente se bloquea antes de enviar y el motivo aparece en el diálogo |
+| T-045 | Implementar el endpoint del organigrama | Unidades anidadas con posiciones y ocupantes activos, filtrable por unidad, con la línea de reporte resuelta y tope de 500 posiciones | ORG-14 | 0.1.1 | 5 h | 3 | T-012, T-013 | Una unidad de tres niveles devuelve el árbol completo y con 500 posiciones responde dentro de NFR-1.7 |
+| T-046 | Construir los tres modos del organigrama | Tabla, árbol y grafo sobre la misma respuesta; el modo es estado de la vista, no una recarga; nodos y aristas usan los tokens del design system | ORG-14 | 0.1.1 | 8 h | 3 | T-045 | Cambiar de modo conserva la unidad seleccionada y las tres vistas muestran el mismo número de posiciones |
+| T-047 | Navegar el organigrama por unidad y línea de reporte | Selección de unidad que filtra descendientes, resaltado de la cadena hacia arriba y lista de reportes directos; operable con teclado y anunciado por lector de pantalla | ORG-15 | 0.1.1 | 6 h | 3 | T-046 | Seleccionar una unidad muestra solo sus descendientes y la cadena resaltada coincide con la del endpoint |
+| T-048 | Implementar la expansión progresiva del grafo | Estado de expansión por nodo: el grafo abre solo con la empresa, cada clic revela los hijos inmediatos, el nodo muestra cuántos descendientes quedan ocultos y el conjunto expandido sobrevive al cambio de modo | ORG-16 | 0.1.1 | 6 h | 3 | T-046 | Un clic sobre un nodo colapsado revela exactamente sus hijos y ninguno de sus nietos, y el contador coincide con los nodos ocultos |
+
+---
+
+## 0.1.2 — Solicitud y aprobación
+
+**Criterio de done:** un reemplazo de un empleado dado de baja se solicita, se aprueba en dos niveles y la bitácora no se puede editar.
+
+**Requisitos:** ORG-04 · ORG-08 · ORG-09 · ORG-10 · ORG-11 · REQ-01 · REQ-02 · REQ-03 · REQ-04 · REQ-05 · REQ-06 · REQ-07 · REQ-08
+
+| ID | Tarea | Descripción | Traza | Release | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T-027 | Migrar solicitud y aprobaciones | headcount_request con tipo, plantilla, presupuesto, justificación, empleado reemplazado y a favor de; request_approval por ronda y nivel con decisión y motivo | REQ-01, REQ-03, REQ-08 | 0.1.2 | 6 h | 3 | T-011 | Una solicitud de reemplazo sin empleado dado de baja no se puede insertar |
+| T-028 | Implementar el alta de solicitud nueva y de reemplazo | `POST /requests` con validación de justificación, presupuesto y plantilla; el reemplazo hereda puesto y fecha del empleado terminado | REQ-01, REQ-02, REQ-03, ORG-10 | 0.1.2 | 8 h | 3 | T-027 | Un reemplazo sin baja asociada devuelve `REPLACEMENT_EMPLOYEE_REQUIRED` |
+| T-029 | Implementar el registro de baja | `POST /employees/{id}/terminate` con tipo, fecha no futura y motivo; libera el puesto y audita | ORG-08 | 0.1.2 | 4 h | 3 | T-013 | Tras la baja, el puesto no cuenta ocupante y la acción aparece en la auditoría |
+| T-030 | Resolver la cadena de aprobación y decidir | Nivel 1 es el jefe directo del puesto; nivel 2 es dirección; la decisión valida actor y orden y se registra | REQ-04, REQ-05, ORG-04 | 0.1.2 | 8 h | 3 | T-027, T-029 | Decidir en nivel 2 antes del 1 devuelve `APPROVAL_OUT_OF_ORDER` y no escribe fila |
+| T-031 | Implementar rechazo, reenvío y cancelación | Rechazo con motivo mínimo de 10 caracteres, reenvío que abre ronda nueva y cancelación bloqueada si ya hay vacante | REQ-06, REQ-07, REQ-08 | 0.1.2 | 5 h | 3 | T-030 | Reenviar una solicitud rechazada deja la ronda 1 intacta y crea la ronda 2 |
+| T-032 | Permitir solicitar a favor de un dependiente | El solicitante debe estar en la cadena de reporte del empleado objetivo; el jefe se muestra en la solicitud | ORG-09 | 0.1.2 | 4 h | 3 | T-030 | Solicitar para alguien fuera de la cadena devuelve `NOT_IN_REPORTING_CHAIN` |
+| T-033 | Impedir dos ocupantes en una plaza única | La asignación y la edición validan la marca `single_headcount` del puesto | ORG-11 | 0.1.2 | 3 h | 2 | T-013 | Asignar un segundo empleado activo devuelve `POSITION_OCCUPIED` |
+| T-034 | Construir el asistente de solicitud | Cuatro pasos con borrador autoguardado; al elegir reemplazo se selecciona el empleado dado de baja y se muestran puesto y fecha en solo lectura | REQ-01, REQ-02, REQ-03 | 0.1.2 | 8 h | 3 | T-028 | Salir a la mitad y volver restaura el borrador con los mismos valores |
+| T-035 | Construir la bandeja de aprobaciones y el diálogo de decisión | Bandeja del aprobador con aprobar y rechazar en línea; el diálogo nombra el nivel y el aprobador esperado | REQ-05, REQ-06 | 0.1.2 | 6 h | 3 | T-030, T-031 | Aprobar desde la bandeja mueve la solicitud y el correo sale al siguiente aprobador |
+| T-036 | Construir el detalle de solicitud con su bitácora | Ficha con estado, folio, solicitante y línea de aprobación con actor, rol, decisión, motivo y fecha | REQ-08 | 0.1.2 | 4 h | 3 | T-031 | La bitácora muestra los dos niveles en orden y no ofrece edición |
+
+---
+
+## 0.1.3 — Vacante y publicación
+
+**Criterio de done:** la solicitud aprobada se convierte en una vacante con plantilla congelada y tres textos de publicación renderizados, listos para pegar.
+
+**Requisitos:** JOB-01 · JOB-02 · JOB-03 · JOB-04 · JOB-05 · JOB-06 · JOB-08 · REQ-09 · TPL-09
+
+| ID | Tarea | Descripción | Traza | Release | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T-037 | Migrar vacante, canales y publicaciones | vacancy con snapshot de plantilla en JSON, vacancy_channel y publication_record con URL, costo y estado | JOB-01, JOB-02, JOB-03 | 0.1.3 | 5 h | 3 | T-027 | Crear una vacante guarda la versión de plantilla y su snapshot completo |
+| T-038 | Implementar la creación de vacante con plantilla congelada | `POST /vacancies` exige solicitud aprobada y plantilla activa; copia el snapshot y no vuelve a leer la plantilla | JOB-01, JOB-02, JOB-08 | 0.1.3 | 6 h | 3 | T-037, T-030 | Editar la plantilla después no cambia el snapshot de la vacante creada |
+| T-039 | Implementar la selección de canales | `POST /vacancies/{id}/channels` asocia canal y plantilla de publicación, sin duplicar canal por vacante | JOB-03 | 0.1.3 | 3 h | 2 | T-037 | Agregar dos veces el mismo canal devuelve `VALIDATION_FAILED` |
+| T-040 | Implementar el render y el registro de publicación | Sustituye marcadores, valida límite y obligatoriedad de URL, guarda fecha, URL y costo, y devuelve el texto | TPL-09, JOB-04 | 0.1.3 | 6 h | 3 | T-039, T-019 | Un marcador desconocido devuelve `TEMPLATE_PLACEHOLDER_UNKNOWN` y no guarda un texto parcial |
+| T-041 | Implementar pausa, reanudación y cierre | Pausa bloquea nuevas rutas de CV; cierre exige cero postulaciones activas y razón si se abandona; visibilidad interna o externa | JOB-05, JOB-06 | 0.1.3 | 5 h | 3 | T-038 | Cerrar con una postulación activa devuelve `VACANCY_STATE_INVALID` y lista la postulación |
+| T-042 | Implementar la conversión de solicitud a vacante | `POST /requests/{id}/vacancy` crea exactamente una vacante y bloquea la segunda conversión | REQ-09 | 0.1.3 | 4 h | 3 | T-038 | La segunda conversión devuelve `REQUEST_ALREADY_CONVERTED` y sigue habiendo una sola vacante |
+| T-043 | Construir la lista y el detalle de vacante | Lista con estado y días abiertos; detalle con ficha, canales y publicaciones registradas | JOB-01, JOB-04 | 0.1.3 | 8 h | 3 | T-040, T-041 | El detalle muestra los tres canales con su URL y su fecha, sin recargar a mano |
+| T-044 | Construir el renderizador de publicación por canal | Pestañas por canal con el texto renderizado, contador de caracteres, copiar y registrar publicación | TPL-09, JOB-03 | 0.1.3 | 6 h | 3 | T-040 | El botón copiar entrega el texto exacto y el contador coincide con el límite del canal |
+
+---
+
+## Releases declaradas
+
+| Release | Alcance | Por qué no se desglosa hoy |
+| :--- | :--- | :--- |
+| `0.2.1` | Ingesta por IMAP, carga, deduplicación, candidato y consentimiento | Depende de la forma real del buzón del primer cliente |
+| `0.2.2` | Cuestionario con dependencias, knockout, pipeline y motivos | Depende de las preguntas del primer cliente, que aún no existen |
+| `0.3.1` | Entrevistas, panel, feedback y comparación | Depende de cómo entrevista el cliente |
+| `0.3.2` | Oferta, banda, documentos y contrato | Depende de la plantilla de contrato y del checklist legal |
+| `0.4.1` | Notificaciones, reportes, retención y auditoría visible | Se estima con datos reales de las releases anteriores |
+| `0.5.1` | Instalador, actualización y licencia | Se descompone al tener una instalación que actualizar |
+| `1.0.0` | Multi-tenant hospedado | Se descompone cuando existan dos clientes on-premise |

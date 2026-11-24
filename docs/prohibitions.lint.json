@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "note": "Machine-checked subset of the prohibitions in docs/DESIGN-SYSTEM.md section 11. Consumed by check-slop.py from the project root.",
+  "rules": [
+    {
+      "id": "PROJ-NO-GRADIENT",
+      "severity": "gate",
+      "pattern": "linear-gradient|radial-gradient|conic-gradient",
+      "message": "gradient in the interface",
+      "why": "Paper and ink do not gradient; the direction excludes it explicitly"
+    },
+    {
+      "id": "PROJ-NO-PURPLE",
+      "severity": "gate",
+      "pattern": "#(?:8b5cf6|a855f7|7c3aed|6366f1|9333ea|7e22ce)",
+      "message": "purple accent outside the palette",
+      "why": "The accent is --folio #24456E; purple is the signature of generated UI"
+    },
+    {
+      "id": "PROJ-NO-PILL",
+      "severity": "gate",
+      "pattern": "border-radius:\\s*(?:999|9999|50)%|rounded-full",
+      "message": "pill or circle radius",
+      "why": "Radius is 2 px for sheets and 6 px for tabs only"
+    },
+    {
+      "id": "PROJ-NO-BLUR",
+      "severity": "gate",
+      "pattern": "backdrop-filter|filter:\\s*blur",
+      "message": "glassmorphism",
+      "why": "The material is paper; translucent panels are prohibited"
+    },
+    {
+      "id": "PROJ-NO-SPINNER",
+      "severity": "gate",
+      "pattern": "animate-spin|lds-ring|lds-roller|react-loader-spinner",
+      "message": "spinner",
+      "why": "Loading is a skeleton shaped like the content"
+    },
+    {
+      "id": "PROJ-NO-GENERIC-EMPTY",
+      "severity": "gate",
+      "pattern": "(?i)no hay datos|sin datos|no hay resultados|sin resultados",
+      "message": "generic empty state",
+      "why": "Every empty state names the object and the next action"
+    },
+    {
+      "id": "PROJ-NO-GENERIC-ERROR",
+      "severity": "gate",
+      "pattern": "(?i)algo sali[oó] mal|ha ocurrido un error|error inesperado|oops",
+      "message": "generic error copy",
+      "why": "Errors show the API code and the correlation ID"
+    },
+    {
+      "id": "PROJ-NO-CARD-SHADOW",
+      "severity": "advisory",
+      "pattern": "box-shadow:\\s*0\\s+\\d+px\\s+\\d+px\\s+rgba\\(0,\\s*0,\\s*0,\\s*0\\.1",
+      "message": "drop shadow on a sheet",
+      "why": "A sheet rests on the desk; only modals lift"
+    }
+  ]
+}

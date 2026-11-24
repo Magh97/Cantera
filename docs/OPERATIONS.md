@@ -1,0 +1,179 @@
+# Operations
+
+Install, update, back up, restore, monitor and recover. A runbook is written for the person who is tired at 11 p.m. and has not read the architecture.
+
+**Related:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`SECURITY.md`](SECURITY.md) · [`SCHEMA.md`](SCHEMA.md) · [`NFR.md`](NFR.md) · ADR [`0005`](adr/0005-licensing-offline.md)
+
+---
+
+## 1. Deployment models
+
+| Model | Host | Database | Storage | Who operates |
+| :--- | :--- | :--- | :--- | :--- |
+| **Single-tenant on-premise** | Client's server, Windows Server or Linux | PostgreSQL on the same host | Local volume outside the web root | Client IT, with this runbook |
+| **Hosted multi-tenant** | Our server, reverse proxy per tenant host | One PostgreSQL with RLS | S3-compatible bucket with a tenant prefix | The author |
+
+The application is one self-contained binary. No Docker, no runtime, no Node on the client's machine (ADR-0001).
+
+## 2. Install on a clean host
+
+Target: under 60 minutes, excluding the PostgreSQL install (NFR-6.1).
+
+| # | Step | Verify |
+| :--- | :--- | :--- |
+| 1 | Install PostgreSQL 18; create the database and a login with `createdb` rights only for migrations | `psql -c "select version()"` |
+| 2 | Create the service account and the storage directory outside the web root | The account can write the directory and nothing else |
+| 3 | Copy the published binary and the `appsettings.Production.json` | The file hash matches the release manifest |
+| 4 | Set the connection string, the storage root, the public URL and the licence path | The configuration has no secret in plain text beyond the connection string |
+| 5 | Register the service: `sc create` on Windows or a systemd unit on Linux | `sc query` or `systemctl status` shows running |
+| 6 | Start the service; migrations apply on start | `GET /health/ready` returns 200 |
+| 7 | Put TLS in front: Caddy, IIS or nginx with the client's certificate | A browser shows a valid certificate |
+| 8 | Activate the licence file | `GET /license` shows seats and expiry |
+| 9 | Create the first administrator through the provisioning command | Sign-in works and `GET /auth/me` lists Administrador |
+| 10 | Import the staff roster from CSV and configure SMTP and the mailbox | A test send arrives; a test poll returns zero new messages |
+
+**Rollback of a failed install** is "delete the database, the service and the storage directory". Nothing else exists yet.
+
+## 3. Update
+
+| # | Step | Why |
+| :--- | :--- | :--- |
+| 1 | Announce the window and the data-loss window of a rollback | The client must know what a rollback costs before approving it |
+| 2 | Take a manual dump and copy it off the host | The nightly dump may be 20 hours old |
+| 3 | Stop the service | No writes during migration |
+| 4 | Replace the binary with the new version | The binary carries its schema version |
+| 5 | Start the service | Migrations run in one transaction |
+| 6 | Check `/health/ready` and sign in | The only proof the update worked |
+| 7 | Record the version, the duration and any warning in the log | Calibration data |
+
+**Schema ahead of the binary.** The service refuses to start with `SCHEMA_AHEAD`. The only recovery is restoring the pre-update dump and the previous binary. Never run a downgrade migration.
+
+**Rollback.** Stop the service, restore the dump taken in step 2, replace the binary with the previous version, start. Everything written after step 2 is lost — the window is stated before the update, not after.
+
+## 4. Backup and restore
+
+### 4.1 What is backed up
+
+| Item | Method | Frequency |
+| :--- | :--- | :--- |
+| Database | `pg_dump -Fc` | Daily at the configured hour |
+| Storage (CVs, contracts, documents) | File copy or bucket sync | Daily, after the dump |
+| Configuration and licence | Copied with the release manifest | On change |
+
+A dump without the storage directory restores a database whose files are missing. Both, or neither.
+
+### 4.2 Retention
+
+30 daily copies, 12 monthly. The monthly copy is the one that survives a corruption discovered three weeks late.
+
+### 4.3 Restore procedure
+
+| # | Step | Verify |
+| :--- | :--- | :--- |
+| 1 | Stop the service | — |
+| 2 | Create an empty database | `createdb` |
+| 3 | `pg_restore -d <db> <dump>` | No error in the output |
+| 4 | Restore the storage directory to the same path | File count matches the manifest |
+| 5 | Start the service | `/health/ready` 200 |
+| 6 | Sign in and open a known candidate and a known contract | The file downloads and the hash verifies |
+| 7 | Record duration and row counts in the rehearsal log | The row below |
+
+### 4.4 Rehearsal log
+
+| Date | Version | Dump size | Storage size | Duration | Rows recovered | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 2026-11-24 | 0.0.1 | 12 MB | 0 | 22 min | seed only | First rehearsal, dry run against the walking skeleton |
+
+**An unrehearsed restore is not a backup.** The first real rehearsal happens before the first client, and quarterly afterwards (NFR-3.3).
+
+## 5. Monitoring
+
+The product has no monitoring server. It exposes three probes and writes structured logs; the client's monitoring or a scheduled curl does the rest.
+
+| Signal | Threshold | Action |
+| :--- | :--- | :--- |
+| `/health/ready` | 503 for 2 consecutive minutes | Page the operator; check PostgreSQL |
+| Disk free | Below 15% | Purge old dumps; the storage quota is separate |
+| Failed sign-ins | More than 20 in 10 minutes from one IP | Check the lockout log; possible credential stuffing |
+| Outbox failures | More than 10 `failed` in an hour | Check SMTP credentials and connectivity |
+| Mailbox poll | No successful poll in 30 minutes | Check IMAP credentials and the network |
+| Backup | No dump file for 26 hours | Run it manually and find out why |
+| Certificate expiry | 30 days | Renew |
+
+Logs are JSON with `correlationId`, `tenant`, `route`, `status` and `durationMs`. A user report with a correlation ID becomes one query, not a session.
+
+## 6. Incident playbooks
+
+### 6.1 The service does not start
+
+| Check | Likely cause |
+| :--- | :--- |
+| `SCHEMA_AHEAD` in the log | Binary older than the schema; restore or update the binary |
+| Connection refused to PostgreSQL | Database down, wrong port, or `pg_hba` rejecting the host |
+| Licence error | Expired or altered file; replace it |
+| Storage path not writable | Service account permission |
+
+### 6.2 Sign-in fails for everyone
+
+1. Check `/health/ready`.
+2. Check the licence expiry.
+3. Check the clock on the host: a skewed clock invalidates tokens and licence dates.
+4. Check the administrator account is active.
+
+### 6.3 A candidate's data must be erased urgently
+
+1. Use `POST /candidates/{id}/erase` with an administrator session.
+2. Confirm the files are gone from storage and the record is anonymized.
+3. Confirm the audit entry.
+4. If the erasure is legally motivated, export the entry and hand it to the client; the product does not produce a legal certificate.
+
+### 6.4 Suspected cross-tenant access in hosted mode
+
+1. Query the audit by date and tenant.
+2. Compare the session tenant against the accessed entity.
+3. If a policy is missing, stop the affected tenant's host and apply the migration.
+4. Run the isolation test against production data shape, not the fixture.
+
+### 6.5 A contract file is reported as altered
+
+1. Do not delete the record.
+2. Download the file, compute the hash and compare with the stored one.
+3. If it differs, preserve both, notify the client, and open an investigation: the file changed outside the application.
+
+## 7. Capacity model
+
+| Resource | Single tenant | Hosted, 200 tenants |
+| :--- | :--- | :--- |
+| vCPU | 4 | 8 |
+| RAM | 8 GB | 32 GB |
+| Database | 20 GB | 500 GB |
+| Storage | 10 GB per tenant quota | 2 TB |
+| Concurrent users | 50 | 20 per tenant, 400 peak |
+| Backup window | 20 minutes for 20 GB | 2 hours incremental |
+
+The application is stateless apart from the storage root; scaling is a bigger host, not more hosts (ADR-0006).
+
+## 8. Scheduled jobs
+
+| Job | Interval | Owner | Failure visibility |
+| :--- | :--- | :--- | :--- |
+| Mailbox poll | 2 minutes | Worker | No poll in 30 minutes is an alert |
+| Outbox sender | 30 seconds | Worker | `failed` rows above 10 per hour |
+| Offer expiry | Hourly | Worker | One notification per expired offer |
+| Retention sweep | Daily 03:00 | Worker | Report of processed records in the log |
+| Backup | Daily, configured hour | Host scheduler | Missing file for 26 hours |
+
+All jobs take a PostgreSQL advisory lock, so a second instance skips rather than duplicates.
+
+## 9. Data export and exit
+
+A client who leaves takes their data (SYS-08, NFR-5.4).
+
+| Item | Format |
+| :--- | :--- |
+| Candidates, applications, requests, vacancies, contracts | CSV per entity, UTF-8, semicolon separated |
+| Files | Zip with the same relative path used in storage |
+| Manifest | `manifest.json` with row counts and file count, and the export timestamp |
+| Schema | The migration name included in the manifest |
+
+The export is produced within five business days of the request, and the deletion of the tenant after the export is confirmed in writing. There is no "export only some columns": a partial export is a support ticket that never closes.

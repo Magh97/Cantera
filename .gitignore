@@ -1,0 +1,48 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+artifacts/
+publish/
+
+# .NET
+*.user
+*.suo
+.vs/
+.vscode/
+*.nupkg
+project.lock.json
+project.assets.json
+
+# Node
+node_modules/
+web/dist/
+web/.vite/
+npm-debug.log*
+*.tsbuildinfo
+
+# Playwright
+tests/Cantera.E2E/bin/
+playwright-report/
+test-results/
+
+# Local configuration and secrets
+appsettings.Local.json
+appsettings.Development.json
+.env
+.env.*
+!/.env.example
+*.pfx
+*.key
+*.lic
+*.snk
+
+# Local data
+storage/
+backups/
+*.dump
+
+# OS
+Thumbs.db
+.DS_Store

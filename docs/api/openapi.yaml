@@ -1,0 +1,1041 @@
+openapi: "3.1.0"
+
+info:
+  title: Cantera API
+  version: "0.1.0"
+  description: |
+    Recruitment system. Single-tenant on-premise install (v0.1) and hosted
+    multi-tenant deployment (v1.0). Internal users only: candidates never
+    authenticate. Publication is recorded, not pushed through job-board APIs.
+
+    This contract is the source of truth: no endpoint is implemented before it
+    is declared here. The `x-status` extension says which release delivers the
+    operation.
+
+security:
+  - bearerAuth: []
+
+servers:
+  - url: https://reclutamiento.local/api/v1
+    description: Single-tenant install behind Caddy or IIS
+  - url: http://localhost:5080/api/v1
+    description: Local development
+
+tags:
+  - name: Auth
+  - name: Users
+  - name: Settings
+  - name: Audit
+  - name: Organization
+  - name: Catalogs
+  - name: Requests
+  - name: Vacancies
+  - name: Intake
+  - name: Candidates
+  - name: Questionnaires
+  - name: Applications
+  - name: Interviews
+  - name: Offers
+  - name: Contracts
+  - name: Notifications
+  - name: Reports
+  - name: Health
+
+paths:
+  # ------------------------------------------------------------------ Auth
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in with email and password
+      security: []
+      x-status: v0.1
+      responses:
+        "200": { description: Access and refresh token }
+        "401": { description: INVALID_CREDENTIALS or ACCOUNT_LOCKED }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate the refresh token
+      security: []
+      x-status: v0.1
+      responses:
+        "200": { description: New token pair }
+        "401": { description: TOKEN_REUSED or TOKEN_EXPIRED }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke the current session family
+      x-status: v0.1
+      responses:
+        "204": { description: Revoked }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user, roles and permissions
+      x-status: v0.1
+      responses:
+        "200": { description: User profile }
+
+  # ----------------------------------------------------------------- Users
+  /users:
+    get:
+      tags: [Users]
+      summary: List user accounts
+      x-status: v0.1
+      responses:
+        "200": { description: Paged list }
+    post:
+      tags: [Users]
+      summary: Create a user account
+      x-status: v0.1
+      responses:
+        "201": { description: Created }
+        "409": { description: EMAIL_ALREADY_EXISTS }
+  /users/{id}:
+    get:
+      tags: [Users]
+      summary: Read one user
+      x-status: v0.1
+      responses:
+        "200": { description: User }
+    patch:
+      tags: [Users]
+      summary: Update name, active flag or password reset requirement
+      x-status: v0.1
+      responses:
+        "200": { description: Updated }
+  /users/{id}/reset-password:
+    post:
+      tags: [Users]
+      summary: Issue a temporary credential and revoke sessions
+      x-status: v0.1
+      responses:
+        "200": { description: Temporary credential }
+  /users/{id}/roles:
+    put:
+      tags: [Users]
+      summary: Replace the role set of a user
+      x-status: v0.1
+      responses:
+        "200": { description: New role set }
+  /roles:
+    get:
+      tags: [Users]
+      summary: List the seeded roles
+      x-status: v0.1
+      responses:
+        "200": { description: Five roles }
+
+  # -------------------------------------------------------------- Settings
+  /settings:
+    get:
+      tags: [Settings]
+      summary: Tenant settings and organization record
+      x-status: v0.1
+      responses:
+        "200": { description: Settings }
+    patch:
+      tags: [Settings]
+      summary: Update tenant settings
+      x-status: v0.1
+      responses:
+        "200": { description: Updated }
+  /license:
+    get:
+      tags: [Settings]
+      summary: Current license status
+      x-status: v0.5
+      responses:
+        "200": { description: Seats, issue and expiry dates }
+  /license/activate:
+    post:
+      tags: [Settings]
+      summary: Activate an offline license file
+      x-status: v0.5
+      responses:
+        "200": { description: Activated }
+        "400": { description: LICENSE_INVALID }
+
+  # ----------------------------------------------------------------- Audit
+  /audit:
+    get:
+      tags: [Audit]
+      summary: Query the audit log
+      x-status: v0.4
+      responses:
+        "200": { description: Entries, newest first }
+  /audit/{id}:
+    get:
+      tags: [Audit]
+      summary: One audit entry with before and after snapshots
+      x-status: v0.4
+      responses:
+        "200": { description: Entry }
+
+  # ---------------------------------------------------------- Organization
+  /org-units:
+    get:
+      tags: [Organization]
+      summary: List organizational units as a tree
+      x-status: v0.1
+      responses:
+        "200": { description: Units }
+    post:
+      tags: [Organization]
+      summary: Create a unit
+      x-status: v0.1
+      responses:
+        "201": { description: Created }
+  /org-units/{id}:
+    patch:
+      tags: [Organization]
+      summary: Rename, reparent or deactivate a unit
+      x-status: v0.1
+      responses:
+        "200": { description: Updated }
+        "409": { description: ORG_CYCLE }
+  /positions:
+    get:
+      tags: [Organization]
+      summary: List positions with their reporting line
+      x-status: v0.1
+      responses:
+        "200": { description: Positions }
+    post:
+      tags: [Organization]
+      summary: Create a position
+      x-status: v0.1
+      responses:
+        "201": { description: Created }
+  /positions/{id}:
+    patch:
+      tags: [Organization]
+      summary: Update a position, including its parent
+      x-status: v0.1
+      responses:
+        "200": { description: Updated }
+        "409": { description: ORG_CYCLE }
+  /org-chart:
+    get:
+      tags: [Organization]
+      summary: Units, positions and active holders as a scoped tree
+      x-status: v0.1
+      parameters:
+        - name: unitId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: includeTerminated
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200": { description: Chart nodes, positions and reporting edges }
+        "422": { description: CHART_TOO_LARGE }
+
+  /employees:
+    get:
+      tags: [Organization]
+      summary: List the staff roster with position, unit and status filters
+      x-status: v0.1
+      responses:
+        "200": { description: Employees }
+    post:
+      tags: [Organization]
+      summary: Add an employee to the roster
+      x-status: v0.1
+      responses:
+        "201": { description: Created }
+        "409": { description: POSITION_OCCUPIED or EMPLOYEE_NUMBER_TAKEN }
+  /employees/import:
+    post:
+      tags: [Organization]
+      summary: Import the roster from CSV
+      x-status: v0.1
+      responses:
+        "200": { description: Per-row result }
+        "422": { description: CSV_HEADER_INVALID }
+  /employees/{id}:
+    get:
+      tags: [Organization]
+      summary: Employee with position, manager and history
+      x-status: v0.1
+      responses:
+        "200": { description: Employee }
+    patch:
+      tags: [Organization]
+      summary: Update position, unit, manager or contact data
+      x-status: v0.1
+      responses:
+        "200": { description: Updated }
+  /employees/{id}/terminate:
+    post:
+      tags: [Organization]
+      summary: Record a voluntary or involuntary termination
+      x-status: v0.2
+      responses:
+        "200": { description: Terminated, position freed }
+        "422": { description: TERMINATION_INVALID }
+
+  # --------------------------------------------------------------- Catalogs
+  /job-templates:
+    get:
+      tags: [Catalogs]
+      summary: List job templates
+      x-status: v0.1
+      responses:
+        "200": { description: Templates }
+    post:
+      tags: [Catalogs]
+      summary: Create a job template with responsibilities, skills, band and documents
+      x-status: v0.1
+      responses:
+        "201": { description: Created }
+        "422": { description: SALARY_BAND_INVALID }
+  /job-templates/{id}:
+    get:
+      tags: [Catalogs]
+      summary: Read a template with its current version
+      x-status: v0.1
+      responses:
+        "200": { description: Template }
+    patch:
+      tags: [Catalogs]
+      summary: Edit a template, producing a new version
+      x-status: v0.1
+      responses:
+        "200": { description: New version }
+  /job-templates/{id}/clone:
+    post:
+      tags: [Catalogs]
+      summary: Clone a template at version 1
+      x-status: v0.4
+      responses:
+        "201": { description: Clone }
+  /job-templates/{id}/documents:
+    put:
+      tags: [Catalogs]
+      summary: Replace the required and optional hiring document set
+      x-status: v0.1
+      responses:
+        "200": { description: Document set }
+  /publication-channels:
+    get:
+      tags: [Catalogs]
+      summary: List publication channels
+      x-status: v0.1
+      responses:
+        "200": { description: Channels }
+    post:
+      tags: [Catalogs]
+      summary: Add a custom channel
+      x-status: v0.1
+      responses:
+        "201": { description: Created }
+  /publication-channels/{id}:
+    patch:
+      tags: [Catalogs]
+      summary: Rename or deactivate a channel
+      x-status: v0.1
+      responses:
+        "200": { description: Updated }
+  /publication-templates:
+    get:
+      tags: [Catalogs]
+      summary: List publication templates per channel
+      x-status: v0.1
+      responses:
+        "200": { description: Templates }
+    post:
+      tags: [Catalogs]
+      summary: Create a publication template
+      x-status: v0.1
+      responses:
+        "201": { description: Created }
+  /publication-templates/{id}:
+    patch:
+      tags: [Catalogs]
+      summary: Edit a publication template
+      x-status: v0.1
+      responses:
+        "200": { description: Updated }
+  /document-types:
+    get:
+      tags: [Catalogs]
+      summary: List hiring document types
+      x-status: v0.1
+      responses:
+        "200": { description: Types }
+    post:
+      tags: [Catalogs]
+      summary: Add a document type
+      x-status: v0.1
+      responses:
+        "201": { description: Created }
+
+  # -------------------------------------------------------------- Requests
+  /requests:
+    get:
+      tags: [Requests]
+      summary: List headcount requests with status filters
+      x-status: v0.2
+      responses:
+        "200": { description: Requests }
+    post:
+      tags: [Requests]
+      summary: Create a new-position or replacement request
+      x-status: v0.2
+      responses:
+        "201": { description: Draft request }
+  /requests/{id}:
+    get:
+      tags: [Requests]
+      summary: Request with its approval trail
+      x-status: v0.2
+      responses:
+        "200": { description: Request }
+  /requests/{id}/submit:
+    post:
+      tags: [Requests]
+      summary: Submit for approval and freeze the captured fields
+      x-status: v0.2
+      responses:
+        "200": { description: Pending approval }
+        "422": { description: REQUEST_INCOMPLETE }
+  /requests/{id}/decision:
+    post:
+      tags: [Requests]
+      summary: Approve or reject at the current approval level
+      x-status: v0.2
+      responses:
+        "200": { description: Decision recorded }
+        "409": { description: APPROVAL_OUT_OF_ORDER or REQUEST_STATE_INVALID }
+  /requests/{id}/cancel:
+    post:
+      tags: [Requests]
+      summary: Cancel a request with a reason
+      x-status: v0.2
+      responses:
+        "200": { description: Cancelled }
+  /requests/{id}/vacancy:
+    post:
+      tags: [Requests]
+      summary: Convert an approved request into one vacancy
+      x-status: v0.3
+      responses:
+        "201": { description: Vacancy }
+        "409": { description: REQUEST_ALREADY_CONVERTED }
+
+  # ------------------------------------------------------------- Vacancies
+  /vacancies:
+    get:
+      tags: [Vacancies]
+      summary: List vacancies with status and unit filters
+      x-status: v0.3
+      responses:
+        "200": { description: Vacancies }
+    post:
+      tags: [Vacancies]
+      summary: Create a vacancy from an approved request and a template
+      x-status: v0.3
+      responses:
+        "201": { description: Vacancy }
+        "409": { description: VACANCY_TEMPLATE_REQUIRED }
+  /vacancies/{id}:
+    get:
+      tags: [Vacancies]
+      summary: Vacancy with its template snapshot and publication records
+      x-status: v0.3
+      responses:
+        "200": { description: Vacancy }
+    patch:
+      tags: [Vacancies]
+      summary: Update openings, target date or visibility
+      x-status: v0.3
+      responses:
+        "200": { description: Updated }
+  /vacancies/{id}/channels:
+    post:
+      tags: [Vacancies]
+      summary: Select a channel and its publication template
+      x-status: v0.3
+      responses:
+        "201": { description: Channel selection }
+  /vacancies/{id}/publications:
+    post:
+      tags: [Vacancies]
+      summary: Render the text and record a publication
+      x-status: v0.3
+      responses:
+        "201": { description: Publication record and rendered text }
+        "422": { description: PUBLICATION_TOO_LONG or TEMPLATE_PLACEHOLDER_UNKNOWN }
+  /vacancies/{id}/pause:
+    post:
+      tags: [Vacancies]
+      summary: Pause or resume a vacancy
+      x-status: v0.3
+      responses:
+        "200": { description: New state }
+  /vacancies/{id}/close:
+    post:
+      tags: [Vacancies]
+      summary: Close as filled or abandoned
+      x-status: v0.3
+      responses:
+        "200": { description: Closed }
+        "409": { description: VACANCY_STATE_INVALID }
+  /vacancies/{id}/pipeline:
+    get:
+      tags: [Vacancies]
+      summary: Applications grouped by stage with days in stage
+      x-status: v0.3
+      responses:
+        "200": { description: Pipeline }
+  /vacancies/{id}/questionnaires:
+    put:
+      tags: [Vacancies]
+      summary: Attach the general and job questionnaire versions
+      x-status: v0.3
+      responses:
+        "200": { description: Attached }
+  /vacancies/{id}/finalists:
+    get:
+      tags: [Vacancies]
+      summary: Finalist comparison with screening, score, stage days and source
+      x-status: v0.3
+      responses:
+        "200": { description: Comparison }
+  /pipeline-stages:
+    get:
+      tags: [Applications]
+      summary: Ordered stages with their SLA target
+      x-status: v0.4
+      responses:
+        "200": { description: Stages }
+  /pipeline-stages/{id}:
+    patch:
+      tags: [Applications]
+      summary: Rename a stage, reorder it or change its SLA target
+      x-status: v0.4
+      responses:
+        "200": { description: Updated }
+
+  # ---------------------------------------------------------------- Intake
+  /intakes:
+    get:
+      tags: [Intake]
+      summary: Intake queue, oldest first
+      x-status: v0.4
+      responses:
+        "200": { description: Intakes }
+  /intakes/upload:
+    post:
+      tags: [Intake]
+      summary: Upload a CV manually
+      x-status: v0.4
+      responses:
+        "201": { description: Intake }
+        "422": { description: FILE_REJECTED }
+  /intakes/{id}/route:
+    post:
+      tags: [Intake]
+      summary: Route an intake to a vacancy and create or attach a candidate
+      x-status: v0.4
+      responses:
+        "200": { description: Routed }
+  /intakes/{id}/reject:
+    post:
+      tags: [Intake]
+      summary: Reject an intake with a reason
+      x-status: v0.4
+      responses:
+        "200": { description: Rejected }
+  /intake-mailbox/sync:
+    post:
+      tags: [Intake]
+      summary: Poll the mailbox now
+      x-status: v0.4
+      responses:
+        "200": { description: Messages processed and skipped }
+
+  # ------------------------------------------------------------ Candidates
+  /candidates:
+    get:
+      tags: [Candidates]
+      summary: Search candidates by name, email or stage
+      x-status: v0.4
+      responses:
+        "200": { description: Candidates }
+    post:
+      tags: [Candidates]
+      summary: Create a candidate from an intake and record consent
+      x-status: v0.4
+      responses:
+        "201": { description: Candidate }
+        "422": { description: CONSENT_REQUIRED }
+  /candidates/{id}:
+    get:
+      tags: [Candidates]
+      summary: Candidate with applications, documents and timeline
+      x-status: v0.4
+      responses:
+        "200": { description: Candidate }
+    patch:
+      tags: [Candidates]
+      summary: Update contact data or block the candidate
+      x-status: v0.4
+      responses:
+        "200": { description: Updated }
+  /candidates/{id}/merge:
+    post:
+      tags: [Candidates]
+      summary: Merge a duplicate into this candidate
+      x-status: v0.4
+      responses:
+        "200": { description: Merge result }
+  /candidates/{id}/erase:
+    post:
+      tags: [Candidates]
+      summary: Anonymize the candidate and delete their files
+      x-status: v0.4
+      responses:
+        "200": { description: Erased }
+        "409": { description: CANDIDATE_HAS_ACTIVE_APPLICATION }
+
+  # ---------------------------------------------------------- Questionnaires
+  /questionnaires:
+    get:
+      tags: [Questionnaires]
+      summary: List questionnaires by scope and template
+      x-status: v0.4
+      responses:
+        "200": { description: Questionnaires }
+    post:
+      tags: [Questionnaires]
+      summary: Create a general or job questionnaire
+      x-status: v0.4
+      responses:
+        "201": { description: Created }
+  /questionnaires/{id}:
+    get:
+      tags: [Questionnaires]
+      summary: Questionnaire with its questions and conditions
+      x-status: v0.4
+      responses:
+        "200": { description: Questionnaire }
+    patch:
+      tags: [Questionnaires]
+      summary: Edit a questionnaire, producing a new version when it has answers
+      x-status: v0.4
+      responses:
+        "200": { description: Updated or versioned }
+  /questionnaires/{id}/questions:
+    post:
+      tags: [Questionnaires]
+      summary: Add a question with type, flags, options and optional condition
+      x-status: v0.4
+      responses:
+        "201": { description: Question }
+        "422": { description: QUESTION_CONDITION_INVALID }
+  /questions/{id}:
+    patch:
+      tags: [Questionnaires]
+      summary: Edit a question, its order or its condition
+      x-status: v0.4
+      responses:
+        "200": { description: Updated }
+  /questions/{id}:
+    delete:
+      tags: [Questionnaires]
+      summary: Remove a question and its dependants
+      x-status: v0.4
+      responses:
+        "204": { description: Removed }
+
+  # ---------------------------------------------------------- Applications
+  /applications/{id}:
+    get:
+      tags: [Applications]
+      summary: Application with screening, interviews, offer and contract
+      x-status: v0.3
+      responses:
+        "200": { description: Application }
+  /applications/{id}/screen:
+    post:
+      tags: [Applications]
+      summary: Capture questionnaire answers and derive the screening result
+      x-status: v0.4
+      responses:
+        "200": { description: Result and per-question outcome }
+        "422": { description: QUESTION_ANSWER_REQUIRED }
+  /applications/{id}/move:
+    post:
+      tags: [Applications]
+      summary: Move the application to another stage
+      x-status: v0.3
+      responses:
+        "200": { description: New stage }
+        "409": { description: STAGE_TRANSITION_INVALID }
+  /applications/{id}/reject:
+    post:
+      tags: [Applications]
+      summary: Reject with a reason code
+      x-status: v0.3
+      responses:
+        "200": { description: Rejected }
+        "422": { description: REJECTION_REASON_REQUIRED }
+  /applications/{id}/reopen:
+    post:
+      tags: [Applications]
+      summary: Reopen a rejected or withdrawn application
+      x-status: v0.4
+      responses:
+        "200": { description: Reopened }
+
+  # ------------------------------------------------------------ Interviews
+  /applications/{id}/interviews:
+    get:
+      tags: [Interviews]
+      summary: Interviews of an application
+      x-status: v0.3
+      responses:
+        "200": { description: Interviews }
+    post:
+      tags: [Interviews]
+      summary: Schedule an interview with a panel
+      x-status: v0.3
+      responses:
+        "201": { description: Interview }
+        "409": { description: INTERVIEW_CONFLICT }
+  /interviews/{id}:
+    patch:
+      tags: [Interviews]
+      summary: Reschedule or cancel an interview
+      x-status: v0.3
+      responses:
+        "200": { description: Updated }
+  /interviews/{id}/feedback:
+    post:
+      tags: [Interviews]
+      summary: Submit or replace structured feedback
+      x-status: v0.3
+      responses:
+        "201": { description: Feedback version }
+  /interviews/{id}/ics:
+    get:
+      tags: [Interviews]
+      summary: Calendar file for the interview
+      security: []
+      x-status: v0.3
+      responses:
+        "200": { description: text/calendar }
+
+  # ---------------------------------------------------------------- Offers
+  /applications/{id}/offer:
+    post:
+      tags: [Offers]
+      summary: Create an offer from the salary band
+      x-status: v0.3
+      responses:
+        "201": { description: Offer }
+        "422": { description: OFFER_OUT_OF_BAND }
+  /offers/{id}:
+    get:
+      tags: [Offers]
+      summary: Read an offer
+      x-status: v0.3
+      responses:
+        "200": { description: Offer }
+  /offers/{id}/extend:
+    post:
+      tags: [Offers]
+      summary: Extend the offer with an expiry date
+      x-status: v0.3
+      responses:
+        "200": { description: Extended }
+  /offers/{id}/response:
+    post:
+      tags: [Offers]
+      summary: Record acceptance or decline with evidence
+      x-status: v0.3
+      responses:
+        "200": { description: Recorded }
+        "409": { description: OFFER_EXPIRED }
+  /offers/{id}/letter:
+    get:
+      tags: [Offers]
+      summary: Offer letter as PDF
+      x-status: v0.3
+      responses:
+        "200": { description: application/pdf }
+
+  # ------------------------------------------------------------- Contracts
+  /applications/{id}/documents:
+    get:
+      tags: [Contracts]
+      summary: Hiring document checklist for the application
+      x-status: v0.3
+      responses:
+        "200": { description: Checklist }
+    post:
+      tags: [Contracts]
+      summary: Upload a hiring document
+      x-status: v0.3
+      responses:
+        "201": { description: Document }
+        "422": { description: FILE_REJECTED }
+  /applications/{id}/contract:
+    post:
+      tags: [Contracts]
+      summary: Register the signed contract
+      x-status: v0.3
+      responses:
+        "201": { description: Contract and closed vacancy }
+        "422": { description: HIRING_DOCUMENTS_MISSING }
+  /contracts/{id}:
+    get:
+      tags: [Contracts]
+      summary: Read a contract record
+      x-status: v0.3
+      responses:
+        "200": { description: Contract }
+  /contracts/{id}/verify:
+    get:
+      tags: [Contracts]
+      summary: Recompute the stored file hash
+      x-status: v0.3
+      responses:
+        "200": { description: Hash matches }
+        "409": { description: CONTRACT_TAMPERED }
+
+  # --------------------------------------------------------- Notifications
+  /notification-templates:
+    get:
+      tags: [Notifications]
+      summary: List email templates
+      x-status: v0.4
+      responses:
+        "200": { description: Templates }
+    post:
+      tags: [Notifications]
+      summary: Create a template
+      x-status: v0.4
+      responses:
+        "201": { description: Created }
+  /notification-templates/{id}:
+    patch:
+      tags: [Notifications]
+      summary: Edit a template
+      x-status: v0.4
+      responses:
+        "200": { description: Updated }
+  /notifications/log:
+    get:
+      tags: [Notifications]
+      summary: Delivery log with status filters
+      x-status: v0.4
+      responses:
+        "200": { description: Log }
+  /notifications/{id}/retry:
+    post:
+      tags: [Notifications]
+      summary: Retry a failed send, capped at three attempts
+      x-status: v0.4
+      responses:
+        "200": { description: Retried }
+        "409": { description: RETRY_LIMIT_REACHED }
+  /exports:
+    post:
+      tags: [Reports]
+      summary: Export candidates, applications and contracts with a file manifest
+      x-status: v0.4
+      responses:
+        "202": { description: Export accepted }
+
+  # --------------------------------------------------------------- Reports
+  /reports/funnel:
+    get:
+      tags: [Reports]
+      summary: Applications and conversion per stage
+      x-status: v0.4
+      responses:
+        "200": { description: Funnel }
+  /reports/time-to-fill:
+    get:
+      tags: [Reports]
+      summary: Business days from approval to contract, per vacancy
+      x-status: v0.4
+      responses:
+        "200": { description: Time to fill }
+  /reports/cost-per-hire:
+    get:
+      tags: [Reports]
+      summary: Publication cost divided by hires
+      x-status: v0.4
+      responses:
+        "200": { description: Cost per hire }
+  /reports/sources:
+    get:
+      tags: [Reports]
+      summary: Applications, interviews, hires and rate per channel
+      x-status: v0.4
+      responses:
+        "200": { description: Sources }
+  /reports/sla:
+    get:
+      tags: [Reports]
+      summary: Target, median and compliance per stage
+      x-status: v0.4
+      responses:
+        "200": { description: SLA }
+  /reports/rejections:
+    get:
+      tags: [Reports]
+      summary: Rejections by reason and stage
+      x-status: v0.4
+      responses:
+        "200": { description: Rejections }
+  /reports/terminations:
+    get:
+      tags: [Reports]
+      summary: Terminations by type, unit and month
+      x-status: v0.4
+      responses:
+        "200": { description: Terminations }
+
+  # ---------------------------------------------------------------- Health
+  /health/live:
+    get:
+      tags: [Health]
+      summary: Liveness probe
+      security: []
+      x-status: v0.1
+      responses:
+        "200": { description: Process is running }
+  /health/ready:
+    get:
+      tags: [Health]
+      summary: Readiness probe, checks the database
+      security: []
+      x-status: v0.1
+      responses:
+        "200": { description: Database reachable }
+        "503": { description: Database unreachable }
+  /health/version:
+    get:
+      tags: [Health]
+      summary: Tenant slug, application version and schema version
+      security: []
+      x-status: v0.1
+      responses:
+        "200": { description: Version }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      required: [code, message, correlationId]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        field: { type: string }
+        correlationId: { type: string, format: uuid }
+    Page:
+      type: object
+      properties:
+        items: { type: array, items: {} }
+        total: { type: integer }
+        page: { type: integer }
+        size: { type: integer }
+    HeadcountRequest:
+      type: object
+      required: [id, kind, unitId, templateId, headcount, status]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [new, replacement] }
+        unitId: { type: string, format: uuid }
+        templateId: { type: string, format: uuid }
+        positionId: { type: string, format: uuid }
+        headcount: { type: integer, minimum: 1, maximum: 50 }
+        targetStartDate: { type: string, format: date }
+        justification: { type: string, minLength: 40 }
+        budgetMonthly: { type: string, description: Decimal as string }
+        fundingSource: { type: string }
+        replacesName: { type: string }
+        replacesExitDate: { type: string, format: date }
+        status:
+          type: string
+          enum: [draft, pending_approval, approved, rejected, cancelled, filled]
+    Question:
+      type: object
+      required: [code, orderNo, kind, prompt]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        orderNo: { type: integer }
+        kind:
+          type: string
+          enum: [yes_no, single_choice, multi_choice, number, date, text]
+        prompt: { type: string }
+        help: { type: string }
+        required: { type: boolean }
+        knockout: { type: boolean }
+        redFlag: { type: boolean }
+        options: { type: array, items: { type: string } }
+        condition:
+          type: object
+          properties:
+            dependsOnQuestionId: { type: string, format: uuid }
+            operator:
+              type: string
+              enum: [equals, not_equals, in, is_true, is_false, greater_than, less_than]
+            value: {}
+    ScreeningResult:
+      type: object
+      properties:
+        applicationId: { type: string, format: uuid }
+        result: { type: string, enum: [passed, failed, unknown] }
+        redFlagged: { type: boolean }
+        answers:
+          type: array
+          items:
+            type: object
+            properties:
+              questionId: { type: string, format: uuid }
+              answer: {}
+              outcome: { type: string, enum: [pass, knockout, red_flag, unanswered] }
+    Vacancy:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        requestId: { type: string, format: uuid }
+        templateId: { type: string, format: uuid }
+        templateVersion: { type: integer }
+        openings: { type: integer }
+        filledCount: { type: integer }
+        visibility: { type: string, enum: [internal, external] }
+        status: { type: string, enum: [open, paused, closed_filled, closed_abandoned] }
+    Application:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        vacancyId: { type: string, format: uuid }
+        candidateId: { type: string, format: uuid }
+        currentStageId: { type: string, format: uuid }
+        currentSince: { type: string, format: date-time }
+        screeningResult: { type: string, enum: [passed, failed, unknown] }
+    Application:
+      type: object
+    Contract:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        applicationId: { type: string, format: uuid }
+        contentHash: { type: string }
+        signatureDate: { type: string, format: date }
+        signerName: { type: string }
+        contractType: { type: string, enum: [permanent, temporary, internship, other] }
+        startDate: { type: string, format: date }

@@ -1,0 +1,132 @@
+# Security design
+
+Assets, threats with residual risk, controls by layer, and the gaps that are deliberately open with a date to close them. A security section without gaps is a claim nobody believes.
+
+**Related:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`SCHEMA.md`](SCHEMA.md) · [`OPERATIONS.md`](OPERATIONS.md) · ADR [`0002`](adr/0002-tenancy-single-schema-rls.md), [`0003`](adr/0003-contract-as-recorded-evidence.md), [`0005`](adr/0005-licensing-offline.md)
+
+---
+
+## 1. Assets
+
+| Asset | Where it lives | Why it matters |
+| :--- | :--- | :--- |
+| Candidate personal data (name, email, phone, CV) | `candidate`, `stored_file` | Legal obligation under the privacy notice; a leak is a reportable incident |
+| Hiring decision history | `request_approval`, `stage_transition`, `audit_log` | Proof that a decision was made by the right person; the defence against a discrimination or favouritism claim |
+| Signed contracts and hiring documents | `contract`, `hiring_document`, storage | Legal evidence; tampering changes what was agreed |
+| Employee roster | `employee` | Names, positions and terminations of current staff |
+| Credentials | `user_account.password_hash`, `refresh_token` | Account takeover |
+| SMTP and mailbox secrets | `tenant_setting.*_secret_enc` | Sending mail as the company; reading its inbox |
+| License | `license` | Commercial control, not a security boundary (section 5) |
+
+## 2. Threat model
+
+Likelihood and impact are H, M or L. Residual risk is what remains after the controls in section 3.
+
+| # | Threat | Actor | L | I | Control | Residual |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T1 | A query returns another tenant's candidate | Bug or curious user | M | H | `tenant_id` on every table, RLS policy, isolation test with two tenants | L |
+| T2 | A malicious file uploaded as a CV executes | External sender | M | H | Content sniffing, allow list, 15 MB cap, storage outside the web root, never opened by the server | L |
+| T3 | Stolen access token used from another machine | Attacker with a token | M | H | 8 h lifetime, refresh rotation with family revocation, IP logged, no token in URL | M — an XSS would defeat it |
+| T4 | Credential stuffing on the login | External | H | M | Argon2id, lockout after 5 attempts, 15-minute window, uniform error | M |
+| T5 | An administrator edits a decision silently | Insider | L | H | Append-only audit log enforced by the database; role changes audited | M — no dual control |
+| T6 | A signed contract is replaced after registration | Insider with DB access | L | H | Content hash stored and recomputed on read | M — an actor with DB and storage access can re-hash |
+| T7 | PII leaks through logs | Developer mistake | M | M | Structured logging whitelist, test that scans logs for email and phone patterns (NFR-5.5) | L |
+| T8 | Backup leaves the client's premises | Insider or theft | L | H | Backup destination is the client's; the runbook recommends an encrypted volume | M — outside our control |
+| T9 | Mailbox flood or a 2 GB attachment | External | M | L | Size cap before download, message deduplication, queue backpressure, poll interval | L |
+| T10 | SMTP credentials read from the database | Insider with DB read | L | M | Encrypted at rest with a key outside the database | M — same host |
+| T11 | Phishing the candidate from a spoofed sender | External | M | M | Client's SPF and DKIM are documented as a prerequisite; sender is the client's domain | M — the client owns DNS |
+| T12 | Licence bypass | Customer | M | L | Signed file, offline validation | H — accepted; it is a commercial control |
+| T13 | Rejected candidate data kept past retention | Negligence | M | M | Retention sweep, erasure endpoint, report of processed records | L |
+| T14 | A manager reads a candidate of another unit | Insider | M | M | Role plus unit scope on lists; a Reclutador sees only vacancies they own unless granted | M — a shared recruiting team is legitimate |
+
+## 3. Controls by layer
+
+### 3.1 Network
+
+| Control | Implementation |
+| :--- | :--- |
+| TLS | Terminated at Caddy or IIS, TLS 1.2 minimum, modern cipher list, HSTS on the installed host |
+| Exposure | Single-tenant install listens on the LAN only; no port forward is documented and none is supported |
+| Hosted mode | Reverse proxy with per-tenant host, no shared cookie domain, rate limit per IP at the proxy |
+| Outbound | The application needs no outbound connection; SMTP and IMAP are explicit exceptions configured by the client |
+
+### 3.2 Host
+
+| Control | Implementation |
+| :--- | :--- |
+| Service account | The service runs as a dedicated least-privilege account, not LocalSystem or root |
+| File permissions | Storage root writable only by the service account; not under the web root |
+| Database | Not exposed beyond localhost unless the client's DBA requires it, with its own credentials |
+| Updates | The OS and PostgreSQL patch cadence is in the runbook; the application update is a versioned package (SYS-04) |
+
+### 3.3 Application
+
+| Control | Implementation | Requirement |
+| :--- | :--- | :--- |
+| Authentication | Argon2id, uniform error, lockout with a fixed window | IAM-01, IAM-02 |
+| Session | 8 h access token, single-use refresh, family revocation on replay | IAM-07 |
+| Authorization | Endpoint metadata resolved against the permission matrix; an inventory test fails on a route without a role | IAM-05 |
+| Tenancy | Session-derived tenant, `set local`, RLS | TEN-04 |
+| Input validation | One validator per request, allow list, length caps | All |
+| Upload | Content sniffing, extension allow list, size cap, quarantine status until accepted | CVS-06 |
+| Output | No raw HTML from user data; the offer letter template escapes every variable | OFF-05 |
+| Audit | Every critical action, immutable at the database | AUD-01, AUD-03 |
+| Errors | No stack trace, no SQL, no internal path in a response | API |
+
+### 3.4 Data
+
+| Control | Implementation |
+| :--- | :--- |
+| Encryption in transit | TLS for HTTP, IMAP and SMTP where the server supports it |
+| Encryption at rest | Secrets encrypted per tenant with an application key; file bytes encrypted with a per-tenant key; the database volume relies on the client's disk encryption |
+| Minimisation | The roster holds no salary, no national ID, no home address; the candidate holds only what the process needs |
+| Retention | 24 months default, per-tenant override, sweep with a report |
+| Erasure | Anonymisation that keeps the decision history with an anonymous actor |
+| Backups | Dump plus files; the runbook states what is inside and where it goes |
+
+### 3.5 Human
+
+| Control | Implementation |
+| :--- | :--- |
+| Privacy notice | Versioned, accepted before a candidate exists, evidence stored |
+| Least privilege | Five roles; a Reclutador cannot approve, an Aprobador cannot edit a template |
+| Offboarding | Deactivation revokes the session on the next request; authorship is preserved |
+| Support access | No remote session by default; a support session is a client-initiated screen share, and any impersonation is out of scope for v1.0 |
+
+## 4. Declared gaps
+
+Open on purpose, each with the date and the trigger that closes it.
+
+| # | Gap | Risk accepted | Close when |
+| :--- | :--- | :--- | :--- |
+| G1 | No malware scan of uploaded files | Content sniffing blocks executables, not a weaponised PDF | v1.0 adds an optional ClamAV adapter for clients that require it |
+| G2 | No token binding or DPoP | A stolen bearer token works from any IP | Not planned; revisit if a hosted tenant requires it |
+| G3 | No dual control on destructive administrator actions | One administrator can deactivate users and erase candidates | v1.1, on the first client with more than 50 users |
+| G4 | Audit log is append-only but not hash-chained | A DBA can delete the whole table, not edit one row unnoticed | v1.1 adds a daily digest signed and stored outside the database |
+| G5 | Backup encryption depends on the client's disk | A stolen backup drive is readable | The runbook requires an encrypted volume; the product does not enforce it |
+| G6 | Licence validation is offline and bypassable | A determined customer can patch the binary | Never closed; it is a commercial control, not a security boundary (ADR-0005) |
+| G7 | No field-level encryption for candidate phone | A database read exposes phones | v1.1 if a client requires it |
+| G8 | No WAF or bot protection | The single-tenant install has no public surface; the hosted mode relies on the proxy | Hosted mode only, with the provider's WAF |
+| G9 | SMTP and IMAP secrets share the host with the application key | Root on the host reads both | Accepted for on-premise; hosted mode uses a managed secret store |
+
+## 5. What this design does not protect against
+
+| Not protected | Why |
+| :--- | :--- |
+| A malicious database administrator | The database is the last line of defence and the DBA is above it |
+| A compromised client workstation | The browser is the client's responsibility; the product does not install an agent |
+| Physical access to an unlocked session | The product has no screen lock; the operating system does |
+| A candidate lying on the questionnaire | The product records answers; verification is the interviewer's job, and the red flag exists for that reason |
+| A recruiter discriminating and hiding it in the notes | The audit trail shows who decided and when; it cannot show why in their head |
+
+## 6. Incident response
+
+| Step | Owner | Artefact |
+| :--- | :--- | :--- |
+| Detect | Client's IT or the author | Health probe, failed-login alert, user report with the correlation ID |
+| Contain | Author | Disable the affected account, rotate the SMTP secret, revoke token families |
+| Assess | Author | Audit query by correlation ID and date range; which candidate or contract records were read |
+| Notify | Client | The client notifies data subjects; the product provides the affected record list and the timeline |
+| Fix | Author | Patch, versioned update package, and a note in the gap table if the fix closes a gap |
+
+The product's contribution to an incident is evidence, not a press release. The evidence exists because the audit log records the actor, the entity, the before and after, the IP and the correlation ID — and because it cannot be edited.

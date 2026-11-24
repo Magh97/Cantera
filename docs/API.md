@@ -1,0 +1,187 @@
+# API
+
+One contract, one version prefix, one error envelope. 118 operations, all declared in [`api/openapi.yaml`](api/openapi.yaml) before implementation.
+
+**Related:** [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`SCHEMA.md`](SCHEMA.md) · [`SECURITY.md`](SECURITY.md) · [`SPEC.md`](SPEC.md)
+
+---
+
+## 1. Contract rules
+
+| Rule | Decision |
+| :--- | :--- |
+| Base path | `/api/v1`. A breaking change creates `/api/v2`; additive fields never do |
+| Transport | HTTPS only. A plain HTTP request is redirected, never served (NFR-4.1) |
+| Auth | Bearer JWT, 8-hour access token, rotated refresh token. No API keys in v1.0 |
+| Tenancy | Resolved from the session. The client never sends a tenant identifier |
+| Pagination | `?page=1&size=50`, maximum 200. Response: `{ items, total, page, size }` |
+| Filtering | Explicit query parameters per operation. No generic query language |
+| Idempotency | Mutating operations that can be retried by the worker accept `Idempotency-Key` |
+| Concurrency | Entities that two users can edit carry `version`; a stale `If-Match` returns `CONFLICT` |
+| Errors | `{ code, message, field?, correlationId }`, one permanent code per condition |
+| Dates | ISO 8601. Instants in UTC with `Z`; business dates as `YYYY-MM-DD` |
+| Money | Decimal as a string, four decimals, tenant currency implied |
+| File uploads | `multipart/form-data`, one file per request, 15 MB cap |
+| Deletion | No `DELETE` on business records. `DELETE /questions/{id}` removes a draft question; everything else changes state |
+
+**No realtime channel.** The product has no websocket and no server-sent events in v1.0. A recruiter sees another's change on the next request. This is a decision, not an omission: the process is measured in days, and a push channel would add a second transport to operate for no user (ADR-0006).
+
+## 2. Operation inventory
+
+| Operation | Release | Purpose |
+| :--- | :--- | :--- |
+| `POST /auth/login` | 0.1.1 | Credential exchange |
+| `POST /auth/refresh` | 0.1.1 | Rotate the refresh token |
+| `POST /auth/logout` | 0.1.1 | Revoke the session family |
+| `GET /auth/me` | 0.1.1 | Current user, roles and permissions |
+| `GET /users` | 0.1.1 | List accounts |
+| `POST /users` | 0.1.1 | Create an account |
+| `GET /users/{id}` | 0.1.1 | Read one account |
+| `PATCH /users/{id}` | 0.1.1 | Update or deactivate |
+| `POST /users/{id}/reset-password` | 0.1.1 | Issue a temporary credential |
+| `PUT /users/{id}/roles` | 0.1.1 | Replace the role set |
+| `GET /roles` | 0.1.1 | The five seeded roles |
+| `GET /settings` | 0.1.1 | Tenant settings |
+| `PATCH /settings` | 0.1.1 | Update settings |
+| `GET /license` | 0.5.1 | License status |
+| `POST /license/activate` | 0.5.1 | Activate offline |
+| `GET /audit` | 0.4.1 | Query the audit log |
+| `GET /audit/{id}` | 0.4.1 | One entry with snapshots |
+| `GET /org-units` | 0.1.1 | Unit tree |
+| `POST /org-units` | 0.1.1 | Create a unit |
+| `PATCH /org-units/{id}` | 0.1.1 | Rename, reparent, deactivate |
+| `GET /positions` | 0.1.1 | Positions with reporting line |
+| `POST /positions` | 0.1.1 | Create a position |
+| `PATCH /positions/{id}` | 0.1.1 | Update a position |
+| `GET /org-chart` | 0.1.1 | Units, positions and active holders as a scoped tree |
+| `GET /employees` | 0.1.1 | Staff roster |
+| `POST /employees` | 0.1.1 | Add an employee |
+| `POST /employees/import` | 0.1.1 | CSV import |
+| `GET /employees/{id}` | 0.1.1 | Employee with manager and history |
+| `PATCH /employees/{id}` | 0.1.1 | Update assignment |
+| `POST /employees/{id}/terminate` | 0.1.2 | Record a termination |
+| `GET /job-templates` | 0.1.1 | Job templates |
+| `POST /job-templates` | 0.1.1 | Create with responsibilities, skills, band and documents |
+| `GET /job-templates/{id}` | 0.1.1 | Template with current version |
+| `PATCH /job-templates/{id}` | 0.1.1 | Edit, producing a new version |
+| `POST /job-templates/{id}/clone` | 0.4.1 | Clone at version 1 |
+| `PUT /job-templates/{id}/documents` | 0.1.1 | Replace the document set |
+| `GET /publication-channels` | 0.1.1 | Channel catalog |
+| `POST /publication-channels` | 0.1.1 | Add a channel |
+| `PATCH /publication-channels/{id}` | 0.1.1 | Rename or deactivate |
+| `GET /publication-templates` | 0.1.1 | Templates per channel |
+| `POST /publication-templates` | 0.1.1 | Create a template |
+| `PATCH /publication-templates/{id}` | 0.1.1 | Edit a template |
+| `GET /document-types` | 0.1.1 | Hiring document types |
+| `POST /document-types` | 0.1.1 | Add a type |
+| `GET /requests` | 0.1.2 | Headcount requests |
+| `POST /requests` | 0.1.2 | Create new or replacement |
+| `GET /requests/{id}` | 0.1.2 | Request with approval trail |
+| `POST /requests/{id}/submit` | 0.1.2 | Submit for approval |
+| `POST /requests/{id}/decision` | 0.1.2 | Approve or reject at the current level |
+| `POST /requests/{id}/cancel` | 0.1.2 | Cancel with a reason |
+| `POST /requests/{id}/vacancy` | 0.1.3 | Convert into a vacancy |
+| `GET /vacancies` | 0.1.3 | Vacancy list |
+| `POST /vacancies` | 0.1.3 | Create from request and template |
+| `GET /vacancies/{id}` | 0.1.3 | Vacancy with snapshot and publications |
+| `PATCH /vacancies/{id}` | 0.1.3 | Openings, target date, visibility |
+| `POST /vacancies/{id}/channels` | 0.1.3 | Select a channel |
+| `POST /vacancies/{id}/publications` | 0.1.3 | Render and record a publication |
+| `POST /vacancies/{id}/pause` | 0.1.3 | Pause or resume |
+| `POST /vacancies/{id}/close` | 0.1.3 | Close filled or abandoned |
+| `GET /vacancies/{id}/pipeline` | 0.2.2 | Applications by stage |
+| `PUT /vacancies/{id}/questionnaires` | 0.2.2 | Attach questionnaire versions |
+| `GET /vacancies/{id}/finalists` | 0.3.1 | Finalist comparison |
+| `GET /pipeline-stages` | 0.4.1 | Stage list with SLA |
+| `PATCH /pipeline-stages/{id}` | 0.4.1 | Rename, reorder or set SLA |
+| `GET /intakes` | 0.2.1 | Intake queue |
+| `POST /intakes/upload` | 0.2.1 | Manual upload |
+| `POST /intakes/{id}/route` | 0.2.1 | Route to a vacancy and candidate |
+| `POST /intakes/{id}/reject` | 0.2.1 | Reject an intake |
+| `POST /intake-mailbox/sync` | 0.2.1 | Poll the mailbox now |
+| `GET /candidates` | 0.2.1 | Search candidates |
+| `POST /candidates` | 0.2.1 | Create from an intake with consent |
+| `GET /candidates/{id}` | 0.2.1 | Candidate with applications and timeline |
+| `PATCH /candidates/{id}` | 0.2.1 | Update or block |
+| `POST /candidates/{id}/merge` | 0.2.1 | Merge a duplicate |
+| `POST /candidates/{id}/erase` | 0.4.1 | Anonymize and delete files |
+| `GET /questionnaires` | 0.2.2 | Questionnaire list |
+| `POST /questionnaires` | 0.2.2 | Create general or job questionnaire |
+| `GET /questionnaires/{id}` | 0.2.2 | Questionnaire with questions and conditions |
+| `PATCH /questionnaires/{id}` | 0.2.2 | Edit, versioning when used |
+| `POST /questionnaires/{id}/questions` | 0.2.2 | Add a question |
+| `PATCH /questions/{id}` | 0.2.2 | Edit a question or its condition |
+| `DELETE /questions/{id}` | 0.2.2 | Remove a question |
+| `GET /applications/{id}` | 0.2.2 | Application with everything |
+| `POST /applications/{id}/screen` | 0.2.2 | Capture answers and derive the result |
+| `POST /applications/{id}/move` | 0.2.2 | Move stage |
+| `POST /applications/{id}/reject` | 0.2.2 | Reject with a reason |
+| `POST /applications/{id}/reopen` | 0.4.1 | Reopen |
+| `GET /applications/{id}/interviews` | 0.3.1 | Interviews |
+| `POST /applications/{id}/interviews` | 0.3.1 | Schedule with a panel |
+| `PATCH /interviews/{id}` | 0.3.1 | Reschedule or cancel |
+| `POST /interviews/{id}/feedback` | 0.3.1 | Submit feedback |
+| `GET /interviews/{id}/ics` | 0.3.1 | Calendar file |
+| `POST /applications/{id}/offer` | 0.3.2 | Create an offer |
+| `GET /offers/{id}` | 0.3.2 | Read an offer |
+| `POST /offers/{id}/extend` | 0.3.2 | Extend with expiry |
+| `POST /offers/{id}/response` | 0.3.2 | Accept or decline |
+| `GET /offers/{id}/letter` | 0.3.2 | Offer letter PDF |
+| `GET /applications/{id}/documents` | 0.3.2 | Document checklist |
+| `POST /applications/{id}/documents` | 0.3.2 | Upload a hiring document |
+| `POST /applications/{id}/contract` | 0.3.2 | Register the signed contract |
+| `GET /contracts/{id}` | 0.3.2 | Contract record |
+| `GET /contracts/{id}/verify` | 0.3.2 | Recompute the hash |
+| `GET /notification-templates` | 0.4.1 | Email templates |
+| `POST /notification-templates` | 0.4.1 | Create a template |
+| `PATCH /notification-templates/{id}` | 0.4.1 | Edit a template |
+| `GET /notifications/log` | 0.4.1 | Delivery log |
+| `POST /notifications/{id}/retry` | 0.4.1 | Retry a failed send |
+| `POST /exports` | 0.4.1 | Data export with manifest |
+| `GET /reports/funnel` | 0.4.1 | Funnel and conversion |
+| `GET /reports/time-to-fill` | 0.4.1 | Days from approval to contract |
+| `GET /reports/cost-per-hire` | 0.4.1 | Cost divided by hires |
+| `GET /reports/sources` | 0.4.1 | Effectiveness per channel |
+| `GET /reports/sla` | 0.4.1 | Stage compliance |
+| `GET /reports/rejections` | 0.4.1 | Rejections by reason |
+| `GET /reports/terminations` | 0.4.1 | Terminations by type and unit |
+| `GET /health/live` | 0.1.1 | Liveness |
+| `GET /health/ready` | 0.1.1 | Readiness with database check |
+| `GET /health/version` | 0.1.1 | Tenant, application and schema version |
+
+## 3. Error codes
+
+Permanent. A code is never reused for a different condition, and an HTTP status is derived from the family, never chosen at the call site.
+
+| Family | HTTP | Codes |
+| :--- | :--- | :--- |
+| Authentication | 401 | `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `UNAUTHORIZED`, `TOKEN_EXPIRED`, `TOKEN_REUSED` |
+| Authorization | 403 | `FORBIDDEN`, `NOT_IN_REPORTING_CHAIN` |
+| Validation | 422 | `VALIDATION_FAILED`, `REQUEST_INCOMPLETE`, `SALARY_BAND_INVALID`, `PUBLICATION_TOO_LONG`, `TEMPLATE_PLACEHOLDER_UNKNOWN`, `QUESTION_CONDITION_INVALID`, `QUESTION_ANSWER_REQUIRED`, `REJECTION_REASON_REQUIRED`, `OFFER_OUT_OF_BAND`, `HIRING_DOCUMENTS_MISSING`, `TERMINATION_INVALID`, `REPLACEMENT_EMPLOYEE_REQUIRED`, `CSV_HEADER_INVALID`, `CHART_TOO_LARGE` |
+| State | 409 | `REQUEST_STATE_INVALID`, `APPROVAL_OUT_OF_ORDER`, `REQUEST_ALREADY_CONVERTED`, `VACANCY_STATE_INVALID`, `STAGE_TRANSITION_INVALID`, `OFFER_EXPIRED`, `CONTRACT_TAMPERED`, `CANDIDATE_HAS_ACTIVE_APPLICATION`, `POSITION_OCCUPIED`, `RETRY_LIMIT_REACHED`, `CONFLICT` |
+| Resource | 404 | `NOT_FOUND` |
+| Uniqueness | 409 | `EMAIL_ALREADY_EXISTS`, `EMPLOYEE_NUMBER_TAKEN` |
+| Upload | 422 | `FILE_REJECTED`, `STORAGE_QUOTA_EXCEEDED` |
+| Consent and blocking | 422 | `CONSENT_REQUIRED`, `CANDIDATE_BLOCKED` |
+| Licensing | 400 | `LICENSE_INVALID` |
+| Operation | 503 | `SCHEMA_AHEAD` |
+
+`VALIDATION_FAILED` carries a `field` and never a stack trace. Every response carries `correlationId`; the same value appears in the log line, which is how a user report becomes a log search (NFR-6.3).
+
+## 4. Versioning and compatibility
+
+| Change | Allowed in `/v1` |
+| :--- | :--- |
+| New optional field in a response | Yes |
+| New endpoint | Yes |
+| New optional request field | Yes |
+| New enum value in a response | Yes, if the client tolerates unknown values; documented per enum |
+| Renamed or removed field | No |
+| New required request field | No |
+| Changed meaning of an existing field | No |
+
+The version policy is enforced by the contract test suite (NFR-8.2): the previous release's contract is kept under `docs/api/archive/` from v1.0 and the test diffs the two.
+
+## 5. Operational endpoints
+
+`/health/live` answers without touching the database. `/health/ready` opens a connection and runs `select 1` with a two-second timeout. `/health/version` is unauthenticated and returns the tenant slug, the application version and the applied migration name — it exists so a support call can start with one URL instead of a remote session.

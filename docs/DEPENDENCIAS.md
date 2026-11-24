@@ -1,0 +1,73 @@
+# Dependencias
+
+Inventario esperado, política de versiones y las que se decidió no usar. Una dependencia es una obligación de mantenimiento con fecha.
+
+**Relacionados:** [`SCAFFOLD.md`](SCAFFOLD.md) · [`OPERATIONS.md`](OPERATIONS.md) · ADR [`0001`](adr/0001-stack-dotnet-react-postgres.md)
+
+---
+
+## 1. Servidor
+
+| Paquete | Versión | Para qué | Riesgo |
+| :--- | :--- | :--- | :--- |
+| .NET | 10 LTS | Runtime y SDK | Ciclo de soporte de tres años; la fecha se revisa cada enero |
+| ASP.NET Core | 10 | API y archivos estáticos | Incluido en el runtime |
+| EF Core + Npgsql | 10 | Persistencia y migraciones | El proveedor marca el ritmo de EF; se actualizan juntos |
+| Npgsql | 10 | Driver | Incluido en el proveedor de EF |
+| Konscious.Security.Cryptography.Argon2 | última estable | Hash de contraseñas | Mantenimiento irregular; si se abandona, se migra a Argon2 nativo de .NET o a BCrypt con rehash |
+| MailKit | última estable | IMAP y SMTP | Única dependencia de correo; cubre OAuth cuando el cliente lo exija |
+| FluentValidation | última estable | Validación de comandos | Reemplazable por validación manual; se aísla en `Application` |
+| Serilog + sink de consola y archivo | última estable | Log estructurado | El sink de archivo rota por día; sin dependencia de servicio externo |
+
+## 2. Cliente
+
+| Paquete | Versión | Para qué | Riesgo |
+| :--- | :--- | :--- | :--- |
+| React | 19 | Interfaz | — |
+| Vite | 7 | Build y servidor de desarrollo | — |
+| TypeScript | 5.x estricto | Tipos | — |
+| React Router | 7 | Rutas | — |
+| TanStack Query | 5 | Caché de servidor y estados de carga | Reemplazable por `fetch` y estado local, con más código |
+| Radix Primitives | última estable | Diálogo, combobox, tabs accesibles | Solo primitivas sin estilo; el estilo es el design system |
+| Zod | 4 | Validación de formularios y respuestas | Duplica la validación del servidor; es intencional, la del cliente es UX |
+| IBM Plex Sans, Serif, Mono | self-hosted | Tipografía | Se sirven como archivos, no desde un CDN |
+
+## 3. Pruebas
+
+| Paquete | Versión | Para qué |
+| :--- | :--- | :--- |
+| xUnit | última estable | Unitarias e integración |
+| Testcontainers for .NET | última estable | PostgreSQL real por prueba |
+| WireMock.Net | última estable | SMTP e IMAP simulados |
+| Playwright | última estable | End to end en los tres motores |
+| axe-core | última estable | Accesibilidad en el E2E |
+| k6 | binario | Carga y NFR de performance |
+
+## 4. No se usa
+
+| Descartado | Por qué |
+| :--- | :--- |
+| MediatR | El despacho de casos de uso es una llamada a un handler; la indirección no compra nada |
+| AutoMapper | El mapeo explícito se lee y el compilador lo verifica |
+| Un ORM adicional o Dapper para reportes | EF Core con SQL crudo cubre las seis consultas de reporte |
+| Redis | No hay caché compartida en el objetivo de capacidad |
+| Un broker de mensajes | La tabla de outbox es la cola (ADR-0006) |
+| Una librería de componentes con tema propio | Competiría con el design system |
+| Un CDN de tipografías | La instalación on-premise no depende de internet |
+| Docker en el host del cliente | Licencia y complejidad sin beneficio (ADR-0001) |
+| Un servicio de firma electrónica en v1.0 | Fuera de alcance (ADR-0003) |
+
+## 5. Política de versiones
+
+| Regla | Detalle |
+| :--- | :--- |
+| Fijar | Versión exacta en el archivo de bloqueo; el rango en el manifiesto es solo informativo |
+| Actualizar | Una vez al mes, en una rama propia, con la suite completa como criterio |
+| Major | Se planifica: lee las notas de ruptura, actualiza el contrato si cambia, y se prueba la migración con un dump real |
+| Parche de seguridad | Inmediato, sin esperar la ventana mensual |
+| Dependencia nueva | Requiere justificación escrita en el pull request: qué resuelve, qué reemplaza, qué pasa si se abandona |
+| Dependencia abandonada | Se marca en esta tabla con el plan de salida |
+
+## 6. Inventario esperado al cerrar v0.1
+
+19 paquetes de servidor y pruebas, 8 de cliente, 2 binarios externos (k6 y PostgreSQL). Un número que se revisa en cada release; si crece sin una razón escrita, la razón falta.
