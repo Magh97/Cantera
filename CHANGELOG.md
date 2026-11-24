@@ -13,12 +13,15 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - 118 API operations declared in `docs/api/openapi.yaml` before implementation.
 - Nine architecture decision records, each with the alternatives that were rejected.
 - The first wave decomposed into 48 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2` and `0.1.3`.
+- The four documentation gates the set references, written as four Python scripts under `.agents/skills/docs-pipeline/` with no third-party dependency.
+- The solution scaffold (T-001): five .NET projects, four test projects, React 19 with Vite 7 and TypeScript strict, one publication script and two CI workflows.
 
 ### Changed
 
 - The staff roster entered scope as a minimal registry rather than an HR master, after the request to know who asked for a change of a subordinate and who left.
 - The screening module grew from knockout questions per vacancy to a versioned questionnaire tree with dependent questions and job-specific sections.
 - The publication model was defined as rendered text plus a record, not an integration, after reviewing the partner requirements of LinkedIn and Indeed.
+- Client linting is oxlint rather than the ESLint plugin chain: one binary, no config to maintain, and the project has no custom rule to carry.
 
 ### Decided
 

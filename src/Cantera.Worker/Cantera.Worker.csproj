@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cantera.Application\Cantera.Application.csproj" />
+    <ProjectReference Include="..\Cantera.Infrastructure\Cantera.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

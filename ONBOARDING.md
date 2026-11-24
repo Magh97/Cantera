@@ -39,9 +39,21 @@ python .agents/skills/docs-pipeline/scripts/check-docs.py .
 python .agents/skills/docs-pipeline/scripts/check-traceability.py .
 python .agents/skills/docs-pipeline/scripts/check-consistency.py .
 python .agents/skills/docs-pipeline/scripts/check-tasks.py .
+
+# Build, test and package (T-001)
+dotnet build -warnaserror
+dotnet test
+npm --prefix web ci
+npm --prefix web run lint
+npm --prefix web run build
+pwsh scripts/publish.ps1
+
+# Run the API on port 5080; the client proxies /api to it
+dotnet run --project src/Cantera.Api
+npm --prefix web run dev
 ```
 
-The implementation commands do not exist yet. They are listed in [`docs/SCAFFOLD.md`](docs/SCAFFOLD.md) section 4 and become real with T-001.
+The API has no endpoint yet: T-002 brings the host with TLS, T-008 the health probes. Testcontainers and the PostgreSQL fixture arrive with T-004; until then Docker is needed only for that task. The gates themselves are described in [`.agents/skills/docs-pipeline/SKILL.md`](.agents/skills/docs-pipeline/SKILL.md).
 
 ## 4. The rules of this repository
 

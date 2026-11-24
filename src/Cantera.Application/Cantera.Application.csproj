@@ -1,0 +1,7 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cantera.Domain\Cantera.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

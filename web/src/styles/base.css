@@ -1,0 +1,24 @@
+/**
+ * The shell is scaffolded, not designed. Tokens, type scale and the twelve base
+ * components arrive with T-009 and live in docs/DESIGN-SYSTEM.md; until then this
+ * file holds the reset and nothing that could be mistaken for a visual decision.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  line-height: 1.5;
+  text-rendering: optimizeLegibility;
+}

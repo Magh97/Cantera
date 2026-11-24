@@ -31,6 +31,7 @@ Inventario esperado, política de versiones y las que se decidió no usar. Una d
 | Radix Primitives | última estable | Diálogo, combobox, tabs accesibles | Solo primitivas sin estilo; el estilo es el design system |
 | Zod | 4 | Validación de formularios y respuestas | Duplica la validación del servidor; es intencional, la del cliente es UX |
 | IBM Plex Sans, Serif, Mono | self-hosted | Tipografía | Se sirven como archivos, no desde un CDN |
+| oxlint | última estable | Análisis de estilo del cliente | Reemplaza la cadena ESLint + plugins; si se abandona, ESLint 9 con `typescript-eslint` es la salida |
 
 ## 3. Pruebas
 
