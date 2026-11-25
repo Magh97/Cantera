@@ -42,6 +42,18 @@ try {
     docker rm cantera-cert-seed | Out-Null
 
     Write-Host 'Starting the database...' -ForegroundColor Cyan
+    # The allowlist is built from the address this machine actually has, so opening the app
+    # from a phone by IP does not answer 400 from host filtering.
+    $route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue |
+        Sort-Object RouteMetric |
+        Select-Object -First 1
+    $lan = if ($route) {
+        Get-NetIPAddress -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+            Where-Object { $_.IPAddress -notlike '169.254.*' } |
+            Select-Object -First 1 -ExpandProperty IPAddress
+    }
+    $env:CANTERA_ALLOWED_HOSTS = "localhost;cantera.local;127.0.0.1$(if ($lan) { ";$lan" })"
+
     docker compose up --detach --wait db
 
     Write-Host 'Starting the application...' -ForegroundColor Cyan
@@ -67,7 +79,8 @@ try {
     }
 
     Write-Host ''
-    Write-Host "Ready: https://cantera.local/api/v1/health/version" -ForegroundColor Green
+    Write-Host "Ready: https://localhost/api/v1/health/version" -ForegroundColor Green
+    if ($lan) { Write-Host "       https://$lan/api/v1/health/version  (from another device on this network)" }
     Write-Host "Sign in with $Email / $Password (or the credentials you passed)."
     Write-Host 'Stop it with: docker compose down'
 }

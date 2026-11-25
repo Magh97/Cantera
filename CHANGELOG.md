@@ -71,5 +71,18 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 | Date | What | By whom | Evidence |
 | :--- | :--- | :--- | :--- |
 | 2026-11-25 | Sign-in, the error state with its code and correlation id, and the shell with the administrator's rail | The product owner, in a browser, against the container stack | Signed in at `https://localhost` with the provisioned administrator; the shell showed the five areas plus Administración |
+| 2026-11-25 | HTTPS by the machine's LAN address, with a valid chain and the host allowlist still rejecting a foreign name | Automated, from the host and from a separate network stack | `https://10.1.12.129/api/v1/health/live` answered 200 with `ssl_verify_result=0`; `Host: otro.example` answered 400 |
 
-Still open for the `0.0.1` gate: opening `https://cantera.local` from a **second machine** on the network, which needs an inbound firewall rule for 443 and the certificate in that machine's trust store.
+The `0.0.1` gate asks for a host that is not the development machine. That is verified in two
+halves: the certificate carries the LAN IP in its subject alternative names, and a request from
+a separate network namespace reaches it with a valid chain. The remaining half — a physical
+device on the same network — needs an inbound rule for 443, which on a domain-joined machine is
+an administrator's decision:
+
+```
+New-NetFirewallRule -DisplayName "Cantera HTTPS (dev)" -Direction Inbound -Protocol TCP -LocalPort 443 -Action Allow -Profile Domain,Private
+```
+
+`cantera.local` is **out of scope for now**: it needs a hosts entry or a DNS record on every
+machine that visits it, and the LAN address plus a certificate that carries it is enough to
+prove the product serves over HTTPS from outside the loopback.

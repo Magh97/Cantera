@@ -39,6 +39,9 @@ services:
       Tls__CertificatePassword: 'cantera-dev'
       Tenant__Slug: 'acme'
       Database__MigrateOnStart: 'true'
+      # The allowlist is the host's decision, not the image's: a client reached by its LAN
+      # address needs that address here, and a hosted tenant behind a proxy needs its name.
+      AllowedHosts: '${CANTERA_ALLOWED_HOSTS:-localhost;cantera.local}'
     volumes:
       - certs:/app/certs:ro
     ports:

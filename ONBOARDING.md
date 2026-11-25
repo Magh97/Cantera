@@ -91,7 +91,15 @@ curl.exe --resolve cantera.local:7080:127.0.0.1 -H "Content-Type: application/js
 
 `scripts/dev-db.ps1` needs Docker; the client's host does not (ADR-0001). Without the certificate the API falls back to `http://localhost:5080` in Development and refuses to start in Production. Production takes the certificate password and the connection string from the host: `Tls__CertificatePassword` and `ConnectionStrings__Default`, or an `appsettings.Production.json` next to the binary.
 
-The development certificate answers to **`https://localhost`** as well as `https://cantera.local`, so opening the app needs no hosts entry and no administrator. Chrome and Edge read the Windows store and trust it; Firefox keeps its own and needs `security.enterprise_roots.enabled=true` in `about:config` or an import of `certs/cantera.local.cer`.
+The development certificate answers to **`https://localhost`**, to `https://cantera.local` and to the machine's LAN address, because the script puts all three in its subject alternative names. Opening the app locally needs no hosts entry and no administrator. Chrome and Edge read the Windows store and trust it; Firefox keeps its own and needs `security.enterprise_roots.enabled=true` in `about:config` or an import of `certs/cantera.local.cer`.
+
+From another device on the same network, `https://<lan-address>` works if two things are true: the certificate's public part is installed on that device, and an inbound rule for 443 exists. The second one is an administrator's decision:
+
+```powershell
+New-NetFirewallRule -DisplayName "Cantera HTTPS (dev)" -Direction Inbound -Protocol TCP -LocalPort 443 -Action Allow -Profile Domain,Private
+```
+
+The address changes when DHCP hands out a different one; rerun `scripts/dev-cert.ps1` and the certificate follows it.
 
 The gates themselves are described in [`.agents/skills/docs-pipeline/SKILL.md`](.agents/skills/docs-pipeline/SKILL.md).
 
