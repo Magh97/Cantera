@@ -36,6 +36,7 @@ builder.Services.AddScoped<ListEmployeesHandler>();
 builder.Services.AddScoped<GetEmployeeHandler>();
 builder.Services.AddScoped<CreateEmployeeHandler>();
 builder.Services.AddScoped<UpdateEmployeeHandler>();
+builder.Services.AddScoped<ImportRosterHandler>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
@@ -142,3 +143,4 @@ await app.RunAsync();
 
 /// <summary>Visible to the integration tests so they can host this application in memory.</summary>
 public partial class Program;
+

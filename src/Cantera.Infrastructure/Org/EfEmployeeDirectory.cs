@@ -56,6 +56,17 @@ public sealed class EfEmployeeDirectory(CanteraDbContext db, ICurrentTenant curr
         return employee;
     }
 
+    public async Task<Employee?> FindByNumberAsync(string employeeNumber, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var employee = await db.Employees
+            .SingleOrDefaultAsync(candidate => candidate.EmployeeNumber == employeeNumber, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return employee;
+    }
+
     public async Task<int> CountActiveInPositionAsync(Guid positionId, Guid? excludingEmployeeId, CancellationToken cancellationToken)
     {
         await using var transaction = await BeginAsync(cancellationToken);

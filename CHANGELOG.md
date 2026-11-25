@@ -46,6 +46,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The roster endpoints (T-013): list with filters, read one, add and patch. The employee number is unique per tenant and its refusal is `EMPLOYEE_NUMBER_TAKEN`; the unit follows the position instead of being a second opinion; the manager override accepts an explicit null, which means "derive it from the line".
 - The single-headcount rule is enforced on both the add and the move, so the `POSITION_OCCUPIED` the contract declares cannot be bypassed by patching a person into an occupied chair.
 - Enums leave the API as words. A test caught `"status": 0` for an active employee: the client would have had to guess what zero means.
+- The roster import (T-014): semicolon separated with quoted fields, a header that is validated before anything else, a per-row result with the line number, and an upsert by employee number so a second import corrects the first instead of duplicating it. `?preview=true` runs the same resolution and validation and writes nothing, which is what makes the preview trustworthy: it is not a second code path guessing.
 
 ### Changed
 

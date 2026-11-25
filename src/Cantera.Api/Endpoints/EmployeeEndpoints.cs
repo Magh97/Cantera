@@ -100,6 +100,32 @@ public static class EmployeeEndpoints
             .WithSummary("Update position, unit, manager or contact data")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
+        group.MapPost("/import", async (
+                IFormFile? file,
+                bool? preview,
+                ImportRosterHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                if (file is null || file.Length == 0)
+                {
+                    throw new DomainException(ErrorCodes.CsvHeaderInvalid, "The file is empty: it has no header.", field: "file");
+                }
+
+                if (file.Length > 10 * 1024 * 1024)
+                {
+                    throw new DomainException(ErrorCodes.ValidationFailed, "The file is larger than 10 MB.", field: "file");
+                }
+
+                using var reader = new StreamReader(file.OpenReadStream(), System.Text.Encoding.UTF8);
+                var content = await reader.ReadToEndAsync(cancellationToken);
+
+                return Results.Ok(await handler.HandleAsync(content, preview ?? false, cancellationToken));
+            })
+            .WithName("employees.import")
+            .WithSummary("Import the roster from CSV")
+            .DisableAntiforgery()
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
         return endpoints;
     }
 }

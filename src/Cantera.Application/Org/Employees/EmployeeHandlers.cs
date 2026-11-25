@@ -40,6 +40,9 @@ public interface IEmployeeDirectory
 
     Task<Employee?> FindAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>The number is how an import recognises a row that already exists.</summary>
+    Task<Employee?> FindByNumberAsync(string employeeNumber, CancellationToken cancellationToken);
+
     Task<int> CountActiveInPositionAsync(Guid positionId, Guid? excludingEmployeeId, CancellationToken cancellationToken);
 
     Task<Employee> AddAsync(Employee employee, CancellationToken cancellationToken);
@@ -199,3 +202,4 @@ public sealed class ListEmployeesHandler(IEmployeeDirectory employees)
         return roster.Select(EmployeeView.From).ToList();
     }
 }
+
