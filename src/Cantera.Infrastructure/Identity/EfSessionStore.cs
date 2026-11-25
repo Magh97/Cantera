@@ -76,6 +76,18 @@ public sealed class EfSessionStore(CanteraDbContext db, IConfiguration configura
             .Where(token => token.FamilyId == familyId && token.RevokedAt == null)
             .ExecuteUpdateAsync(update => update.SetProperty(token => token.RevokedAt, now), cancellationToken);
 
+    public async Task RevokeAllForUserAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.BindTenantBySlugAsync(TenantSlug(), cancellationToken);
+
+        await db.RefreshTokens
+            .Where(token => token.UserId == userId && token.RevokedAt == null)
+            .ExecuteUpdateAsync(update => update.SetProperty(token => token.RevokedAt, now), cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
     private string TenantSlug() =>
         configuration["Tenant:Slug"]
         ?? throw new InvalidOperationException("Tenant:Slug is not configured. An on-premise install serves exactly one tenant.");

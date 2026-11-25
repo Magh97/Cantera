@@ -21,4 +21,7 @@ public interface ISessionStore
 
     /// <summary>Revokes every token of a family. Idempotent: a second call finds nothing to change.</summary>
     Task RevokeFamilyAsync(Guid familyId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Revokes every session an account has open, across all families.</summary>
+    Task RevokeAllForUserAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken);
 }

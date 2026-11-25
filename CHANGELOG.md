@@ -47,6 +47,8 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The single-headcount rule is enforced on both the add and the move, so the `POSITION_OCCUPIED` the contract declares cannot be bypassed by patching a person into an occupied chair.
 - Enums leave the API as words. A test caught `"status": 0` for an active employee: the client would have had to guess what zero means.
 - The roster import (T-014): semicolon separated with quoted fields, a header that is validated before anything else, a per-row result with the line number, and an upsert by employee number so a second import corrects the first instead of duplicating it. `?preview=true` runs the same resolution and validation and writes nothing, which is what makes the preview trustworthy: it is not a second code path guessing.
+- User administration (T-015): list, read, create with a temporary credential, patch the name or the active flag, reset the password and replace the role set whole. Removing a role takes effect on the next request, because the guard reads the roles from the database instead of trusting the token.
+- Two refusals protect the installation from its own administrator: an account cannot deactivate itself, and the last administrator cannot remove their own role.
 
 ### Changed
 
@@ -76,6 +78,8 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - Product name verification before v0.1 (P32).
 - E-signature provider if a client's legal team requires one.
 - Uptime target for the hosted mode before v1.0.
+- A password reset revokes the refresh chain but not an access token already issued, which stays valid until it expires: the documented trade of a stateless bearer (SECURITY.md G2). Closing it needs a token version per account and a check in the guard, and it is not in the contract today.
+- `must_change_password` is set by creation and by reset, but no operation changes the password: the contract has no change-password route. The flag is honoured by nothing yet.
 
 ### Verified
 

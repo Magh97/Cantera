@@ -4,7 +4,7 @@ namespace Cantera.Domain.Iam;
 /// An operator of the system. Candidates never have an account (CAN-09), so every
 /// row here is staff: requester, approver, recruiter, interviewer or administrator.
 /// </summary>
-public sealed class UserAccount
+public sealed partial class UserAccount
 {
     /// <summary>Five failures lock the account; the sixth attempt is refused whatever it carries.</summary>
     public const int MaxFailedAttempts = 5;
@@ -73,3 +73,4 @@ public sealed class UserAccount
         LockedUntil = null;
     }
 }
+
