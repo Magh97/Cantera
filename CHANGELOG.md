@@ -43,6 +43,9 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - `Patch<T>` for the three states of a PATCH field: absent leaves it, an explicit null clears it, a value sets it. Without it, "move this unit to the root" and "leave the parent alone" are the same request.
 - The guard now binds the tenant for the request, so adapters read it from the session instead of a header.
 - Error codes moved to the domain: the vocabulary of refusals is a domain concept, and the HTTP status stays in the application catalogue.
+- The roster endpoints (T-013): list with filters, read one, add and patch. The employee number is unique per tenant and its refusal is `EMPLOYEE_NUMBER_TAKEN`; the unit follows the position instead of being a second opinion; the manager override accepts an explicit null, which means "derive it from the line".
+- The single-headcount rule is enforced on both the add and the move, so the `POSITION_OCCUPIED` the contract declares cannot be bypassed by patching a person into an occupied chair.
+- Enums leave the API as words. A test caught `"status": 0` for an active employee: the client would have had to guess what zero means.
 
 ### Changed
 

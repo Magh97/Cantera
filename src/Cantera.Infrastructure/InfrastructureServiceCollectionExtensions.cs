@@ -1,5 +1,6 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Org;
+using Cantera.Application.Org.Employees;
 using Cantera.Infrastructure.Identity;
 using Cantera.Infrastructure.Org;
 using Cantera.Infrastructure.Persistence;
@@ -35,6 +36,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IIdentityDirectory, EfIdentityDirectory>();
         services.AddScoped<IUnitDirectory, EfUnitDirectory>();
         services.AddScoped<IPositionDirectory, EfPositionDirectory>();
+        services.AddScoped<IEmployeeDirectory, EfEmployeeDirectory>();
         services.AddScoped<SystemProbe>();
 
         return services;

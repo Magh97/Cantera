@@ -18,7 +18,7 @@ public enum TerminationKind
 /// deliberately absent (ADR-0009): this roster exists to answer who works where and who left,
 /// and a payroll field would turn it into a second master nobody maintains.
 /// </summary>
-public sealed class Employee
+public sealed partial class Employee
 {
     public Guid Id { get; private set; } = Guid.CreateVersion7();
 
@@ -49,3 +49,4 @@ public sealed class Employee
 
     public DateTimeOffset CreatedAt { get; private set; }
 }
+

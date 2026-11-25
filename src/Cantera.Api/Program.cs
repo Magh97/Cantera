@@ -4,6 +4,7 @@ using Cantera.Api.Security;
 using Cantera.Application.Iam.Login;
 using Cantera.Application.Iam.Logout;
 using Cantera.Application.Iam.Refresh;
+using Cantera.Application.Org.Employees;
 using Cantera.Application.Org.Positions;
 using Cantera.Application.Org.Units;
 using Cantera.Infrastructure;
@@ -13,6 +14,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,8 +32,17 @@ builder.Services.AddScoped<UpdateUnitHandler>();
 builder.Services.AddScoped<ListPositionsHandler>();
 builder.Services.AddScoped<CreatePositionHandler>();
 builder.Services.AddScoped<UpdatePositionHandler>();
+builder.Services.AddScoped<ListEmployeesHandler>();
+builder.Services.AddScoped<GetEmployeeHandler>();
+builder.Services.AddScoped<CreateEmployeeHandler>();
+builder.Services.AddScoped<UpdateEmployeeHandler>();
 builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull);
+{
+    options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+    // Enums travel as the words the schema and the contract use, not as their ordinal:
+    // a client that reads "status": 0 has to guess what zero means.
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+});
 
 // The bearer is validated with the key that signed it. `MapInboundClaims` stays off so the
 // claims keep the names the issuer wrote (sub, tenant_id, sid) instead of the long SOAP URIs.
@@ -119,6 +130,7 @@ api.MapSystemEndpoints();
 api.MapAuthEndpoints();
 api.MapRoleEndpoints();
 api.MapOrganizationEndpoints();
+api.MapEmployeeEndpoints();
 
 var webRoot = app.Environment.WebRootPath;
 if (webRoot is not null && File.Exists(Path.Combine(webRoot, "index.html")))
