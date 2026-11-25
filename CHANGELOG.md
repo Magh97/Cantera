@@ -65,3 +65,11 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - Product name verification before v0.1 (P32).
 - E-signature provider if a client's legal team requires one.
 - Uptime target for the hosted mode before v1.0.
+
+### Verified
+
+| Date | What | By whom | Evidence |
+| :--- | :--- | :--- | :--- |
+| 2026-11-25 | Sign-in, the error state with its code and correlation id, and the shell with the administrator's rail | The product owner, in a browser, against the container stack | Signed in at `https://localhost` with the provisioned administrator; the shell showed the five areas plus Administración |
+
+Still open for the `0.0.1` gate: opening `https://cantera.local` from a **second machine** on the network, which needs an inbound firewall rule for 443 and the certificate in that machine's trust store.
