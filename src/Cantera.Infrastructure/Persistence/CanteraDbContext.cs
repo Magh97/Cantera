@@ -43,6 +43,23 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
     }
 
     /// <summary>
+    /// Binds an already-resolved tenant to the current transaction. Authenticated requests
+    /// carry the tenant in the signed token, so the id is known and no lookup is needed.
+    /// </summary>
+    public async Task BindTenantAsync(Guid tenantId, CancellationToken cancellationToken = default)
+    {
+        if (Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException(
+                "A tenant is bound inside a transaction. Open one with BeginTenantTransactionAsync or Database.BeginTransactionAsync first.");
+        }
+
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"select set_config('app.tenant_id', {tenantId.ToString("D")}, true)",
+            cancellationToken);
+    }
+
+    /// <summary>
     /// Resolves the installation tenant by slug and binds it for the current transaction.
     /// Sign-in is the one operation that runs before a session exists, so it cannot read
     /// the tenant by id; a second policy on <c>tenant</c> allows exactly this lookup and

@@ -30,6 +30,7 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
         var minutes = ReadInt(configuration["Auth:AccessTokenMinutes"], 480);
         var days = ReadInt(configuration["Auth:RefreshTokenDays"], 30);
         var now = clock.UtcNow;
+        var family = familyId ?? Guid.CreateVersion7();
 
         var descriptor = new SecurityTokenDescriptor
         {
@@ -44,6 +45,8 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
                 new Claim("tenant_id", user.TenantId.ToString("D")),
                 new Claim("email", user.Email),
                 new Claim("name", user.FullName),
+                // The session family: sign-out revokes this one, not every device the user has.
+                new Claim("sid", family.ToString("D")),
                 // Each token is individually identifiable: two issued in the same second are
                 // otherwise byte-identical, and a log line with a jti can name the one presented.
                 new Claim("jti", Guid.CreateVersion7().ToString("D")),
@@ -61,7 +64,7 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
             TenantId = user.TenantId,
             UserId = user.Id,
             TokenHash = Hash(refreshToken),
-            FamilyId = familyId ?? Guid.CreateVersion7(),
+            FamilyId = family,
             ExpiresAt = now.AddDays(days),
         };
 

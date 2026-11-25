@@ -1,4 +1,5 @@
 ﻿using Cantera.Application.Abstractions;
+using Cantera.Application.Iam;
 using Cantera.Domain.Iam;
 using Cantera.Domain.Tenancy;
 using Cantera.Infrastructure;
@@ -56,13 +57,30 @@ static async Task ProvisionAsync(ProvisionOptions provision)
         PasswordHash = await hasher.HashAsync(provision.Password),
     };
 
+    // Every tenant is born with the five fixed roles (SCHEMA.md section 6) and the first
+    // administrator holds Administrador, otherwise nobody could authorize anything.
+    var roles = RoleCatalog.FixedRoles
+        .Select(role => new Role { TenantId = tenant.Id, Key = role.Key, Name = role.Name, Fixed = true })
+        .ToList();
+
     await using var transaction = await db.BeginTenantTransactionAsync(tenant.Id);
     db.Tenants.Add(tenant);
     db.UserAccounts.Add(administrator);
+    db.Roles.AddRange(roles);
+    await db.SaveChangesAsync();
+
+    var administratorRole = roles.Single(role => role.Key == RoleKeys.Administrator);
+    db.UserRoles.Add(new UserRole
+    {
+        TenantId = tenant.Id,
+        UserId = administrator.Id,
+        RoleId = administratorRole.Id,
+    });
     await db.SaveChangesAsync();
     await transaction.CommitAsync();
 
     Console.WriteLine($"Tenant '{tenant.Slug}' provisioned with administrator {administrator.Email}.");
+    Console.WriteLine($"Roles seeded: {string.Join(", ", roles.Select(role => role.Key))}.");
     Console.WriteLine($"Tenant id: {tenant.Id}");
 }
 

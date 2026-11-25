@@ -1,4 +1,5 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Iam;
 using Cantera.Domain.Iam;
 using Cantera.Domain.Tenancy;
 using Cantera.Infrastructure;
@@ -113,7 +114,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     public async Task DisposeAsync() => await _container.DisposeAsync();
 
     /// <summary>Creates one more account with a usable password, so each test owns its own state.</summary>
-    public async Task<UserAccount> CreateUserAsync(string email, string password)
+    public async Task<UserAccount> CreateUserAsync(string email, string password, params string[] roleKeys)
     {
         await using var provider = BuildServices();
         await using var scope = provider.CreateAsyncScope();
@@ -130,10 +131,55 @@ public sealed class PostgresFixture : IAsyncLifetime
         await using var db = CreateContext();
         await using var transaction = await db.BeginTenantTransactionAsync(Login.Id);
         db.UserAccounts.Add(user);
+
+        if (roleKeys.Length > 0)
+        {
+            var roles = await db.Roles
+                .Where(role => roleKeys.Contains(role.Key))
+                .Select(role => role.Id)
+                .ToListAsync();
+
+            if (roles.Count != roleKeys.Length)
+            {
+                throw new InvalidOperationException("A requested role was not seeded for this tenant.");
+            }
+
+            foreach (var roleId in roles)
+            {
+                db.UserRoles.Add(new UserRole { TenantId = Login.Id, UserId = user.Id, RoleId = roleId });
+            }
+        }
+
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
 
         return user;
+    }
+
+    /// <summary>Removes every role from an account, the way a demotion will in V0.1.</summary>
+    public async Task RemoveRolesAsync(Guid userId)
+    {
+        await using var db = CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(Login.Id);
+
+        await db.UserRoles
+            .Where(userRole => userRole.UserId == userId)
+            .ExecuteDeleteAsync();
+
+        await transaction.CommitAsync();
+    }
+
+    /// <summary>Deactivates an account the way IAM-06 will: the next request must stop working.</summary>
+    public async Task DeactivateAsync(string email)
+    {
+        await using var db = CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(Login.Id);
+
+        var user = await db.UserAccounts.SingleAsync(account => account.Email == email);
+        user.Active = false;
+        await db.SaveChangesAsync();
+
+        await transaction.CommitAsync();
     }
 
     /// <summary>Reads one account as the application role, inside a tenant transaction.</summary>
@@ -172,18 +218,36 @@ public sealed class PostgresFixture : IAsyncLifetime
             hash = await scope.ServiceProvider.GetRequiredService<IPasswordHasher>().HashAsync(password);
         }
 
-        await using var db = CreateContext();
-        await using var transaction = await db.BeginTenantTransactionAsync(tenant.Id);
-
-        db.Tenants.Add(tenant);
-        db.UserAccounts.Add(new UserAccount
+        var user = new UserAccount
         {
             TenantId = tenant.Id,
             Email = email,
             FullName = fullName,
             PasswordHash = hash,
-        });
+        };
+
+        var roles = RoleCatalog.FixedRoles
+            .Select(role => new Role { TenantId = tenant.Id, Key = role.Key, Name = role.Name, Fixed = true })
+            .ToList();
+
+        await using var db = CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(tenant.Id);
+
+        db.Tenants.Add(tenant);
+        db.UserAccounts.Add(user);
+        db.Roles.AddRange(roles);
         await db.SaveChangesAsync();
+
+        if (password is not null)
+        {
+            db.UserRoles.Add(new UserRole
+            {
+                TenantId = tenant.Id,
+                UserId = user.Id,
+                RoleId = roles.Single(role => role.Key == RoleKeys.Administrator).Id,
+            });
+            await db.SaveChangesAsync();
+        }
 
         await transaction.CommitAsync();
 
@@ -194,7 +258,11 @@ public sealed class PostgresFixture : IAsyncLifetime
 /// <summary>A clock a test can move, so the lockout window is a measurement and not a wait.</summary>
 public sealed class TestClock : IClock
 {
-    public DateTimeOffset UtcNow { get; set; } = new(2026, 11, 24, 9, 0, 0, TimeSpan.Zero);
+    /// <summary>
+    /// Starts at the real instant, not at a fixed date: a token minted an hour in the past
+    /// would be rejected by the bearer validation before the test proved anything.
+    /// </summary>
+    public DateTimeOffset UtcNow { get; set; } = DateTimeOffset.UtcNow;
 
     public void Advance(TimeSpan by) => UtcNow = UtcNow.Add(by);
 }

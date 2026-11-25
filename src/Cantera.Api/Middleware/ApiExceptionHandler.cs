@@ -1,3 +1,4 @@
+using Cantera.Api.Errors;
 using Cantera.Application.Errors;
 using Cantera.Domain.Common;
 using Microsoft.AspNetCore.Diagnostics;
@@ -11,8 +12,6 @@ namespace Cantera.Api.Middleware;
 /// </summary>
 internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExceptionHandler
 {
-    private sealed record ErrorResponse(string Code, string Message, string? Field, string CorrelationId);
-
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
     {
         // A body that is not JSON is a client mistake with a contract answer, not a 500.
@@ -39,7 +38,7 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
 
         context.Response.StatusCode = status;
         await context.Response.WriteAsJsonAsync(
-            new ErrorResponse(refusal.Code, refusal.Message, refusal.Field, correlationId),
+            ApiError.Of(context, refusal.Code, refusal.Message, refusal.Field),
             cancellationToken);
 
         return true;

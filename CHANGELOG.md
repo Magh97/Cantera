@@ -23,6 +23,10 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - A provisioning seed in the worker (`--provision`), so a fresh install can sign in before TEN-07 owns the command.
 - Single-use refresh tokens (T-006): rotation consumes the token with a conditional update, and a replay revokes the whole family, successor included. Access tokens carry a `jti`, so two issued in the same second are distinguishable in a log.
 - A malformed request body answers `422 VALIDATION_FAILED` with `field: "body"` instead of escaping as a 500.
+- Bearer validation with the signing key, and one guard for the whole API group (T-007): a route without a declared rule fails the build through an inventory test over the endpoint data source.
+- `GET /auth/me`, `POST /auth/logout` and `GET /roles`. Sign-out revokes the family named by the token's `sid` claim, so one device does not end every session.
+- Roles are read from the database on every request, so removing one takes effect on the next call instead of at token expiry (IAM-04). A deactivated account is refused before its token expires.
+- The five fixed roles are seeded by provisioning and the first administrator holds Administrador.
 
 ### Changed
 
@@ -32,6 +36,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - Client linting is oxlint rather than the ESLint plugin chain: one binary, no config to maintain, and the project has no custom rule to carry.
 - TLS is terminated by Kestrel with the client's certificate rather than by a proxy in front (T-002). One binary and one service registration (NFR-8.4) beats a second component; a proxy stays optional for clients that already run one.
 - A refresh token presented for a deactivated account revokes its family and answers `UNAUTHORIZED`, a code the refresh row in API.md does not name. The alternative was answering `TOKEN_EXPIRED` for an account that was disabled on purpose, which would send the user to the wrong place.
+- `GET /roles` is implemented ahead of its 0.1.1 slot. T-007 cannot prove FORBIDDEN without one route that requires a specific role, and inventing a route outside the contract would have been worse than implementing one that is already declared.
 
 ### Decided
 

@@ -1,12 +1,17 @@
+using Cantera.Application.Abstractions;
 using Cantera.Application.Iam;
 using Cantera.Application.Iam.Login;
+using Cantera.Application.Iam.Logout;
+using Cantera.Application.Iam.Profile;
 using Cantera.Application.Iam.Refresh;
+using Cantera.Api.Security;
 
 namespace Cantera.Api.Endpoints;
 
 /// <summary>
-/// IAM-01 and IAM-07. Both operations answer with the same shape, because a client that
-/// rotates mid-session should not have to learn a second contract to keep going.
+/// IAM-01, IAM-07 and the two session operations that need a session: the profile and
+/// sign-out. Both answer from the account the guard already resolved, so neither pays for
+/// a second lookup.
 /// </summary>
 public static class AuthEndpoints
 {
@@ -37,6 +42,35 @@ public static class AuthEndpoints
             .WithName("auth.refresh")
             .WithSummary("Rotate the refresh token")
             .AllowAnonymous();
+
+        group.MapGet("/me", (CurrentSession session) =>
+            {
+                var user = session.Require();
+
+                return Results.Ok(new MeResult(
+                    user.Id,
+                    user.Email,
+                    user.FullName,
+                    user.Roles.Order(StringComparer.Ordinal).ToArray()));
+            })
+            .WithName("auth.me")
+            .WithSummary("Current user, roles and permissions")
+            .RequireSignedIn();
+
+        group.MapPost("/logout", async (HttpContext http, CurrentSession session, LogoutHandler handler, CancellationToken cancellationToken) =>
+            {
+                // The family comes from the token itself, so signing out on one device does
+                // not have to end the sessions the user has open elsewhere.
+                if (Guid.TryParse(http.User.FindFirst("sid")?.Value, out var familyId))
+                {
+                    await handler.HandleAsync(familyId, cancellationToken);
+                }
+
+                return Results.NoContent();
+            })
+            .WithName("auth.logout")
+            .WithSummary("Revoke the current session family")
+            .RequireSignedIn();
 
         return endpoints;
     }

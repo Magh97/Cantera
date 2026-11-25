@@ -1,10 +1,15 @@
 using Cantera.Api.Endpoints;
 using Cantera.Api.Middleware;
+using Cantera.Api.Security;
 using Cantera.Application.Iam.Login;
+using Cantera.Application.Iam.Logout;
 using Cantera.Application.Iam.Refresh;
 using Cantera.Infrastructure;
 using Cantera.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,8 +19,38 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddScoped<LoginHandler>();
 builder.Services.AddScoped<RefreshSessionHandler>();
+builder.Services.AddScoped<LogoutHandler>();
+builder.Services.AddScoped<CurrentSession>();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull);
+
+// The bearer is validated with the key that signed it. `MapInboundClaims` stays off so the
+// claims keep the names the issuer wrote (sub, tenant_id, sid) instead of the long SOAP URIs.
+var signingKey = builder.Configuration["Auth:SigningKey"];
+if (string.IsNullOrWhiteSpace(signingKey) || signingKey.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Auth:SigningKey is missing or shorter than 32 characters. Set Auth__SigningKey on the host.");
+}
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = builder.Configuration["Auth:Issuer"] ?? "cantera",
+            ValidateAudience = true,
+            ValidAudience = builder.Configuration["Auth:Audience"] ?? "cantera-api",
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+            NameClaimType = "email",
+        };
+    });
 
 // One binary, one service registration (NFR-8.4): Kestrel terminates TLS with the
 // certificate the operator places on the host. A reverse proxy is optional, not a
@@ -54,11 +89,16 @@ if (app.Configuration.GetValue("Database:MigrateOnStart", false))
 }
 
 app.UseExceptionHandler();
+app.UseAuthentication();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-app.MapGroup("/api/v1").MapSystemEndpoints();
-app.MapGroup("/api/v1").MapAuthEndpoints();
+// One group, one guard: every endpoint in it passes through RoleGuardFilter, and the
+// inventory test fails the build when one of them forgot to declare its rule.
+var api = app.MapGroup("/api/v1").AddEndpointFilter<RoleGuardFilter>();
+api.MapSystemEndpoints();
+api.MapAuthEndpoints();
+api.MapRoleEndpoints();
 
 var webRoot = app.Environment.WebRootPath;
 if (webRoot is not null && File.Exists(Path.Combine(webRoot, "index.html")))

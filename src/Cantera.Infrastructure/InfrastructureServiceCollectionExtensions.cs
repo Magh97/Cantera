@@ -27,6 +27,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ISessionTokens, JwtSessionTokens>();
         services.AddScoped<IIdentityGateway, EfIdentityGateway>();
         services.AddScoped<ISessionStore, EfSessionStore>();
+        services.AddScoped<IIdentityDirectory, EfIdentityDirectory>();
 
         return services;
     }

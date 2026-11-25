@@ -1,0 +1,32 @@
+namespace Cantera.Api.Security;
+
+/// <summary>Endpoint metadata: the roles that may call it. Any one of them is enough.</summary>
+public sealed record RoleRequirement(IReadOnlyList<string> Roles);
+
+/// <summary>
+/// Endpoint metadata: any signed-in account may call it. Separate from <see cref="RoleRequirement"/>
+/// because a user with no role still has to read <c>GET /auth/me</c> to learn that (RN-04).
+/// </summary>
+public sealed record SignedInOnly;
+
+public static class EndpointSecurityExtensions
+{
+    /// <summary>
+    /// Declares the roles an endpoint accepts. This is the only guard mechanism: the
+    /// inventory test fails when an endpoint carries neither this nor <see cref="RequireSignedIn"/>,
+    /// which is what stops a route from shipping unprotected (IAM-05).
+    /// </summary>
+    public static TBuilder RequireRoles<TBuilder>(this TBuilder builder, params string[] roles)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        builder.WithMetadata(new RoleRequirement(roles));
+        return builder;
+    }
+
+    public static TBuilder RequireSignedIn<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        builder.WithMetadata(new SignedInOnly());
+        return builder;
+    }
+}
