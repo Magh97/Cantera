@@ -15,7 +15,7 @@ public sealed class LoginHandler(
     ISessionTokens sessions,
     IClock clock)
 {
-    public async Task<LoginResult> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
+    public async Task<SessionPair> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
     {
         var email = Normalize(command.Email);
         var password = command.Password ?? string.Empty;
@@ -58,7 +58,7 @@ public sealed class LoginHandler(
         var issued = sessions.Issue(user);
         await identity.SaveAsync(user, issued.RefreshTokenRecord, cancellationToken);
 
-        return new LoginResult(issued.AccessToken, issued.RefreshToken, issued.ExpiresInSeconds);
+        return new SessionPair(issued.AccessToken, issued.RefreshToken, issued.ExpiresInSeconds);
     }
 
     /// <summary>The email is compared on the lowercase form, because two accounts differing only in case are one account.</summary>

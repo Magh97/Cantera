@@ -1,6 +1,7 @@
 using Cantera.Api.Endpoints;
 using Cantera.Api.Middleware;
 using Cantera.Application.Iam.Login;
+using Cantera.Application.Iam.Refresh;
 using Cantera.Infrastructure;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddScoped<LoginHandler>();
+builder.Services.AddScoped<RefreshSessionHandler>();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull);
 

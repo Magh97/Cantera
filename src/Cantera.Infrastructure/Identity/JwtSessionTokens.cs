@@ -18,7 +18,7 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
 {
     private const int RefreshTokenBytes = 32;
 
-    public IssuedSession Issue(UserAccount user)
+    public IssuedSession Issue(UserAccount user, Guid? familyId = null)
     {
         var key = configuration["Auth:SigningKey"];
         if (string.IsNullOrWhiteSpace(key) || key.Length < 32)
@@ -44,6 +44,9 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
                 new Claim("tenant_id", user.TenantId.ToString("D")),
                 new Claim("email", user.Email),
                 new Claim("name", user.FullName),
+                // Each token is individually identifiable: two issued in the same second are
+                // otherwise byte-identical, and a log line with a jti can name the one presented.
+                new Claim("jti", Guid.CreateVersion7().ToString("D")),
             ]),
             SigningCredentials = new SigningCredentials(
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)),
@@ -58,7 +61,7 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
             TenantId = user.TenantId,
             UserId = user.Id,
             TokenHash = Hash(refreshToken),
-            FamilyId = Guid.CreateVersion7(),
+            FamilyId = familyId ?? Guid.CreateVersion7(),
             ExpiresAt = now.AddDays(days),
         };
 
@@ -66,7 +69,7 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
     }
 
     /// <summary>The hash is what identifies a refresh token; the raw value is never stored.</summary>
-    public static string Hash(string refreshToken) =>
+    public string Hash(string refreshToken) =>
         Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));
 
     private static int ReadInt(string? value, int fallback) =>

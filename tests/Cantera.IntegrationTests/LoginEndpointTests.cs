@@ -1,9 +1,3 @@
-using Cantera.Application.Abstractions;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 
@@ -66,33 +60,56 @@ public sealed class LoginEndpointTests : IClassFixture<PostgresFixture>
         Assert.Equal(480 * 60, body.ExpiresIn);
     }
 
+    [Fact]
+    public async Task Refreshing_over_HTTP_rotates_and_reuse_answers_401_with_token_reused()
+    {
+        await _fixture.CreateUserAsync("api-refresh@login.test", Password);
+
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = factory.CreateClient();
+
+        var login = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new { email = "api-refresh@login.test", password = Password },
+            CancellationToken.None);
+        var first = await login.Content.ReadFromJsonAsync<TokenBody>(CancellationToken.None);
+
+        var rotated = await client.PostAsJsonAsync(
+            "/api/v1/auth/refresh",
+            new { refreshToken = first!.RefreshToken },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
+        var second = await rotated.Content.ReadFromJsonAsync<TokenBody>(CancellationToken.None);
+        Assert.NotEqual(first.RefreshToken, second!.RefreshToken);
+
+        var reuse = await client.PostAsJsonAsync(
+            "/api/v1/auth/refresh",
+            new { refreshToken = first.RefreshToken },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, reuse.StatusCode);
+        var refusal = await reuse.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
+        Assert.Equal("TOKEN_REUSED", refusal!.Code);
+    }
+
+    [Fact]
+    public async Task A_malformed_body_answers_422_with_a_field_instead_of_500()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = factory.CreateClient();
+
+        using var content = new StringContent("{email: not-json", System.Text.Encoding.UTF8, "application/json");
+        var response = await client.PostAsync("/api/v1/auth/login", content, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+
+        var body = await response.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
+        Assert.Equal("VALIDATION_FAILED", body!.Code);
+        Assert.Equal("body", body.Field);
+    }
+
     private sealed record ErrorBody(string Code, string Message, string? Field, string CorrelationId);
 
     private sealed record TokenBody(string AccessToken, string RefreshToken, int ExpiresIn);
-
-    /// <summary>Hosts the real API against the container, with the movable test clock.</summary>
-    private sealed class CanteraApiFactory : WebApplicationFactory<Program>
-    {
-        public CanteraApiFactory(PostgresFixture fixture)
-        {
-            // The host reads its configuration when CreateBuilder runs, which is before
-            // ConfigureAppConfiguration is applied; the environment is the only channel
-            // early enough. Collections are not parallelized in this assembly, so the
-            // process-wide values cannot race between classes.
-            Environment.SetEnvironmentVariable("ConnectionStrings__Default", fixture.ApplicationConnectionString);
-            Environment.SetEnvironmentVariable("Tenant__Slug", PostgresFixture.LoginSlug);
-            Environment.SetEnvironmentVariable("Auth__SigningKey", PostgresFixture.SigningKey);
-            Environment.SetEnvironmentVariable("Database__MigrateOnStart", "false");
-
-            _fixture = fixture;
-        }
-
-        private readonly PostgresFixture _fixture;
-
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.UseEnvironment("Development");
-            builder.ConfigureTestServices(services => services.AddSingleton<IClock>(_fixture.Clock));
-        }
-    }
 }

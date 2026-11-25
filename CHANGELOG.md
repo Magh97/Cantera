@@ -21,6 +21,8 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - Sign-in with Argon2id (T-005): uniform refusal for an unknown account and a wrong password, five failures lock the account for fifteen minutes, and the pair is issued with the refresh token stored as a hash.
 - The error envelope and its catalogue: every code in API.md mapped to its family's status in one place, with the correlation id that also appears in the log line.
 - A provisioning seed in the worker (`--provision`), so a fresh install can sign in before TEN-07 owns the command.
+- Single-use refresh tokens (T-006): rotation consumes the token with a conditional update, and a replay revokes the whole family, successor included. Access tokens carry a `jti`, so two issued in the same second are distinguishable in a log.
+- A malformed request body answers `422 VALIDATION_FAILED` with `field: "body"` instead of escaping as a 500.
 
 ### Changed
 
@@ -29,6 +31,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The publication model was defined as rendered text plus a record, not an integration, after reviewing the partner requirements of LinkedIn and Indeed.
 - Client linting is oxlint rather than the ESLint plugin chain: one binary, no config to maintain, and the project has no custom rule to carry.
 - TLS is terminated by Kestrel with the client's certificate rather than by a proxy in front (T-002). One binary and one service registration (NFR-8.4) beats a second component; a proxy stays optional for clients that already run one.
+- A refresh token presented for a deactivated account revokes its family and answers `UNAUTHORIZED`, a code the refresh row in API.md does not name. The alternative was answering `TOKEN_EXPIRED` for an account that was disabled on purpose, which would send the user to the wrong place.
 
 ### Decided
 

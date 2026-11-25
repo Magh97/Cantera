@@ -26,6 +26,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
         services.AddSingleton<ISessionTokens, JwtSessionTokens>();
         services.AddScoped<IIdentityGateway, EfIdentityGateway>();
+        services.AddScoped<ISessionStore, EfSessionStore>();
 
         return services;
     }

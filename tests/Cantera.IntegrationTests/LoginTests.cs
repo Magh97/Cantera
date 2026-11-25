@@ -1,3 +1,4 @@
+using Cantera.Application.Iam;
 using Cantera.Application.Iam.Login;
 using Cantera.Domain.Common;
 using Microsoft.Extensions.DependencyInjection;
@@ -104,7 +105,7 @@ public sealed class LoginTests : IClassFixture<PostgresFixture>
         Assert.Null(stored.LockedUntil);
     }
 
-    private async Task<LoginResult> SignInAsync(string email, string password)
+    private async Task<SessionPair> SignInAsync(string email, string password)
     {
         await using var provider = _fixture.BuildServices();
         await using var scope = provider.CreateAsyncScope();

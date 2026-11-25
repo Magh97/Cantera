@@ -15,7 +15,17 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
 
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
     {
-        if (exception is not DomainException refusal)
+        // A body that is not JSON is a client mistake with a contract answer, not a 500.
+        // Leaving it as 500 would fill the error log with requests that never reached a rule.
+        var refusal = exception switch
+        {
+            DomainException domain => domain,
+            BadHttpRequestException => new DomainException(
+                ErrorCodes.ValidationFailed, "The request body is not valid JSON.", field: "body"),
+            _ => null,
+        };
+
+        if (refusal is null)
         {
             return false;
         }

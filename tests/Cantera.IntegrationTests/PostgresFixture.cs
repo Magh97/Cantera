@@ -73,6 +73,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         services.AddInfrastructure(configuration);
         services.AddSingleton<IClock>(Clock);
         services.AddScoped<Cantera.Application.Iam.Login.LoginHandler>();
+        services.AddScoped<Cantera.Application.Iam.Refresh.RefreshSessionHandler>();
 
         return services.BuildServiceProvider();
     }

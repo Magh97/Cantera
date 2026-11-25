@@ -14,5 +14,9 @@ public sealed record IssuedSession(
 
 public interface ISessionTokens
 {
-    IssuedSession Issue(UserAccount user);
+    /// <summary>Issues a pair. A null family starts a new session; rotation passes the family it continues.</summary>
+    IssuedSession Issue(UserAccount user, Guid? familyId = null);
+
+    /// <summary>The hash that identifies a refresh token; the raw value exists only in the response.</summary>
+    string Hash(string refreshToken);
 }
