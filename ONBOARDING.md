@@ -66,7 +66,7 @@ docker compose down
 
 # Local infrastructure: Docker runs on the developer machine only (ADR-0001)
 powershell -ExecutionPolicy Bypass -File scripts/dev-db.ps1     # PostgreSQL 18 on 5432
-powershell -ExecutionPolicy Bypass -File scripts/dev-cert.ps1   # cantera.local, trusted for the current user
+powershell -ExecutionPolicy Bypass -File scripts/dev-cert.ps1   # cantera.local and localhost, trusted for the current user
 
 # Database
 dotnet tool restore
@@ -90,6 +90,8 @@ curl.exe --resolve cantera.local:7080:127.0.0.1 -H "Content-Type: application/js
 ```
 
 `scripts/dev-db.ps1` needs Docker; the client's host does not (ADR-0001). Without the certificate the API falls back to `http://localhost:5080` in Development and refuses to start in Production. Production takes the certificate password and the connection string from the host: `Tls__CertificatePassword` and `ConnectionStrings__Default`, or an `appsettings.Production.json` next to the binary.
+
+The development certificate answers to **`https://localhost`** as well as `https://cantera.local`, so opening the app needs no hosts entry and no administrator. Chrome and Edge read the Windows store and trust it; Firefox keeps its own and needs `security.enterprise_roots.enabled=true` in `about:config` or an import of `certs/cantera.local.cer`.
 
 The gates themselves are described in [`.agents/skills/docs-pipeline/SKILL.md`](.agents/skills/docs-pipeline/SKILL.md).
 
