@@ -33,6 +33,9 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - `Retry-After` on a locked account, so the sign-in screen can say the exact unlock minute without a second contract. Found by implementing the screen: the specification asked for the minute and the API did not send it.
 - `scripts/check-slop.py`, the machine check for the prohibitions in `docs/DESIGN-SYSTEM.md` section 11, driven by `docs/prohibitions.lint.json`.
 - The browser suite in `web/e2e` (Playwright plus axe): sign-in, the wrong-credential code, the shell with its roles, a reload that rotates the refresh token, and zero serious accessibility findings on the sign-in sheet.
+- The backup and restore tools (T-010): `scripts/backup.ps1` and `backup.sh` dump with `pg_dump -Fc`, copy the storage directory, prune to 30 dailies plus 12 monthlies and write a log line; `scripts/restore.ps1` and `restore.sh` restore into a second, empty PostgreSQL, time it and record the row counts.
+- The first measured rehearsal: 23 KB dump, 0.3 s, 1 tenant, 1 user, 5 roles and 22 refresh tokens recovered into a clean instance. Recorded in `OPERATIONS.md` section 4.4.
+- The install scripts register the daily run: a Task Scheduler entry on Windows, a systemd timer on Linux.
 
 ### Changed
 

@@ -47,6 +47,16 @@ if ($Account) { $arguments['Credential'] = (Get-Credential -UserName $Account -M
 New-Service @arguments | Out-Null
 Write-Host "Registered service '$ServiceName' -> $binary"
 
+# SYS-02: the daily dump is a scheduled task, not a job inside the service. The worker
+# takes the job over when it gains its schedule loop; until then the host guarantees it.
+$backupTask = 'Cantera backup'
+$taskAction = New-ScheduledTaskAction -Execute 'powershell.exe' `
+    -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$root\scripts\backup.ps1`""
+$taskTrigger = New-ScheduledTaskTrigger -Daily -At 2am
+Register-ScheduledTask -TaskName $backupTask -Action $taskAction -Trigger $taskTrigger `
+    -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
+Write-Host "Registered scheduled task '$backupTask' (daily at 02:00)."
+
 Start-Service -Name $ServiceName
 Write-Host 'Started. Verify with:'
 Write-Host "    Invoke-RestMethod https://cantera.local/api/v1/health/live"

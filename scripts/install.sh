@@ -9,6 +9,8 @@
 set -euo pipefail
 
 PUBLISH_PATH="${1:-/opt/cantera}"
+CONNECTION="${2:-Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera}"
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERVICE_NAME="cantera"
 SERVICE_USER="cantera"
 BINARY="$PUBLISH_PATH/Cantera.Api"
@@ -49,5 +51,34 @@ UNIT
 systemctl daemon-reload
 systemctl enable --now "$SERVICE_NAME"
 
+# SYS-02: the daily dump is a timer, not a job inside the service.
+cat > "/etc/systemd/system/$SERVICE_NAME-backup.service" <<UNIT
+[Unit]
+Description=Cantera daily backup
+
+[Service]
+Type=oneshot
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ConnectionStrings__Default=$CONNECTION
+ExecStart=$REPO_DIR/scripts/backup.sh
+User=$SERVICE_USER
+UNIT
+
+cat > "/etc/systemd/system/$SERVICE_NAME-backup.timer" <<UNIT
+[Unit]
+Description=Cantera daily backup at the configured hour
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now "$SERVICE_NAME-backup.timer"
+
 echo "Installed. Verify with:"
 echo "    curl https://cantera.local/api/v1/health/live"
+echo "    systemctl list-timers | grep $SERVICE_NAME-backup"

@@ -55,6 +55,10 @@ python scripts/check-slop.py .
 npm --prefix web exec playwright install chromium   # once per machine
 powershell -ExecutionPolicy Bypass -File scripts/e2e.ps1
 
+# Backup and the timed restore rehearsal (SYS-02, SYS-03)
+powershell -ExecutionPolicy Bypass -File scripts/backup.ps1
+powershell -ExecutionPolicy Bypass -File scripts/restore.ps1
+
 # Local infrastructure: Docker runs on the developer machine only (ADR-0001)
 powershell -ExecutionPolicy Bypass -File scripts/dev-db.ps1     # PostgreSQL 18 on 5432
 powershell -ExecutionPolicy Bypass -File scripts/dev-cert.ps1   # cantera.local, trusted for the current user

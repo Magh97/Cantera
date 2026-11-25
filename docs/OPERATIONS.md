@@ -62,6 +62,8 @@ Target: under 60 minutes, excluding the PostgreSQL install (NFR-6.1).
 
 A dump without the storage directory restores a database whose files are missing. Both, or neither.
 
+The daily run is scheduled by the host: a Task Scheduler entry on Windows or a systemd timer on Linux, both registered by the install script. The worker takes the job over when it gains its schedule loop and the advisory lock; until then the host is what guarantees the night.
+
 ### 4.2 Retention
 
 30 daily copies, 12 monthly. The monthly copy is the one that survives a corruption discovered three weeks late.
@@ -82,7 +84,7 @@ A dump without the storage directory restores a database whose files are missing
 
 | Date | Version | Dump size | Storage size | Duration | Rows recovered | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 2026-11-24 | 0.0.1 | 12 MB | 0 | 22 min | seed only | First rehearsal, dry run against the walking skeleton |
+| 2026-11-25 | 0.0.1 | 23 KB | 0 | 0.3 s | 1 tenant · 1 user · 5 roles · 1 user_role · 22 refresh tokens | Rehearsed with `scripts/restore.ps1` into a clean PostgreSQL 18 in a second container, not into the source database |
 
 **An unrehearsed restore is not a backup.** The first real rehearsal happens before the first client, and quarterly afterwards (NFR-3.3).
 
