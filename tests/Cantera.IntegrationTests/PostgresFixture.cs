@@ -1,7 +1,11 @@
+using Cantera.Application.Abstractions;
 using Cantera.Domain.Iam;
 using Cantera.Domain.Tenancy;
+using Cantera.Infrastructure;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -13,11 +17,17 @@ namespace Cantera.IntegrationTests;
 /// The distinction is not decoration: a superuser bypasses row-level security even
 /// with FORCE, so a test that queried as the owner would prove nothing.
 ///
-/// The fixture seeds exactly what the 0.0.1 criterion names: two tenants in one
-/// database, one user each.
+/// The fixture seeds what the 0.0.1 criterion names: two tenants in one database, one
+/// user each, plus a third tenant with a known credential so the sign-in tests never
+/// touch the rows the isolation tests count.
 /// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
+    public const string LoginSlug = "login";
+    public const string LoginEmail = "admin@login.test";
+    public const string LoginPassword = "Cantera.2026!";
+    public const string SigningKey = "integration-tests-signing-key-0123456789abcdef";
+
     private const string ApplicationRole = "cantera_app";
     private const string ApplicationPassword = "cantera_app";
 
@@ -31,6 +41,11 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public Tenant Globex { get; private set; } = null!;
 
+    public Tenant Login { get; private set; } = null!;
+
+    /// <summary>Movable clock: the fifteen-minute window is proved by moving time, not by waiting.</summary>
+    public TestClock Clock { get; } = new();
+
     public CanteraDbContext CreateContext(string? connectionString = null)
     {
         var options = new DbContextOptionsBuilder<CanteraDbContext>()
@@ -38,6 +53,28 @@ public sealed class PostgresFixture : IAsyncLifetime
             .Options;
 
         return new CanteraDbContext(options);
+    }
+
+    /// <summary>Wires the real adapters against the container, with the test clock in place of the wall clock.</summary>
+    public ServiceProvider BuildServices(string tenantSlug = LoginSlug)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Default"] = ApplicationConnectionString,
+                ["Tenant:Slug"] = tenantSlug,
+                ["Auth:SigningKey"] = SigningKey,
+                ["Auth:AccessTokenMinutes"] = "480",
+                ["Auth:RefreshTokenDays"] = "30",
+            })
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddInfrastructure(configuration);
+        services.AddSingleton<IClock>(Clock);
+        services.AddScoped<Cantera.Application.Iam.Login.LoginHandler>();
+
+        return services.BuildServiceProvider();
     }
 
     public async Task InitializeAsync()
@@ -69,23 +106,94 @@ public sealed class PostgresFixture : IAsyncLifetime
 
         Acme = await SeedTenantAsync("acme", "Acme, S.A. de C.V.", "ana@acme.test", "Ana Ruiz");
         Globex = await SeedTenantAsync("globex", "Globex, S.A. de C.V.", "beto@globex.test", "Beto Lara");
+        Login = await SeedTenantAsync(LoginSlug, "Login, S.A. de C.V.", LoginEmail, "Administrador", LoginPassword);
     }
 
     public async Task DisposeAsync() => await _container.DisposeAsync();
 
-    private async Task<Tenant> SeedTenantAsync(string slug, string legalName, string email, string fullName)
+    /// <summary>Creates one more account with a usable password, so each test owns its own state.</summary>
+    public async Task<UserAccount> CreateUserAsync(string email, string password)
+    {
+        await using var provider = BuildServices();
+        await using var scope = provider.CreateAsyncScope();
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+
+        var user = new UserAccount
+        {
+            TenantId = Login.Id,
+            Email = email.ToLowerInvariant(),
+            FullName = email,
+            PasswordHash = await hasher.HashAsync(password),
+        };
+
+        await using var db = CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(Login.Id);
+        db.UserAccounts.Add(user);
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return user;
+    }
+
+    /// <summary>Reads one account as the application role, inside a tenant transaction.</summary>
+    public async Task<UserAccount?> ReadUserAsync(string email)
+    {
+        await using var db = CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(Login.Id);
+
+        var user = await db.UserAccounts.AsNoTracking().SingleOrDefaultAsync(a => a.Email == email);
+
+        await transaction.CommitAsync();
+        return user;
+    }
+
+    /// <summary>Reads the refresh tokens of the login tenant, to prove only the hash was written.</summary>
+    public async Task<IReadOnlyList<RefreshToken>> ReadRefreshTokensAsync()
+    {
+        await using var db = CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(Login.Id);
+
+        var tokens = await db.RefreshTokens.AsNoTracking().ToListAsync();
+
+        await transaction.CommitAsync();
+        return tokens;
+    }
+
+    private async Task<Tenant> SeedTenantAsync(string slug, string legalName, string email, string fullName, string? password = null)
     {
         var tenant = new Tenant { Slug = slug, LegalName = legalName };
+
+        string? hash = null;
+        if (password is not null)
+        {
+            await using var provider = BuildServices();
+            await using var scope = provider.CreateAsyncScope();
+            hash = await scope.ServiceProvider.GetRequiredService<IPasswordHasher>().HashAsync(password);
+        }
 
         await using var db = CreateContext();
         await using var transaction = await db.BeginTenantTransactionAsync(tenant.Id);
 
         db.Tenants.Add(tenant);
-        db.UserAccounts.Add(new UserAccount { TenantId = tenant.Id, Email = email, FullName = fullName });
+        db.UserAccounts.Add(new UserAccount
+        {
+            TenantId = tenant.Id,
+            Email = email,
+            FullName = fullName,
+            PasswordHash = hash,
+        });
         await db.SaveChangesAsync();
 
         await transaction.CommitAsync();
 
         return tenant;
     }
+}
+
+/// <summary>A clock a test can move, so the lockout window is a measurement and not a wait.</summary>
+public sealed class TestClock : IClock
+{
+    public DateTimeOffset UtcNow { get; set; } = new(2026, 11, 24, 9, 0, 0, TimeSpan.Zero);
+
+    public void Advance(TimeSpan by) => UtcNow = UtcNow.Add(by);
 }

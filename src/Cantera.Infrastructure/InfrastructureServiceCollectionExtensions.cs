@@ -1,4 +1,5 @@
 using Cantera.Application.Abstractions;
+using Cantera.Infrastructure.Identity;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -9,16 +10,22 @@ namespace Cantera.Infrastructure;
 public static class InfrastructureServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers persistence. The connection string is read once per tenant scope;
-    /// secrets stay in <c>tenant_setting</c> and never in appsettings (STACK.md).
+    /// Registers persistence and identity. The connection string is read once per tenant
+    /// scope; secrets stay in <c>tenant_setting</c> and never in appsettings (STACK.md).
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
 
+        services.AddSingleton(configuration);
         services.AddDbContext<CanteraDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<ICurrentTenant, CurrentTenant>();
+
+        services.AddSingleton<IClock, SystemClock>();
+        services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
+        services.AddSingleton<ISessionTokens, JwtSessionTokens>();
+        services.AddScoped<IIdentityGateway, EfIdentityGateway>();
 
         return services;
     }

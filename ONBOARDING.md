@@ -56,9 +56,21 @@ powershell -ExecutionPolicy Bypass -File scripts/dev-cert.ps1   # cantera.local,
 dotnet tool restore
 dotnet ef database update -p src/Cantera.Infrastructure -s src/Cantera.Api
 
+# Provision the installation tenant and its first administrator (TEN-07 owns the real command)
+$env:ConnectionStrings__Default = "Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera"
+dotnet run --project src/Cantera.Worker -- --provision --slug acme --email admin@acme.test --password "Cantera.2026!"
+
 # Run the API over TLS on https://cantera.local:7080; the client proxies /api to it
 dotnet run --project src/Cantera.Api
 npm --prefix web run dev
+```
+
+Sign in against the running API:
+
+```powershell
+curl.exe --resolve cantera.local:7080:127.0.0.1 -H "Content-Type: application/json" `
+  -d '{\"email\":\"admin@acme.test\",\"password\":\"Cantera.2026!\"}' `
+  https://cantera.local:7080/api/v1/auth/login
 ```
 
 `scripts/dev-db.ps1` needs Docker; the client's host does not (ADR-0001). Without the certificate the API falls back to `http://localhost:5080` in Development and refuses to start in Production. Production takes the certificate password and the connection string from the host: `Tls__CertificatePassword` and `ConnectionStrings__Default`, or an `appsettings.Production.json` next to the binary.

@@ -18,6 +18,9 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The host with TLS (T-002): Kestrel terminates TLS for `cantera.local`, the static client is served by the same binary, and the Windows and systemd install scripts are written.
 - The first migration (T-003): seven tables, `uuid` keys, `timestamptz`, and `enable` plus `force` row-level security with one policy per table.
 - The isolation test (T-004): a real PostgreSQL 18 in Testcontainers, an application role that is not the owner, and three tests over an unfiltered query.
+- Sign-in with Argon2id (T-005): uniform refusal for an unknown account and a wrong password, five failures lock the account for fifteen minutes, and the pair is issued with the refresh token stored as a hash.
+- The error envelope and its catalogue: every code in API.md mapped to its family's status in one place, with the correlation id that also appears in the log line.
+- A provisioning seed in the worker (`--provision`), so a fresh install can sign in before TEN-07 owns the command.
 
 ### Changed
 

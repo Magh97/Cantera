@@ -33,7 +33,10 @@ Inventario esperado, política de versiones y las que se decidió no usar. Una d
 | IBM Plex Sans, Serif, Mono | self-hosted | Tipografía | Se sirven como archivos, no desde un CDN |
 | oxlint | última estable | Análisis de estilo del cliente | Reemplaza la cadena ESLint + plugins; si se abandona, ESLint 9 con `typescript-eslint` es la salida |
 | Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.4 | Persistencia y migraciones | Su versión de EF Core manda: el proveedor y EF se actualizan juntos |
+| Konscious.Security.Cryptography.Argon2 | 1.3.1 | Hash de contraseñas | Aislado tras `IPasswordHasher`; el formato PHC guarda los parámetros con el hash, así que un rehash no obliga a resetear |
+| Microsoft.IdentityModel.JsonWebTokens | 8.23.0 | Emisión del bearer JWT | Se actualiza con la familia de IdentityModel; el token es la única frontera que lo conoce |
 | Testcontainers.PostgreSql | 4.x | PostgreSQL real por prueba de integración | Solo en pruebas; requiere Docker en la máquina de desarrollo |
+| Microsoft.AspNetCore.Mvc.Testing | 10.0.4 | Hospedar la API en memoria para probar el sobre de error y el status | Solo en pruebas |
 | dotnet-ef | 10.0.4 | Herramienta de migraciones, fijada en `.config/dotnet-tools.json` | Se instala con `dotnet tool restore`, no global |
 
 ## 3. Pruebas

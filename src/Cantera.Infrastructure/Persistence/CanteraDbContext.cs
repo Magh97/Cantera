@@ -42,6 +42,43 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
         return transaction;
     }
 
+    /// <summary>
+    /// Resolves the installation tenant by slug and binds it for the current transaction.
+    /// Sign-in is the one operation that runs before a session exists, so it cannot read
+    /// the tenant by id; a second policy on <c>tenant</c> allows exactly this lookup and
+    /// nothing else. Call it inside a transaction.
+    /// </summary>
+    public async Task<Guid> BindTenantBySlugAsync(string slug, CancellationToken cancellationToken = default)
+    {
+        if (Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException(
+                "A tenant is bound inside a transaction. Open one with BeginTenantTransactionAsync or Database.BeginTransactionAsync first.");
+        }
+
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"select set_config('app.tenant_slug', {slug}, true)",
+            cancellationToken);
+
+        var tenantId = await Tenants
+            .AsNoTracking()
+            .Where(tenant => tenant.Slug == slug)
+            .Select(tenant => (Guid?)tenant.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (tenantId is null)
+        {
+            throw new InvalidOperationException(
+                $"No tenant has the slug '{slug}'. Check Tenant:Slug in the configuration.");
+        }
+
+        await Database.ExecuteSqlInterpolatedAsync(
+            $"select set_config('app.tenant_id', {tenantId.Value.ToString("D")}, true)",
+            cancellationToken);
+
+        return tenantId.Value;
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CanteraDbContext).Assembly);

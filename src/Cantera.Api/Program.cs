@@ -1,12 +1,19 @@
 using Cantera.Api.Endpoints;
+using Cantera.Api.Middleware;
+using Cantera.Application.Iam.Login;
 using Cantera.Infrastructure;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
+builder.Services.AddScoped<LoginHandler>();
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull);
 
 // One binary, one service registration (NFR-8.4): Kestrel terminates TLS with the
 // certificate the operator places on the host. A reverse proxy is optional, not a
@@ -49,6 +56,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 app.MapGroup("/api/v1").MapSystemEndpoints();
+app.MapGroup("/api/v1").MapAuthEndpoints();
 
 var webRoot = app.Environment.WebRootPath;
 if (webRoot is not null && File.Exists(Path.Combine(webRoot, "index.html")))
@@ -57,3 +65,6 @@ if (webRoot is not null && File.Exists(Path.Combine(webRoot, "index.html")))
 }
 
 await app.RunAsync();
+
+/// <summary>Visible to the integration tests so they can host this application in memory.</summary>
+public partial class Program;

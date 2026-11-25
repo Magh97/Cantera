@@ -1,0 +1,66 @@
+using Cantera.Application.Abstractions;
+using Cantera.Application.Errors;
+using Cantera.Domain.Common;
+
+namespace Cantera.Application.Iam.Login;
+
+/// <summary>
+/// IAM-01 and IAM-02. The order of the checks is the security design, not a detail:
+/// unknown account and wrong password answer with the same code and the same elapsed
+/// time, and a locked account answers before the password is even read.
+/// </summary>
+public sealed class LoginHandler(
+    IIdentityGateway identity,
+    IPasswordHasher passwords,
+    ISessionTokens sessions,
+    IClock clock)
+{
+    public async Task<LoginResult> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
+    {
+        var email = Normalize(command.Email);
+        var password = command.Password ?? string.Empty;
+
+        if (email.Length == 0 || password.Length == 0)
+        {
+            throw new DomainException(ErrorCodes.InvalidCredentials, "Email and password are required.");
+        }
+
+        var now = clock.UtcNow;
+        var user = await identity.FindByEmailAsync(email, cancellationToken);
+
+        if (user is null)
+        {
+            // The hash is verified against nothing on purpose: the time spent here is
+            // what stops an unknown email from being distinguishable from a wrong password.
+            await passwords.VerifyAsync(null, password, cancellationToken);
+            throw new DomainException(ErrorCodes.InvalidCredentials, "The credentials are not valid.");
+        }
+
+        if (user.IsLocked(now))
+        {
+            throw new DomainException(ErrorCodes.AccountLocked, "The account is locked. Try again later.");
+        }
+
+        if (!user.Active)
+        {
+            await passwords.VerifyAsync(user.PasswordHash, password, cancellationToken);
+            throw new DomainException(ErrorCodes.InvalidCredentials, "The credentials are not valid.");
+        }
+
+        if (!await passwords.VerifyAsync(user.PasswordHash, password, cancellationToken))
+        {
+            user.RegisterFailedAttempt(now);
+            await identity.SaveAsync(user, null, cancellationToken);
+            throw new DomainException(ErrorCodes.InvalidCredentials, "The credentials are not valid.");
+        }
+
+        user.RegisterSuccessfulSignIn();
+        var issued = sessions.Issue(user);
+        await identity.SaveAsync(user, issued.RefreshTokenRecord, cancellationToken);
+
+        return new LoginResult(issued.AccessToken, issued.RefreshToken, issued.ExpiresInSeconds);
+    }
+
+    /// <summary>The email is compared on the lowercase form, because two accounts differing only in case are one account.</summary>
+    private static string Normalize(string? email) => (email ?? string.Empty).Trim().ToLowerInvariant();
+}

@@ -17,14 +17,18 @@ How to add the four things you will add.
 ```
 Handler skeleton:
 ```
-public sealed class ApproveRequest(CanteraDbContext db, ICurrentUser user, IAuditWriter audit)
+public sealed class ApproveRequest(IRequestApprovals approvals, ICurrentUser user, IAuditWriter audit)
 {
     public Task<RequestDto> HandleAsync(ApproveRequestCommand cmd, CancellationToken ct)
     {
-        // load, check state machine, mutate, audit inside the transaction
+        // load through the port, check state machine, mutate, audit inside the transaction
     }
 }
 ```
+A handler takes the typed ports its use case needs, never `DbContext`: `Application` does not
+reference EF Core (ARCHITECTURE.md section 4). A port with the three methods this case uses is
+smaller than the abstraction that would let it reach every table, and it is not the generic
+`IRepository<T>` SCAFFOLD.md rejects, because it only has a door for what the case needs.
 
 ## 2. A migration
 ```
