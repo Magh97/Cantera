@@ -102,7 +102,7 @@
       "cantera.application": {
         "type": "Project",
         "dependencies": {
-          "Cantera.Domain": "[1.0.0, )"
+          "Cantera.Domain": "[0.0.1, )"
         }
       },
       "cantera.domain": {

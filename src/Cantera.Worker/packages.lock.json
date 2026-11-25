@@ -187,7 +187,7 @@
       "cantera.application": {
         "type": "Project",
         "dependencies": {
-          "Cantera.Domain": "[1.0.0, )"
+          "Cantera.Domain": "[0.0.1, )"
         }
       },
       "cantera.domain": {
@@ -196,8 +196,8 @@
       "cantera.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "Cantera.Application": "[1.0.0, )",
-          "Cantera.Domain": "[1.0.0, )",
+          "Cantera.Application": "[0.0.1, )",
+          "Cantera.Domain": "[0.0.1, )",
           "Konscious.Security.Cryptography.Argon2": "[1.3.1, )",
           "Microsoft.IdentityModel.JsonWebTokens": "[8.23.0, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )"
