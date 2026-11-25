@@ -1,0 +1,14 @@
+# The build context only needs the source, the lock files and the client manifest.
+**/bin
+**/obj
+**/node_modules
+**/dist
+artifacts
+backups
+certs
+docs
+tests
+.github
+*.log
+.git
+.vs

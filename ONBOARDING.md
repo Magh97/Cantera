@@ -59,6 +59,11 @@ powershell -ExecutionPolicy Bypass -File scripts/e2e.ps1
 powershell -ExecutionPolicy Bypass -File scripts/backup.ps1
 powershell -ExecutionPolicy Bypass -File scripts/restore.ps1
 
+# The whole stack in containers: development and hosted mode only, never a client host
+powershell -ExecutionPolicy Bypass -File scripts/docker-up.ps1
+docker compose logs --follow app
+docker compose down
+
 # Local infrastructure: Docker runs on the developer machine only (ADR-0001)
 powershell -ExecutionPolicy Bypass -File scripts/dev-db.ps1     # PostgreSQL 18 on 5432
 powershell -ExecutionPolicy Bypass -File scripts/dev-cert.ps1   # cantera.local, trusted for the current user

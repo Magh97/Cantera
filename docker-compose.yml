@@ -1,0 +1,81 @@
+# Development and hosted mode only. The on-premise install is one binary and one service
+# (ADR-0001); this file exists so the whole stack can be raised in one command on a machine
+# that already has Docker, and so v1.0 has a shape to grow into.
+#
+#   docker compose up --build
+#   open https://cantera.local:443        (the certificate must be trusted by your browser)
+#
+# The certificate is mounted, never baked: see the Dockerfile header.
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: cantera
+      POSTGRES_USER: cantera
+      POSTGRES_PASSWORD: cantera
+    volumes:
+      - pgdata:/var/lib/postgresql
+    # No host port: the app reaches it by service name and the host already runs its own
+    # PostgreSQL for `dotnet run`. Use `docker compose exec db psql -U cantera` to look inside.
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready --username cantera --dbname cantera']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    image: cantera:dev
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=cantera'
+      Auth__SigningKey: 'container-signing-key-change-me-0123456789abcdef'
+      Tls__CertificatePath: 'certs/cantera.local.pfx'
+      Tls__CertificatePassword: 'cantera-dev'
+      Tenant__Slug: 'acme'
+      Database__MigrateOnStart: 'true'
+    volumes:
+      - certs:/app/certs:ro
+    ports:
+      - '443:8443'
+
+  # One shot: creates the tenant, its five roles and the first administrator. Run it once
+  # against an empty database; a second run fails on the duplicate slug, which is the point.
+  provision:
+    image: cantera:dev
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: ['seed']
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ['dotnet', '/app/worker/Cantera.Worker.dll']
+    command:
+      - '--provision'
+      - '--slug'
+      - 'acme'
+      - '--email'
+      - 'admin@acme.test'
+      - '--password'
+      - 'Cantera.2026!'
+      - '--name'
+      - 'Administrador'
+      - '--legal-name'
+      - 'Acme, S.A. de C.V.'
+    environment:
+      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=cantera'
+
+volumes:
+  pgdata:
+  # The certificate lives in a volume because a bind mount from the host is not available in
+  # every Docker Desktop setup, and a private key belongs in a secret store, not an image layer.
+  # scripts/docker-up.ps1 copies it in; the explicit name keeps the script and compose in sync.
+  certs:
+    name: cantera-certs
+

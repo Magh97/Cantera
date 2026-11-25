@@ -47,6 +47,7 @@ cantera/
 │   ├── publish.ps1                  self-contained win-x64 and linux-x64
 │   ├── dev-db.ps1                   PostgreSQL 18 in Docker, developer machine only
 │   ├── dev-cert.ps1                 the cantera.local certificate, trusted per user
+│   ├── docker-up.ps1                builds the image and raises the stack
 │   ├── install.ps1 / install.sh
 │   └── backup.ps1 / backup.sh
 ├── certs/                           TLS material, git-ignored
@@ -55,6 +56,8 @@ cantera/
 │   └── build.yml                    restore, build, test, publish
 ├── .gitattributes                   eol=lf
 ├── .gitignore
+├── Dockerfile                       development and hosted mode only (ADR-0001)
+├── docker-compose.yml               client plus the database, one command
 ├── Cantera.sln
 └── README.md
 ```

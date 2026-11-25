@@ -36,6 +36,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The backup and restore tools (T-010): `scripts/backup.ps1` and `backup.sh` dump with `pg_dump -Fc`, copy the storage directory, prune to 30 dailies plus 12 monthlies and write a log line; `scripts/restore.ps1` and `restore.sh` restore into a second, empty PostgreSQL, time it and record the row counts.
 - The first measured rehearsal: 23 KB dump, 0.3 s, 1 tenant, 1 user, 5 roles and 22 refresh tokens recovered into a clean instance. Recorded in `OPERATIONS.md` section 4.4.
 - The install scripts register the daily run: a Task Scheduler entry on Windows, a systemd timer on Linux.
+- A container image and a compose stack for development and the hosted mode (v1.0), with the client built in the same file, a non-root user, a healthcheck against readiness and the certificate in a volume rather than an image layer. `ADR-0001` still forbids Docker on a client's host; the image is not the on-premise install.
 
 ### Changed
 
@@ -48,6 +49,8 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - `GET /roles` is implemented ahead of its 0.1.1 slot. T-007 cannot prove FORBIDDEN without one route that requires a specific role, and inventing a route outside the contract would have been worse than implementing one that is already declared.
 - The browser suite lives in `web/e2e` rather than `tests/Cantera.E2E`: a SPA is tested with the Playwright runner that already knows how to serve and rebuild it, and two Playwright setups would be one too many. `SCAFFOLD.md` is updated.
 - The anti-slop rule for pills matched `999%` but not `999px`, which is how a pill is actually written. Corrected in the rules file.
+- The package lock files carried `win-x64` because the publication script restored with a runtime identifier; a locked restore without one failed with `NU1004`, which is exactly what a Linux CI would have done. Publication no longer writes the locks and they are generated without a runtime.
+- The compose stack builds the image it runs. A `docker build -t cantera:dev` and a compose service without `image:` produce two images, and the healthcheck edit never reached the container.
 
 ### Decided
 
