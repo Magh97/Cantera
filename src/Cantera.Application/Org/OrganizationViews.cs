@@ -1,0 +1,61 @@
+using Cantera.Application.Abstractions;
+using Cantera.Domain.Org;
+
+namespace Cantera.Application.Org;
+
+public sealed record UnitView(Guid Id, string Code, string Name, Guid? ParentId, bool Active)
+{
+    public static UnitView From(OrgUnit unit) => new(unit.Id, unit.Code, unit.Name, unit.ParentId, unit.Active);
+}
+
+public sealed record PositionView(
+    Guid Id,
+    string Code,
+    string Title,
+    Guid UnitId,
+    Guid? ParentPositionId,
+    bool SingleHeadcount,
+    bool Active)
+{
+    public static PositionView From(Position position) => new(
+        position.Id,
+        position.Code,
+        position.Title,
+        position.UnitId,
+        position.ParentPositionId,
+        position.SingleHeadcount,
+        position.Active);
+}
+
+/// <summary>
+/// What the organization screens need from persistence, and nothing else. Each write is one
+/// call that persists: the use case never opens a unit of work, because a half-saved tree is
+/// a tree nobody can trust.
+/// </summary>
+public interface IUnitDirectory
+{
+    Task<IReadOnlyList<OrgUnit>> ListAsync(CancellationToken cancellationToken);
+
+    Task<OrgUnit?> FindAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>True when the proposed parent is this unit or one of its descendants.</summary>
+    Task<bool> WouldCreateCycleAsync(Guid unitId, Guid parentId, CancellationToken cancellationToken);
+
+    Task<OrgUnit> AddAsync(OrgUnit unit, CancellationToken cancellationToken);
+
+    Task UpdateAsync(OrgUnit unit, CancellationToken cancellationToken);
+}
+
+public interface IPositionDirectory
+{
+    Task<IReadOnlyList<Position>> ListAsync(CancellationToken cancellationToken);
+
+    Task<Position?> FindAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>True when the proposed parent is this position or one of its descendants.</summary>
+    Task<bool> WouldCreateCycleAsync(Guid positionId, Guid parentId, CancellationToken cancellationToken);
+
+    Task<Position> AddAsync(Position position, CancellationToken cancellationToken);
+
+    Task UpdateAsync(Position position, CancellationToken cancellationToken);
+}

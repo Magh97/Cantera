@@ -39,6 +39,10 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - A container image and a compose stack for development and the hosted mode (v1.0), with the client built in the same file, a non-root user, a healthcheck against readiness and the certificate in a volume rather than an image layer. `ADR-0001` still forbids Docker on a client's host; the image is not the on-premise install.
 - The organization tables (T-011): `org_unit` with its parent, `position` with the reporting line and the single-headcount flag, and `employee` with the roster fields and its termination as a state the constraints keep coherent. Each one carries the isolation policy, enabled and forced.
 - A test that walks every table in the schema and fails when one is missing row-level security, so table forty-five cannot be the leak nobody reviewed.
+- The units and positions endpoints (T-012): list, create and patch, with the cycle guard answered by one recursive walk up the tree. Reparenting a node to its own descendant returns `ORG_CYCLE` with the line untouched.
+- `Patch<T>` for the three states of a PATCH field: absent leaves it, an explicit null clears it, a value sets it. Without it, "move this unit to the root" and "leave the parent alone" are the same request.
+- The guard now binds the tenant for the request, so adapters read it from the session instead of a header.
+- Error codes moved to the domain: the vocabulary of refusals is a domain concept, and the HTTP status stays in the application catalogue.
 
 ### Changed
 
@@ -51,6 +55,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - `GET /roles` is implemented ahead of its 0.1.1 slot. T-007 cannot prove FORBIDDEN without one route that requires a specific role, and inventing a route outside the contract would have been worse than implementing one that is already declared.
 - The browser suite lives in `web/e2e` rather than `tests/Cantera.E2E`: a SPA is tested with the Playwright runner that already knows how to serve and rebuild it, and two Playwright setups would be one too many. `SCAFFOLD.md` is updated.
 - The anti-slop rule for pills matched `999%` but not `999px`, which is how a pill is actually written. Corrected in the rules file.
+- `ORG_CYCLE` was named in the task plan and declared as a 409 in the contract, but missing from the error table in API.md and from the catalogue. Added in the state family.
 - The package lock files carried `win-x64` because the publication script restored with a runtime identifier; a locked restore without one failed with `NU1004`, which is exactly what a Linux CI would have done. Publication no longer writes the locks and they are generated without a runtime.
 - The compose stack builds the image it runs. A `docker build -t cantera:dev` and a compose service without `image:` produce two images, and the healthcheck edit never reached the container.
 

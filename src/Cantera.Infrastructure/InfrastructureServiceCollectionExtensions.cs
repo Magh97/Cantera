@@ -1,5 +1,7 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Org;
 using Cantera.Infrastructure.Identity;
+using Cantera.Infrastructure.Org;
 using Cantera.Infrastructure.Persistence;
 using Cantera.Infrastructure.System;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +23,9 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddSingleton(configuration);
         services.AddDbContext<CanteraDbContext>(options => options.UseNpgsql(connectionString));
-        services.AddScoped<ICurrentTenant, CurrentTenant>();
+        services.AddScoped<CurrentTenant>();
+        services.AddScoped<ICurrentTenant>(provider => provider.GetRequiredService<CurrentTenant>());
+        services.AddScoped<ITenantBinder>(provider => provider.GetRequiredService<CurrentTenant>());
 
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
@@ -29,6 +33,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IIdentityGateway, EfIdentityGateway>();
         services.AddScoped<ISessionStore, EfSessionStore>();
         services.AddScoped<IIdentityDirectory, EfIdentityDirectory>();
+        services.AddScoped<IUnitDirectory, EfUnitDirectory>();
+        services.AddScoped<IPositionDirectory, EfPositionDirectory>();
         services.AddScoped<SystemProbe>();
 
         return services;

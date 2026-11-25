@@ -5,7 +5,7 @@ namespace Cantera.Domain.Org;
 /// to; a position without a parent is the root of its line. <see cref="SingleHeadcount"/>
 /// is what makes "two people in the same chair" a refusal instead of a report nobody reads.
 /// </summary>
-public sealed class Position
+public sealed partial class Position
 {
     public Guid Id { get; private set; } = Guid.CreateVersion7();
 
@@ -23,3 +23,4 @@ public sealed class Position
 
     public bool Active { get; set; } = true;
 }
+

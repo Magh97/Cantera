@@ -5,7 +5,7 @@ namespace Cantera.Domain.Org;
 /// the unit carries its own reference instead of a separate edges table: a unit has one
 /// place in the structure, not several.
 /// </summary>
-public sealed class OrgUnit
+public sealed partial class OrgUnit
 {
     public Guid Id { get; private set; } = Guid.CreateVersion7();
 
@@ -19,3 +19,4 @@ public sealed class OrgUnit
 
     public bool Active { get; set; } = true;
 }
+

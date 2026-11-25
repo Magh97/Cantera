@@ -4,6 +4,8 @@ using Cantera.Api.Security;
 using Cantera.Application.Iam.Login;
 using Cantera.Application.Iam.Logout;
 using Cantera.Application.Iam.Refresh;
+using Cantera.Application.Org.Positions;
+using Cantera.Application.Org.Units;
 using Cantera.Infrastructure;
 using Cantera.Infrastructure.Persistence;
 using Cantera.Infrastructure.System;
@@ -22,6 +24,12 @@ builder.Services.AddScoped<LoginHandler>();
 builder.Services.AddScoped<RefreshSessionHandler>();
 builder.Services.AddScoped<LogoutHandler>();
 builder.Services.AddScoped<CurrentSession>();
+builder.Services.AddScoped<ListUnitsHandler>();
+builder.Services.AddScoped<CreateUnitHandler>();
+builder.Services.AddScoped<UpdateUnitHandler>();
+builder.Services.AddScoped<ListPositionsHandler>();
+builder.Services.AddScoped<CreatePositionHandler>();
+builder.Services.AddScoped<UpdatePositionHandler>();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull);
 
@@ -110,6 +118,7 @@ var api = app.MapGroup("/api/v1").AddEndpointFilter<RoleGuardFilter>();
 api.MapSystemEndpoints();
 api.MapAuthEndpoints();
 api.MapRoleEndpoints();
+api.MapOrganizationEndpoints();
 
 var webRoot = app.Environment.WebRootPath;
 if (webRoot is not null && File.Exists(Path.Combine(webRoot, "index.html")))

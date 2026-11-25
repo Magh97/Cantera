@@ -1,3 +1,5 @@
+using Cantera.Domain.Common;
+
 namespace Cantera.Application.Errors;
 
 /// <summary>
@@ -39,6 +41,7 @@ public static class ErrorCatalog
 
     private static readonly HashSet<string> State = new(StringComparer.Ordinal)
     {
+        ErrorCodes.OrgCycle,
         ErrorCodes.RequestStateInvalid,
         ErrorCodes.ApprovalOutOfOrder,
         ErrorCodes.RequestAlreadyConverted,
@@ -85,3 +88,4 @@ public static class ErrorCatalog
         };
     }
 }
+

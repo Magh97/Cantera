@@ -1,4 +1,4 @@
-namespace Cantera.Application.Errors;
+namespace Cantera.Domain.Common;
 
 /// <summary>
 /// Every code in API.md section 3. A code is permanent: it is never reused for another
@@ -34,6 +34,7 @@ public static class ErrorCodes
     public const string ChartTooLarge = "CHART_TOO_LARGE";
 
     // State
+    public const string OrgCycle = "ORG_CYCLE";
     public const string RequestStateInvalid = "REQUEST_STATE_INVALID";
     public const string ApprovalOutOfOrder = "APPROVAL_OUT_OF_ORDER";
     public const string RequestAlreadyConverted = "REQUEST_ALREADY_CONVERTED";
@@ -65,3 +66,4 @@ public static class ErrorCodes
     public const string LicenseInvalid = "LICENSE_INVALID";
     public const string SchemaAhead = "SCHEMA_AHEAD";
 }
+

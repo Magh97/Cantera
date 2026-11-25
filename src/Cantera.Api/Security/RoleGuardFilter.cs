@@ -1,6 +1,7 @@
 using Cantera.Api.Errors;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Errors;
+using Cantera.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
 
 namespace Cantera.Api.Security;
@@ -14,6 +15,7 @@ namespace Cantera.Api.Security;
 public sealed class RoleGuardFilter(
     CurrentSession session,
     IIdentityDirectory directory,
+    ITenantBinder tenantBinder,
     ILogger<RoleGuardFilter> logger) : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
@@ -58,6 +60,7 @@ public sealed class RoleGuardFilter(
         }
 
         session.User = user;
+        tenantBinder.Bind(user.TenantId);
 
         if (requirement is not null && !requirement.Roles.Any(user.Roles.Contains))
         {
@@ -70,3 +73,4 @@ public sealed class RoleGuardFilter(
     private static IResult Refusal(HttpContext http, string code, string message) =>
         Results.Json(ApiError.Of(http, code, message), statusCode: ErrorCatalog.StatusFor(code));
 }
+
