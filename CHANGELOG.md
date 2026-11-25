@@ -27,6 +27,8 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - `GET /auth/me`, `POST /auth/logout` and `GET /roles`. Sign-out revokes the family named by the token's `sid` claim, so one device does not end every session.
 - Roles are read from the database on every request, so removing one takes effect on the next call instead of at token expiry (IAM-04). A deactivated account is refused before its token expires.
 - The five fixed roles are seeded by provisioning and the first administrator holds Administrador.
+- Readiness, liveness and version (T-008). Readiness runs `select 1` under a two-second ceiling and the version answers tenant, binary and applied migration, so a support call starts with one URL instead of a remote session.
+- The connection pool is warmed once at startup: the first cold connection can take longer than the readiness ceiling and would have made the first probe after a restart a false negative.
 
 ### Changed
 

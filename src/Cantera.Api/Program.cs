@@ -6,6 +6,7 @@ using Cantera.Application.Iam.Logout;
 using Cantera.Application.Iam.Refresh;
 using Cantera.Infrastructure;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.System;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -86,6 +87,16 @@ if (app.Configuration.GetValue("Database:MigrateOnStart", false))
 {
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<CanteraDbContext>().Database.MigrateAsync();
+}
+else
+{
+    // Warm the pool once: a cold first connection to the database can take longer than the
+    // readiness ceiling and would make the first probe after a restart a false negative.
+    // A failure here is logged and does not stop startup, because readiness is what reports it.
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider
+        .GetRequiredService<SystemProbe>()
+        .CanReachDatabaseAsync(TimeSpan.FromSeconds(10), app.Lifetime.ApplicationStopping);
 }
 
 app.UseExceptionHandler();

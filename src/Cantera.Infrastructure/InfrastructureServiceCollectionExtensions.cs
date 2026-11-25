@@ -1,6 +1,7 @@
 using Cantera.Application.Abstractions;
 using Cantera.Infrastructure.Identity;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +29,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IIdentityGateway, EfIdentityGateway>();
         services.AddScoped<ISessionStore, EfSessionStore>();
         services.AddScoped<IIdentityDirectory, EfIdentityDirectory>();
+        services.AddScoped<SystemProbe>();
 
         return services;
     }

@@ -16,11 +16,13 @@ public sealed class CanteraApiFactory : WebApplicationFactory<Program>
 {
     private readonly PostgresFixture _fixture;
 
-    public CanteraApiFactory(PostgresFixture fixture)
+    public CanteraApiFactory(PostgresFixture fixture, string? connectionString = null)
     {
         _fixture = fixture;
 
-        Environment.SetEnvironmentVariable("ConnectionStrings__Default", fixture.ApplicationConnectionString);
+        Environment.SetEnvironmentVariable(
+            "ConnectionStrings__Default",
+            connectionString ?? fixture.ApplicationConnectionString);
         Environment.SetEnvironmentVariable("Tenant__Slug", PostgresFixture.LoginSlug);
         Environment.SetEnvironmentVariable("Auth__SigningKey", PostgresFixture.SigningKey);
         Environment.SetEnvironmentVariable("Database__MigrateOnStart", "false");
