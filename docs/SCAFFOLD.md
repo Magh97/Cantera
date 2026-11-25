@@ -36,12 +36,12 @@ cantera/
 │   │   ├── styles/                  tokens.css, base.css, print.css
 │   │   ├── icons/sprite.svg
 │   │   └── api/                     typed client generated from openapi.yaml
+│   ├── e2e/                         Playwright + axe, run by scripts/e2e.ps1
 │   └── vite.config.ts
 ├── tests/
 │   ├── Cantera.UnitTests/
 │   ├── Cantera.IntegrationTests/    Testcontainers PostgreSQL
-│   ├── Cantera.ContractTests/       generated from the OpenAPI document
-│   └── Cantera.E2E/                 Playwright + axe
+│   └── Cantera.ContractTests/       generated from the OpenAPI document
 ├── docs/                            this set
 ├── scripts/
 │   ├── publish.ps1                  self-contained win-x64 and linux-x64

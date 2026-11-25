@@ -109,6 +109,33 @@ public sealed class LoginEndpointTests : IClassFixture<PostgresFixture>
         Assert.Equal("body", body.Field);
     }
 
+    [Fact]
+    public async Task A_locked_account_sends_retry_after_with_the_lock_remaining()
+    {
+        await _fixture.CreateUserAsync("api-locked@login.test", Password);
+
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = factory.CreateClient();
+
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            await client.PostAsJsonAsync(
+                "/api/v1/auth/login",
+                new { email = "api-locked@login.test", password = "not-the-password" },
+                CancellationToken.None);
+        }
+
+        var locked = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new { email = "api-locked@login.test", password = Password },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, locked.StatusCode);
+
+        var seconds = int.Parse(locked.Headers.GetValues("Retry-After").Single(), System.Globalization.CultureInfo.InvariantCulture);
+        Assert.InRange(seconds, 1, 15 * 60);
+    }
+
     private sealed record ErrorBody(string Code, string Message, string? Field, string CorrelationId);
 
     private sealed record TokenBody(string AccessToken, string RefreshToken, int ExpiresIn);

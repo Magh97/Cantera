@@ -1,18 +1,120 @@
+import { useEffect, useState } from 'react'
+import { BrowserRouter, Route, Routes } from 'react-router'
+import { resume, signOut, type Profile } from './api/session'
+import { Login } from './screens/Login'
+import { AreaPending } from './screens/AreaPending'
+import { AppShell } from './shell/AppShell'
+
 /**
- * Placeholder for T-009: the shell, the rail and the login screen are built there
- * against the real API. This component exists so `npm run build` has something to
- * compile, and it says so out loud instead of pretending to be a design.
+ * Three states: resuming a stored session, anonymous, signed in. The resuming state is a
+ * skeleton shaped like the sign-in sheet, never a blank page and never a spinner.
  */
-function App() {
+export default function App() {
+  const [profile, setProfile] = useState<Profile | null>(null)
+  const [resuming, setResuming] = useState(true)
+
+  useEffect(() => {
+    let alive = true
+    resume().then((restored) => {
+      if (!alive) {
+        return
+      }
+      setProfile(restored)
+      setResuming(false)
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  if (resuming) {
+    return (
+      <main className="login" aria-busy="true">
+        <section className="login__sheet" aria-hidden="true">
+          <span className="skeleton skeleton--label" />
+          <span className="skeleton skeleton--title" />
+          <span className="skeleton skeleton--field" />
+          <span className="skeleton skeleton--field" />
+          <span className="skeleton skeleton--button" />
+        </section>
+      </main>
+    )
+  }
+
+  if (!profile) {
+    return <Login onSignedIn={setProfile} />
+  }
+
+  async function handleSignOut() {
+    await signOut()
+    setProfile(null)
+  }
+
   return (
-    <main>
-      <h1>Cantera</h1>
-      <p>
-        Armazón del cliente. La pantalla de acceso y el rail llegan con la tarea T-009,
-        sobre los tokens de <code>docs/DESIGN-SYSTEM.md</code>.
-      </p>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route element={<AppShell profile={profile} onSignedOut={handleSignOut} />}>
+          <Route
+            index
+            element={
+              <AreaPending title="Inicio" release="0.1.1">
+                El panel reúne las solicitudes que esperan tu decisión, las postulaciones atrasadas y
+                las vacantes abiertas sin candidatos. Se construye cuando existan solicitudes que contar.
+              </AreaPending>
+            }
+          />
+          <Route
+            path="solicitudes"
+            element={
+              <AreaPending title="Solicitudes" release="0.1.2">
+                Aquí se pide una plaza nueva o un reemplazo, y se aprueba en dos niveles.
+              </AreaPending>
+            }
+          />
+          <Route
+            path="vacantes"
+            element={
+              <AreaPending title="Vacantes" release="0.1.3">
+                La solicitud aprobada se convierte en vacante con su plantilla congelada y sus textos de publicación.
+              </AreaPending>
+            }
+          />
+          <Route
+            path="candidatos"
+            element={
+              <AreaPending title="Candidatos" release="0.2.1">
+                Los CV que llegan al buzón se convierten en candidatos con su consentimiento registrado.
+              </AreaPending>
+            }
+          />
+          <Route
+            path="catalogos"
+            element={
+              <AreaPending title="Catálogos" release="0.1.1">
+                Plantillas de puesto, canales de publicación y tipos de documento: lo que las demás áreas eligen.
+              </AreaPending>
+            }
+          />
+          {profile.roles.includes('administrator') ? (
+            <Route
+              path="administracion"
+              element={
+                <AreaPending title="Administración" release="0.1.1">
+                  Usuarios, roles, configuración de la instalación y auditoría.
+                </AreaPending>
+              }
+            />
+          ) : null}
+          <Route
+            path="*"
+            element={
+              <AreaPending title="Esta ruta no existe" release="0.1.1">
+                La dirección que abriste no corresponde a ninguna área del sistema.
+              </AreaPending>
+            }
+          />
+        </Route>
+      </Routes>
+    </BrowserRouter>
   )
 }
-
-export default App

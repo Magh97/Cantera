@@ -29,6 +29,10 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The five fixed roles are seeded by provisioning and the first administrator holds Administrador.
 - Readiness, liveness and version (T-008). Readiness runs `select 1` under a two-second ceiling and the version answers tenant, binary and applied migration, so a support call starts with one URL instead of a remote session.
 - The connection pool is warmed once at startup: the first cold connection can take longer than the readiness ceiling and would have made the first probe after a restart a false negative.
+- The shell and the sign-in screen (T-009) built only on the design system tokens: a numbered rail, a top bar with the account and its roles, and the four error states UI.md section 2 declares. The empty areas name the release that fills them instead of pretending.
+- `Retry-After` on a locked account, so the sign-in screen can say the exact unlock minute without a second contract. Found by implementing the screen: the specification asked for the minute and the API did not send it.
+- `scripts/check-slop.py`, the machine check for the prohibitions in `docs/DESIGN-SYSTEM.md` section 11, driven by `docs/prohibitions.lint.json`.
+- The browser suite in `web/e2e` (Playwright plus axe): sign-in, the wrong-credential code, the shell with its roles, a reload that rotates the refresh token, and zero serious accessibility findings on the sign-in sheet.
 
 ### Changed
 
@@ -39,6 +43,8 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - TLS is terminated by Kestrel with the client's certificate rather than by a proxy in front (T-002). One binary and one service registration (NFR-8.4) beats a second component; a proxy stays optional for clients that already run one.
 - A refresh token presented for a deactivated account revokes its family and answers `UNAUTHORIZED`, a code the refresh row in API.md does not name. The alternative was answering `TOKEN_EXPIRED` for an account that was disabled on purpose, which would send the user to the wrong place.
 - `GET /roles` is implemented ahead of its 0.1.1 slot. T-007 cannot prove FORBIDDEN without one route that requires a specific role, and inventing a route outside the contract would have been worse than implementing one that is already declared.
+- The browser suite lives in `web/e2e` rather than `tests/Cantera.E2E`: a SPA is tested with the Playwright runner that already knows how to serve and rebuild it, and two Playwright setups would be one too many. `SCAFFOLD.md` is updated.
+- The anti-slop rule for pills matched `999%` but not `999px`, which is how a pill is actually written. Corrected in the rules file.
 
 ### Decided
 

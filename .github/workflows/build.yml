@@ -36,3 +36,52 @@ jobs:
           npm ci
           npm run lint
           npm run build
+
+      - name: Anti-slop
+        run: python scripts/check-slop.py .
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Start PostgreSQL
+        run: |
+          docker run --detach --name cantera-postgres \
+            --env POSTGRES_DB=cantera --env POSTGRES_USER=cantera --env POSTGRES_PASSWORD=cantera \
+            --publish 5432:5432 --volume pgdata:/var/lib/postgresql postgres:18-alpine
+          for i in $(seq 1 30); do
+            docker exec cantera-postgres pg_isready --username cantera --dbname cantera && break
+            sleep 1
+          done
+
+      - name: Build and provision
+        env:
+          ConnectionStrings__Default: Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera
+        run: |
+          dotnet build -warnaserror
+          dotnet ef database update -p src/Cantera.Infrastructure -s src/Cantera.Api
+          dotnet run --project src/Cantera.Worker -- --provision --slug acme \
+            --email admin@acme.test --password 'Cantera.2026!' --name Administrador
+
+      - name: Client and browsers
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+
+      - name: End to end
+        env:
+          ConnectionStrings__Default: Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera
+        run: ./scripts/e2e.sh

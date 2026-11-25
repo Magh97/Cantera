@@ -1,0 +1,59 @@
+/**
+ * The token sheet, copied from docs/DESIGN-SYSTEM.md section 13. Nothing else in the
+ * interface may declare a colour, a radius or a duration: a value that is not here is a
+ * decision that has to be written in the design system first.
+ */
+
+:root {
+  /* Colour: paper and ink, derived from the expediente. */
+  --paper: #f4f1ea;
+  --surface: #fffdf8;
+  --ink: #16202b;
+  --ink-muted: #5a6673;
+  --ink-faint: #8c949e;
+  --rule: #d9d2c3;
+  --rule-strong: #b9ae99;
+  --manila: #c9a66b;
+  --manila-soft: #eadfc6;
+  --folio: #24456e;
+  --folio-deep: #16304f;
+  --stamp: #b3261e;
+  --approve: #1f6f5c;
+  --warn: #a9601a;
+  --info: #4a5a6a;
+
+  /* Space: base 4, document margin 32 narrow and 48 wide. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s6: 24px;
+  --s8: 32px;
+  --s12: 48px;
+  --s16: 64px;
+
+  /* Shape. */
+  --r-sheet: 2px;
+  --r-tab: 6px 6px 0 0;
+  --b-rule: 1px solid var(--rule);
+  --b-field: 1px solid var(--rule-strong);
+  --b-focus: 2px solid var(--folio);
+  --e-sheet: 0 1px 0 var(--rule);
+  --e-lift: 0 2px 0 var(--rule), 0 8px 24px rgb(22 32 43 / 0.06);
+
+  /* Motion: opacity and transform only. */
+  --m-state: 120ms;
+  --m-panel: 200ms;
+  --m-stamp: 320ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Type. */
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-serif: 'IBM Plex Serif', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* Layout. */
+  --rail: 240px;
+  --ficha: 320px;
+  --sheet-max: 1200px;
+}

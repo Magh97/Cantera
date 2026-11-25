@@ -1,0 +1,100 @@
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet } from 'react-router'
+import { apiRequest } from '../api/client'
+import type { Profile } from '../api/session'
+import { Button } from '../components/Button'
+import { roleLabel } from '../i18n/labels'
+
+const areas = [
+  { folio: '01', label: 'Inicio', to: '/' },
+  { folio: '02', label: 'Solicitudes', to: '/solicitudes' },
+  { folio: '03', label: 'Vacantes', to: '/vacantes' },
+  { folio: '04', label: 'Candidatos', to: '/candidatos' },
+  { folio: '05', label: 'Catálogos', to: '/catalogos' },
+]
+
+interface Version {
+  tenant: string
+  version: string
+}
+
+/**
+ * UI.md section 1. The rail is numbered like a table of contents because the number is
+ * the folio prefix of the area. Administration only appears when the account can use it:
+ * a control the user cannot use is not rendered.
+ */
+export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedOut: () => void }) {
+  const [version, setVersion] = useState<Version | null>(null)
+
+  useEffect(() => {
+    apiRequest<Version>('/health/version')
+      .then(setVersion)
+      .catch(() => setVersion(null))
+  }, [])
+
+  const isAdministrator = profile.roles.includes('administrator')
+
+  return (
+    <div className="shell">
+      <a className="shell__skip" href="#contenido">
+        Saltar al contenido
+      </a>
+
+      <nav className="rail" aria-label="Áreas">
+        <p className="rail__tenant mono">{version?.tenant ?? 'cantera'}</p>
+
+        <ol className="rail__list">
+          {areas.map((area) => (
+            <li key={area.to}>
+              <NavLink
+                to={area.to}
+                end={area.to === '/'}
+                className={({ isActive }) => (isActive ? 'rail__item rail__item--active' : 'rail__item')}
+              >
+                <span className="rail__folio mono" aria-hidden="true">
+                  {area.folio}
+                </span>
+                <span>{area.label}</span>
+              </NavLink>
+            </li>
+          ))}
+
+          {isAdministrator ? (
+            <li>
+              <NavLink
+                to="/administracion"
+                className={({ isActive }) => (isActive ? 'rail__item rail__item--active' : 'rail__item')}
+              >
+                <span className="rail__folio mono" aria-hidden="true">
+                  06
+                </span>
+                <span>Administración</span>
+              </NavLink>
+            </li>
+          ) : null}
+        </ol>
+
+        {version ? <p className="rail__version mono">v{version.version}</p> : null}
+      </nav>
+
+      <div className="workspace">
+        <header className="topbar">
+          <div className="topbar__identity">
+            <p className="topbar__name">{profile.fullName}</p>
+            <p className="meta">
+              {profile.email}
+              {profile.roles.length > 0 ? ` · ${profile.roles.map(roleLabel).join(', ')}` : ' · sin rol asignado'}
+            </p>
+          </div>
+          <Button variant="quiet" onClick={onSignedOut}>
+            Salir
+          </Button>
+        </header>
+
+        <main className="sheet" id="contenido">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}

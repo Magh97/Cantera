@@ -30,7 +30,7 @@ Inventario esperado, política de versiones y las que se decidió no usar. Una d
 | TanStack Query | 5 | Caché de servidor y estados de carga | Reemplazable por `fetch` y estado local, con más código |
 | Radix Primitives | última estable | Diálogo, combobox, tabs accesibles | Solo primitivas sin estilo; el estilo es el design system |
 | Zod | 4 | Validación de formularios y respuestas | Duplica la validación del servidor; es intencional, la del cliente es UX |
-| IBM Plex Sans, Serif, Mono | self-hosted | Tipografía | Se sirven como archivos, no desde un CDN |
+| IBM Plex Sans, Serif, Mono | `@fontsource` 5.x | Tipografía | Se sirven desde `node_modules` en el build y quedan como archivos en `dist`; nunca desde un CDN |
 | oxlint | última estable | Análisis de estilo del cliente | Reemplaza la cadena ESLint + plugins; si se abandona, ESLint 9 con `typescript-eslint` es la salida |
 | Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.4 | Persistencia y migraciones | Su versión de EF Core manda: el proveedor y EF se actualizan juntos |
 | Konscious.Security.Cryptography.Argon2 | 1.3.1 | Hash de contraseñas | Aislado tras `IPasswordHasher`; el formato PHC guarda los parámetros con el hash, así que un rehash no obliga a resetear |
@@ -47,8 +47,8 @@ Inventario esperado, política de versiones y las que se decidió no usar. Una d
 | xUnit | última estable | Unitarias e integración |
 | Testcontainers for .NET | última estable | PostgreSQL real por prueba |
 | WireMock.Net | última estable | SMTP e IMAP simulados |
-| Playwright | última estable | End to end en los tres motores |
-| axe-core | última estable | Accesibilidad en el E2E |
+| Playwright | última estable | End to end; el cliente se prueba con `@playwright/test` en `web/e2e`, chromium por defecto y los otros dos motores bajo demanda |
+| axe-core | última estable | Accesibilidad en el E2E, vía `@axe-core/playwright` |
 | k6 | binario | Carga y NFR de performance |
 
 ## 4. No se usa

@@ -19,7 +19,7 @@
     {
       "id": "PROJ-NO-PILL",
       "severity": "gate",
-      "pattern": "border-radius:\\s*(?:999|9999|50)%|rounded-full",
+      "pattern": "border-radius:\\s*(?:999|9999|50)(?:px|%)|rounded-full",
       "message": "pill or circle radius",
       "why": "Radius is 2 px for sheets and 6 px for tabs only"
     },

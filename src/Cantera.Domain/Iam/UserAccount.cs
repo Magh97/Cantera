@@ -41,6 +41,10 @@ public sealed class UserAccount
     /// </summary>
     public bool IsLocked(DateTimeOffset now) => LockedUntil is { } until && until > now;
 
+    /// <summary>How long the lock has left, or null when there is no active lock.</summary>
+    public TimeSpan? LockRemaining(DateTimeOffset now) =>
+        LockedUntil is { } until && until > now ? until - now : null;
+
     /// <summary>
     /// Counts a rejected sign-in. The fifth one locks the account; the counter restarts
     /// because after the lock the budget is a fresh fifteen minutes, not a leftover count.

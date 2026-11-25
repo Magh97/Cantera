@@ -38,7 +38,13 @@ public sealed class LoginHandler(
 
         if (user.IsLocked(now))
         {
-            throw new DomainException(ErrorCodes.AccountLocked, "The account is locked. Try again later.");
+            // The UI specifies that the lockout message states the exact unlock minute, so
+            // the remaining time leaves as Retry-After instead of being guessed by the client.
+            var remaining = (int)Math.Ceiling((user.LockRemaining(now) ?? TimeSpan.Zero).TotalSeconds);
+            throw new DomainException(
+                ErrorCodes.AccountLocked,
+                "The account is locked. Try again later.",
+                retryAfterSeconds: remaining);
         }
 
         if (!user.Active)

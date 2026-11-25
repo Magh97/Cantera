@@ -32,6 +32,11 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
         var correlationId = context.TraceIdentifier;
         var status = ErrorCatalog.StatusFor(refusal.Code);
 
+        if (refusal.RetryAfterSeconds is { } seconds)
+        {
+            context.Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         logger.LogWarning(
             "Refused {Code} on {Method} {Path} [{CorrelationId}]: {Message}",
             refusal.Code, context.Request.Method, context.Request.Path, correlationId, refusal.Message);

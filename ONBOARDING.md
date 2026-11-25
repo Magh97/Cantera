@@ -48,6 +48,13 @@ npm --prefix web run lint
 npm --prefix web run build
 powershell -ExecutionPolicy Bypass -File scripts/publish.ps1
 
+# Anti-slop: the prohibitions in DESIGN-SYSTEM.md section 11, machine-checked
+python scripts/check-slop.py .
+
+# End to end: builds the client, starts the API, runs Playwright with axe
+npm --prefix web exec playwright install chromium   # once per machine
+powershell -ExecutionPolicy Bypass -File scripts/e2e.ps1
+
 # Local infrastructure: Docker runs on the developer machine only (ADR-0001)
 powershell -ExecutionPolicy Bypass -File scripts/dev-db.ps1     # PostgreSQL 18 on 5432
 powershell -ExecutionPolicy Bypass -File scripts/dev-cert.ps1   # cantera.local, trusted for the current user

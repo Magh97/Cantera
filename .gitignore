@@ -23,9 +23,10 @@ npm-debug.log*
 *.tsbuildinfo
 
 # Playwright
-tests/Cantera.E2E/bin/
 playwright-report/
 test-results/
+web/playwright-report/
+web/test-results/
 
 # Local configuration and secrets
 appsettings.Local.json
