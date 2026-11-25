@@ -37,6 +37,8 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The first measured rehearsal: 23 KB dump, 0.3 s, 1 tenant, 1 user, 5 roles and 22 refresh tokens recovered into a clean instance. Recorded in `OPERATIONS.md` section 4.4.
 - The install scripts register the daily run: a Task Scheduler entry on Windows, a systemd timer on Linux.
 - A container image and a compose stack for development and the hosted mode (v1.0), with the client built in the same file, a non-root user, a healthcheck against readiness and the certificate in a volume rather than an image layer. `ADR-0001` still forbids Docker on a client's host; the image is not the on-premise install.
+- The organization tables (T-011): `org_unit` with its parent, `position` with the reporting line and the single-headcount flag, and `employee` with the roster fields and its termination as a state the constraints keep coherent. Each one carries the isolation policy, enabled and forced.
+- A test that walks every table in the schema and fails when one is missing row-level security, so table forty-five cannot be the leak nobody reviewed.
 
 ### Changed
 

@@ -40,7 +40,8 @@ public sealed class HealthTests : IClassFixture<PostgresFixture>
         var body = await version.Content.ReadFromJsonAsync<VersionBody>(CancellationToken.None);
         Assert.Equal(PostgresFixture.LoginSlug, body!.Tenant);
         Assert.Equal("0.0.1", body.Version);
-        Assert.Contains("TenantSlugLookup", body.Migration, StringComparison.Ordinal);
+        // The applied migration, whatever its name is today: a 14-digit stamp and a name.
+        Assert.Matches(@"^\d{14}_[A-Za-z]+$", body.Migration);
     }
 
     [Fact]
