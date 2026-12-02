@@ -4,6 +4,7 @@ using Cantera.Api.Security;
 using Cantera.Application.Iam.Login;
 using Cantera.Application.Iam.Logout;
 using Cantera.Application.Iam.Refresh;
+using Cantera.Application.Abstractions;
 using Cantera.Application.Iam.Users;
 using Cantera.Application.Org.Employees;
 using Cantera.Application.Org.Positions;
@@ -27,6 +28,8 @@ builder.Services.AddScoped<LoginHandler>();
 builder.Services.AddScoped<RefreshSessionHandler>();
 builder.Services.AddScoped<LogoutHandler>();
 builder.Services.AddScoped<CurrentSession>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IAuditContext, HttpAuditContext>();
 builder.Services.AddScoped<ListUnitsHandler>();
 builder.Services.AddScoped<CreateUnitHandler>();
 builder.Services.AddScoped<UpdateUnitHandler>();
@@ -146,5 +149,6 @@ await app.RunAsync();
 
 /// <summary>Visible to the integration tests so they can host this application in memory.</summary>
 public partial class Program;
+
 
 

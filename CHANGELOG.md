@@ -49,6 +49,8 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The roster import (T-014): semicolon separated with quoted fields, a header that is validated before anything else, a per-row result with the line number, and an upsert by employee number so a second import corrects the first instead of duplicating it. `?preview=true` runs the same resolution and validation and writes nothing, which is what makes the preview trustworthy: it is not a second code path guessing.
 - User administration (T-015): list, read, create with a temporary credential, patch the name or the active flag, reset the password and replace the role set whole. Removing a role takes effect on the next request, because the guard reads the roles from the database instead of trusting the token.
 - Two refusals protect the installation from its own administrator: an account cannot deactivate itself, and the last administrator cannot remove their own role.
+- The audit writer (T-016) joins the transaction of the change it describes, so a rolled-back change leaves no evidence and a change without its entry is never committed. Role changes are the first thing it records, with actor, role, correlation id and before/after.
+- The database refuses `UPDATE`, `DELETE` and `TRUNCATE` on `audit_log` through a trigger, with a hint that says what to do instead: record a correcting entry.
 
 ### Changed
 

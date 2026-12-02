@@ -14,7 +14,7 @@ namespace Cantera.Infrastructure.Identity;
 /// lowercased email is the authority for duplicates: two administrators creating the same
 /// address at the same time cannot both win.
 /// </summary>
-public sealed class EfUserDirectory(CanteraDbContext db, ICurrentTenant currentTenant) : IUserDirectory
+public sealed class EfUserDirectory(CanteraDbContext db, ICurrentTenant currentTenant, IAuditWriter audit) : IUserDirectory
 {
     public async Task<(IReadOnlyList<UserWithRoles> Items, int Total)> ListAsync(int page, int size, CancellationToken cancellationToken)
     {
@@ -145,6 +145,13 @@ public sealed class EfUserDirectory(CanteraDbContext db, ICurrentTenant currentT
                 field: "roles");
         }
 
+        var previous = await db.UserRoles
+            .AsNoTracking()
+            .Where(userRole => userRole.UserId == userId)
+            .Join(db.Roles, userRole => userRole.RoleId, role => role.Id, (_, role) => role.Key)
+            .OrderBy(key => key)
+            .ToListAsync(cancellationToken);
+
         await db.UserRoles
             .Where(userRole => userRole.UserId == userId)
             .ExecuteDeleteAsync(cancellationToken);
@@ -158,9 +165,22 @@ public sealed class EfUserDirectory(CanteraDbContext db, ICurrentTenant currentT
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
 
-        return roles.Select(role => role.Key).Order(StringComparer.Ordinal).ToList();
+        var applied = roles.Select(role => role.Key).Order(StringComparer.Ordinal).ToList();
+
+        // AUD-01: the role change and its evidence are one transaction. A failure here rolls the
+        // change back, which is why the writer does not commit on its own.
+        await audit.WriteAsync(
+            entity: "user_role",
+            entityId: userId,
+            action: "replace",
+            before: new { roles = previous },
+            after: new { roles = applied },
+            reason: null,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return applied;
     }
 
     private async Task<Dictionary<Guid, IReadOnlyList<string>>> RolesByUserAsync(
