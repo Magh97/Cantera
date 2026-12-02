@@ -1,4 +1,5 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Catalogs.Documents;
 using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Iam;
 using Cantera.Domain.Catalogs;
@@ -75,6 +76,12 @@ static async Task ProvisionAsync(ProvisionOptions provision)
         .Select(channel => new PublicationChannel { TenantId = tenant.Id, Key = channel.Key, Name = channel.Name, IsBuiltin = true })
         .ToList();
     db.PublicationChannels.AddRange(channels);
+
+    // TPL-10: the six hiring document types.
+    var documentTypes = DocumentCatalog.FixedTypes
+        .Select(type => new DocumentType { TenantId = tenant.Id, Key = type.Key, Name = type.Name, IsBuiltin = true })
+        .ToList();
+    db.DocumentTypes.AddRange(documentTypes);
     await db.SaveChangesAsync();
 
     var administratorRole = roles.Single(role => role.Key == RoleKeys.Administrator);
@@ -128,5 +135,6 @@ internal sealed record ProvisionOptions(
     string FullName,
     string LegalName,
     string ConnectionString);
+
 
 

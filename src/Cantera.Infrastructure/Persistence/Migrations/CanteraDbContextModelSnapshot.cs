@@ -90,6 +90,52 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.ToTable("audit_log", (string)null);
                 });
 
+            modelBuilder.Entity("Cantera.Domain.Catalogs.DocumentType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("active");
+
+                    b.Property<bool>("IsBuiltin")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_builtin");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<bool>("RetainWithCandidate")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("retain_with_candidate");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("document_type", (string)null);
+                });
+
             modelBuilder.Entity("Cantera.Domain.Catalogs.JobTemplate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -176,6 +222,35 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("job_template_salary_band", "salary_max >= salary_min");
                         });
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Catalogs.JobTemplateDocument", b =>
+                {
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<Guid>("DocumentTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_type_id");
+
+                    b.Property<bool>("Required")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("required");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("TemplateId", "DocumentTypeId");
+
+                    b.HasIndex("DocumentTypeId");
+
+                    b.HasIndex("TenantId", "DocumentTypeId");
+
+                    b.ToTable("job_template_document", (string)null);
                 });
 
             modelBuilder.Entity("Cantera.Domain.Catalogs.JobTemplateResponsibility", b =>
@@ -886,6 +961,21 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UpdatedBy")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Catalogs.JobTemplateDocument", b =>
+                {
+                    b.HasOne("Cantera.Domain.Catalogs.DocumentType", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Catalogs.JobTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Cantera.Domain.Catalogs.JobTemplateResponsibility", b =>

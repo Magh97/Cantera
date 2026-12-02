@@ -42,6 +42,10 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
 
     public DbSet<PublicationTemplate> PublicationTemplates => Set<PublicationTemplate>();
 
+    public DbSet<DocumentType> DocumentTypes => Set<DocumentType>();
+
+    public DbSet<JobTemplateDocument> JobTemplateDocuments => Set<JobTemplateDocument>();
+
     /// <summary>
     /// Opens a transaction and binds it to one tenant with <c>set_config(..., true)</c>,
     /// the <c>set local</c> equivalent. The binding dies with the transaction, so a
@@ -115,5 +119,6 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CanteraDbContext).Assembly);
     }
 }
+
 
 

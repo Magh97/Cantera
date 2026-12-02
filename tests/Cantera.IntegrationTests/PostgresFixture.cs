@@ -1,4 +1,5 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Catalogs.Documents;
 using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Iam;
 using Cantera.Domain.Catalogs;
@@ -238,6 +239,8 @@ public sealed class PostgresFixture : IAsyncLifetime
         db.Tenants.Add(tenant);
         db.UserAccounts.Add(user);
         db.Roles.AddRange(roles);
+        db.DocumentTypes.AddRange(DocumentCatalog.FixedTypes
+            .Select(type => new DocumentType { TenantId = tenant.Id, Key = type.Key, Name = type.Name, IsBuiltin = true }));
         db.PublicationChannels.AddRange(PublicationCatalog.FixedChannels
             .Select(channel => new PublicationChannel { TenantId = tenant.Id, Key = channel.Key, Name = channel.Name, IsBuiltin = true }));
         await db.SaveChangesAsync();
@@ -270,4 +273,5 @@ public sealed class TestClock : IClock
 
     public void Advance(TimeSpan by) => UtcNow = UtcNow.Add(by);
 }
+
 
