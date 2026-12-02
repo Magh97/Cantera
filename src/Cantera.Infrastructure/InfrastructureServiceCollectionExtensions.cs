@@ -5,8 +5,10 @@ using Cantera.Application.Org.Employees;
 using Cantera.Application.Catalogs.Documents;
 using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Catalogs.Templates;
+using Cantera.Application.Tenancy;
 using Cantera.Infrastructure.Audit;
 using Cantera.Infrastructure.Catalogs;
+using Cantera.Infrastructure.Tenancy;
 using Cantera.Infrastructure.Identity;
 using Cantera.Infrastructure.Org;
 using Cantera.Infrastructure.Persistence;
@@ -48,11 +50,13 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ITemplateDirectory, EfTemplateDirectory>();
         services.AddScoped<IPublicationDirectory, EfPublicationDirectory>();
         services.AddScoped<IDocumentDirectory, EfDocumentDirectory>();
+        services.AddScoped<ITenantSettings, EfTenantSettings>();
         services.AddScoped<SystemProbe>();
 
         return services;
     }
 }
+
 
 
 

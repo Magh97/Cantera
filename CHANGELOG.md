@@ -59,6 +59,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The limit is enforced when the template is saved, not when somebody pastes it: the template renders with the sample the client sends, or with empty placeholders — the shortest text it can ever produce — and a text over the limit is refused with `PUBLICATION_TOO_LONG` and nothing is stored.
 - `PublicationRenderer` is shared with the vacancy that will use it in T-040: placeholders are `{name}`, a missing value is `TEMPLATE_PLACEHOLDER_UNKNOWN` naming it, and a partial text is never returned.
 - Hiring document types and the checklist per template (T-020): six types seeded and a custom one through the same catalogue; the checklist is replaced whole, a type cannot appear twice, and `job_template_document` cascades with its template like the responsibilities do.
+- Tenant settings (T-021): legal name, RFC, timezone, currency, offer validity, retention, SLA and approval levels, read on every use instead of cached at startup, so a change applies to the next operation without a restart. A timezone that does not exist and a third approval level are refused with the field.
 
 ### Changed
 
