@@ -1,4 +1,5 @@
 using Cantera.Domain.Audit;
+using Cantera.Domain.Catalogs;
 using Cantera.Domain.Iam;
 using Cantera.Domain.Org;
 using Cantera.Domain.Tenancy;
@@ -34,6 +35,8 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
     public DbSet<Position> Positions => Set<Position>();
 
     public DbSet<Employee> Employees => Set<Employee>();
+
+    public DbSet<JobTemplate> JobTemplates => Set<JobTemplate>();
 
     /// <summary>
     /// Opens a transaction and binds it to one tenant with <c>set_config(..., true)</c>,
@@ -108,3 +111,4 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CanteraDbContext).Assembly);
     }
 }
+

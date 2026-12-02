@@ -51,6 +51,8 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - Two refusals protect the installation from its own administrator: an account cannot deactivate itself, and the last administrator cannot remove their own role.
 - The audit writer (T-016) joins the transaction of the change it describes, so a rolled-back change leaves no evidence and a change without its entry is never committed. Role changes are the first thing it records, with actor, role, correlation id and before/after.
 - The database refuses `UPDATE`, `DELETE` and `TRUNCATE` on `audit_log` through a trigger, with a hint that says what to do instead: record a correcting entry.
+- The job template tables (T-017): the template with its band, version and author, its ordered responsibilities and its skills with the required flag. `job_template_salary_band` refuses a maximum below the minimum at the table, and `(tenant_id, name, version)` lets two versions of the same name coexist while a repeated one fails.
+- Responsibilities and skills cascade with their template: they are parts of it, not records of their own, and they are the only cascades in the schema.
 
 ### Changed
 
