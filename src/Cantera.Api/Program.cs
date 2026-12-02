@@ -6,6 +6,7 @@ using Cantera.Application.Iam.Logout;
 using Cantera.Application.Iam.Refresh;
 using Cantera.Api.Json;
 using Cantera.Application.Abstractions;
+using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Catalogs.Templates;
 using Cantera.Application.Iam.Users;
 using Cantera.Application.Org.Employees;
@@ -45,6 +46,7 @@ builder.Services.AddScoped<UpdateEmployeeHandler>();
 builder.Services.AddScoped<ImportRosterHandler>();
 builder.Services.AddScoped<UserAdministrationHandlers>();
 builder.Services.AddScoped<TemplateHandlers>();
+builder.Services.AddScoped<PublicationHandlers>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
@@ -143,6 +145,7 @@ api.MapOrganizationEndpoints();
 api.MapEmployeeEndpoints();
 api.MapUserEndpoints();
 api.MapTemplateEndpoints();
+api.MapPublicationEndpoints();
 
 var webRoot = app.Environment.WebRootPath;
 if (webRoot is not null && File.Exists(Path.Combine(webRoot, "index.html")))
@@ -154,6 +157,7 @@ await app.RunAsync();
 
 /// <summary>Visible to the integration tests so they can host this application in memory.</summary>
 public partial class Program;
+
 
 
 

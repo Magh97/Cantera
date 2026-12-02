@@ -1,5 +1,7 @@
-﻿using Cantera.Application.Abstractions;
+using Cantera.Application.Abstractions;
+using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Iam;
+using Cantera.Domain.Catalogs;
 using Cantera.Domain.Iam;
 using Cantera.Domain.Tenancy;
 using Cantera.Infrastructure;
@@ -67,6 +69,12 @@ static async Task ProvisionAsync(ProvisionOptions provision)
     db.Tenants.Add(tenant);
     db.UserAccounts.Add(administrator);
     db.Roles.AddRange(roles);
+
+    // TPL-07: the four channels every tenant is born with.
+    var channels = PublicationCatalog.FixedChannels
+        .Select(channel => new PublicationChannel { TenantId = tenant.Id, Key = channel.Key, Name = channel.Name, IsBuiltin = true })
+        .ToList();
+    db.PublicationChannels.AddRange(channels);
     await db.SaveChangesAsync();
 
     var administratorRole = roles.Single(role => role.Key == RoleKeys.Administrator);
@@ -81,6 +89,7 @@ static async Task ProvisionAsync(ProvisionOptions provision)
 
     Console.WriteLine($"Tenant '{tenant.Slug}' provisioned with administrator {administrator.Email}.");
     Console.WriteLine($"Roles seeded: {string.Join(", ", roles.Select(role => role.Key))}.");
+    Console.WriteLine($"Channels seeded: {string.Join(", ", channels.Select(channel => channel.Key))}.");
     Console.WriteLine($"Tenant id: {tenant.Id}");
 }
 
@@ -119,3 +128,5 @@ internal sealed record ProvisionOptions(
     string FullName,
     string LegalName,
     string ConnectionString);
+
+

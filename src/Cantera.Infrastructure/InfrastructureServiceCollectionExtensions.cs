@@ -2,6 +2,7 @@ using Cantera.Application.Abstractions;
 using Cantera.Application.Org;
 using Cantera.Application.Iam.Users;
 using Cantera.Application.Org.Employees;
+using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Catalogs.Templates;
 using Cantera.Infrastructure.Audit;
 using Cantera.Infrastructure.Catalogs;
@@ -44,11 +45,13 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IUserDirectory, EfUserDirectory>();
         services.AddScoped<IAuditWriter, EfAuditWriter>();
         services.AddScoped<ITemplateDirectory, EfTemplateDirectory>();
+        services.AddScoped<IPublicationDirectory, EfPublicationDirectory>();
         services.AddScoped<SystemProbe>();
 
         return services;
     }
 }
+
 
 
 
