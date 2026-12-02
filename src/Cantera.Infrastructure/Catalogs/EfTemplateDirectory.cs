@@ -1,0 +1,139 @@
+using Cantera.Application.Abstractions;
+using Cantera.Application.Catalogs.Templates;
+using Cantera.Domain.Catalogs;
+using Cantera.Domain.Common;
+using Cantera.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace Cantera.Infrastructure.Catalogs;
+
+/// <summary>
+/// Templates and their parts, inside the tenant the guard bound. A revision is one transaction:
+/// retire and insert together, because two active versions of one name would make "the current
+/// template" a question with two answers.
+/// </summary>
+public sealed class EfTemplateDirectory(CanteraDbContext db, ICurrentTenant currentTenant) : ITemplateDirectory
+{
+    public async Task<IReadOnlyList<TemplateView>> ListActiveAsync(CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var templates = await Query()
+            .Where(template => template.Active)
+            .OrderBy(template => template.Name)
+            .ToListAsync(cancellationToken);
+
+        var views = await ToViewsAsync(templates, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return views;
+    }
+
+    public async Task<TemplateView?> FindAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var template = await Query().SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
+
+        var view = template is null ? null : (await ToViewsAsync([template], cancellationToken)).Single();
+
+        await transaction.CommitAsync(cancellationToken);
+        return view;
+    }
+
+    public async Task<TemplateView> AddAsync(JobTemplate draft, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        db.JobTemplates.Add(draft);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException failure) when (failure.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "A template with that name already exists. Edit it to produce a new version.",
+                field: "name");
+        }
+
+        // The view is built before the commit on purpose: the tenant is bound for the length of
+        // the transaction, and a read afterwards would answer with zero rows through the policy.
+        var view = (await ToViewsAsync([draft], cancellationToken)).Single();
+
+        await transaction.CommitAsync(cancellationToken);
+        return view;
+    }
+
+    public async Task<TemplateView> ReviseAsync(Guid retiredId, JobTemplate successor, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var current = await db.JobTemplates.SingleAsync(candidate => candidate.Id == retiredId, cancellationToken);
+        current.Active = false;
+
+        // The successor copies the resolved name and starts at version + 1; its parts were built
+        // by the handler and cascade with it.
+        db.JobTemplates.Add(successor);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var view = (await ToViewsAsync([successor], cancellationToken)).Single();
+
+        await transaction.CommitAsync(cancellationToken);
+        return view;
+    }
+
+    private IQueryable<JobTemplate> Query() =>
+        db.JobTemplates
+            .AsNoTracking()
+            .Include(template => template.Responsibilities)
+            .Include(template => template.Skills);
+
+    private async Task<List<TemplateView>> ToViewsAsync(List<JobTemplate> templates, CancellationToken cancellationToken)
+    {
+        var positionIds = templates.Select(template => template.PositionId).Distinct().ToList();
+
+        var titles = await db.Positions
+            .AsNoTracking()
+            .Where(position => positionIds.Contains(position.Id))
+            .ToDictionaryAsync(position => position.Id, position => position.Title, cancellationToken);
+
+        return templates
+            .Select(template => new TemplateView(
+                template.Id,
+                template.Name,
+                template.Purpose,
+                template.Description,
+                template.UnitId,
+                template.PositionId,
+                titles.GetValueOrDefault(template.PositionId, string.Empty),
+                template.SalaryMin,
+                template.SalaryMax,
+                template.Version,
+                template.Active,
+                template.Responsibilities
+                    .OrderBy(responsibility => responsibility.Position)
+                    .Select(responsibility => responsibility.Text)
+                    .ToList(),
+                template.Skills
+                    .OrderBy(skill => skill.Name, StringComparer.Ordinal)
+                    .Select(skill => new TemplateSkillView(skill.Name, skill.Required))
+                    .ToList()))
+            .ToList();
+    }
+
+    private async Task<IDbContextTransaction> BeginAsync(CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("A template query runs inside a tenant; none is bound.");
+
+        var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.BindTenantAsync(tenantId, cancellationToken);
+
+        return transaction;
+    }
+}
+

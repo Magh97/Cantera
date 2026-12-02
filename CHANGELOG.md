@@ -53,6 +53,8 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The database refuses `UPDATE`, `DELETE` and `TRUNCATE` on `audit_log` through a trigger, with a hint that says what to do instead: record a correcting entry.
 - The job template tables (T-017): the template with its band, version and author, its ordered responsibilities and its skills with the required flag. `job_template_salary_band` refuses a maximum below the minimum at the table, and `(tenant_id, name, version)` lets two versions of the same name coexist while a repeated one fails.
 - Responsibilities and skills cascade with their template: they are parts of it, not records of their own, and they are the only cascades in the schema.
+- The template catalog API (T-018): create, read and revise. A revision inserts version n+1 and retires n in one transaction, and the retired row stays readable with its band and its responsibilities — the mechanism a published vacancy depends on in T-038. The band answers `SALARY_BAND_INVALID` before the database has to, and the position title travels with the template.
+- Money leaves the API as a string with four decimals. `24500.0000` arriving as `24500` is a salary nobody can audit.
 
 ### Changed
 

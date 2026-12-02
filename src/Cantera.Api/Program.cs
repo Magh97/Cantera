@@ -4,7 +4,9 @@ using Cantera.Api.Security;
 using Cantera.Application.Iam.Login;
 using Cantera.Application.Iam.Logout;
 using Cantera.Application.Iam.Refresh;
+using Cantera.Api.Json;
 using Cantera.Application.Abstractions;
+using Cantera.Application.Catalogs.Templates;
 using Cantera.Application.Iam.Users;
 using Cantera.Application.Org.Employees;
 using Cantera.Application.Org.Positions;
@@ -42,12 +44,14 @@ builder.Services.AddScoped<CreateEmployeeHandler>();
 builder.Services.AddScoped<UpdateEmployeeHandler>();
 builder.Services.AddScoped<ImportRosterHandler>();
 builder.Services.AddScoped<UserAdministrationHandlers>();
+builder.Services.AddScoped<TemplateHandlers>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
     // Enums travel as the words the schema and the contract use, not as their ordinal:
     // a client that reads "status": 0 has to guess what zero means.
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+    options.SerializerOptions.Converters.Add(new MoneyJsonConverter());
 });
 
 // The bearer is validated with the key that signed it. `MapInboundClaims` stays off so the
@@ -138,6 +142,7 @@ api.MapRoleEndpoints();
 api.MapOrganizationEndpoints();
 api.MapEmployeeEndpoints();
 api.MapUserEndpoints();
+api.MapTemplateEndpoints();
 
 var webRoot = app.Environment.WebRootPath;
 if (webRoot is not null && File.Exists(Path.Combine(webRoot, "index.html")))
@@ -149,6 +154,7 @@ await app.RunAsync();
 
 /// <summary>Visible to the integration tests so they can host this application in memory.</summary>
 public partial class Program;
+
 
 
 
