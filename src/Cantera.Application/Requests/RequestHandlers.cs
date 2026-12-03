@@ -3,6 +3,7 @@ using Cantera.Application.Catalogs.Templates;
 using Cantera.Application.Org;
 using Cantera.Application.Org.Employees;
 using Cantera.Domain.Common;
+using Cantera.Domain.Iam;
 using Cantera.Domain.Org;
 using Cantera.Domain.Requests;
 
@@ -11,7 +12,7 @@ namespace Cantera.Application.Requests;
 public sealed record RequestView(
     Guid Id,
     RequestKind Kind,
-    RequestStatus Status,
+    string Status,
     Guid UnitId,
     Guid TemplateId,
     Guid PositionId,
@@ -28,7 +29,7 @@ public sealed record RequestView(
     public static RequestView From(HeadcountRequest request) => new(
         request.Id,
         request.Kind,
-        request.Status,
+        HeadcountRequest.WordOf(request.Status),
         request.UnitId,
         request.TemplateId,
         request.PositionId,
@@ -56,9 +57,45 @@ public sealed record CreateRequestCommand(
     Guid? ReplacesEmployeeId,
     Guid? OnBehalfOfEmployeeId);
 
+public sealed record DecideRequestCommand(Guid Id, string? Decision, short? Level, string? Reason);
+
+public sealed record ApprovalView(
+    short Round,
+    short Level,
+    string Decision,
+    string? Reason,
+    Guid ActorId,
+    string ActorName,
+    string RoleAtDecision,
+    DateTimeOffset DecidedAt);
+
+/// <summary>
+/// REQ-08. The request, its trail in the order it happened, and who each pending level waits for.
+/// The chain is part of the payload because FLOWS.md F1 promises it: a request that says "pending"
+/// without saying "waiting for whom" is a request somebody has to phone about.
+/// </summary>
+public sealed record RequestDetail(
+    RequestView Request,
+    IReadOnlyList<ApprovalView> Approvals,
+    IReadOnlyList<ExpectedApprover> Chain);
+
 public interface IRequestDirectory
 {
     Task<RequestView> AddAsync(HeadcountRequest request, CancellationToken cancellationToken);
+
+    Task<HeadcountRequest?> FindAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ApprovalView>> ApprovalsAsync(Guid requestId, CancellationToken cancellationToken);
+
+    Task<RequestView> SubmitAsync(HeadcountRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The decision row and the request's new state are one transaction, with the audit entry, and
+    /// the unique key on (request, round, level) is behind both: a second decision at the same
+    /// level cannot be written even if two callers thought they were first.
+    /// </summary>
+    Task<RequestView> DecideAsync(
+        HeadcountRequest request, RequestApproval approval, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -218,4 +255,185 @@ public sealed class CreateRequestHandler(
             "A request is either 'new' or 'replacement'.",
             field: "kind"),
     };
+}
+
+/// <summary>
+/// REQ-04. Submitting is what makes a draft official, so it is also where the completeness of the
+/// request is judged: a justification that got shorter, a budget that never arrived and a template
+/// that was retired in the meantime are all <c>REQUEST_INCOMPLETE</c>, and the request stays a
+/// draft with nothing frozen.
+/// </summary>
+public sealed class SubmitRequestHandler(IRequestDirectory requests, ITemplateDirectory templates)
+{
+    public async Task<RequestView> HandleAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var request = await requests.FindAsync(id, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The request does not exist.");
+
+        if (request.Justification.Trim().Length < HeadcountRequest.MinimumJustificationLength)
+        {
+            throw new DomainException(
+                ErrorCodes.RequestIncomplete,
+                $"The justification needs at least {HeadcountRequest.MinimumJustificationLength} characters before submitting.",
+                field: "justification");
+        }
+
+        if (request.BudgetMonthly <= 0m)
+        {
+            throw new DomainException(
+                ErrorCodes.RequestIncomplete,
+                "The monthly budget is missing.",
+                field: "budgetMonthly");
+        }
+
+        var template = await templates.FindAsync(request.TemplateId, cancellationToken);
+        if (template is null)
+        {
+            throw new DomainException(
+                ErrorCodes.RequestIncomplete,
+                "The job template this request cites does not exist.",
+                field: "templateId");
+        }
+
+        if (!template.Active)
+        {
+            throw new DomainException(
+                ErrorCodes.RequestIncomplete,
+                "The job template is retired; submit against an active version.",
+                field: "templateId");
+        }
+
+        request.Submit();
+
+        return await requests.SubmitAsync(request, cancellationToken);
+    }
+}
+
+/// <summary>
+/// REQ-05 and REQ-08. The order is checked before the actor, because "the second level cannot
+/// decide yet" is true regardless of who is asking — and because answering "forbidden" first would
+/// tell a stranger that the request exists and is waiting.
+///
+/// The administrator does not pass here. Every other route lets one through on purpose, but an
+/// approval names the person the flow chose, and an approval from somebody else is evidence of a
+/// decision nobody made.
+/// </summary>
+public sealed class DecideRequestHandler(IRequestDirectory requests, ApprovalChainResolver chain)
+{
+    public async Task<RequestDetail> HandleAsync(
+        SessionUser actor, DecideRequestCommand command, CancellationToken cancellationToken)
+    {
+        var request = await requests.FindAsync(command.Id, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The request does not exist.");
+
+        var approvals = await requests.ApprovalsAsync(request.Id, cancellationToken);
+        var expected = await chain.ResolveAsync(request, cancellationToken);
+
+        var level = command.Level
+            ?? throw new DomainException(ErrorCodes.ValidationFailed, "A decision names its level: 1 or 2.", field: "level");
+
+        if (level is not (1 or 2))
+        {
+            throw new DomainException(ErrorCodes.ValidationFailed, "The level is 1 or 2.", field: "level");
+        }
+
+        if (request.Status != RequestStatus.PendingApproval)
+        {
+            throw new DomainException(
+                ErrorCodes.RequestStateInvalid,
+                $"Only a pending request can be decided; this one is {HeadcountRequest.WordOf(request.Status)}.",
+                field: "status");
+        }
+
+        var decided = approvals
+            .Where(approval => approval.Round == request.ApprovalRound)
+            .Select(approval => approval.Level)
+            .ToHashSet();
+
+        if (level == 2 && !decided.Contains((short)1))
+        {
+            throw new DomainException(
+                ErrorCodes.ApprovalOutOfOrder,
+                "The first level decides before the second; level 1 has not decided this round.",
+                field: "level");
+        }
+
+        if (decided.Contains(level))
+        {
+            throw new DomainException(
+                ErrorCodes.RequestStateInvalid,
+                $"Level {level} already decided this round.",
+                field: "level");
+        }
+
+        var waitingFor = expected.Single(candidate => candidate.Level == level);
+        var basis = BasisFor(actor, waitingFor)
+            ?? throw new DomainException(
+                ErrorCodes.Forbidden,
+                $"This level decides {waitingFor.Name}; the account signed in is not that person.",
+                field: "actor");
+
+        var decision = ParseDecision(command.Decision);
+
+        var approval = new RequestApproval
+        {
+            TenantId = request.TenantId,
+            RequestId = request.Id,
+            Round = request.ApprovalRound,
+            Level = level,
+            Decision = decision,
+            ActorId = actor.Id,
+            RoleAtDecision = basis,
+        };
+
+        if (decision == ApprovalDecision.Approved)
+        {
+            request.RecordApproval(level);
+        }
+        else
+        {
+            request.RecordRejection(command.Reason);
+            approval.Reason = (command.Reason ?? string.Empty).Trim();
+        }
+
+        await requests.DecideAsync(request, approval, cancellationToken);
+
+        return new RequestDetail(
+            RequestView.From(request),
+            await requests.ApprovalsAsync(request.Id, cancellationToken),
+            await chain.ResolveAsync(request, cancellationToken));
+    }
+
+    /// <summary>How the account qualifies for this level, or nothing when it does not.</summary>
+    private static string? BasisFor(SessionUser actor, ExpectedApprover expected) => expected.Basis switch
+    {
+        "manager" => string.Equals(actor.Email, expected.Email, StringComparison.OrdinalIgnoreCase) ? "manager" : null,
+        "approver" => actor.Roles.Contains(RoleKeys.Approver) ? "approver" : null,
+        _ => actor.Roles.Contains(RoleKeys.Direction) ? "direction" : null,
+    };
+
+    private static ApprovalDecision ParseDecision(string? decision) =>
+        (decision ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            "approved" => ApprovalDecision.Approved,
+            "rejected" => ApprovalDecision.Rejected,
+            _ => throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "A decision is 'approved' or 'rejected'.",
+                field: "decision"),
+        };
+}
+
+public sealed class GetRequestHandler(IRequestDirectory requests, ApprovalChainResolver chain)
+{
+    public async Task<RequestDetail> HandleAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var request = await requests.FindAsync(id, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The request does not exist.");
+
+        return new RequestDetail(
+            RequestView.From(request),
+            await requests.ApprovalsAsync(id, cancellationToken),
+            await chain.ResolveAsync(request, cancellationToken));
+    }
 }

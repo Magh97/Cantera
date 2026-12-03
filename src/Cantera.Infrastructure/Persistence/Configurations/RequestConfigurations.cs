@@ -4,30 +4,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Cantera.Infrastructure.Persistence.Configurations;
 
-/// <summary>
-/// Six states do not fit in the ternary the other enums use, and a switch expression is not
-/// allowed inside an expression tree. The dictionaries are the mapping the schema declares.
-/// </summary>
-internal static class RequestWords
-{
-    private static readonly Dictionary<RequestStatus, string> ToDatabase = new()
-    {
-        [RequestStatus.Draft] = "draft",
-        [RequestStatus.PendingApproval] = "pending_approval",
-        [RequestStatus.Approved] = "approved",
-        [RequestStatus.Rejected] = "rejected",
-        [RequestStatus.Cancelled] = "cancelled",
-        [RequestStatus.Filled] = "filled",
-    };
-
-    private static readonly Dictionary<string, RequestStatus> FromDatabase =
-        ToDatabase.ToDictionary(pair => pair.Value, pair => pair.Key);
-
-    public static string ToDatabaseWord(RequestStatus status) => ToDatabase[status];
-
-    public static RequestStatus FromDatabaseWord(string value) => FromDatabase[value];
-}
-
 internal sealed class HeadcountRequestConfiguration : IEntityTypeConfiguration<HeadcountRequest>
 {
     public void Configure(EntityTypeBuilder<HeadcountRequest> builder)
@@ -58,8 +34,8 @@ internal sealed class HeadcountRequestConfiguration : IEntityTypeConfiguration<H
         builder.Property(request => request.Status)
             .HasColumnName("status")
             .HasConversion(
-                status => RequestWords.ToDatabaseWord(status),
-                value => RequestWords.FromDatabaseWord(value))
+                status => HeadcountRequest.WordOf(status),
+                value => HeadcountRequest.StatusFrom(value))
             .HasDefaultValue(RequestStatus.Draft);
         builder.Property(request => request.ApprovalRound).HasColumnName("approval_round").HasDefaultValue((short)1);
         builder.Property(request => request.RequesterId).HasColumnName("requester_id").IsRequired();

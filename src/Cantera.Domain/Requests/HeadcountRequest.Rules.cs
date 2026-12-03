@@ -1,4 +1,4 @@
-using Cantera.Domain.Common;
+﻿using Cantera.Domain.Common;
 
 namespace Cantera.Domain.Requests;
 
@@ -14,6 +14,8 @@ namespace Cantera.Domain.Requests;
 public sealed partial class HeadcountRequest
 {
     public const int MinimumJustificationLength = 40;
+
+    public const int MinimumRejectionReasonLength = 10;
 
     public const short MaximumHeadcount = 50;
 
@@ -122,4 +124,88 @@ public sealed partial class HeadcountRequest
 
         OnBehalfOfEmployeeId = employeeId;
     }
+
+    /// <summary>
+    /// REQ-04. Only a draft is submitted, and only once. The fields are not copied anywhere on
+    /// submit: they cannot change because no route edits a request after this point, which is a
+    /// stronger freeze than a flag somebody has to remember to check.
+    /// </summary>
+    public void Submit()
+    {
+        if (Status != RequestStatus.Draft)
+        {
+            throw new DomainException(
+                ErrorCodes.RequestStateInvalid,
+                $"Only a draft can be submitted; this request is {WordOf(Status)}.",
+                field: "status");
+        }
+
+        Status = RequestStatus.PendingApproval;
+    }
+
+    /// <summary>REQ-05. The first level approves and the request stays pending; the second closes it.</summary>
+    public void RecordApproval(short level)
+    {
+        EnsurePending();
+
+        if (level == 2)
+        {
+            Status = RequestStatus.Approved;
+        }
+    }
+
+    /// <summary>REQ-06. A rejection needs a reason long enough to be read six months later.</summary>
+    public void RecordRejection(string? reason)
+    {
+        EnsurePending();
+
+        var why = (reason ?? string.Empty).Trim();
+        if (why.Length < MinimumRejectionReasonLength)
+        {
+            throw new DomainException(
+                ErrorCodes.RejectionReasonRequired,
+                $"A rejection needs a reason of at least {MinimumRejectionReasonLength} characters.",
+                field: "reason");
+        }
+
+        Status = RequestStatus.Rejected;
+    }
+
+    private void EnsurePending()
+    {
+        if (Status != RequestStatus.PendingApproval)
+        {
+            throw new DomainException(
+                ErrorCodes.RequestStateInvalid,
+                $"Only a pending request can be decided; this one is {WordOf(Status)}.",
+                field: "status");
+        }
+    }
+
+    /// <summary>The schema's own word for the state, so a message says "rejected" and not "Rejected".</summary>
+    public static string WordOf(RequestStatus status) => status switch
+    {
+        RequestStatus.Draft => "draft",
+        RequestStatus.PendingApproval => "pending_approval",
+        RequestStatus.Approved => "approved",
+        RequestStatus.Rejected => "rejected",
+        RequestStatus.Cancelled => "cancelled",
+        _ => "filled",
+    };
+
+    /// <summary>
+    /// The inverse of <see cref="WordOf"/>. Kept next to it so the database, the wire and the
+    /// messages read the same list; two mappings of six words is one mapping that will drift.
+    /// </summary>
+    public static RequestStatus StatusFrom(string word) => word switch
+    {
+        "draft" => RequestStatus.Draft,
+        "pending_approval" => RequestStatus.PendingApproval,
+        "approved" => RequestStatus.Approved,
+        "rejected" => RequestStatus.Rejected,
+        "cancelled" => RequestStatus.Cancelled,
+        "filled" => RequestStatus.Filled,
+        _ => throw new ArgumentOutOfRangeException(nameof(word), word, "Not a request status."),
+    };
 }
+

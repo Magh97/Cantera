@@ -1,5 +1,6 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Org;
+using Cantera.Application.Org.Employees;
 using Cantera.Application.Primitives;
 using Cantera.Domain.Common;
 using Cantera.Domain.Org;
@@ -136,13 +137,17 @@ public sealed class UpdatePositionHandler(IPositionDirectory positions, IUnitDir
     }
 }
 
-public sealed class ListPositionsHandler(IPositionDirectory positions)
+public sealed class ListPositionsHandler(IPositionDirectory positions, IEmployeeDirectory employees)
 {
     public async Task<IReadOnlyList<PositionView>> HandleAsync(bool? active, CancellationToken cancellationToken)
     {
         var all = await positions.ListAsync(active, cancellationToken);
+        var holders = ReportingLine.HoldersByPosition(
+            await employees.ListAsync(null, null, EmployeeStatus.Active, cancellationToken));
 
-        return all.Select(PositionView.From).ToList();
+        return all
+            .Select(position => PositionView.From(position) with { Manager = ReportingLine.ManagerOf(position, holders) })
+            .ToList();
     }
 }
 

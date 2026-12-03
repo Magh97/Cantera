@@ -14,8 +14,12 @@ namespace Cantera.Infrastructure.Requests;
 /// naming somebody who left; this adapter turns its refusal into the code the contract declares,
 /// so a race between reading the roster and writing the request still ends in a sentence the
 /// screen can show.
+///
+/// Every write opens one transaction, writes the change and its audit entry, and commits both:
+/// the evidence AUD-01 asks for is not a second request that could fail on its own.
 /// </summary>
-public sealed class EfRequestDirectory(CanteraDbContext db, ICurrentTenant currentTenant) : IRequestDirectory
+public sealed class EfRequestDirectory(
+    CanteraDbContext db, ICurrentTenant currentTenant, IAuditWriter audit) : IRequestDirectory
 {
     public async Task<RequestView> AddAsync(HeadcountRequest request, CancellationToken cancellationToken)
     {
@@ -35,6 +39,102 @@ public sealed class EfRequestDirectory(CanteraDbContext db, ICurrentTenant curre
                 "A replacement names an employee of this tenant who has left.",
                 field: "replacesEmployeeId");
         }
+
+        await transaction.CommitAsync(cancellationToken);
+        return RequestView.From(request);
+    }
+
+    public async Task<HeadcountRequest?> FindAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var request = await db.HeadcountRequests.SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return request;
+    }
+
+    /// <summary>The trail in the order it happened, with the actor's name from the account row.</summary>
+    public async Task<IReadOnlyList<ApprovalView>> ApprovalsAsync(Guid requestId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var rows = await db.RequestApprovals
+            .AsNoTracking()
+            .Where(approval => approval.RequestId == requestId)
+            .OrderBy(approval => approval.Round)
+            .ThenBy(approval => approval.Level)
+            .Join(db.UserAccounts, approval => approval.ActorId, account => account.Id, (approval, account) => new { approval, account })
+            .Select(pair => new ApprovalView(
+                pair.approval.Round,
+                pair.approval.Level,
+                pair.approval.Decision == ApprovalDecision.Approved ? "approved" : "rejected",
+                pair.approval.Reason,
+                pair.approval.ActorId,
+                pair.account.FullName,
+                pair.approval.RoleAtDecision,
+                pair.approval.DecidedAt))
+            .ToListAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return rows;
+    }
+
+    public async Task<RequestView> SubmitAsync(HeadcountRequest request, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        db.HeadcountRequests.Update(request);
+        await db.SaveChangesAsync(cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "headcount_request",
+            entityId: request.Id,
+            action: "submit",
+            before: new { status = "draft" },
+            after: new { status = HeadcountRequest.WordOf(request.Status) },
+            reason: null,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return RequestView.From(request);
+    }
+
+    public async Task<RequestView> DecideAsync(
+        HeadcountRequest request, RequestApproval approval, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        db.RequestApprovals.Add(approval);
+        db.HeadcountRequests.Update(request);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException failure) when (
+            failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            throw new DomainException(
+                ErrorCodes.RequestStateInvalid,
+                "This level already decided this round.",
+                field: "level");
+        }
+
+        await audit.WriteAsync(
+            entity: "headcount_request",
+            entityId: request.Id,
+            action: approval.Decision == ApprovalDecision.Approved ? "approve" : "reject",
+            before: new { status = "pending_approval", round = request.ApprovalRound },
+            after: new
+            {
+                status = HeadcountRequest.WordOf(request.Status),
+                round = request.ApprovalRound,
+                level = approval.Level,
+                decision = approval.Decision == ApprovalDecision.Approved ? "approved" : "rejected",
+            },
+            reason: approval.Reason,
+            cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return RequestView.From(request);

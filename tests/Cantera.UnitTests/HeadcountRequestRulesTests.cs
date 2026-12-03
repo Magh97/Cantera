@@ -106,5 +106,69 @@ public sealed class HeadcountRequestRulesTests
         Assert.Equal("onBehalfOfEmployeeId", failure.Field);
     }
 
+    [Fact]
+    public void A_draft_is_submitted_once_and_a_second_time_is_a_state_conflict()
+    {
+        var request = Filed();
+
+        request.Submit();
+        Assert.Equal(RequestStatus.PendingApproval, request.Status);
+
+        var failure = Assert.Throws<DomainException>(request.Submit);
+
+        Assert.Equal(ErrorCodes.RequestStateInvalid, failure.Code);
+        Assert.Equal("status", failure.Field);
+    }
+
+    [Fact]
+    public void The_first_level_keeps_the_request_pending_and_the_second_closes_it()
+    {
+        var request = Filed();
+        request.Submit();
+
+        request.RecordApproval(1);
+        Assert.Equal(RequestStatus.PendingApproval, request.Status);
+
+        request.RecordApproval(2);
+        Assert.Equal(RequestStatus.Approved, request.Status);
+    }
+
+    [Fact]
+    public void A_decision_on_a_draft_is_refused()
+    {
+        var request = Filed();
+
+        var failure = Assert.Throws<DomainException>(() => request.RecordApproval(1));
+
+        Assert.Equal(ErrorCodes.RequestStateInvalid, failure.Code);
+    }
+
+    [Fact]
+    public void A_rejection_needs_ten_characters_and_moves_the_request_to_rejected()
+    {
+        var request = Filed();
+        request.Submit();
+
+        var shortReason = Assert.Throws<DomainException>(() => request.RecordRejection("muy corto"));
+        Assert.Equal(ErrorCodes.RejectionReasonRequired, shortReason.Code);
+        Assert.Equal(RequestStatus.PendingApproval, request.Status);
+
+        request.RecordRejection("Sin presupuesto para este trimestre");
+        Assert.Equal(RequestStatus.Rejected, request.Status);
+    }
+
     private static HeadcountRequest Unclaimed() => new() { TenantId = Guid.CreateVersion7(), RequesterId = Guid.CreateVersion7() };
+
+    /// <summary>A request that has everything, so the state machine is the only thing under test.</summary>
+    private static HeadcountRequest Filed()
+    {
+        var positionId = Guid.CreateVersion7();
+        var request = Unclaimed();
+
+        request.Capture(1, Forty, 20000m, "Operación", null);
+        request.PlanAsNew();
+        request.FillPosition(positionId, Guid.CreateVersion7(), Guid.CreateVersion7());
+
+        return request;
+    }
 }

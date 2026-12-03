@@ -1,0 +1,60 @@
+using Cantera.Application.Org;
+using Cantera.Application.Org.Employees;
+using Cantera.Domain.Org;
+using Cantera.Domain.Requests;
+
+namespace Cantera.Application.Requests;
+
+/// <summary>
+/// Who a level is waiting for. <c>Basis</c> is how the person qualifies, not what they are called:
+/// <c>manager</c> when the line decides, <c>approver</c> when the tenant stands in for a chair with
+/// nobody in it, <c>direction</c> at the second level.
+/// </summary>
+public sealed record ExpectedApprover(
+    short Level,
+    string Basis,
+    Guid? EmployeeId,
+    string? Email,
+    string Name)
+{
+    public static ExpectedApprover TenantApprover { get; } = new(1, "approver", null, null, "Aprobador del tenant");
+
+    public static ExpectedApprover Direction { get; } = new(2, "direction", null, null, "Dirección");
+}
+
+/// <summary>
+/// ORG-04 and REQ-05. Level 1 is the holder of the position above this one, read from the reporting
+/// line rather than guessed from a job title; when that chair has nobody — a root position, or a
+/// manager who left — the tenant's approver answers instead of the flow ending in nobody, which is
+/// what FLOWS.md F1 declares.
+///
+/// Level 2 is the direction role: the product wants dirección to answer, not one particular
+/// director, or an approval would wait for somebody's holiday.
+/// </summary>
+public sealed class ApprovalChainResolver(IPositionDirectory positions, IEmployeeDirectory employees)
+{
+    public async Task<IReadOnlyList<ExpectedApprover>> ResolveAsync(
+        HeadcountRequest request, CancellationToken cancellationToken)
+    {
+        return [await FirstLevelAsync(request, cancellationToken), ExpectedApprover.Direction];
+    }
+
+    public async Task<ExpectedApprover> FirstLevelAsync(
+        HeadcountRequest request, CancellationToken cancellationToken)
+    {
+        var position = await positions.FindAsync(request.PositionId, cancellationToken);
+        if (position is null)
+        {
+            return ExpectedApprover.TenantApprover;
+        }
+
+        var holders = ReportingLine.HoldersByPosition(
+            await employees.ListAsync(position.ParentPositionId, null, EmployeeStatus.Active, cancellationToken));
+
+        var manager = ReportingLine.ManagerOf(position, holders);
+
+        return manager.Basis == "manager"
+            ? new ExpectedApprover(1, "manager", manager.EmployeeId, manager.Email, manager.Name)
+            : ExpectedApprover.TenantApprover;
+    }
+}

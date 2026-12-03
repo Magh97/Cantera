@@ -17,6 +17,13 @@ public sealed record PositionView(
     bool SingleHeadcount,
     bool Active)
 {
+    /// <summary>
+    /// ORG-04, filled by the list: who the position reports to. A create or an update answers with
+    /// the row it wrote and leaves this empty, because the line is a question about the whole tree
+    /// and not about one row.
+    /// </summary>
+    public PositionManager? Manager { get; init; }
+
     public static PositionView From(Position position) => new(
         position.Id,
         position.Code,

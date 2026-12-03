@@ -24,6 +24,8 @@ public static class RequestEndpoints
         Guid? ReplacesEmployeeId,
         Guid? OnBehalfOfEmployeeId);
 
+    private sealed record DecisionRequest(string? Decision, short? Level, string? Reason);
+
     public static IEndpointRouteBuilder MapRequestEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/requests").WithTags("Requests");
@@ -54,6 +56,34 @@ public static class RequestEndpoints
             .WithName("requests.create")
             .WithSummary("Create a new-position or replacement request")
             .RequireRoles(RoleKeys.Requester, RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapGet("/{id:guid}", async (Guid id, GetRequestHandler handler, CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            .WithName("requests.get")
+            .WithSummary("Request with its approval trail and the approvers it waits for")
+            .RequireSignedIn();
+
+        group.MapPost("/{id:guid}/submit", async (Guid id, SubmitRequestHandler handler, CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            .WithName("requests.submit")
+            .WithSummary("Submit for approval and freeze the captured fields")
+            .RequireRoles(RoleKeys.Requester, RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/decision", async (
+                Guid id,
+                DecisionRequest request,
+                CurrentSession session,
+                DecideRequestHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(
+                    session.Require(),
+                    new DecideRequestCommand(id, request.Decision, request.Level, request.Reason),
+                    cancellationToken)))
+            .WithName("requests.decide")
+            .WithSummary("Approve or reject at the current approval level")
+            // The approver is resolved from the reporting line, not from a role, so the route cannot
+            // name it in advance: the use case decides who may answer this level.
+            .RequireSignedIn();
 
         return endpoints;
     }
