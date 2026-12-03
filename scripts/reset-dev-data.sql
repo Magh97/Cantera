@@ -1,0 +1,20 @@
+-- Rows the browser suite creates, cleared before every run.
+--
+-- The suite owns this database. Leaving its fixtures behind is how a five-hundred-position chart
+-- stops being drawable and a test that passed last week fails today for a reason nobody can see in
+-- the diff. Users, roles, catalogues and settings stay: the suite signs in with them.
+--
+-- audit_log is append-only by design and is not touched.
+
+delete from request_approval;
+delete from headcount_request;
+delete from notification_log;
+
+delete from job_template_document;
+delete from job_template_responsibility;
+delete from job_template_skill;
+delete from job_template;
+
+delete from employee;
+delete from position;
+delete from org_unit;

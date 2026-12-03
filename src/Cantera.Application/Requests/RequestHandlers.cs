@@ -25,7 +25,8 @@ public sealed record RequestView(
     Guid? ReplacesEmployeeId,
     Guid? OnBehalfOfEmployeeId,
     short ApprovalRound,
-    Guid RequesterId)
+    Guid RequesterId,
+    DateTimeOffset CreatedAt)
 {
     public static RequestView From(HeadcountRequest request) => new(
         request.Id,
@@ -42,7 +43,8 @@ public sealed record RequestView(
         request.ReplacesEmployeeId,
         request.OnBehalfOfEmployeeId,
         request.ApprovalRound,
-        request.RequesterId);
+        request.RequesterId,
+        request.CreatedAt);
 }
 
 /// <summary>What the screen sends. Ids are optional only where the kind decides them.</summary>
@@ -87,7 +89,8 @@ public sealed record RequestDetail(
     RequestView Request,
     IReadOnlyList<ApprovalView> Approvals,
     IReadOnlyList<ExpectedApprover> Chain,
-    OnBehalfOfView? OnBehalfOf);
+    OnBehalfOfView? OnBehalfOf,
+    string? RequesterName);
 
 /// <summary>
 /// A row of the list. <c>Level</c> and <c>WaitingFor</c> say who the request is stopped at, and
@@ -490,8 +493,12 @@ public sealed class DecideRequestHandler(
             RequestView.From(request),
             await requests.ApprovalsAsync(request.Id, cancellationToken),
             await chain.ResolveAsync(request, cancellationToken),
-            await chain.OnBehalfOfAsync(request, cancellationToken));
+            await chain.OnBehalfOfAsync(request, cancellationToken),
+            await RequesterNameAsync(request, cancellationToken));
     }
+
+    private async Task<string?> RequesterNameAsync(HeadcountRequest request, CancellationToken cancellationToken) =>
+        (await users.FindAsync(request.RequesterId, cancellationToken))?.Account.FullName;
 
     /// <summary>
     /// A first approval hands the request to the second level; a final approval and a rejection both
@@ -564,7 +571,8 @@ public sealed class CancelRequestHandler(IRequestDirectory requests)
     }
 }
 
-public sealed class GetRequestHandler(IRequestDirectory requests, ApprovalChainResolver chain)
+public sealed class GetRequestHandler(
+    IRequestDirectory requests, ApprovalChainResolver chain, IUserDirectory users)
 {
     public async Task<RequestDetail> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -575,7 +583,8 @@ public sealed class GetRequestHandler(IRequestDirectory requests, ApprovalChainR
             RequestView.From(request),
             await requests.ApprovalsAsync(id, cancellationToken),
             await chain.ResolveAsync(request, cancellationToken),
-            await chain.OnBehalfOfAsync(request, cancellationToken));
+            await chain.OnBehalfOfAsync(request, cancellationToken),
+            (await users.FindAsync(request.RequesterId, cancellationToken))?.Account.FullName);
     }
 }
 

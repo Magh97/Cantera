@@ -485,14 +485,16 @@
 
 /* ------------------------------------------------------------- Org chart */
 
-.chart-layout {
+.chart-layout,
+.detail-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--ficha);
   gap: var(--s6);
   align-items: start;
 }
 
-.chart-layout > div {
+.chart-layout > div,
+.detail-layout > div {
   min-width: 0;
 }
 
@@ -636,7 +638,6 @@
 }
 
 /* --------------------------------------------------------------- Wizard */
-
 .steps {
   display: flex;
   flex-wrap: wrap;
@@ -736,6 +737,43 @@
   display: flex;
   gap: var(--s3);
   align-items: center;
+}
+
+/* ---------------------------------------------------------------- Trail */
+
+.trail {
+  display: grid;
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trail__item {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3) 0 var(--s3) var(--s4);
+  border-left: 2px solid var(--rule);
+}
+
+.trail__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  align-items: baseline;
+}
+
+.trail__decision {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.trail__decision--yes {
+  color: var(--approve);
+}
+
+.trail__decision--no {
+  color: var(--stamp);
 }
 
 /* --------------------------------------------------------------- Counter */
@@ -1058,7 +1096,8 @@
     padding: var(--s8) var(--s6);
   }
 
-  .chart-layout {
+  .chart-layout,
+  .detail-layout {
     grid-template-columns: 1fr;
   }
 }

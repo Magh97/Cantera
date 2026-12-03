@@ -148,7 +148,11 @@ export function RequestInbox() {
           <tbody>
             {items.map((item) => (
               <tr key={item.request.id}>
-                <td className="mono">{item.request.id.slice(0, 8)}</td>
+                <td className="mono">
+                  <Link className="link" to={`/solicitudes/${item.request.id}`}>
+                    {item.request.id.slice(0, 8)}
+                  </Link>
+                </td>
                 <td>{item.request.kind === 'new' ? 'Plaza nueva' : 'Reemplazo'}</td>
                 <td>{positionLabel(item.request.positionId)}</td>
                 <td className="mono">{item.request.headcount}</td>

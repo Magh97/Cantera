@@ -15,6 +15,7 @@ import { OrgScreen } from './screens/org/OrgScreen'
 import { ChartScreen } from './screens/org/ChartScreen'
 import { RequestWizard } from './screens/requests/RequestWizard'
 import { RequestInbox } from './screens/requests/RequestInbox'
+import { RequestDetailScreen } from './screens/requests/RequestDetailScreen'
 import { AppShell } from './shell/AppShell'
 
 /**
@@ -77,6 +78,7 @@ export default function App() {
           />
           <Route path="solicitudes" element={<RequestInbox />} />
           <Route path="solicitudes/nueva" element={<RequestWizard />} />
+          <Route path="solicitudes/:id" element={<RequestDetailScreen />} />
           <Route
             path="vacantes"
             element={

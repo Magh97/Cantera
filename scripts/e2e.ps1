@@ -32,6 +32,13 @@ finally {
     Pop-Location
 }
 
+Write-Host 'Clearing the rows earlier runs left behind...' -ForegroundColor Cyan
+$reset = Join-Path $PSScriptRoot 'reset-dev-data.sql'
+& cmd /c "docker exec -i cantera-postgres psql -U cantera -d cantera -v ON_ERROR_STOP=1 < `"$reset`""
+if ($LASTEXITCODE -ne 0) {
+    throw 'The suite could not clear the rows of its earlier runs. Is cantera-postgres up?'
+}
+
 Write-Host 'Starting the API on https://cantera.local:7080...' -ForegroundColor Cyan
 $env:ConnectionStrings__Default = $connection
 $api = Start-Process dotnet -ArgumentList "run --project src/Cantera.Api --no-build" `

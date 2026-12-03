@@ -1,0 +1,239 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { ApiFailure } from '../../api/client'
+import { getRequest, type RequestDetail } from '../../api/requests'
+import { listActivePositions, type PositionOption } from '../../api/catalogs'
+import { currentToken } from '../../api/session'
+import { ErrorNotice } from '../../components/ErrorNotice'
+import { money, requestState, roleLabel } from '../../i18n/labels'
+
+function day(value: string | null | undefined): string {
+  if (!value) {
+    return '—'
+  }
+
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : new Intl.DateTimeFormat('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }).format(parsed)
+}
+
+function instant(value: string): string {
+  const parsed = new Date(value)
+
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : new Intl.DateTimeFormat('es-MX', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(parsed)
+}
+
+/**
+ * UI.md section 4, `Request detail`. Read-only on purpose: a request that left draft has no edit
+ * route, and a screen that offers one would be lying about what the API allows. The trail is the
+ * page's reason to exist — who decided what, at which level and when — so it is ordered and never
+ * summarised into "aprobada".
+ */
+export function RequestDetailScreen() {
+  const { id } = useParams()
+  const [detail, setDetail] = useState<RequestDetail | null>(null)
+  const [positions, setPositions] = useState<PositionOption[]>([])
+  const [loading, setLoading] = useState(true)
+  const [failure, setFailure] = useState<ApiFailure | null>(null)
+
+  useEffect(() => {
+    let alive = true
+
+    if (!id) {
+      // The route always carries one; a missing id is not a state this screen can show.
+      return
+    }
+
+    Promise.all([getRequest(currentToken(), id), listActivePositions(currentToken())])
+      .then(([loaded, available]) => {
+        if (alive) {
+          setDetail(loaded)
+          setPositions(available)
+          setLoading(false)
+        }
+      })
+      .catch((error) => {
+        if (alive) {
+          setFailure(error instanceof ApiFailure ? error : null)
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      alive = false
+    }
+  }, [id])
+
+  if (loading) {
+    return (
+      <article className="page" aria-busy="true">
+        <span className="skeleton skeleton--title" />
+        <span className="skeleton skeleton--field" />
+        <span className="skeleton skeleton--field" />
+      </article>
+    )
+  }
+
+  if (failure || !detail) {
+    return (
+      <article className="page">
+        <header className="page__head">
+          <div>
+            <h1>Solicitud</h1>
+            <p className="meta">La solicitud no se pudo leer.</p>
+          </div>
+        </header>
+
+        {failure ? (
+          <ErrorNotice
+            failure={failure}
+            message={
+              failure.code === 'NOT_FOUND'
+                ? 'Esa solicitud no existe en esta instalación.'
+                : 'No se pudo leer la solicitud.'
+            }
+          />
+        ) : null}
+
+        <p>
+          <Link className="link" to="/solicitudes">
+            Volver a la bandeja
+          </Link>
+        </p>
+      </article>
+    )
+  }
+
+  const { request, approvals, chain, onBehalfOf, requesterName } = detail
+  const position = positions.find((candidate) => candidate.id === request.positionId)
+  const waiting = request.status === 'pending_approval' ? chain.find((approver) => approver.level === nextLevel(approvals, request.approvalRound)) : undefined
+
+  return (
+    <article className="page">
+      <header className="page__head">
+        <div>
+          <h1>
+            Solicitud <span className="mono">{request.id.slice(0, 8)}</span>
+          </h1>
+          <p className="meta">
+            {request.kind === 'new' ? 'Plaza nueva' : 'Reemplazo'} · creada el {day(request.createdAt)}
+          </p>
+        </div>
+        <Link className="link" to="/solicitudes">
+          Volver a la bandeja
+        </Link>
+      </header>
+
+      <div className="detail-layout">
+        <div>
+          <h2 className="ficha__title">Lo que se pide</h2>
+          <dl className="summary">
+            <div>
+              <dt>Puesto</dt>
+              <dd>{position ? `${position.code} · ${position.title}` : request.positionId.slice(0, 8)}</dd>
+            </div>
+            <div>
+              <dt>Personas</dt>
+              <dd className="mono">{request.headcount}</dd>
+            </div>
+            <div>
+              <dt>Presupuesto mensual</dt>
+              <dd className="mono">{money(request.budgetMonthly)}</dd>
+            </div>
+            <div>
+              <dt>Fondeo</dt>
+              <dd>{request.fundingSource}</dd>
+            </div>
+            <div>
+              <dt>Inicio objetivo</dt>
+              <dd className="mono">{day(request.targetStartDate)}</dd>
+            </div>
+            <div>
+              <dt>Ronda de aprobación</dt>
+              <dd className="mono">{request.approvalRound}</dd>
+            </div>
+            {onBehalfOf ? (
+              <div>
+                <dt>A favor de</dt>
+                <dd>
+                  {onBehalfOf.name}
+                  {onBehalfOf.managerName ? <span className="meta"> · su jefe es {onBehalfOf.managerName}</span> : null}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+
+          <h2 className="ficha__title">Justificación</h2>
+          <p className="pending__body">{request.justification}</p>
+
+          <h2 className="ficha__title">Bitácora de aprobación</h2>
+          {approvals.length === 0 ? (
+            <p className="meta">
+              Nadie ha decidido todavía. La bitácora se llena cuando el primer nivel responde.
+            </p>
+          ) : (
+            <ol className="trail">
+              {approvals.map((approval) => (
+                <li key={`${approval.round}-${approval.level}`} className="trail__item">
+                  <div className="trail__head">
+                    <span className="mono">
+                      Ronda {approval.round} · nivel {approval.level}
+                    </span>
+                    <span className={approval.decision === 'approved' ? 'trail__decision trail__decision--yes' : 'trail__decision trail__decision--no'}>
+                      {approval.decision === 'approved' ? 'Aprobó' : 'Rechazó'}
+                    </span>
+                  </div>
+                  <p>
+                    {approval.actorName} <span className="meta">· {roleLabel(approval.roleAtDecision)}</span>
+                  </p>
+                  {approval.reason ? <p className="pending__body">{approval.reason}</p> : null}
+                  <p className="mono meta">{instant(approval.decidedAt)}</p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+
+        <aside className="ficha" aria-label="Estado de la solicitud">
+          <h2>Estado</h2>
+          <p>{requestState(request.status)}</p>
+
+          <h3 className="ficha__title">Folio</h3>
+          <p className="mono">{request.id.slice(0, 8)}</p>
+
+          <h3 className="ficha__title">Solicitante</h3>
+          <p>{requesterName ?? '—'}</p>
+
+          <h3 className="ficha__title">Siguiente paso</h3>
+          {waiting ? (
+            <p>
+              Espera a {waiting.name} <span className="meta">· nivel {waiting.level}</span>
+            </p>
+          ) : request.status === 'pending_approval' ? (
+            <p className="meta">Esperando la decisión del nivel que sigue.</p>
+          ) : request.status === 'approved' ? (
+            <p>Convierte la solicitud en vacante desde el módulo de vacantes.</p>
+          ) : (
+            <p className="meta">La solicitud no espera ninguna decisión.</p>
+          )}
+        </aside>
+      </div>
+    </article>
+  )
+}
+
+/** The level the current round is stopped at: 2 once the first has decided, 1 before. */
+function nextLevel(approvals: RequestDetail['approvals'], round: number): number {
+  const decided = approvals.filter((approval) => approval.round === round).map((approval) => approval.level)
+
+  return decided.includes(1) ? 2 : 1
+}

@@ -4,6 +4,7 @@ const roles: Record<string, string> = {
   approver: 'Aprobador',
   direction: 'Dirección',
   administrator: 'Administrador',
+  manager: 'Jefatura directa',
 }
 
 /** The API stores keys in English; the interface speaks Spanish. One map, one place. */

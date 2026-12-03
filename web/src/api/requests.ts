@@ -18,6 +18,7 @@ export interface RequestView {
   onBehalfOfEmployeeId: string | null
   approvalRound: number
   requesterId: string
+  createdAt: string
 }
 
 export interface CreateRequest {
@@ -63,6 +64,7 @@ export interface RequestDetail {
   approvals: ApprovalView[]
   chain: ExpectedApprover[]
   onBehalfOf: OnBehalfOfView | null
+  requesterName: string | null
 }
 
 export interface RequestListItem {
