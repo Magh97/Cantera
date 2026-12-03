@@ -61,7 +61,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | ORG-12 | `POST /employees/import` | employee | integration: bad header refuses the file |
 | ORG-13 | `GET /employees/{id}` | employee, audit_log | integration: history listed |
 | ORG-14 | `GET /org-chart` | org_unit, position, employee | integration: same node count in the three modes; e2e: mode switch keeps the selection |
-| ORG-15 | `GET /org-chart` `GET /positions` | org_unit, position, employee | integration: scoped descendants; unit: chain resolution matches the endpoint |
+| ORG-15 | `GET /org-chart` `GET /positions` | org_unit, position, employee | integration: scoped descendants; e2e: the highlighted chain is the walk over `parentPositionId`, and a unit click scopes to its subtree with the keyboard alone |
 | ORG-16 | `GET /org-chart` | org_unit, position | e2e: first click reveals one level and the hidden count matches |
 
 ### TPL — Catalogs

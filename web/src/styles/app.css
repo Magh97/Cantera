@@ -289,9 +289,15 @@
   color: var(--ink-muted);
 }
 
+/* On the manila band the muted ink falls to 4.42:1. The active area's number is not decoration
+   here, it is the folio of the page being read, so it takes the ink colour. */
+.rail__item--active .rail__folio {
+  color: var(--folio-deep);
+}
+
 .rail__version {
   padding: 0 var(--s6);
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .workspace {
@@ -477,7 +483,148 @@
   fill: var(--folio);
 }
 
-/* --------------------------------------------------------------- Counter */.counter {
+/* ------------------------------------------------------------- Org chart */
+
+.chart-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--ficha);
+  gap: var(--s6);
+  align-items: start;
+}
+
+.chart-layout > div {
+  min-width: 0;
+}
+
+/* The ficha is the folder tab of the chart: the selected position, its line, its reports. */
+.ficha {
+  display: grid;
+  gap: var(--s1);
+  align-content: start;
+  padding: var(--s4);
+  background: var(--surface);
+  border: var(--b-field);
+  border-radius: var(--r-sheet);
+}
+
+.ficha h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.ficha__title {
+  margin: var(--s3) 0 0;
+  padding-top: var(--s2);
+  border-top: var(--b-rule);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ficha__chain {
+  margin: var(--s1) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--s1);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.ficha__chain li {
+  padding-left: var(--s3);
+  border-left: var(--b-rule);
+}
+
+.ficha__chain .ficha__current {
+  border-left-color: var(--folio);
+  color: var(--folio-deep);
+  font-weight: 600;
+}
+
+/* The chain upward reads as one mark across the table, the tree and the graph. */
+.row--chain,
+.row--chain > td {
+  background: var(--manila-soft);
+}
+
+.link {
+  padding: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: var(--folio);
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration-color: var(--folio);
+}
+
+.link:focus-visible {
+  outline: var(--b-focus);
+  outline-offset: 2px;
+}
+
+.link[aria-current='true'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.chart__node {
+  cursor: pointer;
+}
+
+.chart__node:focus-visible {
+  outline: none;
+}
+
+.chart__node:focus-visible rect {
+  stroke: var(--folio);
+  stroke-width: 3;
+}
+
+.chart__node:hover rect {
+  fill: var(--manila-soft);
+}
+
+.chart__pick {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  fill: var(--folio);
+  cursor: pointer;
+}
+
+.chart__pick text {
+  text-decoration: underline;
+}
+
+.chart__pick:focus-visible {
+  outline: none;
+  fill: var(--stamp);
+  font-weight: 600;
+}
+
+.ficha__clear {
+  justify-self: start;
+  margin-top: var(--s3);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* --------------------------------------------------------------- Counter */
+
+.counter {
   display: grid;
   gap: var(--s1);
   align-content: start;
@@ -793,5 +940,9 @@
 
   .login__sheet {
     padding: var(--s8) var(--s6);
+  }
+
+  .chart-layout {
+    grid-template-columns: 1fr;
   }
 }

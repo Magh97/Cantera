@@ -66,7 +66,8 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The roster screen and its import (T-025): a searchable list with position, manager and status, a detail with the termination banner, and an import whose preview announces the per-row outcome before writing anything — the same code path with the writes skipped. Rejections speak Spanish and carry the offending value, so the sentence is built where the language lives.
 - The organization screen (T-026): the unit tree with reparent and retire, and the positions table with holder count and the single-headcount mark. The parent select never offers the unit itself or its descendants, so the cycle is refused by construction and the note says which units are missing.
 - The chart endpoint (T-045): units nested with their positions and active holders, scoped to a unit when one is asked for, and `CHART_TOO_LARGE` with the count above five hundred positions instead of a tree that stops without saying so.
-- The three chart modes (T-046): table, tree and graph over one response, with the mode as view state — switching keeps the selected scope and does not refetch, so the count in the header is the number all three draw. The graph is drawn at natural size with straight 1 px edges and scrolls, because a chart scaled to fit five hundred nodes is a chart nobody can read; T-048 collapses it one level at a time.
+- The three chart modes (T-046): table, tree and graph over one response, with the mode as view state - switching keeps the selected scope and does not refetch, so the count in the header is the number all three draw. The graph is drawn at natural size with straight 1 px edges and scrolls, because a chart scaled to fit five hundred nodes is a chart nobody can read; T-048 collapses it one level at a time.
+- Chart navigation (T-047): a unit is a button that asks the endpoint for that subtree, so the tree draws what the API answered and not a filter applied over a wider answer; a position highlights its whole reporting line upward in all three modes and lists its direct reports in the ficha, and clearing it returns to the root. The line is walked over `parentPositionId` in the same response, which is why the highlight and the endpoint cannot disagree. Units, positions and the graph's nodes are buttons in tab order, with the node's code and count painted rather than read so the name is announced once, and an axe scan of the screen finds nothing serious.
 
 ### Changed
 
@@ -82,6 +83,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - `ORG_CYCLE` was named in the task plan and declared as a 409 in the contract, but missing from the error table in API.md and from the catalogue. Added in the state family.
 - The package lock files carried `win-x64` because the publication script restored with a runtime identifier; a locked restore without one failed with `NU1004`, which is exactly what a Linux CI would have done. Publication no longer writes the locks and they are generated without a runtime.
 - The compose stack builds the image it runs. A `docker build -t cantera:dev` and a compose service without `image:` produce two images, and the healthcheck edit never reached the container.
+- Two rail colours failed WCAG AA and it took a scan of a full screen to see it: the folio of the active area read 4.42:1 on the manila band and the version line 2.71:1 on paper. The active folio takes `--folio-deep` and the version `--ink-muted`; `--ink-faint` is for disabled text, which neither of them is.
 
 ### Decided
 
