@@ -413,8 +413,71 @@
   box-shadow: var(--e-lift);
 }
 
-/* --------------------------------------------------------------- Counter */
-.counter {
+/* ---------------------------------------------------------------- Modes */
+
+.modes {
+  display: flex;
+  gap: var(--s1);
+  align-items: flex-end;
+}
+
+.modes__item {
+  padding: var(--s2) var(--s4);
+  background: var(--surface);
+  border: var(--b-field);
+  border-radius: 0;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.modes__item--active {
+  background: var(--manila-soft);
+  border-color: var(--manila);
+  font-weight: 600;
+}
+
+.chart-positions {
+  margin: var(--s1) 0 var(--s2) var(--s6);
+  padding-left: var(--s4);
+  border-left: var(--b-rule);
+  list-style: none;
+  display: grid;
+  gap: var(--s1);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.chart {
+  overflow: auto;
+  padding: var(--s4);
+  background: var(--paper);
+  border: var(--b-rule);
+  border-radius: var(--r-sheet);
+}
+
+.chart__canvas {
+  display: block;
+}
+
+.chart__code {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  fill: var(--ink-muted);
+}
+
+.chart__label {
+  font-size: 12px;
+  fill: var(--ink);
+}
+
+.chart__count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  fill: var(--folio);
+}
+
+/* --------------------------------------------------------------- Counter */.counter {
   display: grid;
   gap: var(--s1);
   align-content: start;

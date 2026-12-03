@@ -66,6 +66,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The roster screen and its import (T-025): a searchable list with position, manager and status, a detail with the termination banner, and an import whose preview announces the per-row outcome before writing anything — the same code path with the writes skipped. Rejections speak Spanish and carry the offending value, so the sentence is built where the language lives.
 - The organization screen (T-026): the unit tree with reparent and retire, and the positions table with holder count and the single-headcount mark. The parent select never offers the unit itself or its descendants, so the cycle is refused by construction and the note says which units are missing.
 - The chart endpoint (T-045): units nested with their positions and active holders, scoped to a unit when one is asked for, and `CHART_TOO_LARGE` with the count above five hundred positions instead of a tree that stops without saying so.
+- The three chart modes (T-046): table, tree and graph over one response, with the mode as view state — switching keeps the selected scope and does not refetch, so the count in the header is the number all three draw. The graph is drawn at natural size with straight 1 px edges and scrolls, because a chart scaled to fit five hundred nodes is a chart nobody can read; T-048 collapses it one level at a time.
 
 ### Changed
 
@@ -104,6 +105,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 | :--- | :--- | :--- | :--- |
 | 2026-11-25 | Sign-in, the error state with its code and correlation id, and the shell with the administrator's rail | The product owner, in a browser, against the container stack | Signed in at `https://localhost` with the provisioned administrator; the shell showed the five areas plus Administración |
 | 2026-11-25 | HTTPS by the machine's LAN address, with a valid chain and the host allowlist still rejecting a foreign name | Automated, from the host and from a separate network stack | `https://10.1.12.129/api/v1/health/live` answered 200 with `ssl_verify_result=0`; `Host: otro.example` answered 400 |
+| 2026-12-02 | NFR-1.7, the org chart renders within 800 ms with 500 positions | Automated, in a browser, median of 5 renders per mode | Fixture of 500 positions, 400 holders and 501 units: table 7 ms, tree 5 ms, graph 6 ms; the worst single render was 40 ms |
 
 The `0.0.1` gate asks for a host that is not the development machine. That is verified in two
 halves: the certificate carries the LAN IP in its subject alternative names, and a request from

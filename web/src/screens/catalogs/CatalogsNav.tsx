@@ -7,6 +7,7 @@ const catalogs = [
   { to: '/catalogos/documentos', label: 'Tipos de documento', end: false },
   { to: '/catalogos/personal', label: 'Personal', end: false },
   { to: '/catalogos/organizacion', label: 'Organización', end: false },
+  { to: '/catalogos/organigrama', label: 'Organigrama', end: false },
 ]
 
 /** The six catalogues share one area; this strip is how a person moves between them. */
@@ -26,3 +27,4 @@ export function CatalogsNav() {
     </nav>
   )
 }
+

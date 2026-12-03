@@ -18,6 +18,47 @@ export interface OrgPosition {
   active: boolean
 }
 
+export interface ChartHolder {
+  id: string
+  employeeNumber: string
+  fullName: string
+  status: 'active' | 'terminated'
+}
+
+export interface ChartPosition {
+  id: string
+  code: string
+  title: string
+  unitId: string
+  parentPositionId: string | null
+  singleHeadcount: boolean
+  holders: ChartHolder[]
+}
+
+export interface ChartUnit {
+  id: string
+  code: string
+  name: string
+  parentId: string | null
+  positions: ChartPosition[]
+  children: ChartUnit[]
+}
+
+export interface Chart {
+  roots: ChartUnit[]
+  totalPositions: number
+  includeTerminated: boolean
+}
+
+/**
+ * One call feeds the three modes. Asking per mode would be three chances to disagree about the
+ * same company, and the count in the header has to be the count the table draws.
+ */
+export function loadChart(token: string, unitId?: string): Promise<Chart> {
+  const query = unitId ? `?unitId=${unitId}` : ''
+  return apiRequest<Chart>(`/org-chart${query}`, { token })
+}
+
 export function listUnits(token: string): Promise<OrgUnit[]> {
   return apiRequest<OrgUnit[]>('/org-units', { token })
 }
@@ -60,3 +101,4 @@ export function withDescendants(units: OrgUnit[], id: string): Set<string> {
 
   return blocked
 }
+
