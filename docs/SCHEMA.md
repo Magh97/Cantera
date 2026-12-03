@@ -215,6 +215,48 @@ create index employee_manager
 -- both compare it. Two employees sharing one would be two people the product cannot tell apart.
 create unique index employee_work_email
   on employee (tenant_id, work_email) where work_email is not null;
+-- ORG-11. The use case counts holders before assigning, and two assignees arriving together both
+-- read zero. The trigger locks the chair, counts again and refuses the second one; the use case
+-- still answers first, with a sentence the screen can show.
+create function employee_single_headcount_guard() returns trigger
+language plpgsql as $$
+declare
+  single boolean;
+  holders integer;
+begin
+  if new.status <> 'active' then
+    return new;
+  end if;
+
+  select p.single_headcount into single
+    from position p
+   where p.id = new.position_id
+     for update;
+
+  if single is not true then
+    return new;
+  end if;
+
+  select count(*) into holders
+    from employee e
+   where e.tenant_id = new.tenant_id
+     and e.position_id = new.position_id
+     and e.status = 'active'
+     and e.id <> new.id;
+
+  if holders > 0 then
+    raise exception 'The position already has an active holder; it is a single-headcount chair.'
+      using errcode = 'check_violation',
+            constraint = 'employee_single_headcount';
+  end if;
+
+  return new;
+end
+$$;
+
+create trigger employee_single_headcount
+  before insert or update of position_id, status on employee
+  for each row execute function employee_single_headcount_guard();
 
 -- ============================================================ Catalogs
 create table job_template (

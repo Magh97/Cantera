@@ -130,7 +130,16 @@ public sealed class OrganizationPersistenceTests : IClassFixture<PostgresFixture
         await using var db = _fixture.CreateContext();
         await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Acme.Id);
 
-        var position = new Position { TenantId = _fixture.Acme.Id, UnitId = root.Id, Code = "DUP-POS", Title = "Puesto" };
+        // Two chairs, so the only rule under test is the number: a single-headcount chair would
+        // refuse the second person first, and the test would pass for the wrong reason.
+        var position = new Position
+        {
+            TenantId = _fixture.Acme.Id,
+            UnitId = root.Id,
+            Code = "DUP-POS",
+            Title = "Puesto",
+            SingleHeadcount = false,
+        };
         db.Positions.Add(position);
         await db.SaveChangesAsync();
 

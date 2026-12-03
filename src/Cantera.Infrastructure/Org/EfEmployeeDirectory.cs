@@ -112,6 +112,15 @@ public sealed class EfEmployeeDirectory(CanteraDbContext db, ICurrentTenant curr
             };
         }
 
+        catch (DbUpdateException failure) when (
+            failure.InnerException is PostgresException { ConstraintName: "employee_single_headcount" })
+        {
+            throw new DomainException(
+                ErrorCodes.PositionOccupied,
+                "The position already has an active holder.",
+                field: "positionId");
+        }
+
         await transaction.CommitAsync(cancellationToken);
         return employee;
     }
@@ -121,7 +130,19 @@ public sealed class EfEmployeeDirectory(CanteraDbContext db, ICurrentTenant curr
         await using var transaction = await BeginAsync(cancellationToken);
 
         db.Employees.Update(employee);
-        await db.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException failure) when (
+            failure.InnerException is PostgresException { ConstraintName: "employee_single_headcount" })
+        {
+            throw new DomainException(
+                ErrorCodes.PositionOccupied,
+                "The position already has an active holder.",
+                field: "positionId");
+        }
 
         await transaction.CommitAsync(cancellationToken);
     }

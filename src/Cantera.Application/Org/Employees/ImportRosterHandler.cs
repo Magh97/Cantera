@@ -52,12 +52,13 @@ public sealed class ImportRosterHandler(
 
         var results = new List<ImportRowResult>(rows.Count);
         var seenNumbers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var filled = new HashSet<Guid>();
         var created = 0;
         var updated = 0;
 
         foreach (var row in rows)
         {
-            var outcome = await ImportRowAsync(row, tenantId, positionsByCode, unitsByCode, managersByNumber, seenNumbers, preview, cancellationToken);
+            var outcome = await ImportRowAsync(row, tenantId, positionsByCode, unitsByCode, managersByNumber, seenNumbers, filled, preview, cancellationToken);
 
             switch (outcome.Status)
             {
@@ -78,6 +79,7 @@ public sealed class ImportRosterHandler(
         Dictionary<string, OrgUnit> unitsByCode,
         Dictionary<string, Employee?> managersByNumber,
         HashSet<string> seenNumbers,
+        HashSet<Guid> filled,
         bool preview,
         CancellationToken cancellationToken)
     {
@@ -132,7 +134,8 @@ public sealed class ImportRosterHandler(
             if (existing is null)
             {
                 if (position.SingleHeadcount &&
-                    await employees.CountActiveInPositionAsync(position.Id, null, cancellationToken) > 0)
+                    (filled.Contains(position.Id) ||
+                     await employees.CountActiveInPositionAsync(position.Id, null, cancellationToken) > 0))
                 {
                     return Reject(row, ErrorCodes.PositionOccupied, "The position already has an active holder.", row.PositionCode);
                 }
@@ -147,6 +150,13 @@ public sealed class ImportRosterHandler(
                     await employees.AddAsync(employee, cancellationToken);
                 }
 
+                if (position.SingleHeadcount)
+                {
+                    // The file fills the chair as it goes, so a preview predicts the run: two rows in
+                    // one single-headcount position cannot both claim it, and nothing is written yet.
+                    filled.Add(position.Id);
+                }
+
                 return new ImportRowResult(row.Line, row.EmployeeNumber, "created", null, null);
             }
 
@@ -155,12 +165,22 @@ public sealed class ImportRosterHandler(
             if (existing.PositionId != position.Id)
             {
                 if (position.SingleHeadcount &&
-                    await employees.CountActiveInPositionAsync(position.Id, existing.Id, cancellationToken) > 0)
+                    (filled.Contains(position.Id) ||
+                     await employees.CountActiveInPositionAsync(position.Id, existing.Id, cancellationToken) > 0))
                 {
-                    return Reject(row, ErrorCodes.PositionOccupied, "The position already has an active holder.");
+                    return Reject(row, ErrorCodes.PositionOccupied, "The position already has an active holder.", row.PositionCode);
                 }
 
+                var left = existing.PositionId;
                 existing.AssignTo(position.Id, position.UnitId);
+
+                if (position.SingleHeadcount)
+                {
+                    filled.Add(position.Id);
+                }
+
+                // The chair this employee leaves is free for a later row of the same file.
+                filled.Remove(left);
             }
 
             existing.AssignManager(manager?.Id);
