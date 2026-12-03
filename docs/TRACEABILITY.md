@@ -91,7 +91,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | REQ-04 | `POST /requests/{id}/submit` | headcount_request | integration: fields frozen |
 | REQ-05 | `POST /requests/{id}/decision` | request_approval | integration: level order enforced |
 | REQ-06 | `POST /requests/{id}/decision` | request_approval | integration: new round on resubmit |
-| REQ-07 | `POST /requests/{id}/cancel` | headcount_request | integration: cannot cancel with a vacancy |
+| REQ-07 | `POST /requests/{id}/cancel` | headcount_request | unit: a request that became a vacancy cannot be cancelled; integration: only the requester or an administrator, and a reason is required |
 | REQ-08 | `GET /requests/{id}` | request_approval | integration: ordered trail |
 | REQ-09 | `POST /requests/{id}/vacancy` | vacancy | integration: single conversion |
 

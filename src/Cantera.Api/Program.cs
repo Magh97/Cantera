@@ -58,6 +58,7 @@ builder.Services.AddScoped<ChartHandlers>();
 builder.Services.AddScoped<CreateRequestHandler>();
 builder.Services.AddScoped<SubmitRequestHandler>();
 builder.Services.AddScoped<DecideRequestHandler>();
+builder.Services.AddScoped<CancelRequestHandler>();
 builder.Services.AddScoped<GetRequestHandler>();
 builder.Services.AddScoped<ApprovalChainResolver>();
 builder.Services.ConfigureHttpJsonOptions(options =>

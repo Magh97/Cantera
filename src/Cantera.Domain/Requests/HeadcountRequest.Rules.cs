@@ -126,21 +126,65 @@ public sealed partial class HeadcountRequest
     }
 
     /// <summary>
-    /// REQ-04. Only a draft is submitted, and only once. The fields are not copied anywhere on
-    /// submit: they cannot change because no route edits a request after this point, which is a
-    /// stronger freeze than a flag somebody has to remember to check.
+    /// REQ-04 and REQ-06. A draft is submitted; a rejected request is resubmitted into a new round,
+    /// and the approvals of the round that was rejected stay where they are. Deleting them on
+    /// resubmission would make the trail the story of the last attempt, which is not evidence.
     /// </summary>
     public void Submit()
     {
-        if (Status != RequestStatus.Draft)
+        switch (Status)
+        {
+            case RequestStatus.Draft:
+                Status = RequestStatus.PendingApproval;
+                return;
+
+            case RequestStatus.Rejected:
+                ApprovalRound += 1;
+                Status = RequestStatus.PendingApproval;
+                return;
+
+            default:
+                throw new DomainException(
+                    ErrorCodes.RequestStateInvalid,
+                    $"Only a draft or a rejected request can be submitted; this one is {WordOf(Status)}.",
+                    field: "status");
+        }
+    }
+
+    /// <summary>
+    /// REQ-07. Cancellation is for a request in flight or already approved, needs a reason, and stops
+    /// at a vacancy: once the request became one, closing that vacancy is the way out, not erasing
+    /// the request it came from. The caller supplies the vacancy fact, which arrives with the
+    /// vacancy table; the rule is here either way.
+    /// </summary>
+    public void Cancel(string? reason, bool hasVacancy)
+    {
+        if (Status is not (RequestStatus.PendingApproval or RequestStatus.Approved))
         {
             throw new DomainException(
                 ErrorCodes.RequestStateInvalid,
-                $"Only a draft can be submitted; this request is {WordOf(Status)}.",
+                $"Only a pending or approved request can be cancelled; this one is {WordOf(Status)}.",
                 field: "status");
         }
 
-        Status = RequestStatus.PendingApproval;
+        if (hasVacancy)
+        {
+            throw new DomainException(
+                ErrorCodes.RequestStateInvalid,
+                "The request already became a vacancy; close that vacancy instead.",
+                field: "status");
+        }
+
+        var why = (reason ?? string.Empty).Trim();
+        if (why.Length == 0)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "A cancellation needs a reason.",
+                field: "reason");
+        }
+
+        Status = RequestStatus.Cancelled;
     }
 
     /// <summary>REQ-05. The first level approves and the request stays pending; the second closes it.</summary>

@@ -191,6 +191,129 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
         Assert.False(string.IsNullOrWhiteSpace(parent.Manager.Name));
     }
 
+    [Fact]
+    public async Task A_rejection_is_reopened_by_a_resubmission_in_a_new_round()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        var (client, position, _) = await RequestSetupAsync(factory, "APRRD");
+        var request = await NewRequestAsync(client, position);
+        (await client.PostAsJsonAsync($"/api/v1/requests/{request}/submit", new { }, CancellationToken.None)).EnsureSuccessStatusCode();
+
+        var manager = await ClientAsync(factory, RoleKeys.Requester, ManagerEmail);
+        var rejection = await manager.PostAsJsonAsync(
+            $"/api/v1/requests/{request}/decision",
+            new { decision = "rejected", level = 1, reason = "Falta el análisis de carga de trabajo" },
+            CancellationToken.None);
+        rejection.EnsureSuccessStatusCode();
+
+        var again = await client.PostAsJsonAsync($"/api/v1/requests/{request}/submit", new { }, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+
+        var reopened = await again.Content.ReadFromJsonAsync<RequestBody>(CancellationToken.None);
+        Assert.Equal("pending_approval", reopened!.Status);
+        Assert.Equal(2, reopened.ApprovalRound);
+
+        // Round 1 stays exactly as it was: one rejection, by the manager, with its reason.
+        var detail = await client.GetFromJsonAsync<DetailBody>($"/api/v1/requests/{request}", CancellationToken.None);
+        var firstRound = Assert.Single(detail!.Approvals, approval => approval.Round == 1);
+        Assert.Equal("rejected", firstRound.Decision);
+        Assert.Equal("Falta el análisis de carga de trabajo", firstRound.Reason);
+
+        // And the order starts over: the second level cannot jump in before level 1 of round 2.
+        var direction = await ClientAsync(factory, RoleKeys.Direction);
+        var tooEarly = await direction.PostAsJsonAsync(
+            $"/api/v1/requests/{request}/decision",
+            new { decision = "approved", level = 2 },
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Conflict, tooEarly.StatusCode);
+        Assert.Equal(
+            "APPROVAL_OUT_OF_ORDER",
+            (await tooEarly.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None))!.Code);
+
+        (await manager.PostAsJsonAsync(
+            $"/api/v1/requests/{request}/decision",
+            new { decision = "approved", level = 1 },
+            CancellationToken.None)).EnsureSuccessStatusCode();
+
+        var closed = await direction.PostAsJsonAsync(
+            $"/api/v1/requests/{request}/decision",
+            new { decision = "approved", level = 2 },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        var finished = await closed.Content.ReadFromJsonAsync<DetailBody>(CancellationToken.None);
+        Assert.Equal("approved", finished!.Request.Status);
+        Assert.Equal(3, finished.Approvals.Count);
+        Assert.Equal(new[] { (short)1, (short)2, (short)2 }, finished.Approvals.Select(approval => approval.Round).ToArray());
+    }
+
+    [Fact]
+    public async Task Cancelling_needs_the_requester_a_reason_and_an_unconverted_request()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        var (client, position, _) = await RequestSetupAsync(factory, "APRCAN");
+        var request = await NewRequestAsync(client, position);
+        (await client.PostAsJsonAsync($"/api/v1/requests/{request}/submit", new { }, CancellationToken.None)).EnsureSuccessStatusCode();
+
+        var manager = await ClientAsync(factory, RoleKeys.Requester, ManagerEmail);
+        (await manager.PostAsJsonAsync(
+            $"/api/v1/requests/{request}/decision",
+            new { decision = "approved", level = 1 },
+            CancellationToken.None)).EnsureSuccessStatusCode();
+        (await (await ClientAsync(factory, RoleKeys.Direction)).PostAsJsonAsync(
+            $"/api/v1/requests/{request}/decision",
+            new { decision = "approved", level = 2 },
+            CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // An administrator may withdraw anybody's request, so the first one succeeds.
+        var administrator = await ClientAsync(factory, RoleKeys.Administrator);
+        var byAdministrator = await administrator.PostAsJsonAsync(
+            $"/api/v1/requests/{request}/cancel",
+            new { reason = "Ya no lo necesitamos" },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, byAdministrator.StatusCode);
+        Assert.Equal("cancelled", (await byAdministrator.Content.ReadFromJsonAsync<RequestBody>(CancellationToken.None))!.Status);
+
+        var second = await NewRequestAsync(client, position);
+        (await client.PostAsJsonAsync($"/api/v1/requests/{second}/submit", new { }, CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // A recruiter who did not raise it cannot: cancelling somebody else's ask erases their
+        // argument from the record.
+        var outsider = await ClientAsync(factory, RoleKeys.Recruiter);
+        var forbidden = await outsider.PostAsJsonAsync(
+            $"/api/v1/requests/{second}/cancel",
+            new { reason = "Yo no la levanté" },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        var withoutReason = await client.PostAsJsonAsync(
+            $"/api/v1/requests/{second}/cancel",
+            new { reason = "  " },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, withoutReason.StatusCode);
+        Assert.Equal("reason", (await withoutReason.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None))!.Field);
+
+        var cancelled = await client.PostAsJsonAsync(
+            $"/api/v1/requests/{second}/cancel",
+            new { reason = "La dirección cambió de plan para el trimestre" },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        var body = await cancelled.Content.ReadFromJsonAsync<RequestBody>(CancellationToken.None);
+        Assert.Equal("cancelled", body!.Status);
+
+        // A cancelled request takes no decisions.
+        var afterCancel = await manager.PostAsJsonAsync(
+            $"/api/v1/requests/{second}/decision",
+            new { decision = "approved", level = 1 },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Conflict, afterCancel.StatusCode);
+    }
+
     private static string ManagerEmail => "jefe@login.test";
 
     /// <summary>
@@ -328,7 +451,14 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
 
     private sealed record TemplateBody(Guid Id, Guid PositionId, bool Active);
 
-    private sealed record RequestBody(Guid Id, string Status, string Kind, string Justification, string BudgetMonthly, Guid PositionId);
+    private sealed record RequestBody(
+        Guid Id,
+        string Status,
+        string Kind,
+        string Justification,
+        string BudgetMonthly,
+        Guid PositionId,
+        short ApprovalRound);
 
     private sealed record ApprovalBody(short Round, short Level, string Decision, string? Reason, string RoleAtDecision);
 

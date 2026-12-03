@@ -100,6 +100,27 @@ public sealed class EfRequestDirectory(
         return RequestView.From(request);
     }
 
+    public async Task<RequestView> CancelAsync(
+        HeadcountRequest request, string reason, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        db.HeadcountRequests.Update(request);
+        await db.SaveChangesAsync(cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "headcount_request",
+            entityId: request.Id,
+            action: "cancel",
+            before: new { status = "pending_approval or approved" },
+            after: new { status = HeadcountRequest.WordOf(request.Status) },
+            reason,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return RequestView.From(request);
+    }
+
     public async Task<RequestView> DecideAsync(
         HeadcountRequest request, RequestApproval approval, CancellationToken cancellationToken)
     {

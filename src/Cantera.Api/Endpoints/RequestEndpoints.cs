@@ -26,6 +26,8 @@ public static class RequestEndpoints
 
     private sealed record DecisionRequest(string? Decision, short? Level, string? Reason);
 
+    private sealed record CancelRequest(string? Reason);
+
     public static IEndpointRouteBuilder MapRequestEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/requests").WithTags("Requests");
@@ -83,6 +85,22 @@ public static class RequestEndpoints
             .WithSummary("Approve or reject at the current approval level")
             // The approver is resolved from the reporting line, not from a role, so the route cannot
             // name it in advance: the use case decides who may answer this level.
+            .RequireSignedIn();
+
+        group.MapPost("/{id:guid}/cancel", async (
+                Guid id,
+                CancelRequest request,
+                CurrentSession session,
+                CancelRequestHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(
+                    session.Require(),
+                    new CancelRequestCommand(id, request.Reason),
+                    cancellationToken)))
+            .WithName("requests.cancel")
+            .WithSummary("Cancel a request with a reason")
+            // Requesting is data-driven here too: the requester may withdraw their own request and
+            // an administrator anybody's, which is a fact about the row and not about the role.
             .RequireSignedIn();
 
         return endpoints;

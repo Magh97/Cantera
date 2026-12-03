@@ -59,6 +59,8 @@ public sealed record CreateRequestCommand(
 
 public sealed record DecideRequestCommand(Guid Id, string? Decision, short? Level, string? Reason);
 
+public sealed record CancelRequestCommand(Guid Id, string? Reason);
+
 public sealed record ApprovalView(
     short Round,
     short Level,
@@ -88,6 +90,8 @@ public interface IRequestDirectory
     Task<IReadOnlyList<ApprovalView>> ApprovalsAsync(Guid requestId, CancellationToken cancellationToken);
 
     Task<RequestView> SubmitAsync(HeadcountRequest request, CancellationToken cancellationToken);
+
+    Task<RequestView> CancelAsync(HeadcountRequest request, string reason, CancellationToken cancellationToken);
 
     /// <summary>
     /// The decision row and the request's new state are one transaction, with the audit entry, and
@@ -422,6 +426,38 @@ public sealed class DecideRequestHandler(IRequestDirectory requests, ApprovalCha
                 "A decision is 'approved' or 'rejected'.",
                 field: "decision"),
         };
+}
+
+/// <summary>
+/// REQ-07. The requester withdraws their own request and the administrator withdraws anybody's; a
+/// recruiter who did not raise it cannot, because cancelling somebody else's ask erases their
+/// argument from the record.
+/// </summary>
+public sealed class CancelRequestHandler(IRequestDirectory requests)
+{
+    public async Task<RequestView> HandleAsync(
+        SessionUser actor, CancelRequestCommand command, CancellationToken cancellationToken)
+    {
+        var request = await requests.FindAsync(command.Id, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The request does not exist.");
+
+        if (request.RequesterId != actor.Id && !actor.Roles.Contains(RoleKeys.Administrator))
+        {
+            throw new DomainException(
+                ErrorCodes.Forbidden,
+                "Only the requester or an administrator cancels this request.",
+                field: "actor");
+        }
+
+        var reason = (command.Reason ?? string.Empty).Trim();
+
+        // The vacancy table arrives with T-037. Until it exists there is nothing to find, and the
+        // rule it will answer is already written in the entity, so the use case only has to start
+        // asking the question.
+        request.Cancel(reason, hasVacancy: false);
+
+        return await requests.CancelAsync(request, reason, cancellationToken);
+    }
 }
 
 public sealed class GetRequestHandler(IRequestDirectory requests, ApprovalChainResolver chain)

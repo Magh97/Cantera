@@ -157,6 +157,62 @@ public sealed class HeadcountRequestRulesTests
         Assert.Equal(RequestStatus.Rejected, request.Status);
     }
 
+    [Fact]
+    public void A_rejected_request_is_resubmitted_into_the_next_round()
+    {
+        var request = Filed();
+        request.Submit();
+        request.RecordRejection("Sin presupuesto para este trimestre");
+
+        request.Submit();
+
+        Assert.Equal(RequestStatus.PendingApproval, request.Status);
+        Assert.Equal((short)2, request.ApprovalRound);
+    }
+
+    [Fact]
+    public void Only_a_pending_or_approved_request_is_cancelled()
+    {
+        var draft = Filed();
+        var onDraft = Assert.Throws<DomainException>(() => draft.Cancel("Ya no hace falta", hasVacancy: false));
+        Assert.Equal(ErrorCodes.RequestStateInvalid, onDraft.Code);
+
+        var approved = Filed();
+        approved.Submit();
+        approved.RecordApproval(1);
+        approved.RecordApproval(2);
+
+        approved.Cancel("La dirección cambió de plan", hasVacancy: false);
+        Assert.Equal(RequestStatus.Cancelled, approved.Status);
+    }
+
+    [Fact]
+    public void A_cancellation_without_a_reason_is_refused()
+    {
+        var request = Filed();
+        request.Submit();
+
+        var failure = Assert.Throws<DomainException>(() => request.Cancel("   ", hasVacancy: false));
+
+        Assert.Equal(ErrorCodes.ValidationFailed, failure.Code);
+        Assert.Equal("reason", failure.Field);
+        Assert.Equal(RequestStatus.PendingApproval, request.Status);
+    }
+
+    [Fact]
+    public void A_request_that_became_a_vacancy_cannot_be_cancelled()
+    {
+        var request = Filed();
+        request.Submit();
+        request.RecordApproval(1);
+        request.RecordApproval(2);
+
+        var failure = Assert.Throws<DomainException>(() => request.Cancel("Ya no", hasVacancy: true));
+
+        Assert.Equal(ErrorCodes.RequestStateInvalid, failure.Code);
+        Assert.Equal(RequestStatus.Approved, request.Status);
+    }
+
     private static HeadcountRequest Unclaimed() => new() { TenantId = Guid.CreateVersion7(), RequesterId = Guid.CreateVersion7() };
 
     /// <summary>A request that has everything, so the state machine is the only thing under test.</summary>
