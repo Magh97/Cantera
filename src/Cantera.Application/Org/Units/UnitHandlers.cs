@@ -22,9 +22,15 @@ public sealed class CreateUnitHandler(IUnitDirectory units, ICurrentTenant curre
         var unit = new OrgUnit { TenantId = tenantId, ParentId = command.ParentId };
         unit.Rename(command.Code ?? string.Empty, command.Name ?? string.Empty);
 
-        if (command.ParentId is { } parentId && await units.FindAsync(parentId, cancellationToken) is null)
+        if (command.ParentId is { } parentId)
         {
-            throw new DomainException(ErrorCodes.NotFound, "The parent unit does not exist.", field: "parentId");
+            var parent = await units.FindAsync(parentId, cancellationToken)
+                ?? throw new DomainException(ErrorCodes.NotFound, "The parent unit does not exist.", field: "parentId");
+
+            if (!parent.Active)
+            {
+                throw new DomainException(ErrorCodes.ValidationFailed, "The parent unit is retired; a new unit cannot be created under it.", field: "parentId");
+            }
         }
 
         var saved = await units.AddAsync(unit, cancellationToken);
@@ -97,10 +103,13 @@ public sealed class UpdateUnitHandler(IUnitDirectory units)
 
 public sealed class ListUnitsHandler(IUnitDirectory units)
 {
-    public async Task<IReadOnlyList<UnitView>> HandleAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<UnitView>> HandleAsync(bool? active, CancellationToken cancellationToken)
     {
-        var all = await units.ListAsync(cancellationToken);
+        var all = await units.ListAsync(active, cancellationToken);
 
         return all.Select(UnitView.From).ToList();
     }
 }
+
+
+

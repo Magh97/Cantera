@@ -41,8 +41,8 @@ public static class OrganizationEndpoints
         var units = endpoints.MapGroup("/org-units").WithTags("Organization");
         var positions = endpoints.MapGroup("/positions").WithTags("Organization");
 
-        units.MapGet("/", async (ListUnitsHandler handler, CancellationToken cancellationToken) =>
-                Results.Ok(await handler.HandleAsync(cancellationToken)))
+        units.MapGet("/", async (bool? active, ListUnitsHandler handler, CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(active, cancellationToken)))
             .WithName("orgUnits.list")
             .WithSummary("Unit tree")
             .RequireSignedIn();
@@ -74,8 +74,8 @@ public static class OrganizationEndpoints
             .WithSummary("Rename, reparent or deactivate a unit")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
-        positions.MapGet("/", async (ListPositionsHandler handler, CancellationToken cancellationToken) =>
-                Results.Ok(await handler.HandleAsync(cancellationToken)))
+        positions.MapGet("/", async (bool? active, ListPositionsHandler handler, CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(active, cancellationToken)))
             .WithName("positions.list")
             .WithSummary("Positions with their reporting line")
             .RequireSignedIn();
@@ -123,3 +123,5 @@ public static class OrganizationEndpoints
         return endpoints;
     }
 }
+
+

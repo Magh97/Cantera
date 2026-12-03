@@ -40,9 +40,9 @@ public sealed class ImportRosterHandler(
         var tenantId = currentTenant.TenantId
             ?? throw new InvalidOperationException("An import runs inside a tenant; none is bound.");
 
-        var positionsByCode = (await positions.ListAsync(cancellationToken))
+        var positionsByCode = (await positions.ListAsync(active: null, cancellationToken))
             .ToDictionary(position => position.Code, StringComparer.OrdinalIgnoreCase);
-        var unitsByCode = (await units.ListAsync(cancellationToken))
+        var unitsByCode = (await units.ListAsync(active: null, cancellationToken))
             .ToDictionary(unit => unit.Code, StringComparer.OrdinalIgnoreCase);
         var managersByNumber = new Dictionary<string, Employee?>(StringComparer.OrdinalIgnoreCase);
 
@@ -177,4 +177,5 @@ public sealed class ImportRosterHandler(
     private static ImportRowResult Reject(RosterRow row, string code, string message) =>
         new(row.Line, row.EmployeeNumber, "rejected", code, message);
 }
+
 

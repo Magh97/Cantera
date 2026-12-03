@@ -28,14 +28,18 @@ public sealed class EfUnitDirectory(CanteraDbContext db, ICurrentTenant currentT
         select exists (select 1 from ancestors where id = @node)
         """;
 
-    public async Task<IReadOnlyList<OrgUnit>> ListAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<OrgUnit>> ListAsync(bool? active, CancellationToken cancellationToken)
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
-        var units = await db.OrgUnits
-            .AsNoTracking()
-            .OrderBy(unit => unit.Code)
-            .ToListAsync(cancellationToken);
+        var query = db.OrgUnits.AsNoTracking();
+
+        if (active is { } wanted)
+        {
+            query = query.Where(unit => unit.Active == wanted);
+        }
+
+        var units = await query.OrderBy(unit => unit.Code).ToListAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return units;
@@ -121,4 +125,7 @@ public sealed class EfUnitDirectory(CanteraDbContext db, ICurrentTenant currentT
         return (bool)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 }
+
+
+
 

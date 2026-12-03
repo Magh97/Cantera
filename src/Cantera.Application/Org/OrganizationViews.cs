@@ -34,7 +34,8 @@ public sealed record PositionView(
 /// </summary>
 public interface IUnitDirectory
 {
-    Task<IReadOnlyList<OrgUnit>> ListAsync(CancellationToken cancellationToken);
+    /// <summary>A selection list asks for active rows; a historical screen asks for all of them.</summary>
+    Task<IReadOnlyList<OrgUnit>> ListAsync(bool? active, CancellationToken cancellationToken);
 
     Task<OrgUnit?> FindAsync(Guid id, CancellationToken cancellationToken);
 
@@ -48,7 +49,7 @@ public interface IUnitDirectory
 
 public interface IPositionDirectory
 {
-    Task<IReadOnlyList<Position>> ListAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<Position>> ListAsync(bool? active, CancellationToken cancellationToken);
 
     Task<Position?> FindAsync(Guid id, CancellationToken cancellationToken);
 
@@ -59,3 +60,5 @@ public interface IPositionDirectory
 
     Task UpdateAsync(Position position, CancellationToken cancellationToken);
 }
+
+

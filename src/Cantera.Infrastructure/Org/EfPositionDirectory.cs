@@ -27,14 +27,18 @@ public sealed class EfPositionDirectory(CanteraDbContext db, ICurrentTenant curr
         select exists (select 1 from ancestors where id = @node)
         """;
 
-    public async Task<IReadOnlyList<Position>> ListAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Position>> ListAsync(bool? active, CancellationToken cancellationToken)
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
-        var positions = await db.Positions
-            .AsNoTracking()
-            .OrderBy(position => position.Code)
-            .ToListAsync(cancellationToken);
+        var query = db.Positions.AsNoTracking();
+
+        if (active is { } wanted)
+        {
+            query = query.Where(position => position.Active == wanted);
+        }
+
+        var positions = await query.OrderBy(position => position.Code).ToListAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return positions;
@@ -100,4 +104,7 @@ public sealed class EfPositionDirectory(CanteraDbContext db, ICurrentTenant curr
         return transaction;
     }
 }
+
+
+
 

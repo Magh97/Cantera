@@ -79,6 +79,11 @@ public sealed class CreateEmployeeHandler(
         var position = await positions.FindAsync(command.PositionId, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "The position does not exist.", field: "positionId");
 
+        if (!position.Active)
+        {
+            throw new DomainException(ErrorCodes.ValidationFailed, "The position is retired; nobody can be assigned to it.", field: "positionId");
+        }
+
         if (command.UnitId is { } askedUnit && askedUnit != position.UnitId)
         {
             if (await units.FindAsync(askedUnit, cancellationToken) is null)
@@ -154,6 +159,11 @@ public sealed class UpdateEmployeeHandler(
             var position = await positions.FindAsync(command.PositionId.Value, cancellationToken)
                 ?? throw new DomainException(ErrorCodes.NotFound, "The position does not exist.", field: "positionId");
 
+            if (!position.Active)
+            {
+                throw new DomainException(ErrorCodes.ValidationFailed, "The position is retired; nobody can be moved into it.", field: "positionId");
+            }
+
             if (position.Id != employee.PositionId && position.SingleHeadcount &&
                 await employees.CountActiveInPositionAsync(position.Id, employee.Id, cancellationToken) > 0)
             {
@@ -202,4 +212,5 @@ public sealed class ListEmployeesHandler(IEmployeeDirectory employees)
         return roster.Select(EmployeeView.From).ToList();
     }
 }
+
 

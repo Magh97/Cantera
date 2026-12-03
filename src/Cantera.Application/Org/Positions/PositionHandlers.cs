@@ -28,9 +28,12 @@ public sealed class CreatePositionHandler(
         var tenantId = currentTenant.TenantId
             ?? throw new InvalidOperationException("A position is created inside a tenant; none is bound.");
 
-        if (await units.FindAsync(command.UnitId, cancellationToken) is null)
+        var unit = await units.FindAsync(command.UnitId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The unit does not exist.", field: "unitId");
+
+        if (!unit.Active)
         {
-            throw new DomainException(ErrorCodes.NotFound, "The unit does not exist.", field: "unitId");
+            throw new DomainException(ErrorCodes.ValidationFailed, "The unit is retired; a new position cannot be created under it.", field: "unitId");
         }
 
         var position = new Position
@@ -135,10 +138,13 @@ public sealed class UpdatePositionHandler(IPositionDirectory positions, IUnitDir
 
 public sealed class ListPositionsHandler(IPositionDirectory positions)
 {
-    public async Task<IReadOnlyList<PositionView>> HandleAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PositionView>> HandleAsync(bool? active, CancellationToken cancellationToken)
     {
-        var all = await positions.ListAsync(cancellationToken);
+        var all = await positions.ListAsync(active, cancellationToken);
 
         return all.Select(PositionView.From).ToList();
     }
 }
+
+
+
