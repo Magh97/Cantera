@@ -5,6 +5,9 @@ import { Login } from './screens/Login'
 import { AreaPending } from './screens/AreaPending'
 import { TemplateList } from './screens/templates/TemplateList'
 import { TemplateEditor } from './screens/templates/TemplateEditor'
+import { ChannelsScreen } from './screens/catalogs/ChannelsScreen'
+import { PublicationTemplatesScreen } from './screens/catalogs/PublicationTemplatesScreen'
+import { DocumentTypesScreen } from './screens/catalogs/DocumentTypesScreen'
 import { AppShell } from './shell/AppShell'
 
 /**
@@ -92,6 +95,9 @@ export default function App() {
           <Route path="catalogos" element={<TemplateList />} />
           <Route path="catalogos/plantillas/nueva" element={<TemplateEditor />} />
           <Route path="catalogos/plantillas/:id" element={<TemplateEditor />} />
+          <Route path="catalogos/canales" element={<ChannelsScreen />} />
+          <Route path="catalogos/publicacion" element={<PublicationTemplatesScreen />} />
+          <Route path="catalogos/documentos" element={<DocumentTypesScreen />} />
           {profile.roles.includes('administrator') ? (
             <Route
               path="administracion"
@@ -115,4 +121,5 @@ export default function App() {
     </BrowserRouter>
   )
 }
+
 

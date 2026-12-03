@@ -6,6 +6,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { money } from '../../i18n/labels'
+import { CatalogsNav } from '../catalogs/CatalogsNav'
 
 type LoadState =
   | { status: 'loading' }
@@ -52,6 +53,8 @@ export function TemplateList() {
           <span className="skeleton skeleton--field" />
         </div>
       ) : null}
+
+      <CatalogsNav />
 
       {state.status === 'error' ? (
         <ErrorNotice

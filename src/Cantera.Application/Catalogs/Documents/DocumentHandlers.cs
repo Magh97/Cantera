@@ -5,7 +5,7 @@ using Cantera.Domain.Common;
 
 namespace Cantera.Application.Catalogs.Documents;
 
-public sealed record DocumentTypeView(Guid Id, string Key, string Name, bool Builtin, bool Active);
+public sealed record DocumentTypeView(Guid Id, string Key, string Name, bool Builtin, bool Active, int TemplateCount);
 
 public sealed record TemplateDocumentView(Guid DocumentTypeId, string Key, string Name, bool Required);
 
@@ -86,4 +86,5 @@ public sealed class DocumentHandlers(IDocumentDirectory documents, ITemplateDire
         return await documents.ReplaceOfTemplateAsync(templateId, wanted, cancellationToken);
     }
 }
+
 

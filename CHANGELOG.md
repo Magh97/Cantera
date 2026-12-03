@@ -62,6 +62,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - Tenant settings (T-021): legal name, RFC, timezone, currency, offer validity, retention, SLA and approval levels, read on every use instead of cached at startup, so a change applies to the next operation without a restart. A timezone that does not exist and a third approval level are refused with the field.
 - Retiring instead of deleting (T-022): `GET /org-units` and `GET /positions` take `?active=true|false`, the selection list stops offering a retired row, and no new position, employee or child unit can be created on one. What already points at it keeps resolving: a template whose position was retired still returns that position's title.
 - The template catalogue and its editor (T-023): a table with version, band and document count, and an editor where the responsibilities reorder with the keyboard, the draft survives leaving the screen, and a refused band lands on the field that has to change. Saving produces a version and the list follows.
+- The publication catalogue (T-024): one strip for the four catalogues, channels that are retired rather than deleted, and a publication template editor with a counter over the channel's real limit — the save is disabled before it is attempted and the message names the channel and the number. The document types screen marks the ones a template asks for.
 
 ### Changed
 

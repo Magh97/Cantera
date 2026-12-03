@@ -19,11 +19,21 @@ public sealed class EfDocumentDirectory(CanteraDbContext db, ICurrentTenant curr
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
+        // How many templates ask for this type: the catalogue marks the ones in use, because a
+        // type nothing asks for is a type somebody can retire without fear.
+        var usage = await db.JobTemplateDocuments
+            .AsNoTracking()
+            .GroupBy(document => document.DocumentTypeId)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.Key, row => row.Count, cancellationToken);
+
         var types = await db.DocumentTypes
             .AsNoTracking()
             .OrderBy(type => type.Key)
-            .Select(type => new DocumentTypeView(type.Id, type.Key, type.Name, type.IsBuiltin, type.Active))
+            .Select(type => new DocumentTypeView(type.Id, type.Key, type.Name, type.IsBuiltin, type.Active, 0))
             .ToListAsync(cancellationToken);
+
+        types = types.Select(type => type with { TemplateCount = usage.GetValueOrDefault(type.Id) }).ToList();
 
         await transaction.CommitAsync(cancellationToken);
         return types;
@@ -46,7 +56,7 @@ public sealed class EfDocumentDirectory(CanteraDbContext db, ICurrentTenant curr
 
         await transaction.CommitAsync(cancellationToken);
 
-        return new DocumentTypeView(type.Id, type.Key, type.Name, type.IsBuiltin, type.Active);
+        return new DocumentTypeView(type.Id, type.Key, type.Name, type.IsBuiltin, type.Active, 0);
     }
 
     public async Task<IReadOnlyList<TemplateDocumentView>> ListOfTemplateAsync(Guid templateId, CancellationToken cancellationToken)
@@ -131,3 +141,4 @@ public sealed class EfDocumentDirectory(CanteraDbContext db, ICurrentTenant curr
         return transaction;
     }
 }
+

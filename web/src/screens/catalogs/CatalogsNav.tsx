@@ -1,0 +1,26 @@
+import { NavLink } from 'react-router'
+
+const catalogs = [
+  { to: '/catalogos', label: 'Plantillas de puesto', end: true },
+  { to: '/catalogos/canales', label: 'Canales', end: false },
+  { to: '/catalogos/publicacion', label: 'Publicación', end: false },
+  { to: '/catalogos/documentos', label: 'Tipos de documento', end: false },
+]
+
+/** The four catalogues share one area; this strip is how a person moves between them. */
+export function CatalogsNav() {
+  return (
+    <nav className="tabs" aria-label="Catálogos">
+      {catalogs.map((catalog) => (
+        <NavLink
+          key={catalog.to}
+          to={catalog.to}
+          end={catalog.end}
+          className={({ isActive }) => (isActive ? 'tabs__item tabs__item--active' : 'tabs__item')}
+        >
+          {catalog.label}
+        </NavLink>
+      ))}
+    </nav>
+  )
+}

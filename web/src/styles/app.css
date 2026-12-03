@@ -333,6 +333,76 @@
   box-shadow: var(--e-sheet);
 }
 
+/* ------------------------------------------------------------------ Tabs */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  border-bottom: var(--b-rule);
+}
+
+.tabs__item {
+  padding: var(--s2) var(--s3);
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.tabs__item:hover {
+  background: var(--manila-soft);
+}
+
+.tabs__item--active {
+  border-bottom-color: var(--manila);
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------- Counter */
+
+.counter {
+  display: grid;
+  gap: var(--s1);
+  align-content: start;
+}
+
+.counter__value {
+  color: var(--ink-muted);
+}
+
+.counter__value--over {
+  color: var(--stamp);
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4);
+}
+
+.tag {
+  margin-left: var(--s2);
+  padding: 0 var(--s1);
+  border: 1px solid var(--rule-strong);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--ink-muted);
+}
+
+.preview {
+  padding: var(--s3);
+  background: var(--paper);
+  border: var(--b-rule);
+  border-radius: var(--r-sheet);
+  white-space: pre-wrap;
+  color: var(--ink-muted);
+  max-height: 200px;
+  overflow: auto;
+}
+
 /* ------------------------------------------------------------- Catalogs */
 
 .page {
