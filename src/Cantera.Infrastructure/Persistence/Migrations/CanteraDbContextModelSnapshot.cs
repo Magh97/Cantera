@@ -780,6 +780,188 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.ToTable("position", (string)null);
                 });
 
+            modelBuilder.Entity("Cantera.Domain.Requests.HeadcountRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<short>("ApprovalRound")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1)
+                        .HasColumnName("approval_round");
+
+                    b.Property<decimal>("BudgetMonthly")
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("budget_monthly");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("FundingSource")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("funding_source");
+
+                    b.Property<short>("Headcount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1)
+                        .HasColumnName("headcount");
+
+                    b.Property<string>("Justification")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("justification");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("OnBehalfOfEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("on_behalf_of_employee_id");
+
+                    b.Property<Guid>("PositionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("position_id");
+
+                    b.Property<Guid?>("ReplacesEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("replaces_employee_id");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requester_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("draft")
+                        .HasColumnName("status");
+
+                    b.Property<DateOnly?>("TargetStartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("target_start_date");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("unit_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OnBehalfOfEmployeeId");
+
+                    b.HasIndex("PositionId");
+
+                    b.HasIndex("ReplacesEmployeeId");
+
+                    b.HasIndex("RequesterId");
+
+                    b.HasIndex("TemplateId");
+
+                    b.HasIndex("UnitId");
+
+                    b.HasIndex("TenantId", "UnitId")
+                        .HasDatabaseName("headcount_request_unit");
+
+                    b.HasIndex("TenantId", "Status", "CreatedAt")
+                        .HasDatabaseName("headcount_request_inbox");
+
+                    b.ToTable("headcount_request", null, t =>
+                        {
+                            t.HasCheckConstraint("headcount_request_headcount_check", "headcount between 1 and 50");
+
+                            t.HasCheckConstraint("headcount_request_kind_check", "kind in ('new','replacement')");
+
+                            t.HasCheckConstraint("headcount_request_new_names_nobody", "kind <> 'new' or replaces_employee_id is null");
+
+                            t.HasCheckConstraint("headcount_request_replacement_names_someone", "kind <> 'replacement' or replaces_employee_id is not null");
+
+                            t.HasCheckConstraint("headcount_request_status_check", "status in ('draft','pending_approval','approved','rejected','cancelled','filled')");
+
+                            t.HasCheckConstraint("headcount_request_two_employees", "on_behalf_of_employee_id is distinct from replaces_employee_id");
+                        });
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Requests.RequestApproval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("decision");
+
+                    b.Property<short>("Level")
+                        .HasColumnType("smallint")
+                        .HasColumnName("level");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<string>("RoleAtDecision")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("role_at_decision");
+
+                    b.Property<short>("Round")
+                        .HasColumnType("smallint")
+                        .HasColumnName("round");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("TenantId", "ActorId")
+                        .HasDatabaseName("request_approval_actor");
+
+                    b.HasIndex("RequestId", "Round", "Level")
+                        .IsUnique();
+
+                    b.ToTable("request_approval", null, t =>
+                        {
+                            t.HasCheckConstraint("request_approval_decision_check", "decision in ('approved','rejected')");
+
+                            t.HasCheckConstraint("request_approval_level_check", "level in (1,2)");
+                        });
+                });
+
             modelBuilder.Entity("Cantera.Domain.Tenancy.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1071,6 +1253,58 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Cantera.Domain.Requests.HeadcountRequest", b =>
+                {
+                    b.HasOne("Cantera.Domain.Org.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("OnBehalfOfEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Cantera.Domain.Org.Position", null)
+                        .WithMany()
+                        .HasForeignKey("PositionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Org.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacesEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Cantera.Domain.Iam.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RequesterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Catalogs.JobTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Org.OrgUnit", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Requests.RequestApproval", b =>
+                {
+                    b.HasOne("Cantera.Domain.Iam.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Requests.HeadcountRequest", null)
+                        .WithMany("Approvals")
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Cantera.Domain.Tenancy.TenantSetting", b =>
                 {
                     b.HasOne("Cantera.Domain.Tenancy.Tenant", null)
@@ -1085,6 +1319,11 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.Navigation("Responsibilities");
 
                     b.Navigation("Skills");
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Requests.HeadcountRequest", b =>
+                {
+                    b.Navigation("Approvals");
                 });
 #pragma warning restore 612, 618
         }

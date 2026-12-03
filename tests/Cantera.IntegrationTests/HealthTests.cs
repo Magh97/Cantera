@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Cantera.Infrastructure.System;
 
 namespace Cantera.IntegrationTests;
 
@@ -39,7 +40,9 @@ public sealed class HealthTests : IClassFixture<PostgresFixture>
 
         var body = await version.Content.ReadFromJsonAsync<VersionBody>(CancellationToken.None);
         Assert.Equal(PostgresFixture.LoginSlug, body!.Tenant);
-        Assert.Equal("0.0.1", body.Version);
+        // Whatever the build stamped, not a number typed into the test: a literal here turns every
+        // version bump into a failing test that says nothing about the endpoint.
+        Assert.Equal(typeof(SystemProbe).Assembly.GetName().Version?.ToString(3), body.Version);
         // The applied migration, whatever its name is today: a 14-digit stamp and a name.
         Assert.Matches(@"^\d{14}_[A-Za-z]+$", body.Migration);
     }

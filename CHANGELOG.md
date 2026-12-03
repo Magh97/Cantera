@@ -6,6 +6,18 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 ### Added
 
+- The request and approval tables (T-027): a request carries its kind, unit, template, position, headcount, target start date, justification, monthly budget in `numeric(19,4)`, funding source, the person it replaces, the person it is raised for, and the round it stands on; an approval records one decision by one actor at one level of one round. Row-level security on both, the two indexes the approval inbox and the per-unit funnel read, and a unique key on (request, round, level) so a level cannot be decided twice.
+
+### Decided
+
+- A replacement request must name an employee of the same tenant who has left, and a check constraint cannot prove that: the fact lives in another row. The rule is a `before insert or update` trigger that raises as a check violation with the constraint name set, so the refusal is distinguishable by a caller without parsing a sentence. SCHEMA.md now carries the trigger with the table it guards.
+
+## [0.1.1] - 2026-12-02
+
+Twenty tasks: the catalogues every later screen reads from, the staff roster, the organisation tree, and the chart that shows it in three readings.
+
+### Added
+
 - The complete design set for the recruitment system: requirements, non-functional targets, architecture, schema, API contract, UI specification, design system, security design, critical flows, technical specification, traceability, operations runbook, roadmap, glossary.
 - 143 functional requirements across 17 modules, with the intake questionnaire as its own module.
 - 42 non-functional targets in 8 groups, each with a measurement method.

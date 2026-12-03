@@ -315,6 +315,32 @@ create table headcount_request (
   check (on_behalf_of_employee_id is distinct from replaces_employee_id)
 );
 
+-- A replacement names the person who left. The column check above proves somebody was named;
+-- this trigger proves the named person is a terminated employee of the same tenant, which a
+-- check constraint cannot read because it lives in another row.
+create function headcount_request_replacement_terminated() returns trigger
+language plpgsql as $$
+begin
+  if new.kind = 'replacement' and new.replaces_employee_id is not null then
+    if not exists (
+      select 1 from employee
+       where id = new.replaces_employee_id
+         and tenant_id = new.tenant_id
+         and status = 'terminated') then
+      raise exception 'A replacement request must name an employee of this tenant who has left; % did not.',
+        new.replaces_employee_id
+        using errcode = 'check_violation',
+              constraint = 'headcount_request_replacement_terminated';
+    end if;
+  end if;
+  return new;
+end
+$$;
+
+create trigger headcount_request_replacement
+  before insert or update on headcount_request
+  for each row execute function headcount_request_replacement_terminated();
+
 create table request_approval (
   id            uuid primary key,
   tenant_id     uuid not null references tenant(id),

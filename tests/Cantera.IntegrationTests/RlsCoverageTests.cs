@@ -9,7 +9,8 @@ namespace Cantera.IntegrationTests;
 /// </summary>
 public sealed class RlsCoverageTests : IClassFixture<PostgresFixture>
 {
-    private static readonly string[] ThisWave = ["org_unit", "position", "employee"];
+    private static readonly string[] ThisWave =
+        ["org_unit", "position", "employee", "headcount_request", "request_approval"];
 
     private readonly PostgresFixture _fixture;
 
@@ -55,7 +56,7 @@ public sealed class RlsCoverageTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
-    public async Task The_tables_this_wave_added_are_in_the_inventory()
+    public async Task The_tables_the_waves_added_are_in_the_inventory()
     {
         await using var connection = new NpgsqlConnection(_fixture.OwnerConnectionString);
         await connection.OpenAsync();
@@ -63,6 +64,6 @@ public sealed class RlsCoverageTests : IClassFixture<PostgresFixture>
             "select count(*) from pg_tables where schemaname = 'public' and tablename = any(@names)", connection);
         command.Parameters.AddWithValue("names", ThisWave);
 
-        Assert.Equal(3L, (long)(await command.ExecuteScalarAsync())!);
+        Assert.Equal((long)ThisWave.Length, (long)(await command.ExecuteScalarAsync())!);
     }
 }
