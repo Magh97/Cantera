@@ -22,7 +22,9 @@ public sealed record TemplateView(
     IReadOnlyList<string> Responsibilities,
     IReadOnlyList<TemplateSkillView> Skills,
     /// <summary>How many hiring documents the checklist asks for; the list shows it per template.</summary>
-    int DocumentCount);
+    int DocumentCount,
+    /// <summary>The documents themselves, because a vacancy freezes the checklist with the text.</summary>
+    IReadOnlyList<string> Documents);
 
 public sealed record TemplateSkillDraft(string? Name, bool Required);
 

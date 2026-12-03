@@ -98,12 +98,21 @@ public sealed class EfTemplateDirectory(CanteraDbContext db, ICurrentTenant curr
 
         var templateIds = templates.Select(template => template.Id).ToList();
 
-        var documentCounts = await db.JobTemplateDocuments
+        var documents = await db.JobTemplateDocuments
             .AsNoTracking()
             .Where(document => templateIds.Contains(document.TemplateId))
+            .Join(db.DocumentTypes, document => document.DocumentTypeId, type => type.Id, (document, type) => new
+            {
+                document.TemplateId,
+                type.Name,
+            })
+            .ToListAsync(cancellationToken);
+
+        var documentNames = documents
             .GroupBy(document => document.TemplateId)
-            .Select(group => new { group.Key, Count = group.Count() })
-            .ToDictionaryAsync(row => row.Key, row => row.Count, cancellationToken);
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<string>)group.Select(document => document.Name).Order(StringComparer.Ordinal).ToList());
 
         var titles = await db.Positions
             .AsNoTracking()
@@ -131,7 +140,8 @@ public sealed class EfTemplateDirectory(CanteraDbContext db, ICurrentTenant curr
                     .OrderBy(skill => skill.Name, StringComparer.Ordinal)
                     .Select(skill => new TemplateSkillView(skill.Name, skill.Required))
                     .ToList(),
-                documentCounts.GetValueOrDefault(template.Id)))
+                documentNames.GetValueOrDefault(template.Id)?.Count ?? 0,
+                documentNames.GetValueOrDefault(template.Id) ?? []))
             .ToList();
     }
 

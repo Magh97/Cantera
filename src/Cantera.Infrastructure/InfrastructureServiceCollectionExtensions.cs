@@ -5,10 +5,12 @@ using Cantera.Application.Org.Chart;
 using Cantera.Application.Org.Employees;
 using Cantera.Application.Requests;
 using Cantera.Infrastructure.Requests;
+using Cantera.Infrastructure.Vacancies;
 using Cantera.Application.Catalogs.Documents;
 using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Catalogs.Templates;
 using Cantera.Application.Tenancy;
+using Cantera.Application.Vacancies;
 using Cantera.Infrastructure.Audit;
 using Cantera.Infrastructure.Catalogs;
 using Cantera.Infrastructure.Tenancy;
@@ -58,6 +60,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ITenantSettings, EfTenantSettings>();
         services.AddScoped<IRequestDirectory, EfRequestDirectory>();
         services.AddScoped<INotifier, EfNotifier>();
+        services.AddScoped<IVacancyDirectory, EfVacancyDirectory>();
         services.AddScoped<SystemProbe>();
 
         return services;

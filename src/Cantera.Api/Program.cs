@@ -16,6 +16,7 @@ using Cantera.Application.Org.Employees;
 using Cantera.Application.Org.Positions;
 using Cantera.Application.Org.Units;
 using Cantera.Application.Requests;
+using Cantera.Application.Vacancies;
 using Cantera.Infrastructure;
 using Cantera.Infrastructure.Persistence;
 using Cantera.Infrastructure.System;
@@ -61,6 +62,7 @@ builder.Services.AddScoped<DecideRequestHandler>();
 builder.Services.AddScoped<CancelRequestHandler>();
 builder.Services.AddScoped<GetRequestHandler>();
 builder.Services.AddScoped<ListRequestsHandler>();
+builder.Services.AddScoped<CreateVacancyHandler>();
 builder.Services.AddScoped<ApprovalChainResolver>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
@@ -165,6 +167,7 @@ api.MapDocumentEndpoints();
 api.MapSettingsEndpoints();
 api.MapChartEndpoints();
 api.MapRequestEndpoints();
+api.MapVacancyEndpoints();
 
 var webRoot = app.Environment.WebRootPath;
 if (webRoot is not null && File.Exists(Path.Combine(webRoot, "index.html")))

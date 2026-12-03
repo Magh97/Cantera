@@ -46,6 +46,7 @@ public static class ErrorCatalog
         ErrorCodes.ApprovalOutOfOrder,
         ErrorCodes.RequestAlreadyConverted,
         ErrorCodes.VacancyStateInvalid,
+        ErrorCodes.VacancyTemplateRequired,
         ErrorCodes.StageTransitionInvalid,
         ErrorCodes.OfferExpired,
         ErrorCodes.ContractTampered,

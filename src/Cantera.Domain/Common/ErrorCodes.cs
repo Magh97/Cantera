@@ -39,6 +39,7 @@ public static class ErrorCodes
     public const string ApprovalOutOfOrder = "APPROVAL_OUT_OF_ORDER";
     public const string RequestAlreadyConverted = "REQUEST_ALREADY_CONVERTED";
     public const string VacancyStateInvalid = "VACANCY_STATE_INVALID";
+    public const string VacancyTemplateRequired = "VACANCY_TEMPLATE_REQUIRED";
     public const string StageTransitionInvalid = "STAGE_TRANSITION_INVALID";
     public const string OfferExpired = "OFFER_EXPIRED";
     public const string ContractTampered = "CONTRACT_TAMPERED";
