@@ -22,8 +22,64 @@ if (options.Provision is not null)
     return;
 }
 
+if (options.SeedCatalogues is { } catalogues)
+{
+    await SeedCataloguesAsync(catalogues);
+    return;
+}
+
 Console.WriteLine("Cantera worker: no job is registered yet. T-010 schedules the first one.");
 Console.WriteLine("Provision a tenant with: --provision --slug <slug> --email <email> --password <password>");
+Console.WriteLine("Repair the catalogues of an existing tenant with: --seed-catalogues --slug <slug>");
+
+/// <summary>
+/// TPL-07 and TPL-10, repaired. A tenant provisioned before the channel and document catalogues
+/// existed never gets them, and provisioning refuses to run twice on purpose. This command fills
+/// what is missing and leaves what is there, so an old installation becomes whole without touching
+/// a single business row.
+/// </summary>
+static async Task SeedCataloguesAsync(string slug)
+{
+    var configuration = new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Default"] = Environment.GetEnvironmentVariable("ConnectionStrings__Default"),
+            ["Tenant:Slug"] = slug,
+        })
+        .Build();
+
+    var services = new ServiceCollection();
+    services.AddInfrastructure(configuration);
+    await using var provider = services.BuildServiceProvider();
+
+    await using var scope = provider.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<CanteraDbContext>();
+
+    await db.Database.MigrateAsync();
+
+    await using var transaction = await db.Database.BeginTransactionAsync();
+    var tenantId = await db.BindTenantBySlugAsync(slug, CancellationToken.None);
+
+    var channelKeys = await db.PublicationChannels.Select(channel => channel.Key).ToListAsync();
+    var typeKeys = await db.DocumentTypes.Select(type => type.Key).ToListAsync();
+
+    var channels = PublicationCatalog.FixedChannels
+        .Where(channel => !channelKeys.Contains(channel.Key))
+        .Select(channel => new PublicationChannel { TenantId = tenantId, Key = channel.Key, Name = channel.Name, IsBuiltin = true })
+        .ToList();
+
+    var types = DocumentCatalog.FixedTypes
+        .Where(type => !typeKeys.Contains(type.Key))
+        .Select(type => new DocumentType { TenantId = tenantId, Key = type.Key, Name = type.Name, IsBuiltin = true })
+        .ToList();
+
+    db.PublicationChannels.AddRange(channels);
+    db.DocumentTypes.AddRange(types);
+    await db.SaveChangesAsync();
+    await transaction.CommitAsync();
+
+    Console.WriteLine($"Tenant '{slug}': {channels.Count} channels and {types.Count} document types added.");
+}
 
 static async Task ProvisionAsync(ProvisionOptions provision)
 {
@@ -112,21 +168,28 @@ static WorkerOptions Parse(string[] arguments)
     var email = Value("--email");
     var password = Value("--password");
 
-    if (slug is null || email is null || password is null)
+    if (arguments.Contains("--seed-catalogues"))
     {
-        return new WorkerOptions(null);
+        return new WorkerOptions(null, slug ?? "acme");
     }
 
-    return new WorkerOptions(new ProvisionOptions(
-        Slug: slug,
-        Email: email,
-        Password: password,
-        FullName: Value("--name") ?? "Administrador",
-        LegalName: Value("--legal-name") ?? slug,
-        ConnectionString: Environment.GetEnvironmentVariable("ConnectionStrings__Default") ?? string.Empty));
+    if (slug is null || email is null || password is null)
+    {
+        return new WorkerOptions(null, null);
+    }
+
+    return new WorkerOptions(
+        new ProvisionOptions(
+            Slug: slug,
+            Email: email,
+            Password: password,
+            FullName: Value("--name") ?? "Administrador",
+            LegalName: Value("--legal-name") ?? slug,
+            ConnectionString: Environment.GetEnvironmentVariable("ConnectionStrings__Default") ?? string.Empty),
+        null);
 }
 
-internal sealed record WorkerOptions(ProvisionOptions? Provision);
+internal sealed record WorkerOptions(ProvisionOptions? Provision, string? SeedCatalogues);
 
 internal sealed record ProvisionOptions(
     string Slug,

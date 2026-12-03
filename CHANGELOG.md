@@ -2,6 +2,12 @@
 
 All notable changes to this documentation set. Format follows Keep a Changelog; versioning follows the release slices.
 
+## [Unreleased]
+
+### Added
+
+- `--seed-catalogues --slug <slug>` fills the channels and document types a tenant is missing. Validating the container end to end found an installation provisioned before those catalogues existed with zero of both: the screens rendered empty lists and there was no way to repair it, because provisioning refuses to run a second time on purpose. The command adds what is absent and leaves everything else alone, so an old install becomes whole without touching a business row.
+
 ## [0.1.3] - 2026-12-03
 
 Vacancies: the table that freezes its text, the render per channel and the publication record.
