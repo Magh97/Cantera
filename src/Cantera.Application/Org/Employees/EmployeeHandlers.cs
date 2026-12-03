@@ -1,4 +1,5 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Tenancy;
 using Cantera.Domain.Common;
 using Cantera.Domain.Org;
 
@@ -14,7 +15,9 @@ public sealed record EmployeeView(
     Guid? ManagerId,
     DateOnly HireDate,
     EmployeeStatus Status,
-    DateOnly? TerminationDate)
+    DateOnly? TerminationDate,
+    TerminationKind? TerminationKind,
+    string? TerminationReason)
 {
     public static EmployeeView From(Employee employee) => new(
         employee.Id,
@@ -26,7 +29,9 @@ public sealed record EmployeeView(
         employee.ManagerId,
         employee.HireDate,
         employee.Status,
-        employee.TerminationDate);
+        employee.TerminationDate,
+        employee.TerminationKind,
+        employee.TerminationReason);
 }
 
 /// <summary>
@@ -48,6 +53,13 @@ public interface IEmployeeDirectory
     Task<Employee> AddAsync(Employee employee, CancellationToken cancellationToken);
 
     Task UpdateAsync(Employee employee, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// ORG-08 and AUD-01. The change and its audit entry are one transaction, written here and not
+    /// by the use case: an employee that left without an entry is a gap in the evidence, and an
+    /// entry for a termination that rolled back is a lie.
+    /// </summary>
+    Task<Employee> TerminateAsync(Employee employee, CancellationToken cancellationToken);
 }
 
 public sealed record CreateEmployeeCommand(
@@ -189,6 +201,55 @@ public sealed class UpdateEmployeeHandler(
 
         return EmployeeView.From(employee);
     }
+}
+
+public sealed record TerminateEmployeeCommand(
+    Guid Id,
+    string? Kind,
+    DateOnly Date,
+    string? Reason);
+
+/// <summary>
+/// ORG-08. The date comes from the client and "today" from the tenant's timezone, not from the
+/// server's clock: a termination entered at eight in the evening in Mexico City is dated today,
+/// and refusing it because UTC already rolled over would be a bug the user cannot explain.
+/// </summary>
+public sealed class TerminateEmployeeHandler(
+    IEmployeeDirectory employees,
+    ITenantSettings settings,
+    IClock clock)
+{
+    public async Task<EmployeeView> HandleAsync(TerminateEmployeeCommand command, CancellationToken cancellationToken)
+    {
+        var employee = await employees.FindAsync(command.Id, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The employee does not exist.");
+
+        var current = await settings.ReadAsync(cancellationToken);
+        var today = TodayIn(current.Timezone);
+
+        employee.Terminate(ParseKind(command.Kind), command.Date, command.Reason, today);
+
+        var saved = await employees.TerminateAsync(employee, cancellationToken);
+
+        return EmployeeView.From(saved);
+    }
+
+    private DateOnly TodayIn(string timezone)
+    {
+        var zone = TimeZoneInfo.TryFindSystemTimeZoneById(timezone, out var found) ? found : TimeZoneInfo.Utc;
+
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.UtcNow, zone).DateTime);
+    }
+
+    private static TerminationKind ParseKind(string? kind) => (kind ?? string.Empty).Trim().ToLowerInvariant() switch
+    {
+        "voluntary" => TerminationKind.Voluntary,
+        "involuntary" => TerminationKind.Involuntary,
+        _ => throw new DomainException(
+            ErrorCodes.TerminationInvalid,
+            "The termination type is 'voluntary' or 'involuntary'.",
+            field: "kind"),
+    };
 }
 
 public sealed class GetEmployeeHandler(IEmployeeDirectory employees)

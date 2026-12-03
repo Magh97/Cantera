@@ -14,7 +14,7 @@ namespace Cantera.Infrastructure.Org;
 /// authority; this adapter only turns its refusal into the code the contract declares, so two
 /// simultaneous requests cannot both create number 42.
 /// </summary>
-public sealed class EfEmployeeDirectory(CanteraDbContext db, ICurrentTenant currentTenant) : IEmployeeDirectory
+public sealed class EfEmployeeDirectory(CanteraDbContext db, ICurrentTenant currentTenant, IAuditWriter audit) : IEmployeeDirectory
 {
     public async Task<IReadOnlyList<Employee>> ListAsync(
         Guid? positionId, Guid? unitId, EmployeeStatus? status, CancellationToken cancellationToken)
@@ -117,6 +117,51 @@ public sealed class EfEmployeeDirectory(CanteraDbContext db, ICurrentTenant curr
         await db.SaveChangesAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// ORG-08 and AUD-01. The row as it was is read before the update, because the audit entry is
+    /// the evidence of a change and "before" invented from the entity afterwards is not evidence.
+    /// Both writes commit together or not at all.
+    /// </summary>
+    public async Task<Employee> TerminateAsync(Employee employee, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var before = await db.Employees
+            .AsNoTracking()
+            .Where(candidate => candidate.Id == employee.Id)
+            .Select(candidate => new
+            {
+                status = candidate.Status == EmployeeStatus.Active ? "active" : "terminated",
+                terminationDate = candidate.TerminationDate,
+                terminationType = candidate.TerminationKind == null
+                    ? null
+                    : candidate.TerminationKind == TerminationKind.Voluntary ? "voluntary" : "involuntary",
+                reason = candidate.TerminationReason,
+            })
+            .SingleAsync(cancellationToken);
+
+        db.Employees.Update(employee);
+        await db.SaveChangesAsync(cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "employee",
+            entityId: employee.Id,
+            action: "terminate",
+            before,
+            after: new
+            {
+                status = "terminated",
+                terminationDate = employee.TerminationDate,
+                terminationType = employee.TerminationKind == TerminationKind.Voluntary ? "voluntary" : "involuntary",
+                reason = employee.TerminationReason,
+            },
+            reason: employee.TerminationReason,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return employee;
     }
 
     private async Task<IDbContextTransaction> BeginAsync(CancellationToken cancellationToken)

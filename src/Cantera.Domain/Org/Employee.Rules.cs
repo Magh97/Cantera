@@ -79,6 +79,58 @@ public sealed partial class Employee
         ManagerId = managerId;
     }
 
+    /// <summary>
+    /// ORG-08. A termination is a fact with a date and a reason, and it is final: this record has
+    /// one, not many. The date cannot be in the future — a departure that has not happened is a
+    /// resignation letter, not a record — and "today" is passed in by the use case, which knows
+    /// the tenant's timezone, because the domain does not read a clock.
+    /// </summary>
+    public void Terminate(TerminationKind kind, DateOnly date, string? reason, DateOnly today)
+    {
+        if (Status == EmployeeStatus.Terminated)
+        {
+            throw new DomainException(
+                ErrorCodes.TerminationInvalid,
+                "This employee already has a termination on record.",
+                field: "status");
+        }
+
+        if (date == default)
+        {
+            throw new DomainException(ErrorCodes.TerminationInvalid, "The termination date is required.", field: "date");
+        }
+
+        if (date > today)
+        {
+            throw new DomainException(
+                ErrorCodes.TerminationInvalid,
+                "A termination cannot be dated in the future.",
+                field: "date");
+        }
+
+        if (date < HireDate)
+        {
+            throw new DomainException(
+                ErrorCodes.TerminationInvalid,
+                "A termination cannot precede the hire date.",
+                field: "date");
+        }
+
+        var why = (reason ?? string.Empty).Trim();
+        if (why.Length == 0)
+        {
+            throw new DomainException(
+                ErrorCodes.TerminationInvalid,
+                "A termination needs a reason.",
+                field: "reason");
+        }
+
+        Status = EmployeeStatus.Terminated;
+        TerminationKind = kind;
+        TerminationDate = date;
+        TerminationReason = why;
+    }
+
     private static string? NormalizeEmail(string? email)
     {
         if (string.IsNullOrWhiteSpace(email))

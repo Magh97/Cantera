@@ -47,6 +47,7 @@ builder.Services.AddScoped<ListEmployeesHandler>();
 builder.Services.AddScoped<GetEmployeeHandler>();
 builder.Services.AddScoped<CreateEmployeeHandler>();
 builder.Services.AddScoped<UpdateEmployeeHandler>();
+builder.Services.AddScoped<TerminateEmployeeHandler>();
 builder.Services.AddScoped<ImportRosterHandler>();
 builder.Services.AddScoped<UserAdministrationHandlers>();
 builder.Services.AddScoped<TemplateHandlers>();

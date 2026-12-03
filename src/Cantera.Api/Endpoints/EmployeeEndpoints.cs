@@ -28,6 +28,8 @@ public static class EmployeeEndpoints
         Patch<Guid> PositionId,
         Patch<Guid?> ManagerId);
 
+    private sealed record TerminateEmployeeRequest(string? Kind, DateOnly Date, string? Reason);
+
     public static IEndpointRouteBuilder MapEmployeeEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/employees").WithTags("Organization");
@@ -98,6 +100,18 @@ public static class EmployeeEndpoints
             })
             .WithName("employees.update")
             .WithSummary("Update position, unit, manager or contact data")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/terminate", async (
+                Guid id,
+                TerminateEmployeeRequest request,
+                TerminateEmployeeHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(
+                    new TerminateEmployeeCommand(id, request.Kind, request.Date, request.Reason),
+                    cancellationToken)))
+            .WithName("employees.terminate")
+            .WithSummary("Record a voluntary or involuntary termination")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         group.MapPost("/import", async (
