@@ -7,6 +7,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 ### Added
 
 - The request and approval tables (T-027): a request carries its kind, unit, template, position, headcount, target start date, justification, monthly budget in `numeric(19,4)`, funding source, the person it replaces, the person it is raised for, and the round it stands on; an approval records one decision by one actor at one level of one round. Row-level security on both, the two indexes the approval inbox and the per-unit funnel read, and a unique key on (request, round, level) so a level cannot be decided twice.
+- Raising a request (T-028): `POST /requests` creates a new-position or a replacement request in `draft`, open to the requester, the recruiter and the administrator. A replacement reads the departure instead of trusting the body — the employee must exist and be terminated, or the answer is `REPLACEMENT_EMPLOYEE_REQUIRED` — and it inherits that employee's position and exit date, so the vacancy it becomes is dated by what happened. The template must be the active one that belongs to the position, the justification needs forty characters, and the eight rules of the entity are covered by unit tests that never touch a database.
 
 ### Decided
 
@@ -97,6 +98,7 @@ Twenty tasks: the catalogues every later screen reads from, the staff roster, th
 - The package lock files carried `win-x64` because the publication script restored with a runtime identifier; a locked restore without one failed with `NU1004`, which is exactly what a Linux CI would have done. Publication no longer writes the locks and they are generated without a runtime.
 - The compose stack builds the image it runs. A `docker build -t cantera:dev` and a compose service without `image:` produce two images, and the healthcheck edit never reached the container.
 - Two rail colours failed WCAG AA and it took a scan of a full screen to see it: the folio of the active area read 4.42:1 on the manila band and the version line 2.71:1 on paper. The active folio takes `--folio-deep` and the version `--ink-muted`; `--ink-faint` is for disabled text, which neither of them is.
+- The check that keeps a request from naming the same person as the one it replaces and the one it is raised for was written `on_behalf_of_employee_id is distinct from replaces_employee_id`, and that operator says two empty columns are equal, so it refused every request that names neither — which is every new-position request. It is the first row the browser test tried to write. The rule is now "not the same person": either column empty, or both different. SCHEMA.md, the configuration and the migration carry the same sentence, and a test inserts a request with neither person to keep the operator from coming back.
 
 ### Decided
 

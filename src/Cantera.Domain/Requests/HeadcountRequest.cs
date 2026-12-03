@@ -23,7 +23,7 @@ public enum RequestStatus
 /// that names somebody still on the roster), because "replacement" without a departure is a new
 /// position wearing the wrong word.
 /// </summary>
-public sealed class HeadcountRequest
+public sealed partial class HeadcountRequest
 {
     public Guid Id { get; private set; } = Guid.CreateVersion7();
 

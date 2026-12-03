@@ -894,7 +894,7 @@ namespace Cantera.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("headcount_request_status_check", "status in ('draft','pending_approval','approved','rejected','cancelled','filled')");
 
-                            t.HasCheckConstraint("headcount_request_two_employees", "on_behalf_of_employee_id is distinct from replaces_employee_id");
+                            t.HasCheckConstraint("headcount_request_two_employees", "on_behalf_of_employee_id is null or replaces_employee_id is null or on_behalf_of_employee_id <> replaces_employee_id");
                         });
                 });
 

@@ -86,9 +86,12 @@ internal sealed class HeadcountRequestConfiguration : IEntityTypeConfiguration<H
             table.HasCheckConstraint(
                 "headcount_request_new_names_nobody",
                 "kind <> 'new' or replaces_employee_id is null");
+            // Not `is distinct from`: that operator says null and null are the same value, so it
+            // would forbid every request that names neither person — which is most of them. The
+            // rule is "not the same person", and two empty columns are not a person at all.
             table.HasCheckConstraint(
                 "headcount_request_two_employees",
-                "on_behalf_of_employee_id is distinct from replaces_employee_id");
+                "on_behalf_of_employee_id is null or replaces_employee_id is null or on_behalf_of_employee_id <> replaces_employee_id");
         });
 
         builder.HasOne<Domain.Org.OrgUnit>()

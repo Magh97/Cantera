@@ -132,6 +132,30 @@ public sealed class RequestPersistenceTests : IClassFixture<PostgresFixture>
         Assert.Equal(ApprovalDecision.Approved, approvals[1].Decision);
     }
 
+    [Fact]
+    public async Task A_request_without_either_person_is_fine_and_the_same_person_twice_is_not()
+    {
+        var seed = await SeedAsync("two");
+
+        await using var db = _fixture.CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Acme.Id);
+
+        // The shape of every new-position request: nobody replaced, nobody on whose behalf. A
+        // null-safe inequality would refuse this row, which is the trap the operator hides.
+        var plain = Replacement(seed, null);
+        plain.Kind = RequestKind.New;
+        db.HeadcountRequests.Add(plain);
+        await db.SaveChangesAsync();
+
+        var twice = Replacement(seed, seed.TerminatedEmployeeId);
+        twice.OnBehalfOfEmployeeId = seed.TerminatedEmployeeId;
+        db.HeadcountRequests.Add(twice);
+
+        var failure = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+
+        Assert.Contains("headcount_request_two_employees", failure.InnerException!.Message, StringComparison.Ordinal);
+    }
+
     private async Task<Guid> StoreReplacementAsync(Seed seed)
     {
         await using var db = _fixture.CreateContext();

@@ -312,7 +312,9 @@ create table headcount_request (
   created_at          timestamptz not null default now(),
   check (kind <> 'replacement' or replaces_employee_id is not null),
   check (kind <> 'new' or replaces_employee_id is null),
-  check (on_behalf_of_employee_id is distinct from replaces_employee_id)
+  check (on_behalf_of_employee_id is null
+         or replaces_employee_id is null
+         or on_behalf_of_employee_id <> replaces_employee_id)
 );
 
 -- A replacement names the person who left. The column check above proves somebody was named;

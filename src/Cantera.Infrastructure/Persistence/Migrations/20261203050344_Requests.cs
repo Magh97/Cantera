@@ -41,7 +41,7 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     table.CheckConstraint("headcount_request_new_names_nobody", "kind <> 'new' or replaces_employee_id is null");
                     table.CheckConstraint("headcount_request_replacement_names_someone", "kind <> 'replacement' or replaces_employee_id is not null");
                     table.CheckConstraint("headcount_request_status_check", "status in ('draft','pending_approval','approved','rejected','cancelled','filled')");
-                    table.CheckConstraint("headcount_request_two_employees", "on_behalf_of_employee_id is distinct from replaces_employee_id");
+                    table.CheckConstraint("headcount_request_two_employees", "on_behalf_of_employee_id is null or replaces_employee_id is null or on_behalf_of_employee_id <> replaces_employee_id");
                     table.ForeignKey(
                         name: "FK_headcount_request_employee_on_behalf_of_employee_id",
                         column: x => x.on_behalf_of_employee_id,

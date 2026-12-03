@@ -15,6 +15,7 @@ using Cantera.Application.Org.Chart;
 using Cantera.Application.Org.Employees;
 using Cantera.Application.Org.Positions;
 using Cantera.Application.Org.Units;
+using Cantera.Application.Requests;
 using Cantera.Infrastructure;
 using Cantera.Infrastructure.Persistence;
 using Cantera.Infrastructure.System;
@@ -53,6 +54,7 @@ builder.Services.AddScoped<PublicationHandlers>();
 builder.Services.AddScoped<DocumentHandlers>();
 builder.Services.AddScoped<SettingsHandlers>();
 builder.Services.AddScoped<ChartHandlers>();
+builder.Services.AddScoped<CreateRequestHandler>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
@@ -155,6 +157,7 @@ api.MapPublicationEndpoints();
 api.MapDocumentEndpoints();
 api.MapSettingsEndpoints();
 api.MapChartEndpoints();
+api.MapRequestEndpoints();
 
 var webRoot = app.Environment.WebRootPath;
 if (webRoot is not null && File.Exists(Path.Combine(webRoot, "index.html")))
