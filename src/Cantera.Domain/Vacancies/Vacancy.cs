@@ -44,7 +44,7 @@ public sealed record VacancySkill(string Name, bool Required);
 /// template. The snapshot is the vacancy's own copy of the text; the template id and version are
 /// kept so a reader can see which text it was and where it came from.
 /// </summary>
-public sealed class Vacancy
+public sealed partial class Vacancy
 {
     public Guid Id { get; private set; } = Guid.CreateVersion7();
 

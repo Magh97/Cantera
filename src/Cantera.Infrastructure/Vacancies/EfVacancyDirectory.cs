@@ -143,8 +143,7 @@ public sealed class EfVacancyDirectory(
         VacancyChannelView channel,
         PublicationRender render,
         CancellationToken cancellationToken)
-    {
-        await using var transaction = await BeginAsync(cancellationToken);
+    {        await using var transaction = await BeginAsync(cancellationToken);
 
         db.PublicationRecords.Add(record);
         await db.SaveChangesAsync(cancellationToken);
@@ -179,6 +178,44 @@ public sealed class EfVacancyDirectory(
             render.Title,
             render.Body,
             render.Length);
+    }
+
+    public async Task<VacancyView> UpdateAsync(Vacancy vacancy, string action, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var before = await db.Vacancies
+            .AsNoTracking()
+            .Where(candidate => candidate.Id == vacancy.Id)
+            .Select(candidate => new { candidate.Status, candidate.Openings, candidate.Visibility, candidate.ClosedReason })
+            .SingleAsync(cancellationToken);
+
+        db.Vacancies.Update(vacancy);
+        await db.SaveChangesAsync(cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "vacancy",
+            entityId: vacancy.Id,
+            action,
+            before: new
+            {
+                status = VacancyWord.Of(before.Status),
+                openings = before.Openings,
+                visibility = before.Visibility == VacancyVisibility.Internal ? "internal" : "external",
+                reason = before.ClosedReason,
+            },
+            after: new
+            {
+                status = VacancyWord.Of(vacancy.Status),
+                openings = vacancy.Openings,
+                visibility = vacancy.Visibility == VacancyVisibility.Internal ? "internal" : "external",
+                reason = vacancy.ClosedReason,
+            },
+            reason: vacancy.ClosedReason,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return VacancyView.From(vacancy);
     }
 
     private async Task<IDbContextTransaction> BeginAsync(CancellationToken cancellationToken)

@@ -72,6 +72,13 @@ public interface IVacancyDirectory
         Catalogs.Publications.ChannelView source,
         Catalogs.Publications.PublicationTemplateView renderedBy,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The row and its audit entry in one transaction. <paramref name="action"/> is the word the
+    /// trail uses — pause, resume, close, update — and the adapter reads the previous row so the
+    /// entry describes a change that happened rather than one somebody intended.
+    /// </summary>
+    Task<VacancyView> UpdateAsync(Vacancy vacancy, string action, CancellationToken cancellationToken);
 }
 
 /// <summary>

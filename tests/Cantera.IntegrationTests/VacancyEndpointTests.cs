@@ -441,6 +441,106 @@ public sealed class VacancyEndpointTests : IClassFixture<PostgresFixture>
         return count;
     }
 
+    [Fact]
+    public async Task A_vacancy_pauses_and_resumes()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("pause");
+        var vacancyId = await VacancyAsync(client, seed.RequestId);
+
+        var paused = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/pause", new { action = "pause" }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, paused.StatusCode);
+        Assert.Equal("paused", (await paused.Content.ReadFromJsonAsync<VacancyBody>(CancellationToken.None))!.Status);
+
+        var resumed = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/pause", new { action = "resume" }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, resumed.StatusCode);
+        Assert.Equal("open", (await resumed.Content.ReadFromJsonAsync<VacancyBody>(CancellationToken.None))!.Status);
+    }
+
+    [Fact]
+    public async Task Closing_as_filled_needs_every_place_taken()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("filled");
+        var vacancyId = await VacancyAsync(client, seed.RequestId);
+
+        var early = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/close", new { outcome = "filled" }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
+        var body = await early.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
+        Assert.Equal("VACANCY_STATE_INVALID", body!.Code);
+        Assert.Equal("openings", body.Field);
+
+        var edited = await client.PatchAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}", new { openings = 0 }, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
+
+        var closed = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/close", new { outcome = "filled" }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        Assert.Equal("closed_filled", (await closed.Content.ReadFromJsonAsync<VacancyBody>(CancellationToken.None))!.Status);
+    }
+
+    [Fact]
+    public async Task Closing_as_abandoned_needs_a_reason_and_keeps_it()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("abandon");
+        var vacancyId = await VacancyAsync(client, seed.RequestId);
+
+        var withoutReason = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/close", new { outcome = "abandoned" }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Conflict, withoutReason.StatusCode);
+        Assert.Equal(
+            "reason",
+            (await withoutReason.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None))!.Field);
+
+        var closed = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/close",
+            new { outcome = "abandoned", reason = "El cliente congeló la contratación hasta el próximo año" },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        Assert.Equal(
+            "closed_abandoned",
+            (await closed.Content.ReadFromJsonAsync<VacancyBody>(CancellationToken.None))!.Status);
+    }
+
+    [Fact]
+    public async Task Visibility_is_edited_while_the_vacancy_is_open_and_not_after_it_closes()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("visib");
+        var vacancyId = await VacancyAsync(client, seed.RequestId);
+
+        var internalOnly = await client.PatchAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}", new { visibility = "internal" }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, internalOnly.StatusCode);
+        Assert.Equal("internal", (await internalOnly.Content.ReadFromJsonAsync<VacancyBody>(CancellationToken.None))!.Visibility);
+
+        (await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/close",
+            new { outcome = "abandoned", reason = "Se cubrió por promoción interna" },
+            CancellationToken.None)).EnsureSuccessStatusCode();
+
+        var refused = await client.PatchAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}", new { visibility = "external" }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+    }
+
     private async Task<HttpClient> RecruiterClientAsync(CanteraApiFactory factory)
     {
         var email = $"vac-{Guid.NewGuid():N}"[..18] + "@login.test";

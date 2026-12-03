@@ -1,4 +1,5 @@
 using Cantera.Api.Security;
+using Cantera.Application.Primitives;
 using Cantera.Application.Vacancies;
 using Cantera.Domain.Iam;
 
@@ -23,6 +24,15 @@ public static class VacancyEndpoints
         string? Url,
         decimal? Cost,
         string? Status);
+
+    private sealed record PauseRequest(string? Action);
+
+    private sealed record CloseRequest(string? Outcome, string? Reason);
+
+    private sealed record UpdateVacancyRequest(
+        Patch<short> Openings,
+        Patch<DateOnly?> TargetDate,
+        Patch<string> Visibility);
 
     public static IEndpointRouteBuilder MapVacancyEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -75,6 +85,40 @@ public static class VacancyEndpoints
             })
             .WithName("vacancies.recordPublication")
             .WithSummary("Render the text for a channel and record where it was published")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/pause", async (
+                Guid id,
+                PauseRequest request,
+                PauseVacancyHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(new PauseVacancyCommand(id, request.Action), cancellationToken)))
+            .WithName("vacancies.pause")
+            .WithSummary("Pause or resume a vacancy")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/close", async (
+                Guid id,
+                CloseRequest request,
+                CloseVacancyHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(
+                    new CloseVacancyCommand(id, request.Outcome, request.Reason),
+                    cancellationToken)))
+            .WithName("vacancies.close")
+            .WithSummary("Close a vacancy as filled or abandoned")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapPatch("/{id:guid}", async (
+                Guid id,
+                UpdateVacancyRequest request,
+                UpdateVacancyHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(
+                    new UpdateVacancyCommand(id, request.Openings, request.TargetDate, request.Visibility),
+                    cancellationToken)))
+            .WithName("vacancies.update")
+            .WithSummary("Update openings, target date or visibility")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         return endpoints;
