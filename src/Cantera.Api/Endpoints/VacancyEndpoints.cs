@@ -38,6 +38,22 @@ public static class VacancyEndpoints
     {
         var group = endpoints.MapGroup("/vacancies").WithTags("Vacancies");
 
+        group.MapGet("/", async (
+                string? status,
+                Guid? unitId,
+                VacancyQueries queries,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await queries.ListAsync(status, unitId, cancellationToken)))
+            .WithName("vacancies.list")
+            .WithSummary("List vacancies with status and unit filters")
+            .RequireSignedIn();
+
+        group.MapGet("/{id:guid}", async (Guid id, VacancyQueries queries, CancellationToken cancellationToken) =>
+                Results.Ok(await queries.GetAsync(id, cancellationToken)))
+            .WithName("vacancies.get")
+            .WithSummary("Vacancy with its frozen snapshot, channels and publication records")
+            .RequireSignedIn();
+
         group.MapPost("/", async (
                 CreateVacancyRequest request,
                 CreateVacancyHandler handler,

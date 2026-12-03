@@ -776,6 +776,39 @@
   color: var(--stamp);
 }
 
+/* ---------------------------------------------------------------- Chips */
+
+/* A state, not a badge: no pill radius, no fill. The border carries the state's colour. */
+.chip {
+  display: inline-block;
+  padding: 0 var(--s2);
+  border: 1px solid var(--rule-strong);
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.chip--open {
+  border-color: var(--approve);
+  color: var(--approve);
+}
+
+.chip--paused {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.chip--closed_filled {
+  border-color: var(--folio);
+  color: var(--folio);
+}
+
+.chip--closed_abandoned {
+  border-color: var(--stamp);
+  color: var(--stamp);
+}
+
 /* --------------------------------------------------------------- Counter */
 
 .counter {

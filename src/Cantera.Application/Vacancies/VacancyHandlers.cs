@@ -86,6 +86,12 @@ public interface IVacancyDirectory
     /// </summary>
     Task<VacancyView> CloseFilledAsync(
         Vacancy vacancy, HeadcountRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Newest first, optionally one state and one unit; <c>now</c> is passed so the age is testable.</summary>
+    Task<IReadOnlyList<VacancyListItem>> ListAsync(
+        VacancyStatus? status, Guid? unitId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    Task<VacancyDetail?> FindDetailAsync(Guid id, CancellationToken cancellationToken);
 }
 
 /// <summary>

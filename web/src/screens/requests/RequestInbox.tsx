@@ -6,7 +6,7 @@ import { decideRequest, listRequests, type RequestListItem } from '../../api/req
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
-import { requestState } from '../../i18n/labels'
+import { folio, requestState } from '../../i18n/labels'
 
 type View = 'mine' | 'all'
 
@@ -60,7 +60,7 @@ export function RequestInbox() {
 
   function positionLabel(positionId: string): string {
     const position = positions.find((candidate) => candidate.id === positionId)
-    return position ? `${position.code} · ${position.title}` : positionId.slice(0, 8)
+    return position ? `${position.code} · ${position.title}` : folio(positionId)
   }
 
   function changeView(next: View) {
@@ -150,7 +150,7 @@ export function RequestInbox() {
               <tr key={item.request.id}>
                 <td className="mono">
                   <Link className="link" to={`/solicitudes/${item.request.id}`}>
-                    {item.request.id.slice(0, 8)}
+                    {folio(item.request.id)}
                   </Link>
                 </td>
                 <td>{item.request.kind === 'new' ? 'Plaza nueva' : 'Reemplazo'}</td>
@@ -258,7 +258,7 @@ function DecisionDialog({
         Decisión de nivel {item.level} · espera a {item.waitingFor?.name ?? 'la persona resuelta'}
       </h2>
       <p className="meta">
-        Solicitud {item.request.id.slice(0, 8)} · {item.request.kind === 'new' ? 'plaza nueva' : 'reemplazo'} ·{' '}
+        Solicitud {folio(item.request.id)} · {item.request.kind === 'new' ? 'plaza nueva' : 'reemplazo'} ·{' '}
         {item.request.headcount} {item.request.headcount === 1 ? 'persona' : 'personas'}
       </p>
 

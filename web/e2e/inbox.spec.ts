@@ -8,6 +8,9 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 const adminEmail = process.env.CANTERA_E2E_EMAIL ?? 'admin@acme.test'
 const adminPassword = process.env.CANTERA_E2E_PASSWORD ?? 'Cantera.2026!'
 
+/** The folio the screen shows: the last characters, not the timestamped first ones. */
+const folio = (id: string) => id.replace(/-/g, '').slice(-8).toUpperCase()
+
 async function signIn(page: Page, email: string, password: string) {
   await page.goto('/')
   await page.getByLabel('Correo corporativo').fill(email)
@@ -117,7 +120,7 @@ test('the approver decides from the tray and the request moves to the next level
   await signIn(page, managerEmail, managerPassword)
   await page.getByRole('link', { name: 'Solicitudes' }).click()
 
-  const row = page.getByRole('row', { name: new RegExp(requestId.slice(0, 8)) })
+  const row = page.getByRole('row', { name: new RegExp(folio(requestId)) })
   await expect(row).toBeVisible()
   await expect(row).toContainText('nivel 1')
 

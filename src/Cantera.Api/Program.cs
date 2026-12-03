@@ -68,6 +68,7 @@ builder.Services.AddScoped<RecordPublicationHandler>();
 builder.Services.AddScoped<PauseVacancyHandler>();
 builder.Services.AddScoped<CloseVacancyHandler>();
 builder.Services.AddScoped<UpdateVacancyHandler>();
+builder.Services.AddScoped<VacancyQueries>();
 builder.Services.AddScoped<ApprovalChainResolver>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {

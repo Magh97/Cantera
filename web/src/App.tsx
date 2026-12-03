@@ -16,6 +16,8 @@ import { ChartScreen } from './screens/org/ChartScreen'
 import { RequestWizard } from './screens/requests/RequestWizard'
 import { RequestInbox } from './screens/requests/RequestInbox'
 import { RequestDetailScreen } from './screens/requests/RequestDetailScreen'
+import { VacancyList } from './screens/vacancies/VacancyList'
+import { VacancyDetailScreen } from './screens/vacancies/VacancyDetailScreen'
 import { AppShell } from './shell/AppShell'
 
 /**
@@ -79,14 +81,8 @@ export default function App() {
           <Route path="solicitudes" element={<RequestInbox />} />
           <Route path="solicitudes/nueva" element={<RequestWizard />} />
           <Route path="solicitudes/:id" element={<RequestDetailScreen />} />
-          <Route
-            path="vacantes"
-            element={
-              <AreaPending title="Vacantes" release="0.1.3">
-                La solicitud aprobada se convierte en vacante con su plantilla congelada y sus textos de publicación.
-              </AreaPending>
-            }
-          />
+          <Route path="vacantes" element={<VacancyList />} />
+          <Route path="vacantes/:id" element={<VacancyDetailScreen />} />
           <Route
             path="candidatos"
             element={

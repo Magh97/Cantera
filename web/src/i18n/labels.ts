@@ -39,6 +39,26 @@ export function requestState(key: string): string {
   return requestStates[key] ?? key
 }
 
+/** The vacancy states, in the screen's words. "closed_filled" is two words for a reason. */
+const vacancyStates: Record<string, string> = {
+  open: 'Abierta',
+  paused: 'En pausa',
+  closed_filled: 'Cubierta',
+  closed_abandoned: 'Cerrada sin cubrir',
+}
+
+export function vacancyState(key: string): string {
+  return vacancyStates[key] ?? key
+}
+
+/**
+ * The folio a person reads. Not the first characters of the UUID: they are a timestamp, and two
+ * records created in the same minute would share it. The last characters are the random ones.
+ */
+export function folio(id: string): string {
+  return id.replace(/-/g, '').slice(-8).toUpperCase()
+}
+
 /**
  * Money arrives as a string with four decimals. The screen shows it with two, grouped and with
  * tabular numerals, because a column of salaries that does not align is a column nobody scans.

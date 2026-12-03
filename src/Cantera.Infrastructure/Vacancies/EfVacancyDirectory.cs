@@ -256,6 +256,108 @@ public sealed class EfVacancyDirectory(
         return VacancyView.From(vacancy);
     }
 
+    public async Task<IReadOnlyList<VacancyListItem>> ListAsync(
+        VacancyStatus? status, Guid? unitId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var query = db.Vacancies.AsNoTracking();
+
+        if (status is { } wanted)
+        {
+            query = query.Where(vacancy => vacancy.Status == wanted);
+        }
+
+        if (unitId is { } unit)
+        {
+            query = query.Where(vacancy => vacancy.UnitId == unit);
+        }
+
+        var rows = await query.OrderByDescending(vacancy => vacancy.CreatedAt).Take(200).ToListAsync(cancellationToken);
+
+        var items = rows
+            .Select(vacancy => new VacancyListItem(
+                vacancy.Id,
+                vacancy.RequestId,
+                vacancy.PositionId,
+                vacancy.TemplateSnapshot.PositionTitle,
+                vacancy.TemplateSnapshot.UnitName,
+                VacancyView.StatusWord(vacancy.Status),
+                vacancy.Visibility == VacancyVisibility.Internal ? "internal" : "external",
+                vacancy.Openings,
+                vacancy.FilledCount,
+                vacancy.TargetDate,
+                vacancy.CreatedAt,
+                vacancy.Status is VacancyStatus.Open or VacancyStatus.Paused
+                    ? (int)(now - vacancy.CreatedAt).TotalDays
+                    : null))
+            .ToList();
+
+        await transaction.CommitAsync(cancellationToken);
+        return items;
+    }
+
+    public async Task<VacancyDetail?> FindDetailAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var vacancy = await db.Vacancies.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
+
+        if (vacancy is null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            return null;
+        }
+
+        var selections = await db.VacancyChannels
+            .AsNoTracking()
+            .Where(channel => channel.VacancyId == id)
+            .Join(db.PublicationChannels, channel => channel.ChannelId, source => source.Id, (channel, source) => new { channel, source })
+            .Join(
+                db.PublicationTemplates,
+                pair => pair.channel.PublicationTemplateId,
+                template => template.Id,
+                (pair, template) => new { pair.channel, pair.source, template })
+            .OrderBy(pair => pair.source.Name)
+            .ToListAsync(cancellationToken);
+
+        var selectionIds = selections.Select(pair => pair.channel.Id).ToList();
+
+        var publications = await db.PublicationRecords
+            .AsNoTracking()
+            .Where(record => selectionIds.Contains(record.VacancyChannelId))
+            .OrderByDescending(record => record.PublishedAt)
+            .ToListAsync(cancellationToken);
+
+        var channels = selections
+            .Select(pair => new VacancyChannelDetail(
+                pair.channel.Id,
+                pair.channel.ChannelId,
+                pair.source.Key,
+                pair.source.Name,
+                pair.channel.PublicationTemplateId,
+                pair.template.Name,
+                publications
+                    .Where(record => record.VacancyChannelId == pair.channel.Id)
+                    .Select(record => new PublicationSummary(
+                        record.Id,
+                        record.PublishedAt,
+                        record.Url,
+                        record.Status == PublicationStatus.Published ? "published" : record.Status == PublicationStatus.Paused ? "paused" : "closed",
+                        record.Cost))
+                    .ToList()))
+            .ToList();
+
+        var detail = new VacancyDetail(
+            VacancyView.From(vacancy),
+            vacancy.TemplateSnapshot.PositionTitle,
+            vacancy.TemplateSnapshot.UnitName,
+            channels);
+
+        await transaction.CommitAsync(cancellationToken);
+        return detail;
+    }
+
     private async Task<IDbContextTransaction> BeginAsync(CancellationToken cancellationToken)
     {
         var tenantId = currentTenant.TenantId

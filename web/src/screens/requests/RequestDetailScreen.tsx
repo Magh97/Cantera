@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { ApiFailure } from '../../api/client'
 import { getRequest, type RequestDetail } from '../../api/requests'
+import { createVacancyFromRequest } from '../../api/vacancies'
 import { listActivePositions, type PositionOption } from '../../api/catalogs'
 import { currentToken } from '../../api/session'
+import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
-import { money, requestState, roleLabel } from '../../i18n/labels'
+import { folio, money, requestState, roleLabel } from '../../i18n/labels'
 
 function day(value: string | null | undefined): string {
   if (!value) {
@@ -40,9 +42,11 @@ function instant(value: string): string {
  */
 export function RequestDetailScreen() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const [detail, setDetail] = useState<RequestDetail | null>(null)
   const [positions, setPositions] = useState<PositionOption[]>([])
   const [loading, setLoading] = useState(true)
+  const [converting, setConverting] = useState(false)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
 
   useEffect(() => {
@@ -117,12 +121,28 @@ export function RequestDetailScreen() {
   const position = positions.find((candidate) => candidate.id === request.positionId)
   const waiting = request.status === 'pending_approval' ? chain.find((approver) => approver.level === nextLevel(approvals, request.approvalRound)) : undefined
 
+  async function convert() {
+    setConverting(true)
+    setFailure(null)
+
+    try {
+      const vacancy = await createVacancyFromRequest(currentToken(), request.id)
+      navigate(`/vacantes/${vacancy.id}`)
+    } catch (error) {
+      if (error instanceof ApiFailure) {
+        setFailure(error)
+      }
+    } finally {
+      setConverting(false)
+    }
+  }
+
   return (
     <article className="page">
       <header className="page__head">
         <div>
           <h1>
-            Solicitud <span className="mono">{request.id.slice(0, 8)}</span>
+            Solicitud <span className="mono">{folio(request.id)}</span>
           </h1>
           <p className="meta">
             {request.kind === 'new' ? 'Plaza nueva' : 'Reemplazo'} · creada el {day(request.createdAt)}
@@ -139,7 +159,7 @@ export function RequestDetailScreen() {
           <dl className="summary">
             <div>
               <dt>Puesto</dt>
-              <dd>{position ? `${position.code} · ${position.title}` : request.positionId.slice(0, 8)}</dd>
+              <dd>{position ? `${position.code} · ${position.title}` : folio(request.positionId)}</dd>
             </div>
             <div>
               <dt>Personas</dt>
@@ -208,7 +228,7 @@ export function RequestDetailScreen() {
           <p>{requestState(request.status)}</p>
 
           <h3 className="ficha__title">Folio</h3>
-          <p className="mono">{request.id.slice(0, 8)}</p>
+          <p className="mono">{folio(request.id)}</p>
 
           <h3 className="ficha__title">Solicitante</h3>
           <p>{requesterName ?? '—'}</p>
@@ -221,7 +241,12 @@ export function RequestDetailScreen() {
           ) : request.status === 'pending_approval' ? (
             <p className="meta">Esperando la decisión del nivel que sigue.</p>
           ) : request.status === 'approved' ? (
-            <p>Convierte la solicitud en vacante desde el módulo de vacantes.</p>
+            <>
+              <p>Convierte la solicitud en vacante para publicarla.</p>
+              <Button loading={converting} onClick={() => void convert()}>
+                Convertir en vacante
+              </Button>
+            </>
           ) : (
             <p className="meta">La solicitud no espera ninguna decisión.</p>
           )}

@@ -1,0 +1,81 @@
+using Cantera.Application.Abstractions;
+using Cantera.Domain.Common;
+using Cantera.Domain.Vacancies;
+
+namespace Cantera.Application.Vacancies;
+
+public sealed record VacancyListItem(
+    Guid Id,
+    Guid RequestId,
+    Guid PositionId,
+    string PositionTitle,
+    string UnitName,
+    string Status,
+    string Visibility,
+    short Openings,
+    short FilledCount,
+    DateOnly? TargetDate,
+    DateTimeOffset CreatedAt,
+    /// <summary>
+    /// Days since it opened, and null once it closed: the schema records when a vacancy was created
+    /// and not when it closed, and a number that keeps growing after the end is a number that lies.
+    /// </summary>
+    int? DaysOpen);
+
+public sealed record PublicationSummary(
+    Guid Id,
+    DateTimeOffset PublishedAt,
+    string? Url,
+    string Status,
+    decimal Cost);
+
+public sealed record VacancyChannelDetail(
+    Guid Id,
+    Guid ChannelId,
+    string ChannelKey,
+    string ChannelName,
+    Guid PublicationTemplateId,
+    string PublicationTemplateName,
+    IReadOnlyList<PublicationSummary> Publications);
+
+public sealed record VacancyDetail(
+    VacancyView Vacancy,
+    string PositionTitle,
+    string UnitName,
+    IReadOnlyList<VacancyChannelDetail> Channels);
+
+/// <summary>
+/// JOB-01 and JOB-04, read side. The list answers "what is open and for how long"; the detail
+/// answers "where was it announced" with every channel and every record, which is what the screen
+/// shows without asking again.
+/// </summary>
+public sealed class VacancyQueries(IVacancyDirectory vacancies, IClock clock)
+{
+    public Task<IReadOnlyList<VacancyListItem>> ListAsync(
+        string? status, Guid? unitId, CancellationToken cancellationToken) =>
+        vacancies.ListAsync(ParseStatus(status), unitId, clock.UtcNow, cancellationToken);
+
+    public async Task<VacancyDetail> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        await vacancies.FindDetailAsync(id, cancellationToken)
+        ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
+
+    private static VacancyStatus? ParseStatus(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+        {
+            return null;
+        }
+
+        return status.Trim().ToLowerInvariant() switch
+        {
+            "open" => VacancyStatus.Open,
+            "paused" => VacancyStatus.Paused,
+            "closed_filled" => VacancyStatus.ClosedFilled,
+            "closed_abandoned" => VacancyStatus.ClosedAbandoned,
+            _ => throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The status filter is one of the vacancy states.",
+                field: "status"),
+        };
+    }
+}

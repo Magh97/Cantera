@@ -8,7 +8,7 @@ import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
-import { money } from '../../i18n/labels'
+import { folio, money } from '../../i18n/labels'
 
 type Kind = 'new' | 'replacement'
 
@@ -297,7 +297,7 @@ export function RequestWizard() {
           </div>
           <div>
             <dt>Folio</dt>
-            <dd className="mono">{created.id.slice(0, 8)}</dd>
+            <dd className="mono">{folio(created.id)}</dd>
           </div>
         </dl>
 

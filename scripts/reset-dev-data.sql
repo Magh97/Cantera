@@ -6,6 +6,10 @@
 --
 -- audit_log is append-only by design and is not touched.
 
+delete from publication_record;
+delete from vacancy_channel;
+delete from vacancy;
+
 delete from request_approval;
 delete from headcount_request;
 delete from notification_log;
