@@ -146,6 +146,113 @@ public sealed class VacancyEndpointTests : IClassFixture<PostgresFixture>
         Assert.Equal("REQUEST_ALREADY_CONVERTED", body!.Code);
     }
 
+    [Fact]
+    public async Task A_channel_is_selected_with_the_template_that_renders_it()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("chan");
+        var vacancyId = await VacancyAsync(client, seed.RequestId);
+
+        var (channelId, templateId) = await PublicationTemplateAsync(client, seed.Suffix);
+
+        var selected = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/channels",
+            new { channelId, publicationTemplateId = templateId },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Created, selected.StatusCode);
+
+        var body = await selected.Content.ReadFromJsonAsync<SelectionBody>(CancellationToken.None);
+        Assert.NotNull(body);
+        Assert.Equal(vacancyId, body.VacancyId);
+        Assert.Equal(channelId, body.ChannelId);
+        Assert.False(string.IsNullOrWhiteSpace(body.ChannelName));
+        Assert.Equal(templateId, body.PublicationTemplateId);
+        Assert.False(string.IsNullOrWhiteSpace(body.PublicationTemplateName));
+    }
+
+    [Fact]
+    public async Task The_same_channel_twice_is_refused()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("dup");
+        var vacancyId = await VacancyAsync(client, seed.RequestId);
+        var (channelId, templateId) = await PublicationTemplateAsync(client, seed.Suffix);
+
+        var first = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/channels",
+            new { channelId, publicationTemplateId = templateId },
+            CancellationToken.None);
+        first.EnsureSuccessStatusCode();
+
+        var second = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/channels",
+            new { channelId, publicationTemplateId = templateId },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, second.StatusCode);
+
+        var body = await second.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
+        Assert.Equal("VALIDATION_FAILED", body!.Code);
+        Assert.Equal("channelId", body.Field);
+    }
+
+    [Fact]
+    public async Task A_template_from_another_channel_is_refused()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("mix");
+        var vacancyId = await VacancyAsync(client, seed.RequestId);
+
+        var (firstChannel, _) = await PublicationTemplateAsync(client, $"{seed.Suffix}a", channelIndex: 0);
+        var (_, otherTemplate) = await PublicationTemplateAsync(client, $"{seed.Suffix}b", channelIndex: 1);
+
+        var refused = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/channels",
+            new { channelId = firstChannel, publicationTemplateId = otherTemplate },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+
+        var body = await refused.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
+        Assert.Equal("VALIDATION_FAILED", body!.Code);
+        Assert.Equal("publicationTemplateId", body.Field);
+    }
+
+    private static async Task<Guid> VacancyAsync(HttpClient client, Guid requestId)
+    {
+        var response = await client.PostAsJsonAsync("/api/v1/vacancies", new { requestId }, CancellationToken.None);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.IsSuccessStatusCode, $"vacancy: {response.StatusCode} {body}");
+
+        return (await response.Content.ReadFromJsonAsync<VacancyBody>(CancellationToken.None))!.Id;
+    }
+
+    /// <summary>A channel of the catalogue with a fresh template, so tests do not collide with each other.</summary>
+    private static async Task<(Guid ChannelId, Guid TemplateId)> PublicationTemplateAsync(
+        HttpClient client, string suffix, int channelIndex = 0)
+    {
+        var channels = await client.GetFromJsonAsync<List<ChannelBody>>("/api/v1/publication-channels", CancellationToken.None);
+        var channel = channels!.Where(candidate => candidate.Active).ElementAt(channelIndex);
+
+        var created = await client.PostAsJsonAsync("/api/v1/publication-templates", new
+        {
+            channelId = channel.Id,
+            name = $"Anuncio {suffix}",
+            titlePattern = "{puesto}",
+            bodyTemplate = "{descripcion}",
+            characterLimit = 1300,
+        }, CancellationToken.None);
+
+        var body = await created.Content.ReadAsStringAsync();
+        Assert.True(created.IsSuccessStatusCode, $"template: {created.StatusCode} {body}");
+
+        return (channel.Id, (await created.Content.ReadFromJsonAsync<TemplateBody>(CancellationToken.None))!.Id);
+    }
+
     private async Task<HttpClient> RecruiterClientAsync(CanteraApiFactory factory)
     {
         var email = $"vac-{Guid.NewGuid():N}"[..18] + "@login.test";
@@ -248,17 +355,32 @@ public sealed class VacancyEndpointTests : IClassFixture<PostgresFixture>
             request.Id,
             position.Id,
             new TemplateSeed(template.Id, template.Name, template.Description, ["Plan anual de cuenta"]),
-            documentType.Name);
+            documentType.Name,
+            prefix);
     }
 
     private sealed record TemplateSeed(
         Guid Id, string Name, string Description, IReadOnlyList<string> Responsibilities);
 
-    private sealed record Seed(Guid RequestId, Guid PositionId, TemplateSeed Template, string DocumentName);
+    private sealed record Seed(
+        Guid RequestId, Guid PositionId, TemplateSeed Template, string DocumentName, string Suffix);
 
     private sealed record TokenBody(string AccessToken, string RefreshToken, int ExpiresIn);
 
     private sealed record SnapshotBody(string Name, string Description, List<string> Documents);
+
+    private sealed record ChannelBody(Guid Id, string Key, string Name, bool Active);
+
+    private sealed record SelectionBody(
+        Guid Id,
+        Guid VacancyId,
+        Guid ChannelId,
+        string ChannelKey,
+        string ChannelName,
+        Guid PublicationTemplateId,
+        string PublicationTemplateName);
+
+    private sealed record TemplateBody(Guid Id, Guid ChannelId, string Name);
 
     private sealed record VacancyBody(
         Guid Id,

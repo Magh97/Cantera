@@ -54,9 +54,23 @@ public sealed record CreateVacancyCommand(
 
 public interface IVacancyDirectory
 {
+    Task<Vacancy?> FindAsync(Guid id, CancellationToken cancellationToken);
+
     Task<Vacancy?> FindByRequestAsync(Guid requestId, CancellationToken cancellationToken);
 
+    Task<bool> HasChannelAsync(Guid vacancyId, Guid channelId, CancellationToken cancellationToken);
+
     Task<VacancyView> AddAsync(Vacancy vacancy, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The selection and its names in one call: the screen shows the channel and the template it
+    /// carries, and a second query to learn what it just wrote is a query that can disagree.
+    /// </summary>
+    Task<VacancyChannelView> AddChannelAsync(
+        VacancyChannel channel,
+        Catalogs.Publications.ChannelView source,
+        Catalogs.Publications.PublicationTemplateView renderedBy,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>

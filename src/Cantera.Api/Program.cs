@@ -63,6 +63,7 @@ builder.Services.AddScoped<CancelRequestHandler>();
 builder.Services.AddScoped<GetRequestHandler>();
 builder.Services.AddScoped<ListRequestsHandler>();
 builder.Services.AddScoped<CreateVacancyHandler>();
+builder.Services.AddScoped<SelectChannelHandler>();
 builder.Services.AddScoped<ApprovalChainResolver>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
