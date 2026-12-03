@@ -11,6 +11,7 @@ import { DocumentTypesScreen } from './screens/catalogs/DocumentTypesScreen'
 import { StaffList } from './screens/staff/StaffList'
 import { EmployeeDetail } from './screens/staff/EmployeeDetail'
 import { RosterImport } from './screens/staff/RosterImport'
+import { OrgScreen } from './screens/org/OrgScreen'
 import { AppShell } from './shell/AppShell'
 
 /**
@@ -104,6 +105,7 @@ export default function App() {
           <Route path="catalogos/personal" element={<StaffList />} />
           <Route path="catalogos/personal/importar" element={<RosterImport />} />
           <Route path="catalogos/personal/:id" element={<EmployeeDetail />} />
+          <Route path="catalogos/organizacion" element={<OrgScreen />} />
           {profile.roles.includes('administrator') ? (
             <Route
               path="administracion"
@@ -127,6 +129,7 @@ export default function App() {
     </BrowserRouter>
   )
 }
+
 
 
 

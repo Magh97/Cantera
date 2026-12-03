@@ -360,8 +360,60 @@
   font-weight: 600;
 }
 
-/* --------------------------------------------------------------- Counter */
+/* ----------------------------------------------------------------- Tree */
 
+.tree,
+.tree__children {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tree__children {
+  margin-left: var(--s6);
+  border-left: var(--b-rule);
+  padding-left: var(--s4);
+}
+
+.tree__node {
+  display: grid;
+  gap: var(--s1);
+}
+
+.tree__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s1) 0;
+  border-bottom: var(--b-rule);
+}
+
+.tree__row--retired {
+  color: var(--ink-muted);
+}
+
+.tree__code {
+  color: var(--ink-muted);
+  min-width: 96px;
+}
+
+.tree__actions {
+  margin-left: auto;
+  display: flex;
+  gap: var(--s2);
+}
+
+.panel {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s4);
+  background: var(--paper);
+  border: var(--b-field);
+  border-radius: var(--r-sheet);
+  box-shadow: var(--e-lift);
+}
+
+/* --------------------------------------------------------------- Counter */
 .counter {
   display: grid;
   gap: var(--s1);

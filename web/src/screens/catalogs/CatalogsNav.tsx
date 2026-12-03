@@ -6,9 +6,10 @@ const catalogs = [
   { to: '/catalogos/publicacion', label: 'Publicación', end: false },
   { to: '/catalogos/documentos', label: 'Tipos de documento', end: false },
   { to: '/catalogos/personal', label: 'Personal', end: false },
+  { to: '/catalogos/organizacion', label: 'Organización', end: false },
 ]
 
-/** The four catalogues share one area; this strip is how a person moves between them. */
+/** The six catalogues share one area; this strip is how a person moves between them. */
 export function CatalogsNav() {
   return (
     <nav className="tabs" aria-label="Catálogos">
@@ -25,4 +26,3 @@ export function CatalogsNav() {
     </nav>
   )
 }
-
