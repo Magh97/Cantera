@@ -211,6 +211,10 @@ create index employee_active_by_position
   on employee (tenant_id, position_id) where status = 'active';
 create index employee_manager
   on employee (tenant_id, manager_id);
+-- The work email is how an account is recognized as a person: an approval and the on-behalf rule
+-- both compare it. Two employees sharing one would be two people the product cannot tell apart.
+create unique index employee_work_email
+  on employee (tenant_id, work_email) where work_email is not null;
 
 -- ============================================================ Catalogs
 create table job_template (

@@ -57,4 +57,41 @@ public sealed class ApprovalChainResolver(IPositionDirectory positions, IEmploye
             ? new ExpectedApprover(1, "manager", manager.EmployeeId, manager.Email, manager.Name)
             : ExpectedApprover.TenantApprover;
     }
+
+    /// <summary>
+    /// ORG-09's other half: the employee whose behalf the request is on, and who is above them.
+    /// Read only when the request names somebody, so a request for oneself pays nothing.
+    /// </summary>
+    public async Task<OnBehalfOfView?> OnBehalfOfAsync(
+        HeadcountRequest request, CancellationToken cancellationToken)
+    {
+        if (request.OnBehalfOfEmployeeId is not { } id)
+        {
+            return null;
+        }
+
+        var employee = await employees.FindAsync(id, cancellationToken);
+        if (employee is null)
+        {
+            return null;
+        }
+
+        var above = await AboveAsync(cancellationToken);
+        var manager = ReportingLine.DirectManagerOf(employee, above.ById, above.PositionsById, above.Holders);
+
+        return new OnBehalfOfView(employee.Id, employee.FullName, manager?.FullName);
+    }
+
+    /// <summary>The roster and the tree, loaded once: every question about a line needs both.</summary>
+    private async Task<(IReadOnlyDictionary<Guid, Employee> ById, IReadOnlyDictionary<Guid, Position> PositionsById, IReadOnlyDictionary<Guid, Employee> Holders)> AboveAsync(
+        CancellationToken cancellationToken)
+    {
+        var roster = await employees.ListAsync(null, null, EmployeeStatus.Active, cancellationToken);
+        var tree = await positions.ListAsync(null, cancellationToken);
+
+        return (
+            roster.ToDictionary(employee => employee.Id),
+            tree.ToDictionary(position => position.Id),
+            ReportingLine.HoldersByPosition(roster));
+    }
 }

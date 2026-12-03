@@ -55,7 +55,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | ORG-06 | `PATCH /org-units/{id}` `PATCH /positions/{id}` | org_unit, position | integration: deactivated keeps history |
 | ORG-07 | `GET /employees` `POST /employees` `GET /employees/{id}` `PATCH /employees/{id}` | employee | integration: unique employee number |
 | ORG-08 | `POST /employees/{id}/terminate` | employee | integration: position freed, audited |
-| ORG-09 | `POST /requests` | employee, headcount_request | integration: chain guard |
+| ORG-09 | `POST /requests` | employee, headcount_request | integration: outside the chain refused, two levels down allowed, and the boss shown in the request |
 | ORG-10 | `POST /requests` | employee, headcount_request, vacancy | integration: inherited position and date |
 | ORG-11 | `POST /employees` `PATCH /employees/{id}` | employee, position | integration: second holder rejected |
 | ORG-12 | `POST /employees/import` | employee | integration: bad header refuses the file |

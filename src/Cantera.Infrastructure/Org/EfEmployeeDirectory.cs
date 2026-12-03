@@ -95,14 +95,21 @@ public sealed class EfEmployeeDirectory(CanteraDbContext db, ICurrentTenant curr
         }
         catch (DbUpdateException failure) when (failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } duplicate)
         {
-            var field = duplicate.ConstraintName?.Contains("employee_number", StringComparison.Ordinal) == true
-                ? "employeeNumber"
-                : "unknown";
-
-            throw new DomainException(
-                field == "employeeNumber" ? ErrorCodes.EmployeeNumberTaken : ErrorCodes.ValidationFailed,
-                "That employee number is already used in this tenant.",
-                field);
+            throw duplicate.ConstraintName switch
+            {
+                "employee_work_email" => new DomainException(
+                    ErrorCodes.EmailAlreadyExists,
+                    "That work email already belongs to somebody in this tenant.",
+                    "workEmail"),
+                var name when name?.Contains("employee_number", StringComparison.Ordinal) == true => new DomainException(
+                    ErrorCodes.EmployeeNumberTaken,
+                    "That employee number is already used in this tenant.",
+                    "employeeNumber"),
+                _ => new DomainException(
+                    ErrorCodes.ValidationFailed,
+                    "That employee cannot be stored: a value is already in use.",
+                    "unknown"),
+            };
         }
 
         await transaction.CommitAsync(cancellationToken);

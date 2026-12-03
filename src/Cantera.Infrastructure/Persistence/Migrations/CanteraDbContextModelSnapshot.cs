@@ -670,6 +670,11 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId", "TerminationDate")
                         .HasDatabaseName("employee_termination");
 
+                    b.HasIndex("TenantId", "WorkEmail")
+                        .IsUnique()
+                        .HasDatabaseName("employee_work_email")
+                        .HasFilter("work_email is not null");
+
                     b.ToTable("employee", null, t =>
                         {
                             t.HasCheckConstraint("employee_status_check", "status in ('active','terminated')");

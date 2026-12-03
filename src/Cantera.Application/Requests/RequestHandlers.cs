@@ -72,6 +72,12 @@ public sealed record ApprovalView(
     DateTimeOffset DecidedAt);
 
 /// <summary>
+/// ORG-09. Whose behalf the request is raised on, and who that person reports to, because "a favor
+/// de Ana" without "y su jefe es Beto" is a request the approver has to phone about.
+/// </summary>
+public sealed record OnBehalfOfView(Guid EmployeeId, string Name, string? ManagerName);
+
+/// <summary>
 /// REQ-08. The request, its trail in the order it happened, and who each pending level waits for.
 /// The chain is part of the payload because FLOWS.md F1 promises it: a request that says "pending"
 /// without saying "waiting for whom" is a request somebody has to phone about.
@@ -79,7 +85,8 @@ public sealed record ApprovalView(
 public sealed record RequestDetail(
     RequestView Request,
     IReadOnlyList<ApprovalView> Approvals,
-    IReadOnlyList<ExpectedApprover> Chain);
+    IReadOnlyList<ExpectedApprover> Chain,
+    OnBehalfOfView? OnBehalfOf);
 
 public interface IRequestDirectory
 {
@@ -120,7 +127,7 @@ public sealed class CreateRequestHandler(
     ICurrentTenant currentTenant)
 {
     public async Task<RequestView> HandleAsync(
-        Guid requesterId, CreateRequestCommand command, CancellationToken cancellationToken)
+        SessionUser actor, CreateRequestCommand command, CancellationToken cancellationToken)
     {
         var tenantId = currentTenant.TenantId
             ?? throw new InvalidOperationException("A request is raised inside a tenant; none is bound.");
@@ -217,15 +224,18 @@ public sealed class CreateRequestHandler(
                 field: "templateId");
         }
 
-        if (command.OnBehalfOfEmployeeId is { } behalf && await employees.FindAsync(behalf, cancellationToken) is null)
+        if (command.OnBehalfOfEmployeeId is { } behalf)
         {
-            throw new DomainException(
-                ErrorCodes.NotFound,
-                "The employee this request is raised for does not exist.",
-                field: "onBehalfOfEmployeeId");
+            var target = await employees.FindAsync(behalf, cancellationToken)
+                ?? throw new DomainException(
+                    ErrorCodes.NotFound,
+                    "The employee this request is raised for does not exist.",
+                    field: "onBehalfOfEmployeeId");
+
+            await EnsureAboveAsync(actor, target, cancellationToken);
         }
 
-        var request = new HeadcountRequest { TenantId = tenantId, RequesterId = requesterId };
+        var request = new HeadcountRequest { TenantId = tenantId, RequesterId = actor.Id };
 
         request.Capture(
             command.Headcount ?? 1,
@@ -259,6 +269,47 @@ public sealed class CreateRequestHandler(
             "A request is either 'new' or 'replacement'.",
             field: "kind"),
     };
+
+    /// <summary>
+    /// ORG-09. Asking for somebody means being above them: the signed-in account must be on the
+    /// roster, and the roster must place it somewhere in the target's reporting line. The link
+    /// between an account and an employee is the work email, which is the only one the schema has.
+    ///
+    /// The walk starts at the target even when the target has already left, because asking for a
+    /// replacement in one's own team is exactly the case this rule exists for.
+    /// </summary>
+    private async Task EnsureAboveAsync(SessionUser actor, Employee target, CancellationToken cancellationToken)
+    {
+        var roster = await employees.ListAsync(null, null, EmployeeStatus.Active, cancellationToken);
+        var byId = roster
+            .Append(target)
+            .GroupBy(employee => employee.Id)
+            .ToDictionary(group => group.Key, group => group.First());
+
+        var requester = roster.FirstOrDefault(employee =>
+            string.Equals(employee.WorkEmail, actor.Email, StringComparison.OrdinalIgnoreCase));
+
+        if (requester is null)
+        {
+            throw new DomainException(
+                ErrorCodes.NotInReportingChain,
+                "The account signed in is not on the roster, so it is above nobody.",
+                field: "onBehalfOfEmployeeId");
+        }
+
+        var positionsById = (await positions.ListAsync(null, cancellationToken))
+            .ToDictionary(position => position.Id);
+
+        var chain = ReportingLine.ChainOf(target, byId, positionsById, ReportingLine.HoldersByPosition(roster));
+
+        if (!chain.Any(employee => employee.Id == requester.Id))
+        {
+            throw new DomainException(
+                ErrorCodes.NotInReportingChain,
+                "A request can only be raised on behalf of somebody who reports, directly or indirectly, to the account signed in.",
+                field: "onBehalfOfEmployeeId");
+        }
+    }
 }
 
 /// <summary>
@@ -405,7 +456,8 @@ public sealed class DecideRequestHandler(IRequestDirectory requests, ApprovalCha
         return new RequestDetail(
             RequestView.From(request),
             await requests.ApprovalsAsync(request.Id, cancellationToken),
-            await chain.ResolveAsync(request, cancellationToken));
+            await chain.ResolveAsync(request, cancellationToken),
+            await chain.OnBehalfOfAsync(request, cancellationToken));
     }
 
     /// <summary>How the account qualifies for this level, or nothing when it does not.</summary>
@@ -470,6 +522,7 @@ public sealed class GetRequestHandler(IRequestDirectory requests, ApprovalChainR
         return new RequestDetail(
             RequestView.From(request),
             await requests.ApprovalsAsync(id, cancellationToken),
-            await chain.ResolveAsync(request, cancellationToken));
+            await chain.ResolveAsync(request, cancellationToken),
+            await chain.OnBehalfOfAsync(request, cancellationToken));
     }
 }

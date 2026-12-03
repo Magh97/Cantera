@@ -37,4 +37,57 @@ public static class ReportingLine
         position.ParentPositionId is { } parent && holders.TryGetValue(parent, out var holder)
             ? new PositionManager("manager", holder.Id, holder.WorkEmail, holder.FullName)
             : PositionManager.TenantApprover;
+
+    /// <summary>
+    /// ORG-09. The person directly above an employee: the manager override when it is set, because a
+    /// direct assignment beats an org chart drawn months ago, and otherwise the holder of the parent
+    /// position. Null at the top of the tree, where nobody is above.
+    /// </summary>
+    public static Employee? DirectManagerOf(
+        Employee employee,
+        IReadOnlyDictionary<Guid, Employee> byId,
+        IReadOnlyDictionary<Guid, Position> positionsById,
+        IReadOnlyDictionary<Guid, Employee> holders)
+    {
+        if (employee.ManagerId is { } managerId
+            && managerId != employee.Id
+            && byId.TryGetValue(managerId, out var manager))
+        {
+            return manager;
+        }
+
+        if (positionsById.TryGetValue(employee.PositionId, out var position)
+            && position.ParentPositionId is { } parentId
+            && holders.TryGetValue(parentId, out var holder)
+            && holder.Id != employee.Id)
+        {
+            return holder;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Everybody above an employee, nearest first. The seen set is not decoration: an override that
+    /// points back down the line would otherwise walk forever, and a report that hangs is worse than
+    /// a report that omits.
+    /// </summary>
+    public static IReadOnlyList<Employee> ChainOf(
+        Employee employee,
+        IReadOnlyDictionary<Guid, Employee> byId,
+        IReadOnlyDictionary<Guid, Position> positionsById,
+        IReadOnlyDictionary<Guid, Employee> holders)
+    {
+        var chain = new List<Employee>();
+        var seen = new HashSet<Guid> { employee.Id };
+        var current = employee;
+
+        while (DirectManagerOf(current, byId, positionsById, holders) is { } next && seen.Add(next.Id))
+        {
+            chain.Add(next);
+            current = next;
+        }
+
+        return chain;
+    }
 }

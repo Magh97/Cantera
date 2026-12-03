@@ -39,7 +39,7 @@ public static class RequestEndpoints
                 CancellationToken cancellationToken) =>
             {
                 var created = await handler.HandleAsync(
-                    session.Require().Id,
+                    session.Require(),
                     new CreateRequestCommand(
                         request.Kind,
                         request.PositionId,

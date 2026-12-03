@@ -1,4 +1,4 @@
-﻿using Cantera.Domain.Iam;
+using Cantera.Domain.Iam;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Headers;
@@ -29,7 +29,7 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
     public async Task A_request_walks_both_levels_and_rejects_out_of_order_without_writing()
     {
         using var factory = new CanteraApiFactory(_fixture);
-        var (client, position, _) = await RequestSetupAsync(factory, "APPR");
+        var (client, position, _, managerEmail) = await RequestSetupAsync(factory, "APPR");
         var request = await NewRequestAsync(client, position);
 
         var submitted = await client.PostAsJsonAsync($"/api/v1/requests/{request}/submit", new { }, CancellationToken.None);
@@ -51,7 +51,7 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
         Assert.Empty(afterRefusal!.Approvals);
 
         // Level 1: the holder of the parent position, recognized by the account's email.
-        var manager = await ClientAsync(factory, RoleKeys.Requester, ManagerEmail);
+        var manager = await ClientAsync(factory, RoleKeys.Requester, managerEmail);
         var first = await manager.PostAsJsonAsync(
             $"/api/v1/requests/{request}/decision",
             new { decision = "approved", level = 1 },
@@ -86,7 +86,7 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
     public async Task Somebody_who_is_not_the_resolved_approver_cannot_decide()
     {
         using var factory = new CanteraApiFactory(_fixture);
-        var (client, position, _) = await RequestSetupAsync(factory, "APPS");
+        var (client, position, _, _) = await RequestSetupAsync(factory, "APPS");
         var request = await NewRequestAsync(client, position);
         (await client.PostAsJsonAsync($"/api/v1/requests/{request}/submit", new { }, CancellationToken.None)).EnsureSuccessStatusCode();
 
@@ -109,11 +109,11 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
     public async Task A_rejection_needs_a_reason_and_closes_the_request()
     {
         using var factory = new CanteraApiFactory(_fixture);
-        var (client, position, _) = await RequestSetupAsync(factory, "APPRJ");
+        var (client, position, _, managerEmail) = await RequestSetupAsync(factory, "APPRJ");
         var request = await NewRequestAsync(client, position);
         (await client.PostAsJsonAsync($"/api/v1/requests/{request}/submit", new { }, CancellationToken.None)).EnsureSuccessStatusCode();
 
-        var manager = await ClientAsync(factory, RoleKeys.Requester, ManagerEmail);
+        var manager = await ClientAsync(factory, RoleKeys.Requester, managerEmail);
 
         var tooShort = await manager.PostAsJsonAsync(
             $"/api/v1/requests/{request}/decision",
@@ -148,7 +148,7 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
     public async Task Submitting_a_draft_freezes_it_and_a_second_submit_is_refused()
     {
         using var factory = new CanteraApiFactory(_fixture);
-        var (client, position, _) = await RequestSetupAsync(factory, "APPSUB");
+        var (client, position, _, _) = await RequestSetupAsync(factory, "APPSUB");
         var request = await NewRequestAsync(client, position);
 
         var first = await client.PostAsJsonAsync($"/api/v1/requests/{request}/submit", new { }, CancellationToken.None);
@@ -176,14 +176,14 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
     public async Task A_position_reports_the_holder_of_its_parent_and_a_root_the_tenant_approver()
     {
         using var factory = new CanteraApiFactory(_fixture);
-        var (client, position, _) = await RequestSetupAsync(factory, "APPMGR");
+        var (client, position, _, managerEmail) = await RequestSetupAsync(factory, "APPMGR");
 
         var positions = await client.GetFromJsonAsync<List<PositionBody>>("/api/v1/positions", CancellationToken.None);
         Assert.NotNull(positions);
 
         var child = positions.Single(candidate => candidate.Id == position);
         Assert.Equal("manager", child.Manager!.Basis);
-        Assert.Equal(ManagerEmail, child.Manager.Email);
+        Assert.Equal(managerEmail, child.Manager.Email);
         Assert.NotNull(child.Manager.EmployeeId);
 
         var parent = positions.Single(candidate => candidate.Id == child.ParentPositionId);
@@ -195,11 +195,11 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
     public async Task A_rejection_is_reopened_by_a_resubmission_in_a_new_round()
     {
         using var factory = new CanteraApiFactory(_fixture);
-        var (client, position, _) = await RequestSetupAsync(factory, "APRRD");
+        var (client, position, _, managerEmail) = await RequestSetupAsync(factory, "APRRD");
         var request = await NewRequestAsync(client, position);
         (await client.PostAsJsonAsync($"/api/v1/requests/{request}/submit", new { }, CancellationToken.None)).EnsureSuccessStatusCode();
 
-        var manager = await ClientAsync(factory, RoleKeys.Requester, ManagerEmail);
+        var manager = await ClientAsync(factory, RoleKeys.Requester, managerEmail);
         var rejection = await manager.PostAsJsonAsync(
             $"/api/v1/requests/{request}/decision",
             new { decision = "rejected", level = 1, reason = "Falta el análisis de carga de trabajo" },
@@ -251,11 +251,11 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
     public async Task Cancelling_needs_the_requester_a_reason_and_an_unconverted_request()
     {
         using var factory = new CanteraApiFactory(_fixture);
-        var (client, position, _) = await RequestSetupAsync(factory, "APRCAN");
+        var (client, position, _, managerEmail) = await RequestSetupAsync(factory, "APRCAN");
         var request = await NewRequestAsync(client, position);
         (await client.PostAsJsonAsync($"/api/v1/requests/{request}/submit", new { }, CancellationToken.None)).EnsureSuccessStatusCode();
 
-        var manager = await ClientAsync(factory, RoleKeys.Requester, ManagerEmail);
+        var manager = await ClientAsync(factory, RoleKeys.Requester, managerEmail);
         (await manager.PostAsJsonAsync(
             $"/api/v1/requests/{request}/decision",
             new { decision = "approved", level = 1 },
@@ -314,13 +314,125 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
         Assert.Equal(HttpStatusCode.Conflict, afterCancel.StatusCode);
     }
 
-    private static string ManagerEmail => "jefe@login.test";
+    [Fact]
+    public async Task A_manager_requests_for_a_report_and_the_request_shows_the_boss()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        var recruiter = await ClientAsync(factory, RoleKeys.Recruiter);
+        var unit = await UnitAsync(recruiter, "APROB");
+
+        var root = await PositionAsync(recruiter, "APROB-ROOT", unit, null);
+        var child = await PositionAsync(recruiter, "APROB-CHILD", unit, root);
+        var grandchild = await PositionAsync(recruiter, "APROB-GRAND", unit, child);
+
+        const string managerEmail = "jefe-aprob@login.test";
+        await EmployeeAsync(recruiter, "APROB-BOSS", root, unit, managerEmail);
+        var lead = await EmployeeAsync(recruiter, "APROB-LEAD", child, unit, "lead-aprob@login.test");
+        var analyst = await EmployeeAsync(recruiter, "APROB-ANA", grandchild, unit, "analyst@login.test");
+
+        await TemplateAsync(recruiter, "APROB-CHILD", child);
+        await TemplateAsync(recruiter, "APROB-GRAND", grandchild);
+
+        var manager = await ClientAsync(factory, RoleKeys.Requester, managerEmail);
+
+        var direct = await manager.PostAsJsonAsync("/api/v1/requests", new
+        {
+            kind = "new",
+            positionId = child,
+            templateId = await TemplateIdAsync(recruiter, child),
+            justification = Justification,
+            budgetMonthly = "25000.0000",
+            fundingSource = "Presupuesto de operación",
+            onBehalfOfEmployeeId = lead,
+        }, CancellationToken.None);
+
+        var created = await direct.Content.ReadFromJsonAsync<RequestBody>(CancellationToken.None);
+        Assert.True(direct.StatusCode == HttpStatusCode.Created, $"the API answered {direct.StatusCode}");
+        var detail = await manager.GetFromJsonAsync<DetailBody>($"/api/v1/requests/{created!.Id}", CancellationToken.None);
+
+        Assert.NotNull(detail!.OnBehalfOf);
+        Assert.Equal(lead, detail.OnBehalfOf.EmployeeId);
+        Assert.Equal("Persona APROB-LEAD", detail.OnBehalfOf.Name);
+        Assert.Equal("Persona APROB-BOSS", detail.OnBehalfOf.ManagerName);
+
+        // Two levels down is still in the chain: the rule walks, it does not look one step up.
+        var deep = await manager.PostAsJsonAsync("/api/v1/requests", new
+        {
+            kind = "new",
+            positionId = grandchild,
+            templateId = await TemplateIdAsync(recruiter, grandchild),
+            justification = Justification,
+            budgetMonthly = "25000.0000",
+            fundingSource = "Presupuesto de operación",
+            onBehalfOfEmployeeId = analyst,
+        }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Created, deep.StatusCode);
+    }
+
+    [Fact]
+    public async Task Asking_for_somebody_outside_the_chain_is_refused()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        var recruiter = await ClientAsync(factory, RoleKeys.Recruiter);
+        var unit = await UnitAsync(recruiter, "APROUT");
+
+        var root = await PositionAsync(recruiter, "APROUT-ROOT", unit, null);
+        var child = await PositionAsync(recruiter, "APROUT-CHILD", unit, root);
+        const string managerEmail = "jefe-aprout@login.test";
+        await EmployeeAsync(recruiter, "APROUT-BOSS", root, unit, managerEmail);
+        await EmployeeAsync(recruiter, "APROUT-LEAD", child, unit, "lead-aprout@login.test");
+        await TemplateAsync(recruiter, "APROUT", child);
+
+        var elsewhere = await UnitAsync(recruiter, "APROUT-ELSE");
+        var otherPosition = await PositionAsync(recruiter, "APROUT-ELSE", elsewhere, null);
+        var stranger = await EmployeeAsync(recruiter, "APROUT-STR", otherPosition, elsewhere, "stranger@login.test");
+
+        var manager = await ClientAsync(factory, RoleKeys.Requester, managerEmail);
+        var template = await TemplateIdAsync(recruiter, child);
+
+        var outside = await manager.PostAsJsonAsync("/api/v1/requests", new
+        {
+            kind = "new",
+            positionId = child,
+            templateId = template,
+            justification = Justification,
+            budgetMonthly = "25000.0000",
+            fundingSource = "Presupuesto de operación",
+            onBehalfOfEmployeeId = stranger,
+        }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Forbidden, outside.StatusCode);
+        var body = await outside.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
+        Assert.Equal("NOT_IN_REPORTING_CHAIN", body!.Code);
+        Assert.Equal("onBehalfOfEmployeeId", body.Field);
+        // An account with no roster record is above nobody, even if it is a recruiter.
+        var ghost = await ClientAsync(factory, RoleKeys.Recruiter);
+        var noRoster = await ghost.PostAsJsonAsync("/api/v1/requests", new
+        {
+            kind = "new",
+            positionId = child,
+            templateId = template,
+            justification = Justification,
+            budgetMonthly = "25000.0000",
+            fundingSource = "Presupuesto de operación",
+            onBehalfOfEmployeeId = stranger,
+        }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Forbidden, noRoster.StatusCode);
+        Assert.Equal(
+            "NOT_IN_REPORTING_CHAIN",
+            (await noRoster.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None))!.Code);
+    }
+
+    /// <summary>One manager email per test: the index says a work email identifies one employee.</summary>
+    private static string ManagerEmailFor(string prefix) => $"jefe-{prefix.ToLowerInvariant()}@login.test";
 
     /// <summary>
     /// One unit, a root position with a holder who has an account, a child position, and a template
     /// for the child. The holder's work email is the account the level-1 decision signs in with.
     /// </summary>
-    private async Task<(HttpClient Client, Guid Position, Guid Unit)> RequestSetupAsync(
+    private async Task<(HttpClient Client, Guid Position, Guid Unit, string ManagerEmail)> RequestSetupAsync(
         CanteraApiFactory factory, string prefix)
     {
         var client = await ClientAsync(factory, RoleKeys.Recruiter);
@@ -328,10 +440,11 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
         var root = await PositionAsync(client, $"{prefix}-ROOT", unit, parent: null);
         var child = await PositionAsync(client, $"{prefix}-CHILD", unit, parent: root);
 
-        await EmployeeAsync(client, $"{prefix}-BOSS", root, unit, ManagerEmail);
+        var managerEmail = ManagerEmailFor(prefix);
+        await EmployeeAsync(client, $"{prefix}-BOSS", root, unit, managerEmail);
         await TemplateAsync(client, prefix, child);
 
-        return (client, child, unit);
+        return (client, child, unit, managerEmail);
     }
 
     private static async Task<Guid> NewRequestAsync(HttpClient client, Guid position)
@@ -424,8 +537,17 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
             hireDate = "2023-01-09",
         }, CancellationToken.None);
 
-        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.IsSuccessStatusCode, $"employee {number}: {response.StatusCode} {body}");
+
         return (await response.Content.ReadFromJsonAsync<IdBody>(CancellationToken.None))!.Id;
+    }
+
+    private static async Task<Guid> TemplateIdAsync(HttpClient client, Guid positionId)
+    {
+        var templates = await client.GetFromJsonAsync<List<TemplateBody>>("/api/v1/job-templates", CancellationToken.None);
+
+        return templates!.Last(candidate => candidate.PositionId == positionId && candidate.Active).Id;
     }
 
     private static async Task TemplateAsync(HttpClient client, string name, Guid positionId)
@@ -462,7 +584,13 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
 
     private sealed record ApprovalBody(short Round, short Level, string Decision, string? Reason, string RoleAtDecision);
 
-    private sealed record DetailBody(RequestBody Request, List<ApprovalBody> Approvals, List<object> Chain);
+    private sealed record OnBehalfBody(Guid EmployeeId, string Name, string? ManagerName);
+
+    private sealed record DetailBody(
+        RequestBody Request,
+        List<ApprovalBody> Approvals,
+        List<object> Chain,
+        OnBehalfBody? OnBehalfOf);
 
     private sealed record ManagerBody(string Basis, Guid? EmployeeId, string? Email, string Name);
 

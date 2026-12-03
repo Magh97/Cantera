@@ -40,6 +40,14 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
 
         builder.HasIndex(employee => new { employee.TenantId, employee.EmployeeNumber }).IsUnique();
 
+        // ORG-09 and REQ-05 recognize an account as a person through this email, so two employees
+        // sharing one are two people the product cannot tell apart: an approval would go to
+        // whichever row the query returned first.
+        builder.HasIndex(employee => new { employee.TenantId, employee.WorkEmail })
+            .IsUnique()
+            .HasFilter("work_email is not null")
+            .HasDatabaseName("employee_work_email");
+
         // Named as SCHEMA.md section 4 names them: each one answers a query that exists.
         builder.HasIndex(employee => new { employee.TenantId, employee.PositionId })
             .HasDatabaseName("employee_active_by_position")

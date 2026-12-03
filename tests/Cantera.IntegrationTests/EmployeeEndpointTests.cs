@@ -39,6 +39,35 @@ public sealed class EmployeeEndpointTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public async Task Two_employees_with_the_same_work_email_are_refused()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var position = await PositionAsync(client, "EMPMAIL", singleHeadcount: false);
+
+        await CreateEmployeeAsync(client, "EMP-M1", position);
+
+        var repeated = await client.PostAsJsonAsync(
+            "/api/v1/employees",
+            new
+            {
+                employeeNumber = "EMP-M2",
+                fullName = "Otra persona",
+                workEmail = "emp-m1@acme.test",
+                positionId = position,
+                hireDate = "2024-01-10",
+            },
+            CancellationToken.None);
+
+        // The account is recognized as a person by this email, so a second holder is a second person
+        // the product cannot tell apart.
+        Assert.Equal(HttpStatusCode.Conflict, repeated.StatusCode);
+        var body = await repeated.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
+        Assert.Equal("EMAIL_ALREADY_EXISTS", body!.Code);
+        Assert.Equal("workEmail", body.Field);
+    }
+
+    [Fact]
     public async Task A_new_employee_reads_back_with_position_unit_and_manager()
     {
         using var factory = new CanteraApiFactory(_fixture);
