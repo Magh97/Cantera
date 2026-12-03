@@ -85,13 +85,17 @@ public sealed record OnBehalfOfView(Guid EmployeeId, string Name, string? Manage
 /// REQ-08. The request, its trail in the order it happened, and who each pending level waits for.
 /// The chain is part of the payload because FLOWS.md F1 promises it: a request that says "pending"
 /// without saying "waiting for whom" is a request somebody has to phone about.
+///
+/// <c>VacancyId</c> is the other half of that promise: once the request became a vacancy, the
+/// screen must be able to offer the vacancy and stop offering the conversion it can no longer do.
 /// </summary>
 public sealed record RequestDetail(
     RequestView Request,
     IReadOnlyList<ApprovalView> Approvals,
     IReadOnlyList<ExpectedApprover> Chain,
     OnBehalfOfView? OnBehalfOf,
-    string? RequesterName);
+    string? RequesterName,
+    Guid? VacancyId);
 
 /// <summary>
 /// A row of the list. <c>Level</c> and <c>WaitingFor</c> say who the request is stopped at, and
@@ -408,7 +412,8 @@ public sealed class SubmitRequestHandler(
 public sealed class DecideRequestHandler(
     IRequestDirectory requests,
     ApprovalChainResolver chain,
-    IUserDirectory users)
+    IUserDirectory users,
+    IVacancyDirectory vacancies)
 {
     public async Task<RequestDetail> HandleAsync(
         SessionUser actor, DecideRequestCommand command, CancellationToken cancellationToken)
@@ -495,7 +500,8 @@ public sealed class DecideRequestHandler(
             await requests.ApprovalsAsync(request.Id, cancellationToken),
             await chain.ResolveAsync(request, cancellationToken),
             await chain.OnBehalfOfAsync(request, cancellationToken),
-            await RequesterNameAsync(request, cancellationToken));
+            await RequesterNameAsync(request, cancellationToken),
+            (await vacancies.FindByRequestAsync(request.Id, cancellationToken))?.Id);
     }
 
     private async Task<string?> RequesterNameAsync(HeadcountRequest request, CancellationToken cancellationToken) =>
@@ -574,7 +580,10 @@ public sealed class CancelRequestHandler(IRequestDirectory requests, IVacancyDir
 }
 
 public sealed class GetRequestHandler(
-    IRequestDirectory requests, ApprovalChainResolver chain, IUserDirectory users)
+    IRequestDirectory requests,
+    ApprovalChainResolver chain,
+    IUserDirectory users,
+    IVacancyDirectory vacancies)
 {
     public async Task<RequestDetail> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -586,7 +595,8 @@ public sealed class GetRequestHandler(
             await requests.ApprovalsAsync(id, cancellationToken),
             await chain.ResolveAsync(request, cancellationToken),
             await chain.OnBehalfOfAsync(request, cancellationToken),
-            (await users.FindAsync(request.RequesterId, cancellationToken))?.Account.FullName);
+            (await users.FindAsync(request.RequesterId, cancellationToken))?.Account.FullName,
+            (await vacancies.FindByRequestAsync(id, cancellationToken))?.Id);
     }
 }
 

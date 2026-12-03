@@ -15,6 +15,7 @@ import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
 import { money } from '../../i18n/labels'
+import { CatalogsNav } from '../catalogs/CatalogsNav'
 
 interface Draft {
   name: string
@@ -205,6 +206,8 @@ export function TemplateEditor() {
           </p>
         </div>
       </header>
+
+      <CatalogsNav />
 
       {restored ? <p className="note">Se restauró el borrador que quedó de tu última visita.</p> : null}
       <p className="note">El borrador se guarda mientras trabajas, así que puedes salir y volver.</p>

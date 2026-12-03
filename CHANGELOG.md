@@ -9,6 +9,11 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - `--seed-catalogues --slug <slug>` fills the channels and document types a tenant is missing. Validating the container end to end found an installation provisioned before those catalogues existed with zero of both: the screens rendered empty lists and there was no way to repair it, because provisioning refuses to run a second time on purpose. The command adds what is absent and leaves everything else alone, so an old install becomes whole without touching a business row.
 - `scripts/demo-seed.py` loads the evaluation data through the API — the structure, the roster, one published vacancy with three channels, two requests waiting for approval and a draft — so the container can be walked from end to end after `scripts/reset-dev-data.sql`. Python and not PowerShell because the copy is Spanish and Windows PowerShell reads a script without a BOM as ANSI: the demo shipped with "atencion" for a day.
 
+### Changed
+
+- The template editor carries the catalogue strip. It was the only catalogue screen without it, so leaving the editor meant the rail or the back button while every sibling offered the way across.
+- `GET /requests/{id}` answers with the vacancy the request became, and the detail offers «Ver vacante» instead of a conversion the API can no longer do. The refusal was correct — `REQUEST_ALREADY_CONVERTED` with its code and correlation — but a screen that offers an action the backend will refuse teaches the reader the wrong thing about the record.
+
 ## [0.1.3] - 2026-12-03
 
 Vacancies: the table that freezes its text, the render per channel and the publication record.

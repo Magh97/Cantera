@@ -65,6 +65,7 @@ export interface RequestDetail {
   chain: ExpectedApprover[]
   onBehalfOf: OnBehalfOfView | null
   requesterName: string | null
+  vacancyId: string | null
 }
 
 export interface RequestListItem {

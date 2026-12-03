@@ -139,7 +139,14 @@ test('the vacancy detail lists three channels with their address and date', asyn
   }
 
   await signIn(page)
-  await page.goto(`/vacantes/${vacancy.id}`)
+
+  // The request now says which vacancy it became, so the screen offers it instead of the
+  // conversion it can no longer do.
+  await page.goto(`/solicitudes/${requestId}`)
+  await expect(page.getByRole('link', { name: 'Ver vacante' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Convertir en vacante' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Ver vacante' }).click()
+  await expect(page).toHaveURL(new RegExp(`/vacantes/${vacancy.id}`))
 
   await expect(page.getByRole('heading', { name: `Gerencia ${suffix}` })).toBeVisible()
 

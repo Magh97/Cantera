@@ -619,6 +619,24 @@ public sealed class VacancyEndpointTests : IClassFixture<PostgresFixture>
         Assert.Contains("vacancy", body.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task A_request_that_became_a_vacancy_says_which_one()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("link");
+
+        var before = await client.GetFromJsonAsync<RequestDetailBody>(
+            $"/api/v1/requests/{seed.RequestId}", CancellationToken.None);
+        Assert.Null(before!.VacancyId);
+
+        var vacancyId = await VacancyAsync(client, seed.RequestId);
+
+        var after = await client.GetFromJsonAsync<RequestDetailBody>(
+            $"/api/v1/requests/{seed.RequestId}", CancellationToken.None);
+        Assert.Equal(vacancyId, after!.VacancyId);
+    }
+
     private async Task<HttpClient> RecruiterClientAsync(CanteraApiFactory factory)
     {
         var email = $"vac-{Guid.NewGuid():N}"[..18] + "@login.test";
@@ -761,6 +779,8 @@ public sealed class VacancyEndpointTests : IClassFixture<PostgresFixture>
         int Length);
 
     private sealed record RequestStateBody(RequestState Request);
+
+    private sealed record RequestDetailBody(RequestState Request, Guid? VacancyId);
 
     private sealed record RequestState(Guid Id, string Status);
 

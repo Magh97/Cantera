@@ -240,6 +240,13 @@ export function RequestDetailScreen() {
             </p>
           ) : request.status === 'pending_approval' ? (
             <p className="meta">Esperando la decisión del nivel que sigue.</p>
+          ) : detail.vacancyId ? (
+            <>
+              <p>La solicitud ya es una vacante: ahí se publica, se pausa y se cierra.</p>
+              <Link className="button button--primary" to={`/vacantes/${detail.vacancyId}`}>
+                <span className="button__label">Ver vacante</span>
+              </Link>
+            </>
           ) : request.status === 'approved' ? (
             <>
               <p>Convierte la solicitud en vacante para publicarla.</p>
