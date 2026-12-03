@@ -18,6 +18,12 @@ public static class VacancyEndpoints
 
     private sealed record SelectChannelRequest(Guid ChannelId, Guid PublicationTemplateId);
 
+    private sealed record RecordPublicationRequest(
+        Guid ChannelId,
+        string? Url,
+        decimal? Cost,
+        string? Status);
+
     public static IEndpointRouteBuilder MapVacancyEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/vacancies").WithTags("Vacancies");
@@ -51,6 +57,24 @@ public static class VacancyEndpoints
             })
             .WithName("vacancies.selectChannel")
             .WithSummary("Select a channel and the publication template that renders it")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/publications", async (
+                Guid id,
+                RecordPublicationRequest request,
+                CurrentSession session,
+                RecordPublicationHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                var recorded = await handler.HandleAsync(
+                    session.Require().Id,
+                    new RecordPublicationCommand(id, request.ChannelId, request.Url, request.Cost, request.Status),
+                    cancellationToken);
+
+                return Results.Created($"/api/v1/vacancies/{id}/publications/{recorded.Id}", recorded);
+            })
+            .WithName("vacancies.recordPublication")
+            .WithSummary("Render the text for a channel and record where it was published")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         return endpoints;

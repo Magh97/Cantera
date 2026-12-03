@@ -253,6 +253,194 @@ public sealed class VacancyEndpointTests : IClassFixture<PostgresFixture>
         return (channel.Id, (await created.Content.ReadFromJsonAsync<TemplateBody>(CancellationToken.None))!.Id);
     }
 
+    [Fact]
+    public async Task A_publication_renders_the_vacancy_and_records_where_it_lives()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("pub");
+        var vacancyId = await VacancyAsync(client, seed.RequestId);
+
+        var (channelId, _) = await SelectedChannelAsync(
+            client, vacancyId, seed.Suffix, "Buscamos {puesto} en {unidad}. Banda: {banda}.");
+
+        var recorded = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/publications",
+            new { channelId, url = "https://example.test/anuncio/1", cost = "1250.0000" },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Created, recorded.StatusCode);
+
+        var body = await recorded.Content.ReadFromJsonAsync<PublicationBody>(CancellationToken.None);
+        Assert.NotNull(body);
+        Assert.Equal("published", body.Status);
+        Assert.Equal("https://example.test/anuncio/1", body.Url);
+        Assert.Contains($"Puesto {seed.Suffix}", body.Title, StringComparison.Ordinal);
+        Assert.Contains("$42,000.00", body.Body, StringComparison.Ordinal);
+        Assert.True(body.Length > 0);
+    }
+
+    [Fact]
+    public async Task A_placeholder_the_vacancy_cannot_fill_saves_nothing()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("unk");
+        var vacancyId = await VacancyAsync(client, seed.RequestId);
+
+        var (channelId, _) = await SelectedChannelAsync(
+            client, vacancyId, seed.Suffix, "Buscamos {puesto}. Sueldo pretendido: {sueldo}.");
+
+        var before = await PublicationsAsync(vacancyId);
+
+        var refused = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/publications",
+            new { channelId, url = "https://example.test/anuncio/2" },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+
+        var body = await refused.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
+        Assert.Equal("TEMPLATE_PLACEHOLDER_UNKNOWN", body!.Code);
+        Assert.Equal("sueldo", body.Field);
+
+        // The contract promises no partial text is stored, and no record either.
+        Assert.Equal(before, await PublicationsAsync(vacancyId));
+    }
+
+    [Fact]
+    public async Task A_text_over_the_channel_limit_saves_nothing()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("descripcionlarga");
+        var vacancyId = await VacancyAsync(client, seed.RequestId);
+
+        var (channelId, _) = await SelectedChannelAsync(
+            client,
+            vacancyId,
+            seed.Suffix,
+            "{puesto}",
+            characterLimit: 20,
+            samplePuesto: "Corto");
+
+        var before = await PublicationsAsync(vacancyId);
+
+        var refused = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/publications",
+            new { channelId, url = "https://example.test/anuncio/3" },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+
+        var body = await refused.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
+        Assert.Equal("PUBLICATION_TOO_LONG", body!.Code);
+        Assert.Equal(before, await PublicationsAsync(vacancyId));
+    }
+
+    [Fact]
+    public async Task Published_without_an_address_is_refused_on_the_field()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("url");
+        var vacancyId = await VacancyAsync(client, seed.RequestId);
+
+        var (channelId, _) = await SelectedChannelAsync(client, vacancyId, seed.Suffix, "Buscamos {puesto}.");
+
+        var refused = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/publications",
+            new { channelId, url = "   " },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+
+        var body = await refused.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
+        Assert.Equal("VALIDATION_FAILED", body!.Code);
+        Assert.Equal("url", body.Field);
+    }
+
+    [Fact]
+    public async Task A_channel_that_was_not_selected_cannot_be_published()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("nosel");
+        var vacancyId = await VacancyAsync(client, seed.RequestId);
+
+        var channels = await client.GetFromJsonAsync<List<ChannelBody>>("/api/v1/publication-channels", CancellationToken.None);
+
+        var refused = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/publications",
+            new { channelId = channels!.First(candidate => candidate.Active).Id, url = "https://example.test/anuncio/4" },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        Assert.Equal("channelId", (await refused.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None))!.Field);
+    }
+
+    private static async Task<(Guid ChannelId, Guid TemplateId)> SelectedChannelAsync(
+        HttpClient client,
+        Guid vacancyId,
+        string suffix,
+        string bodyTemplate,
+        int characterLimit = 1300,
+        string samplePuesto = "Puesto de ejemplo")
+    {
+        var (channelId, templateId) = await PublicationTemplateWithAsync(
+            client, suffix, bodyTemplate, characterLimit, samplePuesto);
+
+        var selected = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/channels",
+            new { channelId, publicationTemplateId = templateId },
+            CancellationToken.None);
+
+        var text = await selected.Content.ReadAsStringAsync();
+        Assert.True(selected.IsSuccessStatusCode, $"selection: {selected.StatusCode} {text}");
+
+        return (channelId, templateId);
+    }
+
+    private static async Task<(Guid ChannelId, Guid TemplateId)> PublicationTemplateWithAsync(
+        HttpClient client, string suffix, string bodyTemplate, int characterLimit, string samplePuesto)
+    {
+        var channels = await client.GetFromJsonAsync<List<ChannelBody>>("/api/v1/publication-channels", CancellationToken.None);
+        var channel = channels!.Where(candidate => candidate.Active).ElementAt(Math.Abs(suffix.GetHashCode(StringComparison.Ordinal)) % 4);
+
+        var created = await client.PostAsJsonAsync("/api/v1/publication-templates", new
+        {
+            channelId = channel.Id,
+            name = $"Anuncio {suffix}",
+            titlePattern = "{puesto}",
+            bodyTemplate,
+            characterLimit,
+            sampleValues = new Dictionary<string, string>
+            {
+                ["puesto"] = samplePuesto,
+                ["unidad"] = "U",
+            },
+        }, CancellationToken.None);
+
+        var text = await created.Content.ReadAsStringAsync();
+        Assert.True(created.IsSuccessStatusCode, $"template: {created.StatusCode} {text}");
+
+        return (channel.Id, (await created.Content.ReadFromJsonAsync<TemplateBody>(CancellationToken.None))!.Id);
+    }
+
+    private async Task<int> PublicationsAsync(Guid vacancyId)
+    {
+        await using var db = _fixture.CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+
+        var count = await db.PublicationRecords
+            .AsNoTracking()
+            .CountAsync(record => db.VacancyChannels
+                .Any(channel => channel.Id == record.VacancyChannelId && channel.VacancyId == vacancyId));
+
+        await transaction.CommitAsync();
+        return count;
+    }
+
     private async Task<HttpClient> RecruiterClientAsync(CanteraApiFactory factory)
     {
         var email = $"vac-{Guid.NewGuid():N}"[..18] + "@login.test";
@@ -381,6 +569,18 @@ public sealed class VacancyEndpointTests : IClassFixture<PostgresFixture>
         string PublicationTemplateName);
 
     private sealed record TemplateBody(Guid Id, Guid ChannelId, string Name);
+
+    private sealed record PublicationBody(
+        Guid Id,
+        Guid VacancyId,
+        Guid ChannelId,
+        string ChannelName,
+        string? Url,
+        string Status,
+        decimal Cost,
+        string Title,
+        string Body,
+        int Length);
 
     private sealed record VacancyBody(
         Guid Id,

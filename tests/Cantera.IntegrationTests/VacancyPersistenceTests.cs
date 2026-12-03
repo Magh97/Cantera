@@ -25,7 +25,9 @@ public sealed class VacancyPersistenceTests : IClassFixture<PostgresFixture>
         1,
         ["Plan anual de cuenta por cliente", "Negociación de renovaciones"],
         [new VacancySkill("CRM", true), new VacancySkill("Inglés", false)],
-        ["Carta de antecedentes", "Identificación oficial"]);
+        ["Carta de antecedentes", "Identificación oficial"],
+        "Gerencia de cuentas clave",
+        "Operaciones comerciales");
 
     private readonly PostgresFixture _fixture;
 

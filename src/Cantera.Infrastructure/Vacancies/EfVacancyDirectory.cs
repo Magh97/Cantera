@@ -16,7 +16,8 @@ namespace Cantera.Infrastructure.Vacancies;
 /// this adapter turns their refusals into the codes the contract declares, so two simultaneous calls
 /// cannot both win.
 /// </summary>
-public sealed class EfVacancyDirectory(CanteraDbContext db, ICurrentTenant currentTenant) : IVacancyDirectory
+public sealed class EfVacancyDirectory(
+    CanteraDbContext db, ICurrentTenant currentTenant, IAuditWriter audit) : IVacancyDirectory, IPublicationLog
 {
     public async Task<Vacancy?> FindAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -104,6 +105,80 @@ public sealed class EfVacancyDirectory(CanteraDbContext db, ICurrentTenant curre
 
         await transaction.CommitAsync(cancellationToken);
         return VacancyChannelView.From(channel, source, renderedBy);
+    }
+
+    public async Task<VacancyChannelView?> FindChannelAsync(
+        Guid vacancyId, Guid channelId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var selection = await db.VacancyChannels
+            .AsNoTracking()
+            .Where(channel => channel.VacancyId == vacancyId && channel.ChannelId == channelId)
+            .Join(db.PublicationChannels, channel => channel.ChannelId, source => source.Id, (channel, source) => new { channel, source })
+            .Join(
+                db.PublicationTemplates,
+                pair => pair.channel.PublicationTemplateId,
+                template => template.Id,
+                (pair, template) => new { pair.channel, pair.source, template })
+            .Select(pair => new VacancyChannelView(
+                pair.channel.Id,
+                pair.channel.VacancyId,
+                pair.channel.ChannelId,
+                pair.source.Key,
+                pair.source.Name,
+                pair.channel.PublicationTemplateId,
+                pair.template.Name))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return selection;
+    }
+
+    /// <summary>
+    /// AUD-01: a publication record is a critical action, and the audit entry joins the insert.
+    /// </summary>
+    public async Task<PublicationView> AddAsync(
+        PublicationRecord record,
+        VacancyChannelView channel,
+        PublicationRender render,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        db.PublicationRecords.Add(record);
+        await db.SaveChangesAsync(cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "publication_record",
+            entityId: record.Id,
+            action: "publish",
+            before: null,
+            after: new
+            {
+                channel = channel.ChannelName,
+                url = record.Url,
+                status = record.Status == PublicationStatus.Published ? "published" : record.Status == PublicationStatus.Paused ? "paused" : "closed",
+                cost = record.Cost,
+                characters = render.Length,
+            },
+            reason: null,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return new PublicationView(
+            record.Id,
+            channel.VacancyId,
+            channel.ChannelId,
+            channel.ChannelName,
+            record.PublishedAt,
+            record.Url,
+            record.Status == PublicationStatus.Published ? "published" : record.Status == PublicationStatus.Paused ? "paused" : "closed",
+            record.Cost,
+            render.Title,
+            render.Body,
+            render.Length);
     }
 
     private async Task<IDbContextTransaction> BeginAsync(CancellationToken cancellationToken)

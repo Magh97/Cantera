@@ -28,11 +28,13 @@ public sealed record VacancySnapshot(
     int Version,
     IReadOnlyList<string> Responsibilities,
     IReadOnlyList<VacancySkill> Skills,
-    IReadOnlyList<string> Documents)
+    IReadOnlyList<string> Documents,
+    string PositionTitle,
+    string UnitName)
 {
     /// <summary>What an empty column would read as, for a row written before the snapshot existed.</summary>
     public static VacancySnapshot Empty { get; } = new(
-        string.Empty, string.Empty, string.Empty, 0m, 0m, 1, [], [], []);
+        string.Empty, string.Empty, string.Empty, 0m, 0m, 1, [], [], [], string.Empty, string.Empty);
 }
 
 public sealed record VacancySkill(string Name, bool Required);

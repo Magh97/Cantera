@@ -1,12 +1,13 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Catalogs.Templates;
+using Cantera.Application.Org;
 using Cantera.Application.Requests;
 using Cantera.Domain.Common;
 using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
 
 namespace Cantera.Application.Vacancies;
-
 public sealed record VacancyView(
     Guid Id,
     Guid RequestId,
@@ -83,6 +84,7 @@ public sealed class CreateVacancyHandler(
     IRequestDirectory requests,
     ITemplateDirectory templates,
     IVacancyDirectory vacancies,
+    IUnitDirectory units,
     ICurrentTenant currentTenant)
 {
     private const short MaximumOpenings = 50;
@@ -135,7 +137,9 @@ public sealed class CreateVacancyHandler(
             RequestId = request.Id,
             TemplateId = template.Id,
             TemplateVersion = template.Version,
-            TemplateSnapshot = SnapshotOf(template),
+            TemplateSnapshot = SnapshotOf(
+                template,
+                (await units.FindAsync(request.UnitId, cancellationToken))?.Name ?? string.Empty),
             UnitId = request.UnitId,
             PositionId = request.PositionId,
             Openings = openings,
@@ -147,7 +151,7 @@ public sealed class CreateVacancyHandler(
     }
 
     /// <summary>The copy JOB-02 asks for: everything a candidate reads, taken once, here.</summary>
-    private static VacancySnapshot SnapshotOf(TemplateView template) => new(
+    private static VacancySnapshot SnapshotOf(TemplateView template, string unitName) => new(
         template.Name,
         template.Purpose,
         template.Description,
@@ -156,7 +160,9 @@ public sealed class CreateVacancyHandler(
         template.Version,
         template.Responsibilities,
         template.Skills.Select(skill => new VacancySkill(skill.Name, skill.Required)).ToList(),
-        template.Documents);
+        template.Documents,
+        template.PositionTitle,
+        unitName);
 
     private static VacancyVisibility ParseVisibility(string? visibility) =>
         (visibility ?? "external").Trim().ToLowerInvariant() switch

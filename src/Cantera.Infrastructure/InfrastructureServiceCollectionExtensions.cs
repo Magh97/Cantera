@@ -61,6 +61,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IRequestDirectory, EfRequestDirectory>();
         services.AddScoped<INotifier, EfNotifier>();
         services.AddScoped<IVacancyDirectory, EfVacancyDirectory>();
+        services.AddScoped<IPublicationLog, EfVacancyDirectory>();
         services.AddScoped<SystemProbe>();
 
         return services;
