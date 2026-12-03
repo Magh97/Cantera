@@ -23,6 +23,16 @@ const REFRESH_KEY = 'cantera.refresh'
 
 let accessToken: string | null = null
 
+/**
+ * The account signed in, for the few places that need to key something by person — a draft, for
+ * instance, so the next user of the same machine does not open somebody else's half-written request.
+ */
+let signedIn: Profile | null = null
+
+export function signedInProfile(): Profile | null {
+  return signedIn
+}
+
 function storeRefreshToken(token: string | null) {
   if (token === null) {
     localStorage.removeItem(REFRESH_KEY)
@@ -46,6 +56,7 @@ export function currentToken(): string {
 
 export function forget() {
   accessToken = null
+  signedIn = null
   storeRefreshToken(null)
 }
 
@@ -73,7 +84,9 @@ export async function resume(): Promise<Profile | null> {
 }
 
 async function loadProfile(): Promise<Profile> {
-  return apiRequest<Profile>('/auth/me', { token: accessToken })
+  const profile = await apiRequest<Profile>('/auth/me', { token: accessToken })
+  signedIn = profile
+  return profile
 }
 
 export async function signOut(): Promise<void> {

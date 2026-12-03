@@ -13,6 +13,7 @@ import { EmployeeDetail } from './screens/staff/EmployeeDetail'
 import { RosterImport } from './screens/staff/RosterImport'
 import { OrgScreen } from './screens/org/OrgScreen'
 import { ChartScreen } from './screens/org/ChartScreen'
+import { RequestWizard } from './screens/requests/RequestWizard'
 import { AppShell } from './shell/AppShell'
 
 /**
@@ -73,14 +74,7 @@ export default function App() {
               </AreaPending>
             }
           />
-          <Route
-            path="solicitudes"
-            element={
-              <AreaPending title="Solicitudes" release="0.1.2">
-                Aquí se pide una plaza nueva o un reemplazo, y se aprueba en dos niveles.
-              </AreaPending>
-            }
-          />
+          <Route path="solicitudes" element={<RequestWizard />} />
           <Route
             path="vacantes"
             element={
