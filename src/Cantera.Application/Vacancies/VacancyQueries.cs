@@ -29,6 +29,18 @@ public sealed record PublicationSummary(
     string Status,
     decimal Cost);
 
+/// <summary>
+/// What a channel would publish right now, or why it cannot. The refusal travels per channel and not
+/// as a failed page: one broken template must not hide the three that work.
+/// </summary>
+public sealed record ChannelRender(
+    string? Title,
+    string? Body,
+    int? Length,
+    int Limit,
+    string? ErrorCode,
+    string? ErrorMessage);
+
 public sealed record VacancyChannelDetail(
     Guid Id,
     Guid ChannelId,
@@ -36,6 +48,10 @@ public sealed record VacancyChannelDetail(
     string ChannelName,
     Guid PublicationTemplateId,
     string PublicationTemplateName,
+    string TitlePattern,
+    string BodyTemplate,
+    int CharacterLimit,
+    ChannelRender Render,
     IReadOnlyList<PublicationSummary> Publications);
 
 public sealed record VacancyDetail(

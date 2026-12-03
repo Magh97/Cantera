@@ -151,6 +151,26 @@ test('the vacancy detail lists three channels with their address and date', asyn
     await expect(row).toContainText('450.00')
   }
 
+  // The renderer: the text on screen is the text the clipboard gets, and the counter counts it.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.getByRole('tab', { name: chosen[0].name }).click()
+
+  // innerText returns the platform's line endings; the clipboard holds the ones that were rendered.
+  const rendered = (await page.locator('.render').innerText()).replace(/\r\n/g, '\n')
+  expect(rendered.length).toBeGreaterThan(0)
+
+  await page.getByRole('button', { name: 'Copiar texto' }).click()
+  const copied = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')
+
+  // The clipboard may add the platform's line endings; the characters the screen counted do not.
+  expect(copied).toBe(rendered)
+
+  const counter = await page.getByTestId('render-counter').innerText()
+  const [count, limit] = counter.split('/').map((part) => Number(part.trim()))
+
+  expect(count).toBe(rendered.length)
+  expect(limit).toBe(1300)
+
   // The list shows it open, with its days open computed server-side.
   await page.getByRole('navigation', { name: 'Áreas' }).getByRole('link', { name: 'Vacantes' }).click()
   const listed = page.getByRole('row', { name: new RegExp(folio(vacancy.id)) })

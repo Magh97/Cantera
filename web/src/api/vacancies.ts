@@ -51,6 +51,17 @@ export interface VacancyChannelDetail {
   channelName: string
   publicationTemplateId: string
   publicationTemplateName: string
+  titlePattern: string
+  bodyTemplate: string
+  characterLimit: number
+  render: {
+    title: string | null
+    body: string | null
+    length: number | null
+    limit: number
+    errorCode: string | null
+    errorMessage: string | null
+  }
   publications: PublicationSummary[]
 }
 
@@ -97,4 +108,12 @@ export function closeVacancy(
   body: { outcome: 'filled' | 'abandoned'; reason?: string },
 ): Promise<VacancyDetail['vacancy']> {
   return apiRequest<VacancyDetail['vacancy']>(`/vacancies/${id}/close`, { method: 'POST', body, token })
+}
+
+export function recordPublication(
+  token: string,
+  vacancyId: string,
+  body: { channelId: string; url?: string; cost?: string; status?: string },
+): Promise<unknown> {
+  return apiRequest(`/vacancies/${vacancyId}/publications`, { method: 'POST', body, token })
 }

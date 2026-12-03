@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiFailure } from '../../api/client'
-import { closeVacancy, getVacancy, pauseVacancy, type VacancyDetail } from '../../api/vacancies'
+import { closeVacancy, getVacancy, pauseVacancy, recordPublication, type VacancyDetail } from '../../api/vacancies'
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
@@ -313,6 +313,14 @@ export function VacancyDetailScreen() {
         </ul>
       ) : null}
 
+      {channels.length > 0 ? (
+        <ChannelRenderer
+          channels={channels}
+          vacancyId={vacancy.id}
+          onRecorded={() => void reload()}
+        />
+      ) : null}
+
       <h2 className="ficha__title">Canales y publicaciones</h2>
       {channels.length === 0 ? (
         <p className="meta">
@@ -373,5 +381,193 @@ export function VacancyDetailScreen() {
         </>
       ) : null}
     </article>
+  )
+}
+
+/**
+ * UI.md section 5, `Vacancy detail`: "renders the text per channel with a copy button and a
+ * character counter. Recording a publication asks for URL and cost." The copy takes the same string
+ * the screen shows — one value, not two — so "copiar" cannot deliver something the reader did not
+ * read.
+ */
+function ChannelRenderer({
+  channels,
+  vacancyId,
+  onRecorded,
+}: {
+  channels: VacancyDetail['channels']
+  vacancyId: string
+  onRecorded: () => void
+}) {
+  const [active, setActive] = useState(channels[0]?.id ?? '')
+  const [publishing, setPublishing] = useState(false)
+  const [url, setUrl] = useState('')
+  const [cost, setCost] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [failure, setFailure] = useState<ApiFailure | null>(null)
+
+  const channel = channels.find((candidate) => candidate.id === active) ?? channels[0]
+  const text =
+    channel?.render.title && channel.render.body !== null
+      ? `${channel.render.title}\n\n${channel.render.body}`
+      : ''
+
+  async function copy() {
+    if (!text) {
+      return
+    }
+
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setFailure(
+        new ApiFailure({
+          code: 'CLIPBOARD_UNAVAILABLE',
+          message: 'El navegador no dejó copiar. Selecciona el texto y cópialo a mano.',
+          correlationId: '',
+        }),
+      )
+    }
+  }
+
+  async function record() {
+    if (!channel) {
+      return
+    }
+
+    setBusy(true)
+    setFailure(null)
+
+    try {
+      await recordPublication(currentToken(), vacancyId, {
+        channelId: channel.channelId,
+        url: url.trim() || undefined,
+        cost: cost.trim() || undefined,
+      })
+      setPublishing(false)
+      setUrl('')
+      setCost('')
+      onRecorded()
+    } catch (error) {
+      if (error instanceof ApiFailure) {
+        setFailure(error)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!channel) {
+    return null
+  }
+
+  return (
+    <>
+      <h2 className="ficha__title">Texto para publicar</h2>
+
+      <div className="modes" role="tablist" aria-label="Canal del texto">
+        {channels.map((candidate) => (
+          <button
+            key={candidate.id}
+            type="button"
+            role="tab"
+            aria-selected={candidate.id === channel.id}
+            className={candidate.id === channel.id ? 'modes__item modes__item--active' : 'modes__item'}
+            onClick={() => {
+              setActive(candidate.id)
+              setPublishing(false)
+              setCopied(false)
+            }}
+          >
+            {candidate.channelName}
+          </button>
+        ))}
+      </div>
+
+      <p className="meta">
+        Plantilla «{channel.publicationTemplateName}» · límite del canal {channel.render.limit}{' '}
+        caracteres
+      </p>
+
+      {failure ? <ErrorNotice failure={failure} message="No se pudo registrar la publicación." /> : null}
+
+      {channel.render.errorCode ? (
+        <div className="empty">
+          <p>
+            {channel.render.errorCode === 'TEMPLATE_PLACEHOLDER_UNKNOWN'
+              ? 'La plantilla de este canal usa un marcador que esta vacante no puede llenar. Corrige la plantilla antes de publicar.'
+              : channel.render.errorCode === 'PUBLICATION_TOO_LONG'
+                ? 'El texto de este canal se pasa del límite. Acórtalo en la plantilla antes de publicar.'
+                : 'Este canal no puede renderizar su texto.'}
+          </p>
+          <p className="mono meta">{channel.render.errorMessage}</p>
+        </div>
+      ) : (
+        <>
+          <div className="render">{text}</div>
+
+          <div className="actions">
+            <p className="mono meta" data-testid="render-counter">
+              {channel.render.length} / {channel.render.limit}
+            </p>
+            <Button variant="quiet" onClick={() => void copy()}>
+              {copied ? 'Copiado' : 'Copiar texto'}
+            </Button>
+            <Button variant="quiet" onClick={() => setPublishing(true)}>
+              Registrar publicación
+            </Button>
+          </div>
+
+          {publishing ? (
+            <section className="panel" role="dialog" aria-labelledby="registrar-titulo">
+              <h2 id="registrar-titulo">Registrar la publicación en {channel.channelName}</h2>
+              <p className="meta">
+                La dirección donde quedó publicado, para poder abrirla y comprobarla después.
+              </p>
+
+              <div className="field">
+                <label className="field__label" htmlFor="publicacion-url">
+                  URL
+                </label>
+                <input
+                  id="publicacion-url"
+                  className="field__input"
+                  type="url"
+                  value={url}
+                  onChange={(event) => setUrl(event.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="field">
+                <label className="field__label" htmlFor="publicacion-costo">
+                  Costo (opcional)
+                </label>
+                <input
+                  id="publicacion-costo"
+                  className="field__input"
+                  type="text"
+                  inputMode="decimal"
+                  value={cost}
+                  onChange={(event) => setCost(event.target.value)}
+                />
+              </div>
+
+              <div className="form__actions">
+                <Button loading={busy} onClick={() => void record()}>
+                  Registrar
+                </Button>
+                <Button variant="quiet" onClick={() => setPublishing(false)}>
+                  Cancelar
+                </Button>
+              </div>
+            </section>
+          ) : null}
+        </>
+      )}
+    </>
   )
 }

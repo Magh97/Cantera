@@ -776,8 +776,25 @@
   color: var(--stamp);
 }
 
-/* ---------------------------------------------------------------- Chips */
+/* --------------------------------------------------------------- Render */
 
+/* The text a person will copy. Wrapped exactly as written, and selectable without a scroll box
+   unless it is long: what is on screen is what the clipboard gets. */
+.render {
+  margin: var(--s3) 0;
+  padding: var(--s4);
+  max-height: 420px;
+  overflow: auto;
+  background: var(--surface);
+  border: var(--b-field);
+  border-radius: var(--r-sheet);
+  white-space: pre-wrap;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+/* ---------------------------------------------------------------- Chips */
 /* A state, not a badge: no pill radius, no fill. The border carries the state's colour. */
 .chip {
   display: inline-block;

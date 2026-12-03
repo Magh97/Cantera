@@ -18,7 +18,10 @@ namespace Cantera.Infrastructure.Vacancies;
 /// cannot both win.
 /// </summary>
 public sealed class EfVacancyDirectory(
-    CanteraDbContext db, ICurrentTenant currentTenant, IAuditWriter audit) : IVacancyDirectory, IPublicationLog
+    CanteraDbContext db,
+    ICurrentTenant currentTenant,
+    IAuditWriter audit,
+    Application.Tenancy.ITenantSettings settings) : IVacancyDirectory, IPublicationLog
 {
     public async Task<Vacancy?> FindAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -299,6 +302,10 @@ public sealed class EfVacancyDirectory(
 
     public async Task<VacancyDetail?> FindDetailAsync(Guid id, CancellationToken cancellationToken)
     {
+        // Read before this method's transaction: the settings store opens its own, and one context
+        // cannot run two at once.
+        var currency = (await settings.ReadAsync(cancellationToken)).Currency;
+
         await using var transaction = await BeginAsync(cancellationToken);
 
         var vacancy = await db.Vacancies.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
@@ -337,6 +344,10 @@ public sealed class EfVacancyDirectory(
                 pair.source.Name,
                 pair.channel.PublicationTemplateId,
                 pair.template.Name,
+                pair.template.TitlePattern,
+                pair.template.BodyTemplate,
+                pair.template.CharacterLimit,
+                Render(pair.template.TitlePattern, pair.template.BodyTemplate, pair.template.CharacterLimit, vacancy, currency),
                 publications
                     .Where(record => record.VacancyChannelId == pair.channel.Id)
                     .Select(record => new PublicationSummary(
@@ -356,6 +367,25 @@ public sealed class EfVacancyDirectory(
 
         await transaction.CommitAsync(cancellationToken);
         return detail;
+    }
+
+    /// <summary>
+    /// Renders one channel and turns a refusal into data. A template with a placeholder the vacancy
+    /// cannot fill is a channel that cannot publish, and the screen says which one and why.
+    /// </summary>
+    private static ChannelRender Render(
+        string titlePattern, string bodyTemplate, int characterLimit, Vacancy vacancy, string currency)
+    {
+        try
+        {
+            var render = PublicationText.Render(titlePattern, bodyTemplate, characterLimit, vacancy.TemplateSnapshot, currency);
+
+            return new ChannelRender(render.Title, render.Body, render.Length, characterLimit, null, null);
+        }
+        catch (DomainException refusal)
+        {
+            return new ChannelRender(null, null, null, characterLimit, refusal.Code, refusal.Message);
+        }
     }
 
     private async Task<IDbContextTransaction> BeginAsync(CancellationToken cancellationToken)
