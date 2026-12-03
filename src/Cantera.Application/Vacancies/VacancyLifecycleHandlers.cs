@@ -58,7 +58,7 @@ public sealed class PauseVacancyHandler(IVacancyDirectory vacancies, IRequestDir
 /// answer is zero, because applications arrive with 0.2.x; the rule is here either way, and a unit
 /// test proves the refusal with the fact in hand.
 /// </summary>
-public sealed class CloseVacancyHandler(IVacancyDirectory vacancies)
+public sealed class CloseVacancyHandler(IVacancyDirectory vacancies, IRequestDirectory requests)
 {
     public async Task<VacancyView> HandleAsync(CloseVacancyCommand command, CancellationToken cancellationToken)
     {
@@ -71,11 +71,21 @@ public sealed class CloseVacancyHandler(IVacancyDirectory vacancies)
         {
             case "filled":
                 vacancy.CloseFilled(activeApplications);
-                break;
+
+                // REQ-09: the search ends when the chairs are taken, and the request says so too.
+                var request = await requests.FindAsync(vacancy.RequestId, cancellationToken)
+                    ?? throw new DomainException(
+                        ErrorCodes.NotFound,
+                        "The request behind this vacancy does not exist.",
+                        field: "requestId");
+
+                request.MarkFilled();
+
+                return await vacancies.CloseFilledAsync(vacancy, request, cancellationToken);
 
             case "abandoned":
                 vacancy.CloseAbandoned(command.Reason, activeApplications);
-                break;
+                return await vacancies.UpdateAsync(vacancy, "close", cancellationToken);
 
             default:
                 throw new DomainException(
@@ -83,8 +93,6 @@ public sealed class CloseVacancyHandler(IVacancyDirectory vacancies)
                     "The outcome is 'filled' or 'abandoned'.",
                     field: "outcome");
         }
-
-        return await vacancies.UpdateAsync(vacancy, "close", cancellationToken);
     }
 }
 

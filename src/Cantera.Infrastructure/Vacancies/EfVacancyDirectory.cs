@@ -2,6 +2,7 @@ using Cantera.Application.Abstractions;
 using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Vacancies;
 using Cantera.Domain.Common;
+using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -212,6 +213,43 @@ public sealed class EfVacancyDirectory(
                 reason = vacancy.ClosedReason,
             },
             reason: vacancy.ClosedReason,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return VacancyView.From(vacancy);
+    }
+
+    public async Task<VacancyView> CloseFilledAsync(
+        Vacancy vacancy, HeadcountRequest request, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var before = await db.Vacancies
+            .AsNoTracking()
+            .Where(candidate => candidate.Id == vacancy.Id)
+            .Select(candidate => new { candidate.Status, candidate.Openings })
+            .SingleAsync(cancellationToken);
+
+        db.Vacancies.Update(vacancy);
+        db.HeadcountRequests.Update(request);
+        await db.SaveChangesAsync(cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "vacancy",
+            entityId: vacancy.Id,
+            action: "close",
+            before: new { status = VacancyWord.Of(before.Status), openings = before.Openings },
+            after: new { status = VacancyWord.Of(vacancy.Status), openings = vacancy.Openings },
+            reason: vacancy.ClosedReason,
+            cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "headcount_request",
+            entityId: request.Id,
+            action: "fill",
+            before: new { status = HeadcountRequest.WordOf(RequestStatus.Approved) },
+            after: new { status = HeadcountRequest.WordOf(request.Status), vacancy = vacancy.Id },
+            reason: null,
             cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);

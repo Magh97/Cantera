@@ -3,6 +3,7 @@ using Cantera.Application.Catalogs.Templates;
 using Cantera.Application.Iam.Users;
 using Cantera.Application.Org;
 using Cantera.Application.Org.Employees;
+using Cantera.Application.Vacancies;
 using Cantera.Domain.Common;
 using Cantera.Domain.Iam;
 using Cantera.Domain.Org;
@@ -544,7 +545,7 @@ public sealed class DecideRequestHandler(
 /// recruiter who did not raise it cannot, because cancelling somebody else's ask erases their
 /// argument from the record.
 /// </summary>
-public sealed class CancelRequestHandler(IRequestDirectory requests)
+public sealed class CancelRequestHandler(IRequestDirectory requests, IVacancyDirectory vacancies)
 {
     public async Task<RequestView> HandleAsync(
         SessionUser actor, CancelRequestCommand command, CancellationToken cancellationToken)
@@ -562,10 +563,11 @@ public sealed class CancelRequestHandler(IRequestDirectory requests)
 
         var reason = (command.Reason ?? string.Empty).Trim();
 
-        // The vacancy table arrives with T-037. Until it exists there is nothing to find, and the
-        // rule it will answer is already written in the entity, so the use case only has to start
-        // asking the question.
-        request.Cancel(reason, hasVacancy: false);
+        // REQ-07, finally with its fact: the vacancy table exists now, so "a request with a vacancy
+        // cannot be cancelled" is a lookup and not a promise the use case could not keep.
+        var hasVacancy = await vacancies.FindByRequestAsync(request.Id, cancellationToken) is not null;
+
+        request.Cancel(reason, hasVacancy);
 
         return await requests.CancelAsync(request, reason, cancellationToken);
     }

@@ -1,5 +1,6 @@
 using Cantera.Api.Security;
 using Cantera.Application.Requests;
+using Cantera.Application.Vacancies;
 using Cantera.Domain.Iam;
 
 namespace Cantera.Api.Endpoints;
@@ -114,6 +115,21 @@ public static class RequestEndpoints
             // Requesting is data-driven here too: the requester may withdraw their own request and
             // an administrator anybody's, which is a fact about the row and not about the role.
             .RequireSignedIn();
+
+        group.MapPost("/{id:guid}/vacancy", async (
+                Guid id,
+                CreateVacancyHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                var created = await handler.HandleAsync(
+                    new CreateVacancyCommand(id, null, null, null),
+                    cancellationToken);
+
+                return Results.Created($"/api/v1/vacancies/{created.Id}", created);
+            })
+            .WithName("requests.convert")
+            .WithSummary("Convert an approved request into one vacancy, freezing its template")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         return endpoints;
     }

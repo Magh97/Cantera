@@ -226,6 +226,23 @@ public sealed partial class HeadcountRequest
         }
     }
 
+    /// <summary>
+    /// REQ-09. A request is filled when the vacancy it became closes as filled — not when it is
+    /// converted, because converting announces the search and the search is what has to end.
+    /// </summary>
+    public void MarkFilled()
+    {
+        if (Status != RequestStatus.Approved)
+        {
+            throw new DomainException(
+                ErrorCodes.RequestStateInvalid,
+                $"Only an approved request is filled by its vacancy; this one is {WordOf(Status)}.",
+                field: "status");
+        }
+
+        Status = RequestStatus.Filled;
+    }
+
     /// <summary>The schema's own word for the state, so a message says "rejected" and not "Rejected".</summary>
     public static string WordOf(RequestStatus status) => status switch
     {

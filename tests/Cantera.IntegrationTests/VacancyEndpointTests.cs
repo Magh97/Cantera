@@ -541,6 +541,84 @@ public sealed class VacancyEndpointTests : IClassFixture<PostgresFixture>
         Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
     }
 
+    [Fact]
+    public async Task Converting_a_request_twice_leaves_one_vacancy()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("convert");
+
+        var first = await client.PostAsJsonAsync(
+            $"/api/v1/requests/{seed.RequestId}/vacancy", new { }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+
+        var second = await client.PostAsJsonAsync(
+            $"/api/v1/requests/{seed.RequestId}/vacancy", new { }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Equal(
+            "REQUEST_ALREADY_CONVERTED",
+            (await second.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None))!.Code);
+
+        await using var db = _fixture.CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+
+        var count = await db.Vacancies.CountAsync(vacancy => vacancy.RequestId == seed.RequestId);
+        Assert.Equal(1, count);
+    }
+
+    [Fact]
+    public async Task Closing_the_vacancy_as_filled_fills_the_request()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("fill");
+
+        var vacancyId = await VacancyAsync(client, seed.RequestId);
+
+        (await client.PatchAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}", new { openings = 0 }, CancellationToken.None)).EnsureSuccessStatusCode();
+
+        var closed = await client.PostAsJsonAsync(
+            $"/api/v1/vacancies/{vacancyId}/close", new { outcome = "filled" }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        Assert.Equal("closed_filled", (await closed.Content.ReadFromJsonAsync<VacancyBody>(CancellationToken.None))!.Status);
+
+        var request = await client.GetFromJsonAsync<RequestStateBody>(
+            $"/api/v1/requests/{seed.RequestId}", CancellationToken.None);
+
+        Assert.Equal("filled", request!.Request.Status);
+    }
+
+    [Fact]
+    public async Task A_request_that_became_a_vacancy_cannot_be_cancelled()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("cannot");
+
+        await VacancyAsync(client, seed.RequestId);
+
+        var administratorEmail = $"adm-{Guid.NewGuid():N}"[..18] + "@login.test";
+        await _fixture.CreateUserAsync(administratorEmail, Password, RoleKeys.Administrator);
+        var administrator = factory.CreateClient();
+        administrator.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await TokenAsync(administrator, administratorEmail));
+
+        var refused = await administrator.PostAsJsonAsync(
+            $"/api/v1/requests/{seed.RequestId}/cancel",
+            new { reason = "Ya no la necesitamos" },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+
+        var body = await refused.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
+        Assert.Equal("REQUEST_STATE_INVALID", body!.Code);
+        Assert.Contains("vacancy", body.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     private async Task<HttpClient> RecruiterClientAsync(CanteraApiFactory factory)
     {
         var email = $"vac-{Guid.NewGuid():N}"[..18] + "@login.test";
@@ -681,6 +759,10 @@ public sealed class VacancyEndpointTests : IClassFixture<PostgresFixture>
         string Title,
         string Body,
         int Length);
+
+    private sealed record RequestStateBody(RequestState Request);
+
+    private sealed record RequestState(Guid Id, string Status);
 
     private sealed record VacancyBody(
         Guid Id,

@@ -79,6 +79,13 @@ public interface IVacancyDirectory
     /// entry describes a change that happened rather than one somebody intended.
     /// </summary>
     Task<VacancyView> UpdateAsync(Vacancy vacancy, string action, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// REQ-09. The vacancy closes and the request it came from becomes filled, in one transaction:
+    /// a closed vacancy over an approved request is a search the client believes is still running.
+    /// </summary>
+    Task<VacancyView> CloseFilledAsync(
+        Vacancy vacancy, HeadcountRequest request, CancellationToken cancellationToken);
 }
 
 /// <summary>
