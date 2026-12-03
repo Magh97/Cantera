@@ -5,6 +5,7 @@ using Cantera.Domain.Notifications;
 using Cantera.Domain.Org;
 using Cantera.Domain.Requests;
 using Cantera.Domain.Tenancy;
+using Cantera.Domain.Vacancies;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -53,6 +54,12 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
     public DbSet<RequestApproval> RequestApprovals => Set<RequestApproval>();
 
     public DbSet<NotificationLog> NotificationLog => Set<NotificationLog>();
+
+    public DbSet<Vacancy> Vacancies => Set<Vacancy>();
+
+    public DbSet<VacancyChannel> VacancyChannels => Set<VacancyChannel>();
+
+    public DbSet<PublicationRecord> PublicationRecords => Set<PublicationRecord>();
 
     /// <summary>
     /// Opens a transaction and binds it to one tenant with <c>set_config(..., true)</c>,
