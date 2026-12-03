@@ -4,7 +4,11 @@ using Cantera.Domain.Org;
 
 namespace Cantera.Application.Org.Employees;
 
-public sealed record ImportRowResult(int Line, string EmployeeNumber, string Status, string? Code, string? Message);
+/// <summary>
+/// One row's outcome. <c>Detail</c> carries the data the sentence needs — the position code, the
+/// number that repeats — so the screen can say it in Spanish without reading English prose.
+/// </summary>
+public sealed record ImportRowResult(int Line, string EmployeeNumber, string Status, string? Code, string? Message, string? Detail = null);
 
 public sealed record ImportResult(bool Preview, int Created, int Updated, int Rejected, IReadOnlyList<ImportRowResult> Rows);
 
@@ -87,24 +91,24 @@ public sealed class ImportRosterHandler(
             if (!DateOnly.TryParse(row.HireDateText, out var hireDate) &&
                 !DateOnly.TryParseExact(row.HireDateText, "dd/MM/yyyy", out hireDate))
             {
-                return Reject(row, ErrorCodes.ValidationFailed, "The hire date is not a date (yyyy-MM-dd or dd/MM/yyyy).");
+                return Reject(row, ErrorCodes.ValidationFailed, "The hire date is not a date (yyyy-MM-dd or dd/MM/yyyy).", row.HireDateText);
             }
 
             if (!positionsByCode.TryGetValue(row.PositionCode, out var position))
             {
-                return Reject(row, ErrorCodes.NotFound, $"There is no position with the code {row.PositionCode}.");
+                return Reject(row, ErrorCodes.NotFound, "There is no position with that code.", row.PositionCode);
             }
 
             if (row.UnitCode is { } unitCode)
             {
                 if (!unitsByCode.TryGetValue(unitCode, out var unit))
                 {
-                    return Reject(row, ErrorCodes.NotFound, $"There is no unit with the code {unitCode}.");
+                    return Reject(row, ErrorCodes.NotFound, "There is no unit with that code.", unitCode);
                 }
 
                 if (unit.Id != position.UnitId)
                 {
-                    return Reject(row, ErrorCodes.ValidationFailed, "The unit is not the one the position belongs to.");
+                    return Reject(row, ErrorCodes.ValidationFailed, "The unit is not the one the position belongs to.", unitCode);
                 }
             }
 
@@ -119,7 +123,7 @@ public sealed class ImportRosterHandler(
 
                 if (manager is null)
                 {
-                    return Reject(row, ErrorCodes.NotFound, $"There is no employee with the number {managerNumber}.");
+                    return Reject(row, ErrorCodes.NotFound, "There is no employee with that number.", managerNumber);
                 }
             }
 
@@ -130,7 +134,7 @@ public sealed class ImportRosterHandler(
                 if (position.SingleHeadcount &&
                     await employees.CountActiveInPositionAsync(position.Id, null, cancellationToken) > 0)
                 {
-                    return Reject(row, ErrorCodes.PositionOccupied, "The position already has an active holder.");
+                    return Reject(row, ErrorCodes.PositionOccupied, "The position already has an active holder.", row.PositionCode);
                 }
 
                 var employee = new Employee { TenantId = tenantId };
@@ -174,8 +178,8 @@ public sealed class ImportRosterHandler(
         }
     }
 
-    private static ImportRowResult Reject(RosterRow row, string code, string message) =>
-        new(row.Line, row.EmployeeNumber, "rejected", code, message);
+    private static ImportRowResult Reject(RosterRow row, string code, string message, string? detail = null) =>
+        new(row.Line, row.EmployeeNumber, "rejected", code, message, detail);
 }
 
 

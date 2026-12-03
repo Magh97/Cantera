@@ -5,6 +5,7 @@ const catalogs = [
   { to: '/catalogos/canales', label: 'Canales', end: false },
   { to: '/catalogos/publicacion', label: 'Publicación', end: false },
   { to: '/catalogos/documentos', label: 'Tipos de documento', end: false },
+  { to: '/catalogos/personal', label: 'Personal', end: false },
 ]
 
 /** The four catalogues share one area; this strip is how a person moves between them. */
@@ -24,3 +25,4 @@ export function CatalogsNav() {
     </nav>
   )
 }
+

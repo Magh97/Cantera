@@ -63,6 +63,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - Retiring instead of deleting (T-022): `GET /org-units` and `GET /positions` take `?active=true|false`, the selection list stops offering a retired row, and no new position, employee or child unit can be created on one. What already points at it keeps resolving: a template whose position was retired still returns that position's title.
 - The template catalogue and its editor (T-023): a table with version, band and document count, and an editor where the responsibilities reorder with the keyboard, the draft survives leaving the screen, and a refused band lands on the field that has to change. Saving produces a version and the list follows.
 - The publication catalogue (T-024): one strip for the four catalogues, channels that are retired rather than deleted, and a publication template editor with a counter over the channel's real limit — the save is disabled before it is attempted and the message names the channel and the number. The document types screen marks the ones a template asks for.
+- The roster screen and its import (T-025): a searchable list with position, manager and status, a detail with the termination banner, and an import whose preview announces the per-row outcome before writing anything — the same code path with the writes skipped. Rejections speak Spanish and carry the offending value, so the sentence is built where the language lives.
 
 ### Changed
 

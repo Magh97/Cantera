@@ -403,6 +403,37 @@
   overflow: auto;
 }
 
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--s4);
+  margin: 0;
+  padding: var(--s4) 0;
+  border-top: var(--b-rule);
+  border-bottom: var(--b-rule);
+}
+
+.facts dt {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-size: 15px;
+  line-height: 23px;
+}
+
+/* The native file control speaks the browser's language; this one speaks the product's. */
+.file {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+
 /* ------------------------------------------------------------- Catalogs */
 
 .page {
