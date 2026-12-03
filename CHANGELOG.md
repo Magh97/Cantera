@@ -6,6 +6,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 ### Added
 
+- The receipt tables (T-049): `stored_file` names a file by its content hash, unique per tenant, and `intake` records one arrival of it — sender, subject, received instant and mailbox identifier, unique per tenant. The same CV twice is one file and two receipts, the second marked `duplicate`: it did arrive, and a queue that hides it cannot explain itself. A manual upload carries no message to collide with, and Postgres leaves its nulls out of the unique index.
 - `--seed-catalogues --slug <slug>` fills the channels and document types a tenant is missing. Validating the container end to end found an installation provisioned before those catalogues existed with zero of both: the screens rendered empty lists and there was no way to repair it, because provisioning refuses to run a second time on purpose. The command adds what is absent and leaves everything else alone, so an old install becomes whole without touching a business row.
 - `scripts/demo-seed.py` loads the evaluation data through the API — the structure, the roster, one published vacancy with three channels, two requests waiting for approval and a draft — so the container can be walked from end to end after `scripts/reset-dev-data.sql`. Python and not PowerShell because the copy is Spanish and Windows PowerShell reads a script without a BOM as ANSI: the demo shipped with "atencion" for a day.
 

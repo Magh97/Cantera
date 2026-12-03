@@ -1,4 +1,5 @@
 using Cantera.Domain.Audit;
+using Cantera.Domain.Candidates;
 using Cantera.Domain.Catalogs;
 using Cantera.Domain.Iam;
 using Cantera.Domain.Notifications;
@@ -60,6 +61,10 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
     public DbSet<VacancyChannel> VacancyChannels => Set<VacancyChannel>();
 
     public DbSet<PublicationRecord> PublicationRecords => Set<PublicationRecord>();
+
+    public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
+
+    public DbSet<Intake> Intakes => Set<Intake>();
 
     /// <summary>
     /// Opens a transaction and binds it to one tenant with <c>set_config(..., true)</c>,
