@@ -60,6 +60,7 @@ export function ChartScreen() {
   const [scope, setScope] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>('tabla')
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [failure, setFailure] = useState<ApiFailure | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -107,6 +108,28 @@ export function ChartScreen() {
     setLoading(true)
     setFailure(null)
     setScope(value)
+  }
+
+  /**
+   * One level per click: opening adds the unit itself, so its children are drawn and its
+   * grandchildren are not. Closing forgets everything under it, or the next open would restore a
+   * branch three levels deep and the click would have revealed more than one level.
+   */
+  function toggle(unitId: string, under: string[]) {
+    setExpanded((current) => {
+      const next = new Set(current)
+
+      if (next.has(unitId)) {
+        next.delete(unitId)
+        for (const id of under) {
+          next.delete(id)
+        }
+      } else {
+        next.add(unitId)
+      }
+
+      return next
+    })
   }
 
   return (
@@ -206,8 +229,9 @@ export function ChartScreen() {
                 units={chartUnits}
                 chain={chainIds}
                 selected={selected}
+                expanded={expanded}
+                onToggle={toggle}
                 onSelect={setSelected}
-                onScope={changeScope}
               />
             ) : null}
           </div>
@@ -366,6 +390,9 @@ interface Placed {
   y: number
   positions: ChartPosition[]
   children: Placed[]
+  /** Descendants in the response that are not drawn, because this node is closed. */
+  hidden: number
+  open: boolean
 }
 
 const NODE_WIDTH = 176
@@ -373,13 +400,23 @@ const NODE_HEIGHT = 64
 const GAP = 16
 const LEVEL = 100
 
-function layout(roots: ChartUnit[]): { nodes: Placed[]; width: number; height: number } {
+/** Every id under this unit: what closing it has to forget, or the next open would reveal two levels. */
+function idsUnder(unit: ChartUnit): string[] {
+  return unit.children.flatMap((child) => [child.id, ...idsUnder(child)])
+}
+
+/**
+ * A tidy vertical layout over the units that are actually drawn: a node places its children only
+ * when it is open, so the column arithmetic runs over the expanded set and not over the whole tree.
+ */
+function layout(roots: ChartUnit[], expanded: Set<string>): { nodes: Placed[]; width: number; height: number } {
   let cursor = 0
   let depth = 0
 
   function place(unit: ChartUnit, level: number): Placed {
     depth = Math.max(depth, level)
-    const children = unit.children.map((child) => place(child, level + 1))
+    const open = expanded.has(unit.id)
+    const children = open ? unit.children.map((child) => place(child, level + 1)) : []
 
     let x: number
     if (children.length === 0) {
@@ -389,7 +426,17 @@ function layout(roots: ChartUnit[]): { nodes: Placed[]; width: number; height: n
       x = (children[0].x + children[children.length - 1].x) / 2
     }
 
-    return { id: unit.id, code: unit.code, name: unit.name, x, y: level * LEVEL, positions: unit.positions, children }
+    return {
+      id: unit.id,
+      code: unit.code,
+      name: unit.name,
+      x,
+      y: level * LEVEL,
+      positions: unit.positions,
+      children,
+      hidden: open ? 0 : idsUnder(unit).length,
+      open,
+    }
   }
 
   const placed = roots.map((root) => place(root, 0))
@@ -397,20 +444,35 @@ function layout(roots: ChartUnit[]): { nodes: Placed[]; width: number; height: n
   return { nodes: placed, width: cursor, height: (depth + 1) * LEVEL }
 }
 
+/**
+ * ORG-16. The graph opens with the nodes in scope and nothing else; a click reveals that node's
+ * immediate children and no deeper, because a child is drawn only when its own id was clicked. The
+ * count of what stays hidden is on the node, so a closed branch never looks like an empty one.
+ */
 function GraphMode({
   units,
   chain,
   selected,
+  expanded,
+  onToggle,
   onSelect,
-  onScope,
 }: {
   units: ChartUnit[]
   chain: Set<string>
   selected: string | null
+  expanded: Set<string>
+  onToggle: (unitId: string, under: string[]) => void
   onSelect: (id: string) => void
-  onScope: (unitId: string) => void
 }) {
-  const { nodes, width, height } = useMemo(() => layout(units.filter((unit) => unit.parentId === null || !units.some((candidate) => candidate.id === unit.parentId))), [units])
+  const { nodes, width, height, under } = useMemo(() => {
+    const ids = new Set(units.map((unit) => unit.id))
+    const roots = units.filter((unit) => unit.parentId === null || !ids.has(unit.parentId))
+
+    return {
+      ...layout(roots, expanded),
+      under: new Map(units.map((unit) => [unit.id, idsUnder(unit)])),
+    }
+  }, [units, expanded])
 
   const edges: { from: Placed; to: Placed }[] = []
   const flat: Placed[] = []
@@ -426,12 +488,16 @@ function GraphMode({
 
   return (
     <div className="chart">
+      <p className="meta chart__hint">
+        Cada clic sobre una unidad muestra el nivel siguiente, y nunca más de uno.
+      </p>
+
       <svg
         className="chart__canvas"
         width={Math.max(width, NODE_WIDTH)}
         height={Math.max(height, NODE_HEIGHT)}
         role="group"
-        aria-label={`Grafo del organigrama: ${flat.length} unidades`}
+        aria-label={`Grafo del organigrama: ${flat.length} unidades visibles`}
       >
         {edges.map(({ from, to }) => {
           const startX = from.x + NODE_WIDTH / 2
@@ -456,6 +522,11 @@ function GraphMode({
           const isCurrent = node.positions.some((position) => position.id === selected)
           const label = node.name.length > 22 ? `${node.name.slice(0, 22)}…` : node.name
           const cargos = `${node.positions.length} ${node.positions.length === 1 ? 'cargo' : 'cargos'}`
+          const action = node.open
+            ? 'Cerrar sus unidades.'
+            : node.hidden > 0
+              ? `${node.hidden} unidades ocultas. Mostrar el nivel siguiente.`
+              : 'Sin unidades dentro.'
 
           return (
             <g key={node.id}>
@@ -463,13 +534,14 @@ function GraphMode({
                 role="button"
                 tabIndex={0}
                 aria-current={isCurrent ? 'true' : undefined}
-                aria-label={`${label}, ${cargos}. Abrir esta unidad.`}
+                aria-expanded={node.hidden > 0 || node.open ? node.open : undefined}
+                aria-label={`${label}, ${cargos}. ${action}`}
                 className={highlighted ? 'chart__node chart__node--chain' : 'chart__node'}
-                onClick={() => onScope(node.id)}
+                onClick={() => onToggle(node.id, under.get(node.id) ?? [])}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault()
-                    onScope(node.id)
+                    onToggle(node.id, under.get(node.id) ?? [])
                   }
                 }}
               >
@@ -478,7 +550,7 @@ function GraphMode({
                   y={node.y}
                   width={NODE_WIDTH}
                   height={NODE_HEIGHT}
-                  fill="var(--surface)"
+                  fill={node.open ? 'var(--manila-soft)' : 'var(--surface)'}
                   stroke={isCurrent ? 'var(--stamp)' : highlighted ? 'var(--folio)' : 'var(--rule-strong)'}
                   strokeWidth={highlighted ? '2' : '1'}
                 />
@@ -487,8 +559,8 @@ function GraphMode({
                 </text>
               </g>
 
-              {/* Painted, not read: the code and the count are already in the node's name, and text
-                  inside a button that the name leaves out is text read twice. */}
+              {/* Painted, not read: the code, the count and the hidden count are already in the
+                  node's name, and text inside a button that the name leaves out is read twice. */}
               <text
                 x={node.x + 10}
                 y={node.y + 18}
@@ -508,6 +580,18 @@ function GraphMode({
               >
                 {node.positions.length}
               </text>
+              {node.hidden > 0 ? (
+                <text
+                  x={node.x + NODE_WIDTH - 10}
+                  y={node.y + 56}
+                  className="chart__hidden"
+                  textAnchor="end"
+                  aria-hidden="true"
+                  pointerEvents="none"
+                >
+                  +{node.hidden}
+                </text>
+              ) : null}
 
               {/* A sibling of the node, not a button inside a button: nested controls are announced
                   once and the outer one wins, which would make this one unreachable. */}

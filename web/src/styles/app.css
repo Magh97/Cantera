@@ -585,13 +585,16 @@
   cursor: pointer;
 }
 
-.chart__node:focus-visible {
+/* Chromium draws its own 5 px ring around a focused SVG group and it is not a token. The mark is
+   the folio stroke on the rect instead, on focus and not only on :focus-visible: in SVG the
+   heuristic does not fire, so :focus-visible would leave the keyboard with no mark at all. */
+.chart__node:focus {
   outline: none;
 }
 
-.chart__node:focus-visible rect {
+.chart__node:focus rect {
   stroke: var(--folio);
-  stroke-width: 3;
+  stroke-width: 2;
 }
 
 .chart__node:hover rect {
@@ -609,10 +612,20 @@
   text-decoration: underline;
 }
 
-.chart__pick:focus-visible {
+.chart__pick:focus {
   outline: none;
   fill: var(--stamp);
   font-weight: 600;
+}
+
+.chart__hidden {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  fill: var(--stamp);
+}
+
+.chart__hint {
+  margin: 0 0 var(--s3);
 }
 
 .ficha__clear {

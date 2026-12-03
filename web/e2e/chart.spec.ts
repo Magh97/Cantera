@@ -246,6 +246,62 @@ test('clicking a unit scopes the chart to its descendants, with the keyboard alo
   await expect(page.locator('.tree').getByText(`Turno ${suffix}`)).toBeVisible()
 })
 
+test('the graph opens with the scope and each click reveals exactly one level', async ({ page, request }) => {
+  const authorization = { Authorization: `Bearer ${await token(request)}` }
+  const { root, suffix } = await seedLine(request, authorization)
+
+  await signIn(page)
+  await page.goto('/catalogos/organigrama')
+  await page.getByLabel('Alcance').selectOption(root)
+  await page.getByRole('tab', { name: 'Grafo' }).click()
+
+  // Nothing is open: one node, and the number says how much is behind it.
+  await expect(page.locator('.chart__node')).toHaveCount(1)
+  await expect(page.locator('.chart__hidden')).toHaveText('+2')
+  await expect(page.getByRole('button', { name: new RegExp(`Turno ${suffix}`) })).toHaveCount(0)
+
+  // One click, one level: the child appears, the grandchild does not, and the child carries its own count.
+  await page.getByRole('button', { name: new RegExp(`^Matriz ${suffix}`) }).click()
+  await expect(page.locator('.chart__node')).toHaveCount(2)
+  await expect(page.locator('.chart__hidden')).toHaveText('+1')
+  await expect(page.getByRole('button', { name: new RegExp(`Turno ${suffix}`) })).toHaveCount(0)
+
+  await page.getByRole('button', { name: new RegExp(`^Operaciones ${suffix}`) }).click()
+  await expect(page.locator('.chart__node')).toHaveCount(3)
+  await expect(page.locator('.chart__hidden')).toHaveCount(0)
+
+  // Closing forgets the branch. Reopening shows its child and not the level that had been open,
+  // which is the difference between a click revealing one level and a click restoring a session.
+  await page.getByRole('button', { name: new RegExp(`^Matriz ${suffix}`) }).click()
+  await expect(page.locator('.chart__node')).toHaveCount(1)
+  await expect(page.locator('.chart__hidden')).toHaveText('+2')
+
+  await page.getByRole('button', { name: new RegExp(`^Matriz ${suffix}`) }).click()
+  await expect(page.locator('.chart__node')).toHaveCount(2)
+  await expect(page.locator('.chart__hidden')).toHaveText('+1')
+})
+
+test('the expanded set survives a mode switch', async ({ page, request }) => {
+  const authorization = { Authorization: `Bearer ${await token(request)}` }
+  const { root } = await seedLine(request, authorization)
+
+  await signIn(page)
+  await page.goto('/catalogos/organigrama')
+  await page.getByLabel('Alcance').selectOption(root)
+  await page.getByRole('tab', { name: 'Grafo' }).click()
+  await page.locator('.chart__node').first().click()
+  await expect(page.locator('.chart__node')).toHaveCount(2)
+
+  await page.getByRole('tab', { name: 'Tabla' }).click()
+  await page.getByRole('tab', { name: 'Árbol' }).click()
+  await page.getByRole('tab', { name: 'Grafo' }).click()
+
+  // The mode changed twice and the graph came back as it was left: same two nodes, same hidden count.
+  await expect(page.locator('.chart__node')).toHaveCount(2)
+  await expect(page.locator('.chart__hidden')).toHaveText('+1')
+  await expect(page.getByTestId('position-count')).toHaveText('4 posiciones en el alcance')
+})
+
 test('the graph answers the keyboard and passes an accessibility scan', async ({ page, request }) => {
   const authorization = { Authorization: `Bearer ${await token(request)}` }
   const { root, suffix } = await seedLine(request, authorization)
@@ -259,13 +315,17 @@ test('the graph answers the keyboard and passes an accessibility scan', async ({
   // Tab out of the mode strip lands on the first node, then on that node's position link.
   await page.getByRole('tab', { name: 'Grafo' }).focus()
   await page.keyboard.press('Tab')
-  expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toContain('Abrir esta unidad')
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toContain(`Matriz ${suffix}`)
 
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
 
   await expect(page.getByTestId('chain').locator('li')).toHaveText([`Dirección ${suffix}`])
   await expect(page.getByTestId('reports').locator('li')).toHaveText([`Jefatura ${suffix}`])
+
+  // The scan runs over the graph with one branch open, where the badge and the open fill live.
+  await page.getByRole('button', { name: new RegExp(`^Matriz ${suffix}`) }).click()
+  await expect(page.locator('.chart__node')).toHaveCount(2)
 
   const results = await new AxeBuilder({ page }).analyze()
   const serious = results.violations.filter(
