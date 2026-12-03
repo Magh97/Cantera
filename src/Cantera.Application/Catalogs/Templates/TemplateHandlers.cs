@@ -20,7 +20,9 @@ public sealed record TemplateView(
     int Version,
     bool Active,
     IReadOnlyList<string> Responsibilities,
-    IReadOnlyList<TemplateSkillView> Skills);
+    IReadOnlyList<TemplateSkillView> Skills,
+    /// <summary>How many hiring documents the checklist asks for; the list shows it per template.</summary>
+    int DocumentCount);
 
 public sealed record TemplateSkillDraft(string? Name, bool Required);
 
@@ -205,5 +207,6 @@ public sealed class TemplateHandlers(
         currentTenant.TenantId
         ?? throw new InvalidOperationException("A template lives inside a tenant; none is bound.");
 }
+
 
 

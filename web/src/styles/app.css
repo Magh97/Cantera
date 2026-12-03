@@ -72,6 +72,12 @@
   border-color: var(--stamp);
 }
 
+.field__textarea {
+  min-height: 120px;
+  resize: vertical;
+  font-family: inherit;
+}
+
 .field__error {
   font-size: 12px;
   line-height: 16px;
@@ -325,6 +331,190 @@
   border: var(--b-rule);
   border-radius: var(--r-sheet);
   box-shadow: var(--e-sheet);
+}
+
+/* ------------------------------------------------------------- Catalogs */
+
+.page {
+  display: grid;
+  gap: var(--s6);
+}
+
+.page__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s6);
+  padding-bottom: var(--s4);
+  border-bottom: var(--b-rule);
+}
+
+.page__head > div {
+  display: grid;
+  gap: var(--s1);
+  max-width: 68ch;
+}
+
+.sheet-loading {
+  display: grid;
+  gap: var(--s3);
+}
+
+.note {
+  padding: var(--s2) var(--s3);
+  background: var(--paper);
+  border-left: 3px solid var(--manila);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--s4);
+  padding: var(--s8);
+  background: var(--paper);
+  border: var(--b-rule);
+  border-radius: var(--r-sheet);
+  max-width: 70ch;
+}
+
+/* The table is rules, not cards: header in mono uppercase, 40 px rows, numbers aligned. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.table th {
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--rule-strong);
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.table td {
+  height: 40px;
+  padding: 0 var(--s3);
+  border-bottom: var(--b-rule);
+  vertical-align: middle;
+}
+
+.table tbody tr:hover {
+  background: var(--manila-soft);
+}
+
+.table__number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ Form */
+
+.form {
+  display: grid;
+  gap: var(--s4);
+  max-width: 78ch;
+}
+
+.form__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s4);
+}
+
+.form__section {
+  display: grid;
+  gap: var(--s3);
+  padding-top: var(--s4);
+  border-top: var(--b-rule);
+}
+
+.form__section h2 {
+  font-size: 20px;
+  line-height: 26px;
+}
+
+.form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  padding-top: var(--s4);
+  border-top: var(--b-rule);
+}
+
+.reorder {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reorder__item {
+  display: grid;
+  grid-template-columns: var(--s6) 1fr auto auto auto;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.reorder__item:has(.checkbox) {
+  grid-template-columns: 1fr auto auto;
+}
+
+.reorder__index {
+  color: var(--ink-muted);
+}
+
+/* 32 px squares: the exemption for dense list actions with a keyboard equivalent. The button is
+   focusable and reachable, which is what the exemption asks for; a 44 px square would turn a
+   twenty-line job description into a scroll. */
+.reorder__button {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: var(--b-field);
+  border-radius: 0;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.reorder__button:hover:not(:disabled) {
+  background: var(--manila-soft);
+}
+
+.reorder__button:disabled {
+  color: var(--ink-faint);
+  cursor: not-allowed;
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .form__row {
+    grid-template-columns: 1fr;
+  }
+
+  .page__head {
+    flex-direction: column;
+  }
 }
 
 /* ----------------------------------------------------------------- Pending */

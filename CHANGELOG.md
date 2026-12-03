@@ -61,6 +61,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - Hiring document types and the checklist per template (T-020): six types seeded and a custom one through the same catalogue; the checklist is replaced whole, a type cannot appear twice, and `job_template_document` cascades with its template like the responsibilities do.
 - Tenant settings (T-021): legal name, RFC, timezone, currency, offer validity, retention, SLA and approval levels, read on every use instead of cached at startup, so a change applies to the next operation without a restart. A timezone that does not exist and a third approval level are refused with the field.
 - Retiring instead of deleting (T-022): `GET /org-units` and `GET /positions` take `?active=true|false`, the selection list stops offering a retired row, and no new position, employee or child unit can be created on one. What already points at it keeps resolving: a template whose position was retired still returns that position's title.
+- The template catalogue and its editor (T-023): a table with version, band and document count, and an editor where the responsibilities reorder with the keyboard, the draft survives leaving the screen, and a refused band lands on the field that has to change. Saving produces a version and the list follows.
 
 ### Changed
 

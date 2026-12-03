@@ -36,6 +36,14 @@ function remember(pair: TokenPair) {
   storeRefreshToken(pair.refreshToken)
 }
 
+export function currentToken(): string {
+  if (!accessToken) {
+    throw new Error('No session: the screen was rendered without a signed-in account.')
+  }
+
+  return accessToken
+}
+
 export function forget() {
   accessToken = null
   storeRefreshToken(null)
@@ -75,3 +83,4 @@ export async function signOut(): Promise<void> {
     forget()
   }
 }
+

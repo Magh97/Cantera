@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type Ref } from 'react'
 
 interface FieldProps {
   label: string
@@ -8,13 +8,14 @@ interface FieldProps {
   autoComplete: string
   error?: string
   disabled?: boolean
+  inputRef?: Ref<HTMLInputElement>
 }
 
 /**
  * Label above, help below, error replaces help. Never a placeholder as label, and the
  * error is linked with aria-describedby so a screen reader reads it with the field.
  */
-export function Field({ label, type, value, onChange, autoComplete, error, disabled }: FieldProps) {
+export function Field({ label, type, value, onChange, autoComplete, error, disabled, inputRef }: FieldProps) {
   const id = useId()
   const describedBy = `${id}-help`
 
@@ -24,6 +25,7 @@ export function Field({ label, type, value, onChange, autoComplete, error, disab
         {label}
       </label>
       <input
+        ref={inputRef}
         id={id}
         className="field__input"
         type={type}
@@ -43,3 +45,4 @@ export function Field({ label, type, value, onChange, autoComplete, error, disab
     </div>
   )
 }
+

@@ -3,6 +3,8 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { resume, signOut, type Profile } from './api/session'
 import { Login } from './screens/Login'
 import { AreaPending } from './screens/AreaPending'
+import { TemplateList } from './screens/templates/TemplateList'
+import { TemplateEditor } from './screens/templates/TemplateEditor'
 import { AppShell } from './shell/AppShell'
 
 /**
@@ -87,14 +89,9 @@ export default function App() {
               </AreaPending>
             }
           />
-          <Route
-            path="catalogos"
-            element={
-              <AreaPending title="Catálogos" release="0.1.1">
-                Plantillas de puesto, canales de publicación y tipos de documento: lo que las demás áreas eligen.
-              </AreaPending>
-            }
-          />
+          <Route path="catalogos" element={<TemplateList />} />
+          <Route path="catalogos/plantillas/nueva" element={<TemplateEditor />} />
+          <Route path="catalogos/plantillas/:id" element={<TemplateEditor />} />
           {profile.roles.includes('administrator') ? (
             <Route
               path="administracion"
@@ -118,3 +115,4 @@ export default function App() {
     </BrowserRouter>
   )
 }
+
