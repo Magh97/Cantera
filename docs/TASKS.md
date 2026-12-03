@@ -1,6 +1,6 @@
 # Plan de tareas — Sistema de Reclutamiento
 
-Ola progresiva. `v0.0` y `v0.1` están desglosadas y verificadas; `v0.2` a `v1.0` se declaran por release y se re-descomponen al abrirse.
+Ola progresiva. `v0.0`, `v0.1` y `v0.2` están desglosadas y verificadas; `v0.3` a `v1.0` se declaran por release y se re-descomponen al abrirse.
 
 **Escala:** 1 h = 1 punto · 3 h = 2 puntos · 8 h = 3 puntos. **Techo:** 8 horas por tarea. Las horas incluyen lectura, pruebas, ejecución, corrección y auto-QA.
 
@@ -16,19 +16,19 @@ Ola progresiva. `v0.0` y `v0.1` están desglosadas y verificadas; `v0.2` a `v1.0
 | 0.1.1 | 26 | 20 | 119 h | 59 | completa |
 | 0.1.2 | 13 | 10 | 56 h | 29 | completa |
 | 0.1.3 | 9 | 8 | 43 h | 23 | completa |
-| 0.2.1 | 15 | — | — | — | sin plan |
-| 0.2.2 | 16 | — | — | — | sin plan |
+| 0.2.1 | 15 | 13 | 68 h | 37 | desglosada |
+| 0.2.2 | 16 | 14 | 73 h | 39 | desglosada |
 | 0.3.1 | 7 | — | — | — | sin plan |
 | 0.3.2 | 13 | — | — | — | sin plan |
 | 0.4.1 | 26 | — | — | — | sin plan |
 | 0.5.1 | 6 | — | — | — | sin plan |
 | 1.0.0 | 2 | — | — | — | sin plan |
 
-**Totales de la ola:** 48 tareas · 272 h · 140 puntos de techo. La ola cubre 58 IDs de los 143.
+**Totales de la ola:** 75 tareas · 413 h · 216 puntos de techo. La ola cubre 89 IDs de los 143.
 
 **Nota de calibración.** La primera medición real se toma al cerrar `0.1.3`. Si un cubo duplica su estimación dos veces seguidas, se anota aquí y se corrigen los anclajes del plan, no los puntos en silencio. Las tareas de UI incluyen la corrida de axe y la revisión de teclado, porque una pantalla sin accesibilidad no está terminada.
 
-**Por qué estos cortes.** `0.0.1` prueba la base, el aislamiento y el respaldo antes de escribir dominio. `0.1.1` construye los catálogos sin los cuales nada aguas abajo se puede capturar. `0.1.2` es el control que el cliente compra: la aprobación. `0.1.3` cierra con un texto que el reclutador puede pegar hoy en LinkedIn.
+**Por qué estos cortes.** `0.0.1` prueba la base, el aislamiento y el respaldo antes de escribir dominio. `0.1.1` construye los catálogos sin los cuales nada aguas abajo se puede capturar. `0.1.2` es el control que el cliente compra: la aprobación. `0.1.3` cierra con un texto que el reclutador puede pegar hoy en LinkedIn. `0.2.1` abre con lo que llega de fuera — un archivo y un remitente — porque hasta que un CV entra no hay nada que filtrar; `0.2.2` es el criterio aplicado sobre eso, y el embudo donde el reclutador vive.
 
 ---
 
@@ -124,12 +124,59 @@ Ola progresiva. `v0.0` y `v0.1` están desglosadas y verificadas; `v0.2` a `v1.0
 
 ---
 
+## 0.2.1 — Recepción de CV y candidato
+
+**Criterio de done:** un CV que llega al buzón se convierte en candidato con su consentimiento registrado y una postulación en la primera etapa, con el canal del que vino.
+
+**Requisitos:** JOB-07 · CVS-01 · CVS-02 · CVS-03 · CVS-04 · CVS-05 · CVS-06 · CVS-07 · CVS-08 · CAN-01 · CAN-02 · CAN-03 · CAN-04 · CAN-08 · CAN-09
+
+| ID | Tarea | Descripción | Traza | Release | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T-049 | Migrar el archivo almacenado y la recepción | `stored_file` con hash de contenido único por tenant y `intake` con remitente, asunto, fecha, identificador de mensaje único y estado con motivo de rechazo | CVS-03, CVS-08 | 0.2.1 | 5 h | 3 | T-037 | El mismo archivo dos veces crea un `stored_file` y dos `intake`, el segundo marcado `duplicate`; el mismo identificador de mensaje no se inserta dos veces |
+| T-050 | Migrar candidato, consentimiento y bitácora | `candidate` con correo único por tenant entre los no anonimizados, `candidate_consent` único por versión de aviso y `candidate_event` con carga, actor y hora | CAN-02, CAN-04, CAN-08 | 0.2.1 | 4 h | 3 | T-049 | El mismo correo dos veces se rechaza; un consentimiento repetido para la misma versión no se inserta |
+| T-051 | Migrar etapas y postulación, y sembrar las ocho etapas | `pipeline_stage` con orden único, `application` con una postulación por vacante y candidato, canal de origen obligatorio y etapa actual; las ocho etapas sembradas al aprovisionar | PIP-01, JOB-07 | 0.2.1 | 4 h | 3 | T-050 | Un tenant recién provisionado tiene las ocho etapas en orden; dos postulaciones del mismo candidato a la misma vacante no se insertan |
+| T-052 | Implementar el almacenamiento con hash y la validación de archivos | `IStorage` con `Put`, `OpenRead` y `Delete`, adaptador local fuera del web root, hash SHA-256 como identidad y rechazo de ejecutables, archivos protegidos y mayores a 15 MB con su razón | CVS-05, CVS-06 | 0.2.1 | 6 h | 3 | T-049 | Un ejecutable y un archivo de 16 MB se rechazan con `FILE_REJECTED` y la razón; el mismo contenido dos veces produce una sola ruta |
+| T-053 | Implementar la carga manual de CV | `POST /intakes/upload` escribe el archivo y crea la recepción con el cargador como origen, sin enrutar | CVS-02 | 0.2.1 | 4 h | 3 | T-052 | Un PDF de 2 MB crea una recepción `unrouted` con su archivo; subirlo otra vez marca la segunda como `duplicate` |
+| T-054 | Sincronizar el buzón de CV | `POST /intake-mailbox/sync` recorre la cuenta configurada, crea una recepción por mensaje con adjunto y no modifica el buzón; el identificador de mensaje evita repetir | CVS-01, CVS-08 | 0.2.1 | 8 h | 3 | T-053 | Dos corridas sobre el mismo buzón no duplican recepciones; un mensaje sin adjunto no crea fila |
+| T-055 | Enrutar y rechazar recepciones | `POST /intakes/{id}/route` asocia vacante y canal de origen; `POST /intakes/{id}/reject` exige motivo y deja la fila `rejected` | CVS-04, JOB-07 | 0.2.1 | 4 h | 3 | T-054 | Una recepción sin ruta queda `unrouted` y en la cola; enrutarla fija el canal que heredará su postulación |
+| T-056 | Crear candidato desde una recepción | `POST /candidates` toma nombre y correo del remitente, exige el aviso de privacidad aceptado y abre la postulación en la primera etapa con el canal de la ruta | CAN-01, CAN-04, JOB-07 | 0.2.1 | 6 h | 3 | T-055 | Sin consentimiento responde `CONSENT_REQUIRED`; con él, la recepción queda ligada al candidato y la postulación nace en Recepción con el canal correcto |
+| T-057 | Buscar, leer y fusionar candidatos | `GET /candidates` por nombre, correo, etapa y canal; `PATCH /candidates/{id}` de contacto; `POST /candidates/{id}/merge` mueve postulaciones y documentos al superviviente y anonimiza el absorbido | CAN-02, CAN-03, CAN-08 | 0.2.1 | 6 h | 3 | T-056 | Fusionar dos candidatos deja una sola fila legible, mueve sus postulaciones y escribe el evento en la bitácora del superviviente |
+| T-058 | Probar que un candidato no puede autenticarse | Inventario de rutas y sesión: ningún endpoint resuelve un candidato como actor y el acceso sólo busca en `user_account` | CAN-09 | 0.2.1 | 1 h | 1 | T-056 | La prueba falla si una ruta nueva acepta un candidato como actor o si el login devuelve un perfil de candidato |
+| T-059 | Construir la cola de recepciones | Lista de recepciones sin candidato, más antigua primero, con remitente, asunto, hora, archivo y distintivo de duplicado; acciones de enrutar y rechazar | CVS-07 | 0.2.1 | 6 h | 3 | T-055 | La cola muestra la recepción sembrada y desaparece al crear el candidato; vacía, dice que el buzón está al día |
+| T-060 | Construir la búsqueda y la ficha del candidato | Resultados con su postulación y etapa actuales; ficha con perfil, postulaciones y bitácora cronológica con actor y hora | CAN-08 | 0.2.1 | 8 h | 3 | T-057 | La bitácora lista los eventos en orden con su actor; una búsqueda por correo devuelve una fila con su etapa |
+| T-061 | Construir el alta desde la cola y el diálogo de fusión | Alta con correo y aviso aceptado desde la recepción, sin volver a pedir lo que ya trae; fusión que anuncia cuántas postulaciones y documentos se moverán antes de confirmar | CAN-01, CAN-03 | 0.2.1 | 6 h | 3 | T-060, T-056 | El alta desde la cola no pide de nuevo remitente ni archivo; el conteo del diálogo coincide con lo que se mueve |
+
+---
+
+## 0.2.2 — Cuestionario y embudo
+
+**Criterio de done:** una pregunta dependiente aparece y se oculta según su condición, un knockout deja la postulación rechazada, y el embudo la muestra en su etapa con días y resultado.
+
+**Requisitos:** SCR-01 · SCR-02 · SCR-03 · SCR-04 · SCR-05 · SCR-06 · SCR-07 · SCR-08 · SCR-09 · SCR-10 · SCR-11 · PIP-01 · PIP-02 · PIP-03 · PIP-06 · PIP-07
+
+| ID | Tarea | Descripción | Traza | Release | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T-062 | Migrar cuestionarios, condiciones y decisiones de filtro | `questionnaire` con alcance y versión, preguntas con tipo y banderas, condición con operador y valor, `vacancy_questionnaire` y `screening_decision` con respuestas en jsonb | SCR-01, SCR-02, SCR-03, SCR-06 | 0.2.2 | 6 h | 3 | T-051 | Una pregunta dependiente no se inserta sin condición válida; una decisión guarda sus respuestas y su actor |
+| T-063 | Implementar el catálogo de cuestionarios y su versionado | `GET/POST /questionnaires`, `PATCH` del cuestionario y sus preguntas; editar uno que ya tiene respuestas crea la versión siguiente | SCR-01, SCR-02, SCR-08 | 0.2.2 | 6 h | 3 | T-062 | Editar un cuestionario usado produce la versión 2 y la postulación anterior sigue apuntando a la 1 |
+| T-064 | Resolver condiciones y entregar el cuestionario combinado | Lista general + puesto en orden, con la pregunta oculta cuando su condición no se cumple y los siete operadores | SCR-03, SCR-05 | 0.2.2 | 5 h | 3 | T-063 | Con «¿Tienes auto? = No» la pregunta de licencia no aparece; cambiar la respuesta la muestra sin cambiar de versión |
+| T-065 | Adjuntar cuestionarios a la vacante | `PUT /vacancies/{id}/questionnaires` fija una versión general y una de puesto; la vacante hereda la del puesto de su plantilla | SCR-04, SCR-05 | 0.2.2 | 3 h | 2 | T-064 | Una vacante sin cuestionario propio responde el de su plantilla; adjuntar fija la versión y editarla después no la mueve |
+| T-066 | Capturar respuestas y evaluar knockouts y banderas | `POST /applications/{id}/screen` guarda respuestas por versión, deja `failed` el knockout y marca revisión sin cambiar el resultado cuando es bandera roja | SCR-06, SCR-07 | 0.2.2 | 6 h | 3 | T-065 | Responder el knockout deja el resultado `failed`; una bandera roja deja el resultado intacto y la postulación marcada |
+| T-067 | Decidir el filtro con motivo | Avanzar o rechazar desde el filtro con un código del catálogo sembrado, con actor y hora | SCR-09, PIP-07 | 0.2.2 | 4 h | 3 | T-066 | Rechazar sin motivo devuelve `REJECTION_REASON_REQUIRED`; con motivo, la postulación queda en Rechazado y el motivo en la transición |
+| T-068 | Mover postulaciones con transiciones permitidas | `POST /applications/{id}/move` valida la tabla de transiciones y registra desde, hacia, actor y hora | PIP-02, PIP-03 | 0.2.2 | 6 h | 3 | T-067 | Mover de Recepción a Oferta sin las intermedias devuelve `STAGE_TRANSITION_INVALID` y no escribe transición |
+| T-069 | Devolver el embudo de una vacante | `GET /vacancies/{id}/pipeline` agrupa por etapa con candidato, canal, días en etapa y resultado del filtro | PIP-06 | 0.2.2 | 5 h | 3 | T-068 | El conteo por etapa suma el total de postulaciones activas y cada tarjeta trae sus días en etapa |
+| T-070 | Sumar resumen y notas al filtro | Resumen libre y notas con autor y hora, visibles al panel en la ficha del candidato | SCR-10 | 0.2.2 | 3 h | 2 | T-069 | Una nota guardada aparece en la ficha con su autor y no se edita sin dejar rastro |
+| T-071 | Rechazar en lote con un motivo | Seleccionar varias postulaciones y rechazarlas con un código, con informe por candidato y sin detenerse por un fallo | SCR-11 | 0.2.2 | 4 h | 3 | T-070 | Tres postulaciones rechazadas en lote producen tres transiciones con el mismo motivo y un informe por fila |
+| T-072 | Construir la lista y el editor de cuestionarios | Lista con versión, preguntas y condiciones; editor con orden, tipo, banderas y la condición escrita en palabras, con la dependiente indentada | SCR-01, SCR-02, SCR-03 | 0.2.2 | 8 h | 3 | T-063 | La dependiente se ve indentada con su condición en palabras y el editor rechaza una condición que se apunta a sí misma |
+| T-073 | Construir la captura del filtro | Cuestionario combinado con preguntas ocultas no renderizadas, aviso inmediato del knockout y la bandera de revisión visible | SCR-06, SCR-07 | 0.2.2 | 6 h | 3 | T-066 | Responder el knockout avisa antes de enviar; al guardar, resultado y bandera se ven en la ficha |
+| T-074 | Construir el embudo de la vacante | Tablero por etapa con candidato, canal, días y resultado; mover con teclado o arrastre sin ofrecer transiciones prohibidas | PIP-06 | 0.2.2 | 8 h | 3 | T-069 | Arrastrar a una etapa no permitida no se ofrece; con teclado se mueve a las permitidas y el contador cuadra con la API |
+| T-075 | Enlazar cuestionario y embudo desde la vacante | El detalle de la vacante muestra su cuestionario adjunto y su embudo, y lleva a ambos | SCR-05, PIP-06 | 0.2.2 | 3 h | 2 | T-074 | Desde el detalle de la vacante se llega al cuestionario y al embudo sin escribir la URL |
+
+---
+
 ## Releases declaradas
 
 | Release | Alcance | Por qué no se desglosa hoy |
 | :--- | :--- | :--- |
-| `0.2.1` | Ingesta por IMAP, carga, deduplicación, candidato y consentimiento | Depende de la forma real del buzón del primer cliente |
-| `0.2.2` | Cuestionario con dependencias, knockout, pipeline y motivos | Depende de las preguntas del primer cliente, que aún no existen |
 | `0.3.1` | Entrevistas, panel, feedback y comparación | Depende de cómo entrevista el cliente |
 | `0.3.2` | Oferta, banda, documentos y contrato | Depende de la plantilla de contrato y del checklist legal |
 | `0.4.1` | Notificaciones, reportes, retención y auditoría visible | Se estima con datos reales de las releases anteriores |
