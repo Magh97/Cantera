@@ -13,6 +13,7 @@ using Cantera.Infrastructure.Audit;
 using Cantera.Infrastructure.Catalogs;
 using Cantera.Infrastructure.Tenancy;
 using Cantera.Infrastructure.Identity;
+using Cantera.Infrastructure.Notifications;
 using Cantera.Infrastructure.Org;
 using Cantera.Infrastructure.Persistence;
 using Cantera.Infrastructure.System;
@@ -56,6 +57,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IDocumentDirectory, EfDocumentDirectory>();
         services.AddScoped<ITenantSettings, EfTenantSettings>();
         services.AddScoped<IRequestDirectory, EfRequestDirectory>();
+        services.AddScoped<INotifier, EfNotifier>();
         services.AddScoped<SystemProbe>();
 
         return services;

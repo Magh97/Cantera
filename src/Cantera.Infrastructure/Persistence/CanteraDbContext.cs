@@ -1,6 +1,7 @@
 using Cantera.Domain.Audit;
 using Cantera.Domain.Catalogs;
 using Cantera.Domain.Iam;
+using Cantera.Domain.Notifications;
 using Cantera.Domain.Org;
 using Cantera.Domain.Requests;
 using Cantera.Domain.Tenancy;
@@ -50,6 +51,8 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
     public DbSet<HeadcountRequest> HeadcountRequests => Set<HeadcountRequest>();
 
     public DbSet<RequestApproval> RequestApprovals => Set<RequestApproval>();
+
+    public DbSet<NotificationLog> NotificationLog => Set<NotificationLog>();
 
     /// <summary>
     /// Opens a transaction and binds it to one tenant with <c>set_config(..., true)</c>,

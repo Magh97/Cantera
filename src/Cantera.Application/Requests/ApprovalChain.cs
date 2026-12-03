@@ -1,9 +1,25 @@
+using Cantera.Application.Abstractions;
 using Cantera.Application.Org;
 using Cantera.Application.Org.Employees;
+using Cantera.Domain.Iam;
 using Cantera.Domain.Org;
 using Cantera.Domain.Requests;
 
 namespace Cantera.Application.Requests;
+
+/// <summary>
+/// How an account qualifies for a level, or nothing when it does not. One function, because the
+/// inbox and the decision must agree: a request the tray offers must be one the decision accepts.
+/// </summary>
+public static class ApprovalBasis
+{
+    public static string? For(SessionUser actor, ExpectedApprover expected) => expected.Basis switch
+    {
+        "manager" => string.Equals(actor.Email, expected.Email, StringComparison.OrdinalIgnoreCase) ? "manager" : null,
+        "approver" => actor.Roles.Contains(RoleKeys.Approver) ? "approver" : null,
+        _ => actor.Roles.Contains(RoleKeys.Direction) ? "direction" : null,
+    };
+}
 
 /// <summary>
 /// Who a level is waiting for. <c>Basis</c> is how the person qualifies, not what they are called:

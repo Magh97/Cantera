@@ -14,6 +14,7 @@ import { RosterImport } from './screens/staff/RosterImport'
 import { OrgScreen } from './screens/org/OrgScreen'
 import { ChartScreen } from './screens/org/ChartScreen'
 import { RequestWizard } from './screens/requests/RequestWizard'
+import { RequestInbox } from './screens/requests/RequestInbox'
 import { AppShell } from './shell/AppShell'
 
 /**
@@ -74,7 +75,8 @@ export default function App() {
               </AreaPending>
             }
           />
-          <Route path="solicitudes" element={<RequestWizard />} />
+          <Route path="solicitudes" element={<RequestInbox />} />
+          <Route path="solicitudes/nueva" element={<RequestWizard />} />
           <Route
             path="vacantes"
             element={

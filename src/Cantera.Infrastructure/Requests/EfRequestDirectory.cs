@@ -19,7 +19,7 @@ namespace Cantera.Infrastructure.Requests;
 /// the evidence AUD-01 asks for is not a second request that could fail on its own.
 /// </summary>
 public sealed class EfRequestDirectory(
-    CanteraDbContext db, ICurrentTenant currentTenant, IAuditWriter audit) : IRequestDirectory
+    CanteraDbContext db, ICurrentTenant currentTenant, IAuditWriter audit, INotifier notifier) : IRequestDirectory
 {
     public async Task<RequestView> AddAsync(HeadcountRequest request, CancellationToken cancellationToken)
     {
@@ -80,7 +80,8 @@ public sealed class EfRequestDirectory(
         return rows;
     }
 
-    public async Task<RequestView> SubmitAsync(HeadcountRequest request, CancellationToken cancellationToken)
+    public async Task<RequestView> SubmitAsync(
+        HeadcountRequest request, IReadOnlyList<RequestNotification> notifications, CancellationToken cancellationToken)
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
@@ -96,8 +97,32 @@ public sealed class EfRequestDirectory(
             reason: null,
             cancellationToken);
 
+        await notifier.QueueAsync(notifications, cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
         return RequestView.From(request);
+    }
+
+    /// <summary>Newest first, optionally filtered by state: the inbox reads pending, the list reads all.</summary>
+    public async Task<IReadOnlyList<HeadcountRequest>> ListAsync(
+        RequestStatus? status, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var query = db.HeadcountRequests.AsNoTracking();
+
+        if (status is { } wanted)
+        {
+            query = query.Where(request => request.Status == wanted);
+        }
+
+        var rows = await query
+            .OrderByDescending(request => request.CreatedAt)
+            .Take(200)
+            .ToListAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return rows;
     }
 
     public async Task<RequestView> CancelAsync(
@@ -122,7 +147,10 @@ public sealed class EfRequestDirectory(
     }
 
     public async Task<RequestView> DecideAsync(
-        HeadcountRequest request, RequestApproval approval, CancellationToken cancellationToken)
+        HeadcountRequest request,
+        RequestApproval approval,
+        IReadOnlyList<RequestNotification> notifications,
+        CancellationToken cancellationToken)
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
@@ -156,6 +184,8 @@ public sealed class EfRequestDirectory(
             },
             reason: approval.Reason,
             cancellationToken);
+
+        await notifier.QueueAsync(notifications, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return RequestView.From(request);

@@ -34,6 +34,9 @@ public interface IUserDirectory
 
     Task<int> CountActiveAdministratorsAsync(CancellationToken cancellationToken);
 
+    /// <summary>The addresses holding a role: a message for "dirección" is not one person.</summary>
+    Task<IReadOnlyList<string>> EmailsInRoleAsync(string roleKey, CancellationToken cancellationToken);
+
     Task<UserAccount> AddAsync(UserAccount user, CancellationToken cancellationToken);
 
     Task UpdateAsync(UserAccount user, CancellationToken cancellationToken);

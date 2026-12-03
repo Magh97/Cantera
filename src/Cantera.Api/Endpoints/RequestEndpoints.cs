@@ -65,6 +65,18 @@ public static class RequestEndpoints
             .WithSummary("Request with its approval trail and the approvers it waits for")
             .RequireSignedIn();
 
+        group.MapGet("/", async (
+                string? status,
+                bool? awaitingMe,
+                CurrentSession session,
+                ListRequestsHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(
+                    session.Require(), status, awaitingMe ?? false, cancellationToken)))
+            .WithName("requests.list")
+            .WithSummary("List headcount requests with status filters, or the ones waiting for me")
+            .RequireSignedIn();
+
         group.MapPost("/{id:guid}/submit", async (Guid id, SubmitRequestHandler handler, CancellationToken cancellationToken) =>
                 Results.Ok(await handler.HandleAsync(id, cancellationToken)))
             .WithName("requests.submit")

@@ -65,6 +65,27 @@ export interface RequestDetail {
   onBehalfOf: OnBehalfOfView | null
 }
 
+export interface RequestListItem {
+  request: RequestView
+  level: number | null
+  waitingFor: ExpectedApprover | null
+  canDecide: boolean
+}
+
+export interface Decision {
+  decision: 'approved' | 'rejected'
+  level: number
+  reason?: string
+}
+
+export function listRequests(token: string, awaitingMe: boolean): Promise<RequestListItem[]> {
+  return apiRequest<RequestListItem[]>(`/requests${awaitingMe ? '?awaitingMe=true' : ''}`, { token })
+}
+
+export function decideRequest(token: string, id: string, body: Decision): Promise<RequestDetail> {
+  return apiRequest<RequestDetail>(`/requests/${id}/decision`, { method: 'POST', body, token })
+}
+
 export function createRequest(token: string, body: CreateRequest): Promise<RequestView> {
   return apiRequest<RequestView>('/requests', { method: 'POST', body, token })
 }

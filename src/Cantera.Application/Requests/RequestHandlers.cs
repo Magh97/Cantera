@@ -1,5 +1,6 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Catalogs.Templates;
+using Cantera.Application.Iam.Users;
 using Cantera.Application.Org;
 using Cantera.Application.Org.Employees;
 using Cantera.Domain.Common;
@@ -88,25 +89,44 @@ public sealed record RequestDetail(
     IReadOnlyList<ExpectedApprover> Chain,
     OnBehalfOfView? OnBehalfOf);
 
+/// <summary>
+/// A row of the list. <c>Level</c> and <c>WaitingFor</c> say who the request is stopped at, and
+/// <c>CanDecide</c> says whether the account reading it is that person — the inbox filters on it, so
+/// the tray only offers decisions the decision would accept.
+/// </summary>
+public sealed record RequestListItem(
+    RequestView Request,
+    short? Level,
+    ExpectedApprover? WaitingFor,
+    bool CanDecide);
+
 public interface IRequestDirectory
 {
     Task<RequestView> AddAsync(HeadcountRequest request, CancellationToken cancellationToken);
 
     Task<HeadcountRequest?> FindAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>Newest first, optionally one state. The inbox and the list read the same call.</summary>
+    Task<IReadOnlyList<HeadcountRequest>> ListAsync(RequestStatus? status, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<ApprovalView>> ApprovalsAsync(Guid requestId, CancellationToken cancellationToken);
 
-    Task<RequestView> SubmitAsync(HeadcountRequest request, CancellationToken cancellationToken);
+    Task<RequestView> SubmitAsync(
+        HeadcountRequest request, IReadOnlyList<RequestNotification> notifications, CancellationToken cancellationToken);
 
     Task<RequestView> CancelAsync(HeadcountRequest request, string reason, CancellationToken cancellationToken);
 
     /// <summary>
     /// The decision row and the request's new state are one transaction, with the audit entry, and
     /// the unique key on (request, round, level) is behind both: a second decision at the same
-    /// level cannot be written even if two callers thought they were first.
+    /// level cannot be written even if two callers thought they were first. The outbox rows join
+    /// the same transaction, so a message never announces a decision that rolled back.
     /// </summary>
     Task<RequestView> DecideAsync(
-        HeadcountRequest request, RequestApproval approval, CancellationToken cancellationToken);
+        HeadcountRequest request,
+        RequestApproval approval,
+        IReadOnlyList<RequestNotification> notifications,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -318,7 +338,11 @@ public sealed class CreateRequestHandler(
 /// that was retired in the meantime are all <c>REQUEST_INCOMPLETE</c>, and the request stays a
 /// draft with nothing frozen.
 /// </summary>
-public sealed class SubmitRequestHandler(IRequestDirectory requests, ITemplateDirectory templates)
+public sealed class SubmitRequestHandler(
+    IRequestDirectory requests,
+    ITemplateDirectory templates,
+    ApprovalChainResolver chain,
+    IUserDirectory users)
 {
     public async Task<RequestView> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -360,7 +384,11 @@ public sealed class SubmitRequestHandler(IRequestDirectory requests, ITemplateDi
 
         request.Submit();
 
-        return await requests.SubmitAsync(request, cancellationToken);
+        var expected = await chain.FirstLevelAsync(request, cancellationToken);
+        var notifications = await RequestNotices.ForLevelAsync(
+            request.Id, expected, RequestNotices.Submitted, users, cancellationToken);
+
+        return await requests.SubmitAsync(request, notifications, cancellationToken);
     }
 }
 
@@ -373,7 +401,10 @@ public sealed class SubmitRequestHandler(IRequestDirectory requests, ITemplateDi
 /// approval names the person the flow chose, and an approval from somebody else is evidence of a
 /// decision nobody made.
 /// </summary>
-public sealed class DecideRequestHandler(IRequestDirectory requests, ApprovalChainResolver chain)
+public sealed class DecideRequestHandler(
+    IRequestDirectory requests,
+    ApprovalChainResolver chain,
+    IUserDirectory users)
 {
     public async Task<RequestDetail> HandleAsync(
         SessionUser actor, DecideRequestCommand command, CancellationToken cancellationToken)
@@ -422,7 +453,7 @@ public sealed class DecideRequestHandler(IRequestDirectory requests, ApprovalCha
         }
 
         var waitingFor = expected.Single(candidate => candidate.Level == level);
-        var basis = BasisFor(actor, waitingFor)
+        var basis = ApprovalBasis.For(actor, waitingFor)
             ?? throw new DomainException(
                 ErrorCodes.Forbidden,
                 $"This level decides {waitingFor.Name}; the account signed in is not that person.",
@@ -451,13 +482,34 @@ public sealed class DecideRequestHandler(IRequestDirectory requests, ApprovalCha
             approval.Reason = (command.Reason ?? string.Empty).Trim();
         }
 
-        await requests.DecideAsync(request, approval, cancellationToken);
+        var notifications = await NoticesForAsync(request, level, decision, cancellationToken);
+
+        await requests.DecideAsync(request, approval, notifications, cancellationToken);
 
         return new RequestDetail(
             RequestView.From(request),
             await requests.ApprovalsAsync(request.Id, cancellationToken),
             await chain.ResolveAsync(request, cancellationToken),
             await chain.OnBehalfOfAsync(request, cancellationToken));
+    }
+
+    /// <summary>
+    /// A first approval hands the request to the second level; a final approval and a rejection both
+    /// return it to the person who asked, because those are the two answers they are waiting for.
+    /// </summary>
+    private async Task<IReadOnlyList<RequestNotification>> NoticesForAsync(
+        HeadcountRequest request, short level, ApprovalDecision decision, CancellationToken cancellationToken)
+    {
+        if (decision == ApprovalDecision.Approved && level == 1)
+        {
+            return await RequestNotices.ForLevelAsync(
+                request.Id, ExpectedApprover.Direction, RequestNotices.Approved, users, cancellationToken);
+        }
+
+        var template = decision == ApprovalDecision.Rejected ? RequestNotices.Rejected : RequestNotices.Approved;
+
+        return await RequestNotices.ForRequesterAsync(
+            request.Id, request.RequesterId, template, users, cancellationToken);
     }
 
     /// <summary>How the account qualifies for this level, or nothing when it does not.</summary>
@@ -524,5 +576,69 @@ public sealed class GetRequestHandler(IRequestDirectory requests, ApprovalChainR
             await requests.ApprovalsAsync(id, cancellationToken),
             await chain.ResolveAsync(request, cancellationToken),
             await chain.OnBehalfOfAsync(request, cancellationToken));
+    }
+}
+
+/// <summary>
+/// The list and the inbox in one call. For a pending request it says which level is next and who
+/// that is, and whether the account reading it is that person — so the tray filters what it offers
+/// with the same rule the decision applies, and cannot offer a decision that would be refused.
+/// </summary>
+public sealed class ListRequestsHandler(IRequestDirectory requests, ApprovalChainResolver chain)
+{
+    public async Task<IReadOnlyList<RequestListItem>> HandleAsync(
+        SessionUser actor, string? status, bool awaitingMe, CancellationToken cancellationToken)
+    {
+        var all = await requests.ListAsync(ParseStatus(status), cancellationToken);
+        var items = new List<RequestListItem>(all.Count);
+
+        foreach (var request in all)
+        {
+            if (request.Status != RequestStatus.PendingApproval)
+            {
+                items.Add(new RequestListItem(RequestView.From(request), null, null, false));
+                continue;
+            }
+
+            var approvals = await requests.ApprovalsAsync(request.Id, cancellationToken);
+            var decided = approvals
+                .Where(approval => approval.Round == request.ApprovalRound)
+                .Select(approval => approval.Level)
+                .ToHashSet();
+
+            var level = (short)(decided.Contains((short)1) ? 2 : 1);
+            var waitingFor = (await chain.ResolveAsync(request, cancellationToken))
+                .Single(candidate => candidate.Level == level);
+
+            items.Add(new RequestListItem(
+                RequestView.From(request),
+                level,
+                waitingFor,
+                ApprovalBasis.For(actor, waitingFor) is not null));
+        }
+
+        return awaitingMe
+            ? items.Where(item => item.CanDecide).ToList()
+            : items;
+    }
+
+    private static RequestStatus? ParseStatus(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+        {
+            return null;
+        }
+
+        try
+        {
+            return HeadcountRequest.StatusFrom(status.Trim().ToLowerInvariant());
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The status filter is one of the request states.",
+                field: "status");
+        }
     }
 }

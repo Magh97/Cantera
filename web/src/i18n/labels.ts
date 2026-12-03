@@ -21,6 +21,24 @@ export function unlockAt(retryAfterSeconds: number): string {
 }
 
 /**
+ * The state travels as the schema's word; the screen speaks Spanish. One map, and the paper's
+ * word for an unknown state is the word itself — a status nobody translated is a status to fix,
+ * not to hide.
+ */
+const requestStates: Record<string, string> = {
+  draft: 'Borrador',
+  pending_approval: 'Pendiente',
+  approved: 'Aprobada',
+  rejected: 'Rechazada',
+  cancelled: 'Cancelada',
+  filled: 'Cubierta',
+}
+
+export function requestState(key: string): string {
+  return requestStates[key] ?? key
+}
+
+/**
  * Money arrives as a string with four decimals. The screen shows it with two, grouped and with
  * tabular numerals, because a column of salaries that does not align is a column nobody scans.
  */

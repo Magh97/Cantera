@@ -10,7 +10,7 @@ namespace Cantera.IntegrationTests;
 public sealed class RlsCoverageTests : IClassFixture<PostgresFixture>
 {
     private static readonly string[] ThisWave =
-        ["org_unit", "position", "employee", "headcount_request", "request_approval"];
+        ["org_unit", "position", "employee", "headcount_request", "request_approval", "notification_log"];
 
     private readonly PostgresFixture _fixture;
 

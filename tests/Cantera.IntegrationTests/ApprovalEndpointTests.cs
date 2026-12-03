@@ -426,6 +426,116 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
     }
 
     /// <summary>One manager email per test: the index says a work email identifies one employee.</summary>
+    [Fact]
+    public async Task The_inbox_offers_the_request_to_one_level_at_a_time()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        var (client, position, _, managerEmail) = await RequestSetupAsync(factory, "INBOX");
+        var request = await NewRequestAsync(client, position);
+        (await client.PostAsJsonAsync($"/api/v1/requests/{request}/submit", new { }, CancellationToken.None)).EnsureSuccessStatusCode();
+
+        var manager = await ClientAsync(factory, RoleKeys.Requester, managerEmail);
+        var direction = await ClientAsync(factory, RoleKeys.Direction);
+
+        var forManager = await manager.GetFromJsonAsync<List<InboxBody>>("/api/v1/requests?awaitingMe=true", CancellationToken.None);
+        var first = Assert.Single(forManager!);
+        Assert.Equal(request, first.Request.Id);
+        Assert.Equal((short?)1, first.Level);
+        Assert.Equal("manager", first.WaitingFor!.Basis);
+        Assert.True(first.CanDecide);
+
+        var forDirection = await direction.GetFromJsonAsync<List<InboxBody>>("/api/v1/requests?awaitingMe=true", CancellationToken.None);
+        Assert.DoesNotContain(forDirection!, item => item.Request.Id == request);
+
+        (await manager.PostAsJsonAsync(
+            $"/api/v1/requests/{request}/decision",
+            new { decision = "approved", level = 1 },
+            CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // With level 1 decided, the tray moves to direction and stops offering it to the manager.
+        var nextTick = await direction.GetFromJsonAsync<List<InboxBody>>("/api/v1/requests?awaitingMe=true", CancellationToken.None);
+        var second = Assert.Single(nextTick!, item => item.Request.Id == request);
+        Assert.Equal((short?)2, second.Level);
+        Assert.Equal("direction", second.WaitingFor!.Basis);
+
+        var managerAgain = await manager.GetFromJsonAsync<List<InboxBody>>("/api/v1/requests?awaitingMe=true", CancellationToken.None);
+        Assert.DoesNotContain(managerAgain!, item => item.Request.Id == request);
+    }
+
+    [Fact]
+    public async Task Submitting_and_approving_queue_the_message_for_the_next_person()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        var requesterEmail = $"inbox-req-{Guid.NewGuid():N}"[..20] + "@login.test";
+        var client = await ClientAsync(factory, RoleKeys.Recruiter, requesterEmail);
+        var unit = await UnitAsync(client, "NOTE");
+        var root = await PositionAsync(client, "NOTE-ROOT", unit, parent: null);
+        var child = await PositionAsync(client, "NOTE-CHILD", unit, parent: root);
+        var managerEmail = "jefe-note@login.test";
+        await EmployeeAsync(client, "NOTE-BOSS", root, unit, managerEmail);
+        await TemplateAsync(client, "NOTE", child);
+
+        var directionEmail = $"dir-note-{Guid.NewGuid():N}"[..20] + "@login.test";
+        await ClientAsync(factory, RoleKeys.Direction, directionEmail);
+
+        var request = await NewRequestAsync(client, child);
+        (await client.PostAsJsonAsync($"/api/v1/requests/{request}/submit", new { }, CancellationToken.None)).EnsureSuccessStatusCode();
+
+        var afterSubmit = await NoticesAsync(request);
+        Assert.Contains(afterSubmit, notice => notice.TemplateKey == "request.submitted" && notice.Recipient == managerEmail && notice.Status == "Pending");
+
+        var manager = await ClientAsync(factory, RoleKeys.Requester, managerEmail);
+        (await manager.PostAsJsonAsync(
+            $"/api/v1/requests/{request}/decision",
+            new { decision = "approved", level = 1 },
+            CancellationToken.None)).EnsureSuccessStatusCode();
+
+        // The criterion's second half: approving hands the message to the next approver.
+        var afterFirst = await NoticesAsync(request);
+        Assert.Contains(afterFirst, notice => notice.TemplateKey == "request.approved" && notice.Recipient == directionEmail);
+    }
+
+    [Fact]
+    public async Task A_rejection_queues_the_message_for_the_requester()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        var requesterEmail = $"inbox-rej-{Guid.NewGuid():N}"[..20] + "@login.test";
+        var client = await ClientAsync(factory, RoleKeys.Recruiter, requesterEmail);
+        var unit = await UnitAsync(client, "REJN");
+        var root = await PositionAsync(client, "REJN-ROOT", unit, parent: null);
+        var child = await PositionAsync(client, "REJN-CHILD", unit, parent: root);
+        var managerEmail = "jefe-rejn@login.test";
+        await EmployeeAsync(client, "REJN-BOSS", root, unit, managerEmail);
+        await TemplateAsync(client, "REJN", child);
+
+        var request = await NewRequestAsync(client, child);
+        (await client.PostAsJsonAsync($"/api/v1/requests/{request}/submit", new { }, CancellationToken.None)).EnsureSuccessStatusCode();
+
+        var manager = await ClientAsync(factory, RoleKeys.Requester, managerEmail);
+        (await manager.PostAsJsonAsync(
+            $"/api/v1/requests/{request}/decision",
+            new { decision = "rejected", level = 1, reason = "El presupuesto está congelado hasta marzo" },
+            CancellationToken.None)).EnsureSuccessStatusCode();
+
+        var notices = await NoticesAsync(request);
+        Assert.Contains(notices, notice => notice.TemplateKey == "request.rejected" && notice.Recipient == requesterEmail);
+    }
+
+    private async Task<List<NoticeBody>> NoticesAsync(Guid requestId)
+    {
+        await using var db = _fixture.CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+
+        return await db.NotificationLog
+            .AsNoTracking()
+            .Where(notice => notice.SubjectRef == requestId)
+            .Select(notice => new NoticeBody(
+                notice.TemplateKey,
+                notice.Recipient,
+                notice.Status == Cantera.Domain.Notifications.NotificationStatus.Pending ? "Pending" : "other"))
+            .ToListAsync();
+    }
+
     private static string ManagerEmailFor(string prefix) => $"jefe-{prefix.ToLowerInvariant()}@login.test";
 
     /// <summary>
@@ -585,6 +695,10 @@ public sealed class ApprovalEndpointTests : IClassFixture<PostgresFixture>
     private sealed record ApprovalBody(short Round, short Level, string Decision, string? Reason, string RoleAtDecision);
 
     private sealed record OnBehalfBody(Guid EmployeeId, string Name, string? ManagerName);
+
+    private sealed record InboxBody(RequestBody Request, short? Level, ManagerBody? WaitingFor, bool CanDecide);
+
+    private sealed record NoticeBody(string TemplateKey, string Recipient, string Status);
 
     private sealed record DetailBody(
         RequestBody Request,

@@ -39,8 +39,7 @@ public sealed class EfUserDirectory(CanteraDbContext db, ICurrentTenant currentT
     }
 
     public async Task<UserWithRoles?> FindAsync(Guid id, CancellationToken cancellationToken)
-    {
-        await using var transaction = await BeginAsync(cancellationToken);
+    {        await using var transaction = await BeginAsync(cancellationToken);
 
         var account = await db.UserAccounts.AsNoTracking().SingleOrDefaultAsync(user => user.Id == id, cancellationToken);
 
@@ -68,6 +67,26 @@ public sealed class EfUserDirectory(CanteraDbContext db, ICurrentTenant currentT
 
         await transaction.CommitAsync(cancellationToken);
         return roles;
+    }
+
+    /// <summary>
+    /// The addresses that hold a role. A notification for "dirección" is not one person, so the
+    /// outbox gets a row per address and the sender stays unaware of roles.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> EmailsInRoleAsync(string roleKey, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var emails = await db.UserRoles
+            .AsNoTracking()
+            .Join(db.Roles, userRole => userRole.RoleId, role => role.Id, (userRole, role) => new { userRole, role })
+            .Join(db.UserAccounts, pair => pair.userRole.UserId, account => account.Id, (pair, account) => new { pair.role, account })
+            .Where(pair => pair.role.Key == roleKey && pair.account.Active)
+            .Select(pair => pair.account.Email)
+            .ToListAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return emails;
     }
 
     public async Task<int> CountActiveAdministratorsAsync(CancellationToken cancellationToken)

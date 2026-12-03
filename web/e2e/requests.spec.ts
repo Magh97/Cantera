@@ -107,6 +107,7 @@ test('the draft survives leaving the wizard and coming back', async ({ page, req
 
   await signIn(page)
   await page.getByRole('link', { name: 'Solicitudes' }).click()
+  await page.getByRole('link', { name: 'Nueva solicitud' }).click()
 
   await page.getByLabel('Plaza nueva').check()
   await page.locator('#puesto').selectOption(await optionValue(page, '#puesto', `WZ-${suffix}-P`))
@@ -126,6 +127,7 @@ test('the draft survives leaving the wizard and coming back', async ({ page, req
   await page.getByRole('link', { name: 'Inicio' }).click()
   await expect(page.getByRole('heading', { name: 'Inicio' })).toBeVisible()
   await page.getByRole('link', { name: 'Solicitudes' }).click()
+  await page.getByRole('link', { name: 'Nueva solicitud' }).click()
 
   await expect(page.getByText(/Se restauró el borrador/)).toBeVisible()
   await expect(page.getByLabel('Justificación')).toHaveValue(justification)
@@ -165,6 +167,7 @@ test('a replacement reads the chair and the exit date from the person who left',
 
   await signIn(page)
   await page.getByRole('link', { name: 'Solicitudes' }).click()
+  await page.getByRole('link', { name: 'Nueva solicitud' }).click()
 
   await page.getByLabel('Reemplazo').check()
   await page.getByLabel('Persona que salió').selectOption(employeeId)
