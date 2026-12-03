@@ -1,6 +1,7 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Org;
 using Cantera.Application.Iam.Users;
+using Cantera.Application.Org.Chart;
 using Cantera.Application.Org.Employees;
 using Cantera.Application.Catalogs.Documents;
 using Cantera.Application.Catalogs.Publications;
@@ -45,6 +46,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IUnitDirectory, EfUnitDirectory>();
         services.AddScoped<IPositionDirectory, EfPositionDirectory>();
         services.AddScoped<IEmployeeDirectory, EfEmployeeDirectory>();
+        services.AddScoped<IChartDirectory, EfChartDirectory>();
         services.AddScoped<IUserDirectory, EfUserDirectory>();
         services.AddScoped<IAuditWriter, EfAuditWriter>();
         services.AddScoped<ITemplateDirectory, EfTemplateDirectory>();
@@ -56,6 +58,7 @@ public static class InfrastructureServiceCollectionExtensions
         return services;
     }
 }
+
 
 
 

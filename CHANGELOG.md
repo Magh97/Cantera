@@ -65,6 +65,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The publication catalogue (T-024): one strip for the four catalogues, channels that are retired rather than deleted, and a publication template editor with a counter over the channel's real limit — the save is disabled before it is attempted and the message names the channel and the number. The document types screen marks the ones a template asks for.
 - The roster screen and its import (T-025): a searchable list with position, manager and status, a detail with the termination banner, and an import whose preview announces the per-row outcome before writing anything — the same code path with the writes skipped. Rejections speak Spanish and carry the offending value, so the sentence is built where the language lives.
 - The organization screen (T-026): the unit tree with reparent and retire, and the positions table with holder count and the single-headcount mark. The parent select never offers the unit itself or its descendants, so the cycle is refused by construction and the note says which units are missing.
+- The chart endpoint (T-045): units nested with their positions and active holders, scoped to a unit when one is asked for, and `CHART_TOO_LARGE` with the count above five hundred positions instead of a tree that stops without saying so.
 
 ### Changed
 
