@@ -295,6 +295,62 @@ public sealed class EfInterviewDirectory(
         return view;
     }
 
+    public async Task<CalendarFile> IcsAsync(Guid interviewId, CancellationToken cancellationToken)
+    {
+        var tenantId = TenantId();
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var interview = await db.Interviews.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == interviewId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The interview does not exist.");
+
+        var candidate = await (
+            from application in db.Applications.AsNoTracking()
+            join person in db.Candidates.AsNoTracking() on application.CandidateId equals person.Id
+            where application.Id == interview.ApplicationId
+            select person.FullName).SingleOrDefaultAsync(cancellationToken) ?? "Candidato";
+
+        var start = interview.ScheduledAt.ToUniversalTime();
+        var end = start.AddMinutes(interview.DurationMin);
+        var stamp = clock.UtcNow.ToUniversalTime();
+
+        string Escape(string value) => value
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace(";", "\\;", StringComparison.Ordinal)
+            .Replace(",", "\\,", StringComparison.Ordinal)
+            .Replace("\r\n", "\\n", StringComparison.Ordinal)
+            .Replace("\n", "\\n", StringComparison.Ordinal);
+
+        var lines = new List<string>
+        {
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//Cantera//Entrevistas//ES",
+            "CALSCALE:GREGORIAN",
+            "BEGIN:VEVENT",
+            $"UID:{interview.Id:D}@cantera",
+            $"DTSTAMP:{stamp:yyyyMMdd'T'HHmmss'Z'}",
+            $"DTSTART:{start:yyyyMMdd'T'HHmmss'Z'}",
+            $"DTEND:{end:yyyyMMdd'T'HHmmss'Z'}",
+            $"SUMMARY:{Escape($"Entrevista · {candidate}")}",
+            $"DESCRIPTION:{Escape($"Duración: {interview.DurationMin} minutos. Modalidad: {InterviewWords.ToDatabase(interview.Mode)}.")}",
+        };
+
+        if (!string.IsNullOrWhiteSpace(interview.Location))
+        {
+            lines.Add($"LOCATION:{Escape(interview.Location)}");
+        }
+
+        lines.Add("END:VEVENT");
+        lines.Add("END:VCALENDAR");
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return new CalendarFile(
+            string.Join("\r\n", lines) + "\r\n",
+            $"entrevista-{start:yyyyMMdd-HHmm}.ics");
+    }
+
     private static Recommendation ParseRecommendation(string? value) => value switch
     {
         "hire" => Recommendation.Hire,

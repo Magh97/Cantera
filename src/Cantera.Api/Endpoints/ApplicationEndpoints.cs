@@ -3,6 +3,7 @@ using Cantera.Application.Interviews;
 using Cantera.Application.Pipeline;
 using Cantera.Application.Questionnaires;
 using Cantera.Domain.Iam;
+using System.Text;
 
 namespace Cantera.Api.Endpoints;
 
@@ -96,6 +97,19 @@ public static class ApplicationEndpoints
                 Results.Ok(await handlers.SubmitFeedbackAsync(id, command, cancellationToken)))
             .WithName("interviews.feedback")
             .WithSummary("Submit structured feedback from a panel member")
+            .RequireSignedIn();
+
+        endpoints.MapGet("/interviews/{id:guid}/ics", async (
+                Guid id,
+                InterviewHandlers handlers,
+                CancellationToken cancellationToken) =>
+            {
+                var file = await handlers.IcsAsync(id, cancellationToken);
+                return Results.File(
+                    Encoding.UTF8.GetBytes(file.Content), "text/calendar; charset=utf-8", file.FileName);
+            })
+            .WithName("interviews.ics")
+            .WithSummary("Calendar invitation for the interview")
             .RequireSignedIn();
 
         return endpoints;

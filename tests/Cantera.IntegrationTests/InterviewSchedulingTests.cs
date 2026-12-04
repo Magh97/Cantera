@@ -119,6 +119,34 @@ public sealed class InterviewSchedulingTests : IClassFixture<PostgresFixture>
         Assert.Equal("panel", refusal.Field);
     }
 
+    [Fact]
+    public async Task The_calendar_file_has_the_slot_and_no_token()
+    {
+        var seed = await SeedAsync("ics");
+        await using var db = _fixture.CreateContext();
+        var handler = Handler(db, seed.ActorId);
+
+        var interview = await handler.ScheduleAsync(
+            seed.ApplicationId,
+            new ScheduleInterviewCommand(
+                new DateTimeOffset(2026, 12, 18, 10, 0, 0, TimeSpan.Zero),
+                45,
+                "video",
+                "https://meet.example.test/ics",
+                [seed.ActorId]),
+            CancellationToken.None);
+
+        var file = await handler.IcsAsync(interview.Id, CancellationToken.None);
+
+        Assert.EndsWith(".ics", file.FileName, StringComparison.Ordinal);
+        Assert.Contains("BEGIN:VCALENDAR", file.Content, StringComparison.Ordinal);
+        Assert.Contains("DTSTART:20261218T100000Z", file.Content, StringComparison.Ordinal);
+        Assert.Contains("DTEND:20261218T104500Z", file.Content, StringComparison.Ordinal);
+        Assert.Contains("LOCATION:https://meet.example.test/ics", file.Content, StringComparison.Ordinal);
+        Assert.Contains("SUMMARY:Entrevista · Persona Agendada", file.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("eyJ", file.Content, StringComparison.Ordinal);
+    }
+
     private InterviewHandlers Handler(CanteraDbContext db, Guid actorId)
     {
         var tenant = new CurrentTenant();

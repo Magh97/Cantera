@@ -48,6 +48,8 @@ public sealed record ChangeInterviewCommand(
 
 public sealed record SubmitFeedbackCommand(JsonObject? Scores, string? Recommendation, string? Comment);
 
+public sealed record CalendarFile(string Content, string FileName);
+
 public interface IInterviewDirectory
 {
     Task<IReadOnlyList<InterviewView>> ListAsync(Guid applicationId, CancellationToken cancellationToken);
@@ -60,6 +62,8 @@ public interface IInterviewDirectory
 
     Task<FeedbackView> SubmitFeedbackAsync(
         Guid interviewId, SubmitFeedbackCommand command, Guid actorId, CancellationToken cancellationToken);
+
+    Task<CalendarFile> IcsAsync(Guid interviewId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -228,4 +232,7 @@ public sealed class InterviewHandlers(IInterviewDirectory interviews, IAuditCont
             actorId,
             cancellationToken);
     }
+
+    public Task<CalendarFile> IcsAsync(Guid interviewId, CancellationToken cancellationToken) =>
+        interviews.IcsAsync(interviewId, cancellationToken);
 }
