@@ -27,12 +27,12 @@ Seven themes, eleven delivery slices, from the walking skeleton to a hosted mult
 | **v0.0** | Baseline: walking skeleton | `0.0.1` | 10 | 54 h | Sign in on the LAN, two tenants isolated |
 | **v0.1** | The request | `0.1.1` → `0.1.3` | 48 | 218 h | A replacement request becomes a published vacancy |
 | **v0.2** | The candidates | `0.2.1` → `0.2.2` | 31 | 145 h | A CV arrives, answers a questionnaire, moves through the pipeline |
-| **v0.3** | The decision | `0.3.1` → `0.3.2` | 20 | 110 h | Interviews, offer, signed contract, vacancy closed |
+| **v0.3** | The decision | `0.3.1` → `0.3.3` | 31 | 140 h | Interviews, offer, signed contract, vacancy closed, the record reopened |
 | **v0.4** | The record | `0.4.1` | 26 | 90 h | Notifications, reports and the audit trail |
 | **v0.5** | The product | `0.5.1` | 6 | 50 h | One binary, one service, offline licence, tested rollback |
 | **v1.0** | The service | `1.0.0` | 2 | 40 h | A hosted tenant provisioned in minutes |
 
-**Totals:** 143 requirements · 11 slices · 707 h of plan. With 18% integration and rework, about 835 h. At 12 h per week that is 70 weeks; at 20 h, 42 weeks. The ranges in this table are the plan's hours, not guesses: the task plan measures v0.0 and v0.1 and the later themes are estimated from the same module sizes.
+**Totals:** 143 requirements · 11 slices · 737 h of plan. With 18% integration and rework, about 870 h. At 12 h per week that is 70 weeks; at 20 h, 42 weeks. The ranges in this table are the plan's hours, not guesses: the task plan measures v0.0 and v0.1 and the later themes are estimated from the same module sizes.
 
 ### Delivery versions
 
@@ -91,6 +91,7 @@ The job-specific questionnaire is the reason this release exists: a Driver vacan
 | :--- | :--- | :--- |
 | **0.3.1** | Interview scheduling, panel conflicts, structured feedback, weighted score, finalist comparison | The score is the argument the hiring manager takes to direction |
 | **0.3.2** | Offer with band validation and override, expiry, response, document checklist, contract registration, vacancy closure | The closing transaction is the product's promise: the vacancy is filled |
+| **0.3.3** | Contract read and screen reload, offer read by id, persistent storage, browser coverage for intake, pipeline, interviews and the reopened contract | A closed record must reopen; the browser suite should prove the flows it ships |
 
 ## v0.4 — The record
 

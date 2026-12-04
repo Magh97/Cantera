@@ -20,11 +20,12 @@ Ola progresiva. `v0.0` a `v0.2` y `v0.3` están desglosadas y verificadas; `v0.4
 | 0.2.2 | 16 | 14 | 73 h | 39 | completa |
 | 0.3.1 | 7 | 10 | 56 h | 30 | completa |
 | 0.3.2 | 13 | 12 | 70 h | 35 | completa |
+| 0.3.3 | 11 | 6 | 30 h | 16 | desglosada |
 | 0.4.1 | 26 | — | — | — | sin plan |
 | 0.5.1 | 6 | — | — | — | sin plan |
 | 1.0.0 | 2 | — | — | — | sin plan |
 
-**Totales de la ola:** 97 tareas · 539 h · 281 puntos de techo. La ola cubre 109 IDs de los 143.
+**Totales de la ola:** 103 tareas · 569 h · 297 puntos de techo. La ola cubre 109 IDs de los 143.
 
 **Nota de calibración.** La primera medición real se toma al cerrar `0.1.3`. Si un cubo duplica su estimación dos veces seguidas, se anota aquí y se corrigen los anclajes del plan, no los puntos en silencio. Las tareas de UI incluyen la corrida de axe y la revisión de teclado, porque una pantalla sin accesibilidad no está terminada.
 
@@ -214,6 +215,23 @@ Ola progresiva. `v0.0` a `v0.2` y `v0.3` están desglosadas y verificadas; `v0.4
 | T-095 | Verificar el hash del contrato | `GET /contracts/{id}/verify` recalcula el hash del archivo y devuelve `CONTRACT_TAMPERED` cuando no coincide | CTR-05 | 0.3.2 | 3 h | 2 | T-094 | El contrato intacto coincide; un archivo alterado en disco devuelve el código |
 | T-096 | Construir la pantalla de la oferta | Crear, extender y responder; la banda se ve junto al salario y un valor fuera de banda ofrece el camino de override con motivo | OFF-01, OFF-02, OFF-03, OFF-04 | 0.3.2 | 6 h | 3 | T-090 | El punto medio aparece como valor inicial; fuera de banda pide motivo; el vencimiento y la respuesta se ven sin recargar |
 | T-097 | Construir la pantalla del contrato | Checklist con obligatorios primero, carga de documentos, botón de registro deshabilitado con el motivo a la vista y verificación del hash | CTR-01, CTR-02, CTR-03, CTR-04, CTR-05, CTR-06, CTR-07 | 0.3.2 | 8 h | 3 | T-095 | Faltando un obligatorio el botón está deshabilitado y lista qué falta; al registrar se cierra la vacante; un hash alterado muestra la advertencia |
+
+---
+
+## 0.3.3 — Cierre del registro
+
+**Criterio de done:** el contrato registrado se relee al recargar, la oferta se lee por su id, los archivos sobreviven a una reconstrucción del contenedor, y la suite de navegador cubre intake, embudo, entrevistas y el contrato reabierto.
+
+**Requisitos:** OFF-04 · OFF-05 · CTR-04 · CTR-05 · CTR-07 · CVS-02 · CVS-04 · CVS-05 · CAN-01 · PIP-03 · ITV-03
+
+| ID | Tarea | Descripción | Traza | Release | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T-098 | Releer el contrato registrado | `GET /contracts/{id}` devuelve el contrato con su hash y el estado de su vacante; la pantalla lo carga al abrir y sólo muestra el formulario de alta cuando no existe | CTR-04, CTR-05, CTR-07 | 0.3.3 | 6 h | 3 | T-097 | Recargar la pantalla muestra el contrato registrado y el botón de verificación, no el formulario de alta |
+| T-099 | Leer una oferta por su id | `GET /offers/{id}` devuelve la oferta con su banda, estado, vencimiento y respuesta, y comparte la vista que ya usa la pantalla | OFF-04 | 0.3.3 | 3 h | 2 | T-087 | Leer una oferta por id devuelve lo mismo que la lectura por postulación |
+| T-100 | Persistir los archivos fuera del contenedor | El compose monta `storage` en `/app/storage`; un archivo cargado antes de recrear el contenedor se sigue leyendo después | CVS-05 | 0.3.3 | 3 h | 2 | T-052 | Recrear el contenedor no borra el archivo y la verificación del contrato sigue coincidiendo |
+| T-101 | Probar en navegador el intake y el alta | Un CV sube, se enruta a una vacante y se convierte en candidato con consentimiento; la cola y la ficha lo muestran | CVS-02, CVS-04, CAN-01 | 0.3.3 | 6 h | 3 | T-061 | La cola deja de listar la recepción y la ficha muestra la postulación |
+| T-102 | Probar en navegador el embudo y las entrevistas | Una postulación se mueve por las etapas permitidas y una entrevista se agenda con panel y retroalimentación | PIP-03, ITV-03 | 0.3.3 | 8 h | 3 | T-069, T-083, T-084 | El embudo refleja el movimiento y la agenda muestra la entrevista con su promedio |
+| T-103 | Probar en navegador el cierre | Se registra un contrato, se recarga su pantalla y se verifica el hash; la carta de la oferta se descarga | OFF-05, CTR-05, CTR-07 | 0.3.3 | 4 h | 3 | T-091, T-098 | Recargar conserva el contrato y la carta se descarga como PDF |
 
 ---
 
