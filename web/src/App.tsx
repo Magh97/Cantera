@@ -22,6 +22,7 @@ import { VacancyList } from './screens/vacancies/VacancyList'
 import { VacancyDetailScreen } from './screens/vacancies/VacancyDetailScreen'
 import { VacancyPipelineScreen } from './screens/vacancies/VacancyPipelineScreen'
 import { VacancyQuestionnaireScreen } from './screens/vacancies/VacancyQuestionnaireScreen'
+import { InterviewAgenda } from './screens/interviews/InterviewAgenda'
 import { IntakeQueue } from './screens/candidates/IntakeQueue'
 import { CandidateSearch } from './screens/candidates/CandidateSearch'
 import { CandidateDetailScreen } from './screens/candidates/CandidateDetailScreen'
@@ -95,6 +96,7 @@ export default function App() {
           <Route path="candidatos" element={<IntakeQueue />} />
           <Route path="candidatos/buscar" element={<CandidateSearch />} />
           <Route path="candidatos/:id" element={<CandidateDetailScreen />} />
+          <Route path="entrevistas" element={<InterviewAgenda />} />
           <Route path="catalogos" element={<TemplateList />} />
           <Route path="catalogos/plantillas/nueva" element={<TemplateEditor />} />
           <Route path="catalogos/plantillas/:id" element={<TemplateEditor />} />

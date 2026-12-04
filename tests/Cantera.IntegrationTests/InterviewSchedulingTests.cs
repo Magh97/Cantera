@@ -147,6 +147,35 @@ public sealed class InterviewSchedulingTests : IClassFixture<PostgresFixture>
         Assert.DoesNotContain("eyJ", file.Content, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task The_agenda_lists_the_scheduled_interview_with_its_panel()
+    {
+        var seed = await SeedAsync("agenda");
+        await using var db = _fixture.CreateContext();
+        var handler = Handler(db, seed.ActorId);
+
+        var interview = await handler.ScheduleAsync(
+            seed.ApplicationId,
+            new ScheduleInterviewCommand(
+                new DateTimeOffset(2026, 12, 19, 9, 30, 0, TimeSpan.Zero),
+                45,
+                "phone",
+                null,
+                [seed.ActorId, seed.SecondId]),
+            CancellationToken.None);
+
+        var agenda = await handler.AgendaAsync(null, null, CancellationToken.None);
+
+        var entry = Assert.Single(agenda, row => row.Id == interview.Id);
+        Assert.Equal("Persona Agendada", entry.CandidateName);
+        Assert.Equal(2, entry.PanelCount);
+        Assert.Equal("Puesto de prueba", entry.VacancyTitle);
+
+        var interviewers = await handler.ListInterviewersAsync(CancellationToken.None);
+        Assert.Contains(interviewers, person => person.UserId == seed.ActorId);
+        Assert.Contains(interviewers, person => person.UserId == seed.SecondId);
+    }
+
     private InterviewHandlers Handler(CanteraDbContext db, Guid actorId)
     {
         var tenant = new CurrentTenant();

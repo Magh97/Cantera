@@ -170,12 +170,12 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 
 | Requirement | Endpoints | Tables | Test |
 | :--- | :--- | :--- | :--- |
-| ITV-01 | `GET /applications/{id}/interviews` `POST /applications/{id}/interviews` | interview, interview_panel | integration: panel stored |
+| ITV-01 | `GET /applications/{id}/interviews` `POST /applications/{id}/interviews` `GET /interviewers` | interview, interview_panel | integration: panel stored |
 | ITV-02 | `POST /applications/{id}/interviews` | interview_panel | unit: overlap rejected |
 | ITV-03 | `POST /interviews/{id}/feedback` | interview_feedback | integration: version replaces |
 | ITV-04 | `POST /interviews/{id}/feedback` | interview_feedback | unit: weighted mean |
 | ITV-05 | `GET /interviews/{id}/ics` | interview | unit: valid calendar file |
-| ITV-06 | `PATCH /interviews/{id}` | interview | integration: history kept |
+| ITV-06 | `PATCH /interviews/{id}` `GET /interviews` | interview, interview_history, notification_log | integration: history kept |
 | ITV-07 | `GET /vacancies/{id}/finalists` | application, interview_feedback | integration: comparison payload |
 
 ### OFF — Offer

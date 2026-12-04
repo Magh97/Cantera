@@ -736,10 +736,23 @@ paths:
     get:
       tags: [Interviews]
       summary: Calendar file for the interview
-      security: []
       x-status: v0.3
       responses:
         "200": { description: text/calendar }
+  /interviewers:
+    get:
+      tags: [Interviews]
+      summary: Accounts that can sit on an interview panel
+      x-status: v0.3
+      responses:
+        "200": { description: Interviewers }
+  /interviews:
+    get:
+      tags: [Interviews]
+      summary: Interview agenda by day
+      x-status: v0.3
+      responses:
+        "200": { description: Agenda }
 
   # ---------------------------------------------------------------- Offers
   /applications/{id}/offer:

@@ -1,0 +1,131 @@
+import { apiRequest } from './client'
+
+export interface PanelMember {
+  userId: string
+  fullName: string
+}
+
+export interface InterviewFeedback {
+  id: string
+  interviewerId: string
+  interviewerName: string
+  version: number
+  scores: string
+  weightedScore: string | null
+  recommendation: 'hire' | 'no_hire' | 'undecided'
+  comment: string | null
+  submittedAt: string
+}
+
+export interface InterviewView {
+  id: string
+  applicationId: string
+  scheduledAt: string
+  durationMin: number
+  mode: 'in_person' | 'phone' | 'video'
+  location: string | null
+  status: 'scheduled' | 'completed' | 'cancelled' | 'no_show'
+  createdBy: string
+  weightedScore: string | null
+  panel: PanelMember[]
+  feedback: InterviewFeedback[]
+}
+
+export interface Interviewer {
+  userId: string
+  fullName: string
+  email: string
+}
+
+export interface AgendaEntry {
+  id: string
+  applicationId: string
+  candidateId: string
+  vacancyId: string
+  candidateName: string
+  vacancyTitle: string
+  scheduledAt: string
+  durationMin: number
+  mode: 'in_person' | 'phone' | 'video'
+  location: string | null
+  status: 'scheduled' | 'completed' | 'cancelled' | 'no_show'
+  panelCount: number
+}
+
+export interface ScheduleInterview {
+  scheduledAt: string
+  durationMin: number
+  mode: 'in_person' | 'phone' | 'video'
+  location?: string | null
+  panel: string[]
+}
+
+export function listInterviews(token: string, applicationId: string): Promise<InterviewView[]> {
+  return apiRequest<InterviewView[]>(`/applications/${applicationId}/interviews`, { token })
+}
+
+export function scheduleInterview(
+  token: string,
+  applicationId: string,
+  body: ScheduleInterview,
+): Promise<InterviewView> {
+  return apiRequest<InterviewView>(`/applications/${applicationId}/interviews`, {
+    method: 'POST',
+    body,
+    token,
+  })
+}
+
+export function changeInterview(
+  token: string,
+  interviewId: string,
+  body: {
+    scheduledAt?: string
+    durationMin?: number
+    mode?: 'in_person' | 'phone' | 'video'
+    location?: string | null
+    status?: 'cancelled'
+    reason?: string
+  },
+): Promise<InterviewView> {
+  return apiRequest<InterviewView>(`/interviews/${interviewId}`, { method: 'PATCH', body, token })
+}
+
+export function listInterviewers(token: string): Promise<Interviewer[]> {
+  return apiRequest<Interviewer[]>('/interviewers', { token })
+}
+
+export function interviewAgenda(
+  token: string,
+  from?: string,
+  to?: string,
+): Promise<AgendaEntry[]> {
+  const query = new URLSearchParams()
+  if (from) {
+    query.set('from', from)
+  }
+  if (to) {
+    query.set('to', to)
+  }
+  const suffix = query.size > 0 ? `?${query.toString()}` : ''
+  return apiRequest<AgendaEntry[]>(`/interviews${suffix}`, { token })
+}
+
+/** The calendar file needs the bearer to be fetched, but the file itself carries none. */
+export async function downloadIcs(token: string, interviewId: string): Promise<void> {
+  const response = await fetch(`/api/v1/interviews/${interviewId}/ics`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+
+  if (!response.ok) {
+    throw new Error(`ICS ${response.status}`)
+  }
+
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = `entrevista-${interviewId.slice(-8)}.ics`
+  anchor.click()
+  URL.revokeObjectURL(url)
+}

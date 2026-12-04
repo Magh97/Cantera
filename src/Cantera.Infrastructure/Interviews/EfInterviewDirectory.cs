@@ -295,6 +295,81 @@ public sealed class EfInterviewDirectory(
         return view;
     }
 
+    public async Task<IReadOnlyList<InterviewerView>> ListInterviewersAsync(CancellationToken cancellationToken)
+    {
+        var tenantId = TenantId();
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var interviewers = await db.UserAccounts.AsNoTracking()
+            .Where(user => user.Active)
+            .OrderBy(user => user.FullName)
+            .Select(user => new InterviewerView(user.Id, user.FullName, user.Email))
+            .ToListAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return interviewers;
+    }
+
+    public async Task<IReadOnlyList<AgendaEntry>> AgendaAsync(
+        DateTimeOffset? from, DateTimeOffset? until, CancellationToken cancellationToken)
+    {
+        var tenantId = TenantId();
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var start = from ?? new DateTimeOffset(clock.UtcNow.UtcDateTime.Date, TimeSpan.Zero);
+        var end = until ?? start.AddDays(30);
+
+        var rows = await (
+            from interview in db.Interviews.AsNoTracking()
+            join application in db.Applications.AsNoTracking() on interview.ApplicationId equals application.Id
+            join candidate in db.Candidates.AsNoTracking() on application.CandidateId equals candidate.Id
+            where interview.Status == InterviewStatus.Scheduled
+                && interview.ScheduledAt >= start
+                && interview.ScheduledAt <= end
+            select new
+            {
+                Interview = interview,
+                application.VacancyId,
+                application.CandidateId,
+                candidate.FullName,
+            }).ToListAsync(cancellationToken);
+
+        var ids = rows.Select(row => row.Interview.Id).ToList();
+
+        var counts = await db.InterviewPanels.AsNoTracking()
+            .Where(member => ids.Contains(member.InterviewId))
+            .GroupBy(member => member.InterviewId)
+            .Select(group => new { InterviewId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.InterviewId, row => row.Count, cancellationToken);
+
+        var vacancyIds = rows.Select(row => row.VacancyId).Distinct().ToList();
+        var vacancies = await db.Vacancies.AsNoTracking()
+            .Where(vacancy => vacancyIds.Contains(vacancy.Id))
+            .ToListAsync(cancellationToken);
+
+        var titles = vacancies.ToDictionary(vacancy => vacancy.Id, vacancy => vacancy.TemplateSnapshot.Name);
+
+        var agenda = rows
+            .Select(row => new AgendaEntry(
+                row.Interview.Id,
+                row.Interview.ApplicationId,
+                row.CandidateId,
+                row.VacancyId,
+                row.FullName,
+                titles.GetValueOrDefault(row.VacancyId, "Vacante"),
+                row.Interview.ScheduledAt,
+                row.Interview.DurationMin,
+                InterviewWords.ToDatabase(row.Interview.Mode),
+                row.Interview.Location,
+                InterviewWords.ToDatabase(row.Interview.Status),
+                counts.GetValueOrDefault(row.Interview.Id)))
+            .OrderBy(entry => entry.ScheduledAt)
+            .ToList();
+
+        await transaction.CommitAsync(cancellationToken);
+        return agenda;
+    }
+
     public async Task<CalendarFile> IcsAsync(Guid interviewId, CancellationToken cancellationToken)
     {
         var tenantId = TenantId();

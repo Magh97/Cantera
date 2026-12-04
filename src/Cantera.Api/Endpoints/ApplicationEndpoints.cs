@@ -112,6 +112,24 @@ public static class ApplicationEndpoints
             .WithSummary("Calendar invitation for the interview")
             .RequireSignedIn();
 
+        endpoints.MapGet("/interviewers", async (
+                InterviewHandlers handlers,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handlers.ListInterviewersAsync(cancellationToken)))
+            .WithName("interviewers.list")
+            .WithSummary("Accounts that can sit on an interview panel")
+            .RequireSignedIn();
+
+        endpoints.MapGet("/interviews", async (
+                DateTimeOffset? from,
+                DateTimeOffset? to,
+                InterviewHandlers handlers,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handlers.AgendaAsync(from, to, cancellationToken)))
+            .WithName("interviews.agenda")
+            .WithSummary("Scheduled interviews by day")
+            .RequireSignedIn();
+
         return endpoints;
     }
 }

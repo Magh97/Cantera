@@ -982,6 +982,35 @@
   flex-wrap: wrap;
 }
 
+/* Interviews: the dialog list and the day agenda. */
+.interview-list {
+  display: grid;
+  gap: var(--s2);
+}
+
+.interview-card {
+  padding: var(--s2);
+  border: var(--b-field);
+  background: var(--paper);
+}
+
+.agenda__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+
+.agenda__item {
+  display: grid;
+  grid-template-columns: 80px 1fr auto;
+  gap: var(--s3);
+  align-items: baseline;
+  padding-bottom: var(--s1);
+  border-bottom: var(--b-rule);
+}
+
 /* --------------------------------------------------------------- Counter */
 
 .counter {

@@ -21,6 +21,7 @@ import {
 } from '../../i18n/labels'
 import { CandidatesNav } from './CandidatesNav'
 import { ScreeningDialog } from './ScreeningDialog'
+import { InterviewsDialog } from './InterviewsDialog'
 
 /**
  * UI.md section 7, `Candidate detail`. The profile, the applications and the timeline in one read;
@@ -36,6 +37,7 @@ export function CandidateDetailScreen() {
   const [reload, setReload] = useState(0)
   const [merging, setMerging] = useState(false)
   const [screening, setScreening] = useState<{ applicationId: string; vacancyId: string } | null>(null)
+  const [interviewing, setInterviewing] = useState<string | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -196,22 +198,29 @@ export function CandidateDetailScreen() {
                         </td>
                         <td>{application.sourceChannelName}</td>
                         <td>
-                          {application.status === 'active' ? (
+                          <div className="row-actions">
+                            {application.status === 'active' ? (
+                              <button
+                                type="button"
+                                className="link"
+                                onClick={() =>
+                                  setScreening({
+                                    applicationId: application.id,
+                                    vacancyId: application.vacancyId,
+                                  })
+                                }
+                              >
+                                Filtrar
+                              </button>
+                            ) : null}
                             <button
                               type="button"
                               className="link"
-                              onClick={() =>
-                                setScreening({
-                                  applicationId: application.id,
-                                  vacancyId: application.vacancyId,
-                                })
-                              }
+                              onClick={() => setInterviewing(application.id)}
                             >
-                              Filtrar
+                              Entrevistas
                             </button>
-                          ) : (
-                            <span className="meta">—</span>
-                          )}
+                          </div>
                         </td>
                       </tr>
                     )
@@ -264,6 +273,17 @@ export function CandidateDetailScreen() {
           candidateName={candidate.fullName}
           onClose={() => setScreening(null)}
           onScreened={() => refresh()}
+        />
+      ) : null}
+
+      {interviewing && candidate ? (
+        <InterviewsDialog
+          applicationId={interviewing}
+          candidateName={candidate.fullName}
+          onClose={() => {
+            setInterviewing(null)
+            refresh()
+          }}
         />
       ) : null}
     </article>
