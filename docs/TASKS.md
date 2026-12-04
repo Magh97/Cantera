@@ -1,6 +1,6 @@
 # Plan de tareas — Sistema de Reclutamiento
 
-Ola progresiva. `v0.0` a `v0.2` y `v0.3.1` están desglosadas y verificadas; `v0.3.2` a `v1.0` se declaran por release y se re-descomponen al abrirse.
+Ola progresiva. `v0.0` a `v0.2` y `v0.3` están desglosadas y verificadas; `v0.4` a `v1.0` se declaran por release y se re-descomponen al abrirse.
 
 **Escala:** 1 h = 1 punto · 3 h = 2 puntos · 8 h = 3 puntos. **Techo:** 8 horas por tarea. Las horas incluyen lectura, pruebas, ejecución, corrección y auto-QA.
 
@@ -19,12 +19,12 @@ Ola progresiva. `v0.0` a `v0.2` y `v0.3.1` están desglosadas y verificadas; `v0
 | 0.2.1 | 15 | 13 | 68 h | 37 | completa |
 | 0.2.2 | 16 | 14 | 73 h | 39 | completa |
 | 0.3.1 | 7 | 10 | 56 h | 30 | completa |
-| 0.3.2 | 13 | — | — | — | sin plan |
+| 0.3.2 | 13 | 12 | 70 h | 35 | desglosada |
 | 0.4.1 | 26 | — | — | — | sin plan |
 | 0.5.1 | 6 | — | — | — | sin plan |
 | 1.0.0 | 2 | — | — | — | sin plan |
 
-**Totales de la ola:** 85 tareas · 469 h · 246 puntos de techo. La ola cubre 96 IDs de los 143.
+**Totales de la ola:** 97 tareas · 539 h · 281 puntos de techo. La ola cubre 109 IDs de los 143.
 
 **Nota de calibración.** La primera medición real se toma al cerrar `0.1.3`. Si un cubo duplica su estimación dos veces seguidas, se anota aquí y se corrigen los anclajes del plan, no los puntos en silencio. Las tareas de UI incluyen la corrida de axe y la revisión de teclado, porque una pantalla sin accesibilidad no está terminada.
 
@@ -194,11 +194,33 @@ Ola progresiva. `v0.0` a `v0.2` y `v0.3.1` están desglosadas y verificadas; `v0
 
 ---
 
+## 0.3.2 — Oferta y contrato
+
+**Criterio de done:** una oferta fuera de banda se rechaza o se aprueba con motivo escrito; el contrato se registra con todos sus documentos, la vacante se cierra y la solicitud queda cubierta.
+
+**Requisitos:** OFF-01 · OFF-02 · OFF-03 · OFF-04 · OFF-05 · CTR-01 · CTR-02 · CTR-03 · CTR-04 · CTR-05 · CTR-06 · CTR-07 · PIP-08
+
+| ID | Tarea | Descripción | Traza | Release | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T-086 | Migrar oferta, contrato y documentos de contratación | `offer` única por postulación con salario, inicio, tipo, beneficios, motivo de override, estado y vencimiento; `contract` con archivo, hash, firma, firmante, tipo e inicio; `hiring_document` versionado por tipo; `tenant_setting.offer_letter_template` para la carta | OFF-01, OFF-03, OFF-04, CTR-01, CTR-02, CTR-04, CTR-07 | 0.3.2 | 6 h | 3 | T-051 | Una postulación tiene una sola oferta; un contrato no admite inicio anterior a la firma; un documento repite tipo y versión y no se inserta |
+| T-087 | Crear la oferta desde la banda | `POST /applications/{id}/offer` toma salario, inicio, tipo y beneficios; si el salario no llega, usa el punto medio de la banda de la vacante | OFF-01 | 0.3.2 | 6 h | 3 | T-086 | Sin salario, la oferta nace con el punto medio exacto de la banda congelada; una segunda oferta para la misma postulación se rechaza |
+| T-088 | Validar la banda y permitir el override con motivo | Un salario fuera de la banda devuelve `OFFER_OUT_OF_BAND`; un Aprobador puede sobrescribir con motivo escrito y el override queda auditado | OFF-02 | 0.3.2 | 6 h | 3 | T-087 | Fuera de banda sin motivo devuelve el código; con motivo de Aprobador la oferta se guarda y la auditoría nombra el override |
+| T-089 | Extender la oferta con vencimiento | `POST /offers/{id}/extend` fija el vencimiento en los días hábiles configurados y la oferta pasa a `extended`; una fecha pasada se rechaza | OFF-03 | 0.3.2 | 5 h | 3 | T-087 | El vencimiento cae en el día hábil esperado; un vencimiento anterior a hoy no se escribe |
+| T-090 | Registrar aceptación, rechazo o vencimiento | `POST /offers/{id}/response` guarda aceptación o rechazo con hora y evidencia; después del vencimiento la oferta pasa a `expired` y aceptar devuelve `OFFER_EXPIRED` | OFF-04 | 0.3.2 | 5 h | 3 | T-089 | Aceptar antes del vencimiento queda registrado; aceptar después devuelve `OFFER_EXPIRED` y la oferta queda vencida |
+| T-091 | Generar la carta de oferta | `GET /offers/{id}/letter` genera un PDF con la plantilla del tenant y los datos de la oferta; sólo existe desde que la oferta se extendió | OFF-05 | 0.3.2 | 6 h | 3 | T-089 | El PDF abre y contiene puesto, salario, inicio y tipo; pedirlo antes de extender devuelve `VALIDATION_FAILED` |
+| T-092 | Evaluar el checklist de documentos | `GET /applications/{id}/documents` arma el checklist desde los documentos de la plantilla de la vacante, con cada tipo presente, faltante u opcional y su archivo | CTR-01 | 0.3.2 | 5 h | 3 | T-086 | El checklist coincide con la plantilla; un tipo con archivo muestra el archivo y uno sin archivo queda faltante |
+| T-093 | Subir documentos de contratación versionados | `POST /applications/{id}/documents` guarda el archivo con `IStorage` y las mismas reglas que un CV; cada carga del mismo tipo crea la versión siguiente | CTR-02 | 0.3.2 | 6 h | 3 | T-092 | El mismo tipo cargado dos veces produce versión 1 y versión 2; un ejecutable o un archivo de 16 MB se rechazan |
+| T-094 | Registrar el contrato y cerrar la vacante | `POST /applications/{id}/contract` exige el checklist completo, guarda archivo, hash, fecha de firma, firmante, tipo e inicio, mueve la postulación a Contratado, descuenta la plaza y cierra vacante y solicitud en una transacción | CTR-03, CTR-04, CTR-06, CTR-07, PIP-08 | 0.3.2 | 8 h | 3 | T-093 | Sin un documento obligatorio devuelve `HIRING_DOCUMENTS_MISSING` con la lista; con todo, la última plaza cierra la vacante y marca la solicitud cubierta |
+| T-095 | Verificar el hash del contrato | `GET /contracts/{id}/verify` recalcula el hash del archivo y devuelve `CONTRACT_TAMPERED` cuando no coincide | CTR-05 | 0.3.2 | 3 h | 2 | T-094 | El contrato intacto coincide; un archivo alterado en disco devuelve el código |
+| T-096 | Construir la pantalla de la oferta | Crear, extender y responder; la banda se ve junto al salario y un valor fuera de banda ofrece el camino de override con motivo | OFF-01, OFF-02, OFF-03, OFF-04 | 0.3.2 | 6 h | 3 | T-090 | El punto medio aparece como valor inicial; fuera de banda pide motivo; el vencimiento y la respuesta se ven sin recargar |
+| T-097 | Construir la pantalla del contrato | Checklist con obligatorios primero, carga de documentos, botón de registro deshabilitado con el motivo a la vista y verificación del hash | CTR-01, CTR-02, CTR-03, CTR-04, CTR-05, CTR-06, CTR-07 | 0.3.2 | 8 h | 3 | T-095 | Faltando un obligatorio el botón está deshabilitado y lista qué falta; al registrar se cierra la vacante; un hash alterado muestra la advertencia |
+
+---
+
 ## Releases declaradas
 
 | Release | Alcance | Por qué no se desglosa hoy |
 | :--- | :--- | :--- |
-| `0.3.2` | Oferta, banda, documentos y contrato | Depende de la plantilla de contrato y del checklist legal |
 | `0.4.1` | Notificaciones, reportes, retención y auditoría visible | Se estima con datos reales de las releases anteriores |
 | `0.5.1` | Instalador, actualización y licencia | Se descompone al tener una instalación que actualizar |
 | `1.0.0` | Multi-tenant hospedado | Se descompone cuando existan dos clientes on-premise |
