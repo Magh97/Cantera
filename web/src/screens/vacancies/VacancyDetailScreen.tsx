@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiFailure } from '../../api/client'
 import { closeVacancy, getVacancy, pauseVacancy, recordPublication, type VacancyDetail } from '../../api/vacancies'
+import { getVacancyQuestionnaires, type VacancyQuestionnaires } from '../../api/questionnaires'
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
@@ -40,6 +41,7 @@ function day(value: string | null): string {
 export function VacancyDetailScreen() {
   const { id } = useParams()
   const [detail, setDetail] = useState<VacancyDetail | null>(null)
+  const [questionnaires, setQuestionnaires] = useState<VacancyQuestionnaires | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
@@ -67,6 +69,26 @@ export function VacancyDetailScreen() {
           setLoading(false)
         }
       })
+
+    return () => {
+      alive = false
+    }
+  }, [id])
+
+  useEffect(() => {
+    let alive = true
+
+    if (!id) {
+      return
+    }
+
+    getVacancyQuestionnaires(currentToken(), id)
+      .then((loaded) => {
+        if (alive) {
+          setQuestionnaires(loaded)
+        }
+      })
+      .catch(() => undefined)
 
     return () => {
       alive = false
@@ -192,9 +214,17 @@ export function VacancyDetailScreen() {
             {vacancy.templateVersion} · {vacancy.visibility === 'internal' ? 'interna' : 'externa'}
           </p>
         </div>
-        <Link className="link" to="/vacantes">
-          Volver a vacantes
-        </Link>
+        <div className="row-actions">
+          <Link className="link" to={`/vacantes/${vacancy.id}/embudo`}>
+            Embudo
+          </Link>
+          <Link className="link" to={`/vacantes/${vacancy.id}/cuestionario`}>
+            Cuestionario
+          </Link>
+          <Link className="link" to="/vacantes">
+            Volver a vacantes
+          </Link>
+        </div>
       </header>
 
       {failure ? (
@@ -234,6 +264,36 @@ export function VacancyDetailScreen() {
           </dd>
         </div>
       </dl>
+
+      <section className="panel" aria-labelledby="evaluation-titulo">
+        <h2 id="evaluation-titulo">Evaluación</h2>
+        <dl className="facts">
+          <div className="facts__row">
+            <dt className="meta">Cuestionario general</dt>
+            <dd>
+              {questionnaires?.general
+                ? `${questionnaires.general.name} · v${questionnaires.general.version}${
+                    questionnaires.general.inherited ? ' · heredado' : ''
+                  }`
+                : 'Sin cuestionario general'}
+            </dd>
+          </div>
+          <div className="facts__row">
+            <dt className="meta">Cuestionario del puesto</dt>
+            <dd>
+              {questionnaires?.job
+                ? `${questionnaires.job.name} · v${questionnaires.job.version}${
+                    questionnaires.job.inherited ? ' · heredado de la plantilla' : ''
+                  }`
+                : 'Sin cuestionario del puesto'}
+            </dd>
+          </div>
+        </dl>
+        <p className="meta">
+          El embudo agrupa las postulaciones por etapa. El cuestionario se responde desde la ficha del
+          candidato.
+        </p>
+      </section>
 
       {closed ? null : (
         <div className="actions">

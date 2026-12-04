@@ -220,23 +220,106 @@ def main():
         "fundingSource": "Presupuesto de operación",
     }, admin)
 
-    # Three CVs in the intake queue: one unrouted, its re-send marked duplicate, and a second person.
+    # Four CVs: one becomes a candidate in Recepción, one is screened and moved to Filtro, one is
+    # rejected with a reason, and the re-send of the first stays in the queue as duplicate.
     recruiter = token("reclutador@acme.test")
     cv = b"%PDF-1.4\n% Cantera demo CV\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"
-    upload("/intakes/upload", "cv-ivan-pardo.pdf", cv, recruiter)
+    intake_ivan = upload("/intakes/upload", "cv-ivan-pardo.pdf", cv, recruiter)
     upload("/intakes/upload", "cv-ivan-pardo-otra-vez.pdf", cv, recruiter)
-    upload(
+    intake_lucia = upload(
         "/intakes/upload",
         "cv-lucia-mena.pdf",
         b"%PDF-1.4\n% Cantera demo CV Lucia\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
         recruiter,
     )
+    intake_diego = upload(
+        "/intakes/upload",
+        "cv-diego-salas.pdf",
+        b"%PDF-1.4\n% Cantera demo CV Diego\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
+        recruiter,
+    )
+
+    general_questionnaire = post("/questionnaires", {
+        "name": "Cuestionario general de ingreso",
+        "scope": "general",
+        "questions": [
+            {"code": "auto", "orderNo": 1, "kind": "yes_no", "prompt": "¿Tienes auto propio?", "required": True},
+            {
+                "code": "licencia", "orderNo": 2, "kind": "text", "required": False,
+                "prompt": "¿Qué licencia de conducir tienes?",
+                "condition": {"dependsOnCode": "auto", "operator": "equals", "value": True},
+            },
+            {
+                "code": "licencia_vigente", "orderNo": 3, "kind": "yes_no", "required": True, "knockout": True,
+                "prompt": "¿Tu licencia de conducir está vigente?",
+                "expectedValue": False,
+            },
+            {
+                "code": "disponibilidad", "orderNo": 4, "kind": "yes_no", "required": True, "redFlag": True,
+                "prompt": "¿Puedes viajar entre semana?",
+                "expectedValue": False,
+            },
+        ],
+    }, admin)
+
+    job_questionnaire = post("/questionnaires", {
+        "name": "Preguntas del puesto · Ejecutivo de atención",
+        "scope": "job",
+        "jobTemplateId": template_ejecutivo["id"],
+        "questions": [
+            {
+                "code": "experiencia", "orderNo": 1, "kind": "number", "required": True,
+                "prompt": "Años de experiencia atendiendo clientes",
+            },
+        ],
+    }, admin)
+
+    post(f"/vacancies/{vacancy['id']}/questionnaires", {
+        "generalQuestionnaireId": general_questionnaire["id"],
+        "jobQuestionnaireId": job_questionnaire["id"],
+    }, admin)
+
+    channel = channels[0]
+
+    def hire(intake, full_name, email):
+        post(f"/intakes/{intake['id']}/route", {"vacancyId": vacancy["id"], "channelId": channel["id"]}, recruiter)
+        return post("/candidates", {
+            "intakeId": intake["id"],
+            "fullName": full_name,
+            "email": email,
+            "noticeVersion": "2026-01",
+            "consentAccepted": True,
+        }, recruiter)
+
+    ivan = hire(intake_ivan, "Iván Pardo", "ivan.pardo@example.test")
+    lucia = hire(intake_lucia, "Lucía Mena", "lucia.mena@example.test")
+    diego = hire(intake_diego, "Diego Salas", "diego.salas@example.test")
+
+    post(f"/applications/{lucia['applicationId']}/screen", {
+        "answers": [
+            {"code": "auto", "value": True},
+            {"code": "licencia", "value": "A"},
+            {"code": "licencia_vigente", "value": True},
+            {"code": "disponibilidad", "value": True},
+            {"code": "experiencia", "value": 4},
+        ],
+        "summary": "Cumple los requisitos y tiene experiencia atendiendo cuentas del corredor norte.",
+        "notes": ["Confirmar referencias laborales por teléfono."],
+    }, recruiter)
+
+    pipeline = call("GET", f"/vacancies/{vacancy['id']}/pipeline", token=recruiter)
+    screening = next(stage for stage in pipeline["stages"] if stage["key"] == "screening")
+    post(f"/applications/{lucia['applicationId']}/move", {"toStageId": screening["stageId"]}, recruiter)
+
+    post(f"/applications/{diego['applicationId']}/reject", {"reasonCode": "no_response"}, recruiter)
 
     print(f"unit={unit['id']}")
     print(f"vacancy={vacancy['id']}")
     print(f"approved-and-published={new_request['id']}")
     print(f"replacement-pending={replacement['id']}")
     print(f"on-behalf-pending={on_behalf['id']}")
+    print(f"candidate-in-recepcion={ivan['id']}")
+    print(f"candidate-in-filtro={lucia['id']}")
 
 
 if __name__ == "__main__":

@@ -97,7 +97,35 @@ export function screeningResult(key: string | null): string | null {
   return key === null ? null : (screeningResults[key] ?? key)
 }
 
-/** Whole days between an instant and now, floored, for "days in stage". */
+/** PIP-07. The six seeded reasons; a tenant may add more, and an unknown key shows as itself. */
+export const rejectionReasons: { key: string; label: string }[] = [
+  { key: 'insufficient_profile', label: 'Perfil insuficiente' },
+  { key: 'salary_expectation', label: 'Expectativa salarial' },
+  { key: 'no_response', label: 'Sin respuesta' },
+  { key: 'no_show', label: 'No se presentó' },
+  { key: 'process_closed', label: 'Proceso cerrado' },
+  { key: 'other', label: 'Otro' },
+]
+
+export function rejectionReasonLabel(key: string): string {
+  return rejectionReasons.find((reason) => reason.key === key)?.label ?? key
+}
+
+/** PIP-03. The declared moves, mirrored from the server so the board never offers a forbidden one. */
+const transitions: Record<string, string[]> = {
+  received: ['screening', 'withdrawn'],
+  screening: ['interview', 'rejected', 'withdrawn'],
+  interview: ['finalist', 'rejected', 'withdrawn'],
+  finalist: ['offer', 'rejected', 'withdrawn'],
+  offer: ['hired', 'rejected', 'withdrawn'],
+  hired: [],
+  rejected: [],
+  withdrawn: [],
+}
+
+export function allowedStagesFrom(key: string): string[] {
+  return transitions[key] ?? []
+}
 export function daysSince(value: string): number | null {
   const parsed = new Date(value)
 

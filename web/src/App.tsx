@@ -20,6 +20,8 @@ import { RequestInbox } from './screens/requests/RequestInbox'
 import { RequestDetailScreen } from './screens/requests/RequestDetailScreen'
 import { VacancyList } from './screens/vacancies/VacancyList'
 import { VacancyDetailScreen } from './screens/vacancies/VacancyDetailScreen'
+import { VacancyPipelineScreen } from './screens/vacancies/VacancyPipelineScreen'
+import { VacancyQuestionnaireScreen } from './screens/vacancies/VacancyQuestionnaireScreen'
 import { IntakeQueue } from './screens/candidates/IntakeQueue'
 import { CandidateSearch } from './screens/candidates/CandidateSearch'
 import { CandidateDetailScreen } from './screens/candidates/CandidateDetailScreen'
@@ -88,6 +90,8 @@ export default function App() {
           <Route path="solicitudes/:id" element={<RequestDetailScreen />} />
           <Route path="vacantes" element={<VacancyList />} />
           <Route path="vacantes/:id" element={<VacancyDetailScreen />} />
+          <Route path="vacantes/:id/embudo" element={<VacancyPipelineScreen />} />
+          <Route path="vacantes/:id/cuestionario" element={<VacancyQuestionnaireScreen />} />
           <Route path="candidatos" element={<IntakeQueue />} />
           <Route path="candidatos/buscar" element={<CandidateSearch />} />
           <Route path="candidatos/:id" element={<CandidateDetailScreen />} />
