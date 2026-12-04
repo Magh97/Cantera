@@ -2,6 +2,12 @@
 
 All notable changes to this documentation set. Format follows Keep a Changelog; versioning follows the release slices.
 
+## [Unreleased]
+
+### Added
+
+- Reading a contract back (T-098): `GET /contracts/{id}` returns the registered contract with its hash and the vacancy state it left, and the checklist names that contract so the screen reopens the record on reload instead of offering the registration form again.
+
 ## [0.3.2] - 2026-12-04
 
 Offers and contracts: the band and its audited override, the business-day expiry, the response with

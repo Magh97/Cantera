@@ -224,6 +224,70 @@ public sealed class ContractRegistrationTests : IClassFixture<PostgresFixture>, 
         await transaction.CommitAsync();
     }
 
+    [Fact]
+    public async Task Reading_a_registered_contract_returns_its_record()
+    {
+        var seed = await SeedAsync("read");
+        await using var db = _fixture.CreateContext();
+
+        await UploadHandler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            seed.RequiredTypeId,
+            new MemoryStream(Pdf("document-read")),
+            "identificacion.pdf",
+            "application/pdf",
+            CancellationToken.None);
+
+        var contract = await Handler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            new MemoryStream(Pdf("signed-read")),
+            "contrato.pdf",
+            "application/pdf",
+            new DateOnly(2026, 12, 20),
+            "Ana Firmante",
+            "permanent",
+            new DateOnly(2027, 1, 5),
+            CancellationToken.None);
+
+        var read = await ReadHandler(db).HandleAsync(contract.Id, CancellationToken.None);
+
+        Assert.Equal(contract.Id, read.Id);
+        Assert.Equal(contract.ContentHash, read.ContentHash);
+        Assert.Equal("permanent", read.ContractType);
+        Assert.Equal("closed_filled", read.VacancyStatus);
+        Assert.True(read.RequestFilled);
+
+        var checklist = await ChecklistHandler(db).ReadAsync(seed.ApplicationId, CancellationToken.None);
+        Assert.Equal(contract.Id, checklist.ContractId);
+    }
+
+    [Fact]
+    public async Task Reading_an_unknown_contract_is_not_found()
+    {
+        await SeedAsync("unknown");
+        await using var db = _fixture.CreateContext();
+
+        var refusal = await Assert.ThrowsAsync<DomainException>(() =>
+            ReadHandler(db).HandleAsync(Guid.CreateVersion7(), CancellationToken.None));
+
+        Assert.Equal(ErrorCodes.NotFound, refusal.Code);
+    }
+
+    private ReadContractHandler ReadHandler(CanteraDbContext db)
+    {
+        var tenant = new CurrentTenant();
+        tenant.Bind(_fixture.Acme.Id);
+        return new ReadContractHandler(
+            new EfContractDirectory(db, tenant, _fixture.Clock, new LocalFileStorage(_root)));
+    }
+
+    private EfDocumentChecklistDirectory ChecklistHandler(CanteraDbContext db)
+    {
+        var tenant = new CurrentTenant();
+        tenant.Bind(_fixture.Acme.Id);
+        return new EfDocumentChecklistDirectory(db, tenant);
+    }
+
     private VerifyContractHandler Verifier(CanteraDbContext db)
     {
         var tenant = new CurrentTenant();

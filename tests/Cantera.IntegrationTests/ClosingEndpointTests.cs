@@ -98,6 +98,14 @@ public sealed class ClosingEndpointTests : IClassFixture<PostgresFixture>
         Assert.True(verification.Matches);
         Assert.Equal(contract.ContentHash, verification.ComputedHash);
 
+        var record = await client.GetFromJsonAsync<ContractBody>(
+            $"/api/v1/contracts/{contract.Id}", Json, CancellationToken.None);
+        Assert.NotNull(record);
+        Assert.Equal(contract.ContentHash, record.ContentHash);
+
+        var checklist = await GetChecklistAsync(client, seed.ApplicationId);
+        Assert.Equal(contract.Id, checklist.ContractId);
+
         var path = StoredPath(factory, contract.ContentHash);
         await File.WriteAllBytesAsync(path, Pdf("manipulado"), CancellationToken.None);
 
@@ -275,7 +283,8 @@ public sealed class ClosingEndpointTests : IClassFixture<PostgresFixture>
 
     private sealed record Seed(Guid ApplicationId, Guid DocumentTypeId);
 
-    private sealed record ChecklistBody(bool Complete, ChecklistItemBody[] Items, string[] MissingRequired);
+    private sealed record ChecklistBody(
+        bool Complete, ChecklistItemBody[] Items, string[] MissingRequired, Guid? ContractId);
 
     private sealed record ChecklistItemBody(
         Guid DocumentTypeId, string Name, bool Required, bool Present, string? FileName, short? Version);

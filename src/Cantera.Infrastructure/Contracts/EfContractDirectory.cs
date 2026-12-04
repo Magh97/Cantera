@@ -7,6 +7,7 @@ using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
 using Cantera.Domain.Contracts;
 using Cantera.Domain.Pipeline;
+using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Persistence;
 using Cantera.Infrastructure.Persistence.Configurations;
@@ -58,6 +59,46 @@ public sealed class EfContractDirectory(
         }
 
         return new ContractVerification(contract.Id, true, contract.ContentHash, computed);
+    }
+
+    public async Task<ContractView> ReadAsync(Guid contractId, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("A contract lives inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var contract = await db.Contracts.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == contractId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The contract does not exist.");
+
+        var application = await db.Applications.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == contract.ApplicationId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The application does not exist.");
+
+        var vacancy = await db.Vacancies.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == application.VacancyId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
+
+        var request = await db.HeadcountRequests.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == vacancy.RequestId, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return new ContractView(
+            contract.Id,
+            contract.ApplicationId,
+            contract.FileId,
+            contract.ContentHash,
+            contract.SignatureDate,
+            contract.SignerName,
+            ClosingWords.ToDatabase(contract.ContractType),
+            contract.StartDate,
+            contract.RegisteredAt,
+            VacancyWord.Of(vacancy.Status),
+            vacancy.Openings,
+            vacancy.FilledCount,
+            request?.Status == RequestStatus.Filled);
     }
 
     public async Task<ContractView> RegisterAsync(

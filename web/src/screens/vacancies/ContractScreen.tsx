@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { ApiFailure } from '../../api/client'
 import {
   getChecklist,
+  readContract,
   registerContract,
   uploadDocument,
   verifyContract,
@@ -59,13 +60,26 @@ export function ContractScreen() {
     }
 
     Promise.all([getVacancy(currentToken(), id), getChecklist(currentToken(), applicationId)])
-      .then(([loadedVacancy, loadedChecklist]) => {
+      .then(async ([loadedVacancy, loadedChecklist]) => {
         if (!alive) {
           return
         }
+
         setVacancy(loadedVacancy)
         setChecklist(loadedChecklist)
-        setLoading(false)
+
+        // T-098: the checklist names the contract when one was registered, so a reload reopens
+        // the record instead of offering the registration form again.
+        if (loadedChecklist.contractId) {
+          const loadedContract = await readContract(currentToken(), loadedChecklist.contractId)
+          if (alive) {
+            setContract(loadedContract)
+          }
+        }
+
+        if (alive) {
+          setLoading(false)
+        }
       })
       .catch((error) => {
         if (!alive) {

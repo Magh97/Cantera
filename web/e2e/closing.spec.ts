@@ -356,4 +356,9 @@ test('the contract blocks registration until the document, then closes the chair
 
   await page.getByRole('button', { name: 'Verificar el hash' }).click()
   await expect(page.getByText('El archivo coincide con el hash registrado.')).toBeVisible()
+
+  // T-098: the checklist names the contract, so a reload reopens the record instead of the form.
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Contrato registrado' })).toBeVisible()
+  await expect(page.getByText('1 de 1 plazas')).toBeVisible()
 })

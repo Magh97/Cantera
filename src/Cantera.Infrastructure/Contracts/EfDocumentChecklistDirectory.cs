@@ -84,9 +84,16 @@ public sealed class EfDocumentChecklistDirectory(CanteraDbContext db, ICurrentTe
             .Select(document => document.Name)
             .ToList();
 
+        // T-098: the checklist is also where the screen learns whether a contract was already
+        // registered, so reloading it can reopen the record instead of offering the form again.
+        var contractId = await db.Contracts.AsNoTracking()
+            .Where(contract => contract.ApplicationId == applicationId)
+            .Select(contract => (Guid?)contract.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
 
-        return new DocumentChecklist(application.Id, missing.Count == 0, items, missing);
+        return new DocumentChecklist(application.Id, missing.Count == 0, items, missing, contractId);
     }
 
     public async Task<HiringDocumentView> AddAsync(

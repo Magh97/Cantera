@@ -17,6 +17,7 @@ export interface DocumentChecklist {
   complete: boolean
   items: DocumentChecklistItem[]
   missingRequired: string[]
+  contractId: string | null
 }
 
 /** CTR-02. The upload answers the version it just wrote. */
@@ -58,6 +59,11 @@ export interface ContractVerification {
 
 export function getChecklist(token: string, applicationId: string): Promise<DocumentChecklist> {
   return apiRequest<DocumentChecklist>(`/applications/${applicationId}/documents`, { token })
+}
+
+/** T-098. The contract the checklist names, read back so a reload reopens the record. */
+export function readContract(token: string, contractId: string): Promise<ContractView> {
+  return apiRequest<ContractView>(`/contracts/${contractId}`, { token })
 }
 
 /**

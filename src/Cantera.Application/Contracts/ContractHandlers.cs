@@ -40,6 +40,8 @@ public interface IContractDirectory
         CancellationToken cancellationToken);
 
     Task<ContractVerification> VerifyAsync(Guid contractId, CancellationToken cancellationToken);
+
+    Task<ContractView> ReadAsync(Guid contractId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -133,6 +135,16 @@ public sealed class RegisterContractHandler(
             actorId,
             cancellationToken);
     }
+}
+
+/// <summary>
+/// T-098 and CTR-04. The contract the checklist already points at, read back with its hash and the
+/// vacancy state it left, so a reload shows the record instead of the registration form.
+/// </summary>
+public sealed class ReadContractHandler(IContractDirectory contracts)
+{
+    public Task<ContractView> HandleAsync(Guid contractId, CancellationToken cancellationToken) =>
+        contracts.ReadAsync(contractId, cancellationToken);
 }
 
 /// <summary>

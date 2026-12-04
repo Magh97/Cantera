@@ -17,7 +17,8 @@ public sealed record DocumentChecklist(
     Guid ApplicationId,
     bool Complete,
     IReadOnlyList<DocumentChecklistItem> Items,
-    IReadOnlyList<string> MissingRequired);
+    IReadOnlyList<string> MissingRequired,
+    Guid? ContractId);
 
 public interface IDocumentChecklistDirectory
 {
