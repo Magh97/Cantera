@@ -33,6 +33,8 @@ public sealed record VacancyPipeline(
 public interface IVacancyPipelineDirectory
 {
     Task<VacancyPipeline> ReadAsync(Guid vacancyId, CancellationToken cancellationToken);
+
+    Task<FinalistComparison> FinalistsAsync(Guid vacancyId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -44,4 +46,7 @@ public sealed class VacancyPipelineQueries(IVacancyPipelineDirectory pipelines)
 {
     public Task<VacancyPipeline> HandleAsync(Guid vacancyId, CancellationToken cancellationToken) =>
         pipelines.ReadAsync(vacancyId, cancellationToken);
+
+    public Task<FinalistComparison> FinalistsAsync(Guid vacancyId, CancellationToken cancellationToken) =>
+        pipelines.FinalistsAsync(vacancyId, cancellationToken);
 }

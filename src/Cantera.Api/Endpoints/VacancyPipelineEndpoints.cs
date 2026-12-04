@@ -17,6 +17,15 @@ public static class VacancyPipelineEndpoints
             .WithSummary("Applications of the vacancy grouped by stage")
             .RequireSignedIn();
 
+        endpoints.MapGet("/vacancies/{id:guid}/finalists", async (
+                Guid id,
+                VacancyPipelineQueries pipelines,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await pipelines.FinalistsAsync(id, cancellationToken)))
+            .WithName("vacancies.finalists")
+            .WithSummary("Finalist comparison with screening, score, stage days and source")
+            .RequireSignedIn();
+
         return endpoints;
     }
 }
