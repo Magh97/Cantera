@@ -2,7 +2,11 @@
 
 All notable changes to this documentation set. Format follows Keep a Changelog; versioning follows the release slices.
 
-## [Unreleased]
+## [0.3.3] - 2026-12-04
+
+Closing the record: the registered contract and the offer can be read back by id, uploaded files
+survive a container rebuild, and the browser suite proves intake, the pipeline, the interviews and
+the reopened contract.
 
 ### Added
 
