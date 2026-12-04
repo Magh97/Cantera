@@ -8,6 +8,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 - Notification templates (T-104): `notification_template` stores a tenant's key, locale, subject and body with `{variable}` tokens; `GET`, `POST` and `PATCH /notification-templates` list, create and edit them. The catalog seeds the templates of the five events and one rejection per stage, and a rejection falls back to the general template when the stage has none. The renderer leaves an unknown token visible instead of sending an empty line.
 - SMTP and sender identity (T-105): the settings carry host, port, user, sender, reply-to and a logo; `GET /settings` says whether a secret exists and never returns it, while `PATCH /settings` writes it through AES-256-GCM. `POST /settings/smtp/test` sends to the signed-in administrator and reports the SMTP status code when the server refuses. The rail shows the tenant's legal name and logo from the read settings, and the mailer adds the reply-to and the logo to the message.
+- The notification worker (T-106): the dispatcher reads the pending and retryable rows, resolves the candidate, position, dates and reason from the subject, renders the template, sends through the stored SMTP and records `sent`, `failed` or `skipped` with the attempt and the detail. A missing template is skipped; a failure retries up to three and the log status filter and the retry endpoint share the same row. The worker runs with `--worker` and the compose starts it beside the app.
 
 ## [0.3.3] - 2026-12-04
 

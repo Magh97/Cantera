@@ -39,7 +39,11 @@ public sealed class EfNotificationTemplateDirectory(
 
     public async Task<NotificationTemplateView?> FindAsync(string key, CancellationToken cancellationToken)
     {
-        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+        // The outbox calls this inside its own tenant transaction; starting a second one on the
+        // same connection is invalid. If a transaction is already open, the tenant is bound.
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await db.BeginTenantTransactionAsync(TenantId(), cancellationToken)
+            : null;
 
         var template = await db.NotificationTemplates.AsNoTracking()
             .Where(candidate => candidate.Key == key && candidate.Active)
@@ -47,7 +51,11 @@ public sealed class EfNotificationTemplateDirectory(
             .ThenBy(candidate => candidate.Locale)
             .FirstOrDefaultAsync(cancellationToken);
 
-        await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
         return template is null ? null : View(template);
     }
 

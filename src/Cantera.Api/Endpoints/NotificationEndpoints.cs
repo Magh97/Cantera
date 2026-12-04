@@ -49,6 +49,26 @@ public static class NotificationEndpoints
             .WithSummary("Edit an email template")
             .RequireRoles(RoleKeys.Administrator);
 
+        var log = endpoints.MapGroup("/notifications").WithTags("Notifications");
+
+        log.MapGet("/log", async (
+                string? status,
+                NotificationQueueHandlers handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.ListAsync(status, cancellationToken)))
+            .WithName("notifications.log")
+            .WithSummary("Delivery log with status filter")
+            .RequireRoles(RoleKeys.Administrator);
+
+        log.MapPost("/{id:guid}/retry", async (
+                Guid id,
+                NotificationQueueHandlers handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.RetryAsync(id, cancellationToken)))
+            .WithName("notifications.retry")
+            .WithSummary("Retry a failed send")
+            .RequireRoles(RoleKeys.Administrator);
+
         return endpoints;
     }
 }

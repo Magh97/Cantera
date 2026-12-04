@@ -33,9 +33,83 @@ if (options.SeedCatalogues is { } catalogues)
     return;
 }
 
-Console.WriteLine("Cantera worker: no job is registered yet. T-010 schedules the first one.");
+if (options.Worker)
+{
+    await RunWorkerAsync(options.Slug);
+    return;
+}
+
+Console.WriteLine("Cantera worker: no job is registered. Start the notification dispatcher with: --worker --slug <slug>");
 Console.WriteLine("Provision a tenant with: --provision --slug <slug> --email <email> --password <password>");
 Console.WriteLine("Repair the catalogues of an existing tenant with: --seed-catalogues --slug <slug>");
+
+/// <summary>
+/// T-106 and NOT-02. The outbox dispatcher: one scope per pass so the tenant binding and the
+/// database connection are fresh, a short delay between passes, and a Ctrl+C that finishes the
+/// row in flight instead of cutting the connection mid-send.
+/// </summary>
+static async Task RunWorkerAsync(string slug)
+{
+    var configuration = new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Default"] = Environment.GetEnvironmentVariable("ConnectionStrings__Default"),
+            ["Tenant:Slug"] = slug,
+            ["Auth:SigningKey"] = Environment.GetEnvironmentVariable("Auth__SigningKey"),
+            ["Secrets:Key"] = Environment.GetEnvironmentVariable("Secrets__Key"),
+            ["Storage:Root"] = Environment.GetEnvironmentVariable("Storage__Root"),
+        })
+        .Build();
+
+    var services = new ServiceCollection();
+    services.AddInfrastructure(configuration);
+    await using var provider = services.BuildServiceProvider();
+
+    using var stopping = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, eventArgs) =>
+    {
+        eventArgs.Cancel = true;
+        stopping.Cancel();
+    };
+
+    Console.WriteLine($"Cantera worker: dispatching notifications for tenant '{slug}'.");
+
+    while (!stopping.IsCancellationRequested)
+    {
+        try
+        {
+            await using var scope = provider.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<CanteraDbContext>();
+            var tenantId = await db.BindTenantBySlugAsync(slug, stopping.Token);
+            scope.ServiceProvider.GetRequiredService<ITenantBinder>().Bind(tenantId);
+
+            var outbox = scope.ServiceProvider.GetRequiredService<INotificationOutbox>();
+            var processed = await outbox.DispatchAsync(stopping.Token);
+
+            if (processed > 0)
+            {
+                Console.WriteLine($"{DateTimeOffset.UtcNow:O} dispatched {processed} notification(s).");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            break;
+        }
+        catch (Exception failure)
+        {
+            Console.Error.WriteLine($"{DateTimeOffset.UtcNow:O} worker error: {failure.Message}");
+        }
+
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(30), stopping.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            break;
+        }
+    }
+}
 
 /// <summary>
 /// TPL-07 and TPL-10, repaired. A tenant provisioned before the channel and document catalogues
@@ -251,12 +325,17 @@ static WorkerOptions Parse(string[] arguments)
 
     if (arguments.Contains("--seed-catalogues"))
     {
-        return new WorkerOptions(null, slug ?? "acme");
+        return new WorkerOptions(null, slug ?? "acme", false, slug ?? "acme");
+    }
+
+    if (arguments.Contains("--worker"))
+    {
+        return new WorkerOptions(null, null, true, slug ?? "acme");
     }
 
     if (slug is null || email is null || password is null)
     {
-        return new WorkerOptions(null, null);
+        return new WorkerOptions(null, null, false, slug ?? "acme");
     }
 
     return new WorkerOptions(
@@ -267,10 +346,13 @@ static WorkerOptions Parse(string[] arguments)
             FullName: Value("--name") ?? "Administrador",
             LegalName: Value("--legal-name") ?? slug,
             ConnectionString: Environment.GetEnvironmentVariable("ConnectionStrings__Default") ?? string.Empty),
-        null);
+        null,
+        false,
+        slug);
 }
 
-internal sealed record WorkerOptions(ProvisionOptions? Provision, string? SeedCatalogues);
+internal sealed record WorkerOptions(
+    ProvisionOptions? Provision, string? SeedCatalogues, bool Worker, string Slug);
 
 internal sealed record ProvisionOptions(
     string Slug,

@@ -75,14 +75,20 @@ public sealed class EfTenantSettings(
 
     public async Task<SmtpConfiguration?> ReadSmtpAsync(CancellationToken cancellationToken)
     {
-        await using var transaction = await BeginAsync(cancellationToken);
+        // The outbox calls this inside its own tenant transaction; a second one is invalid there.
+        await using var transaction = db.Database.CurrentTransaction is null
+            ? await BeginAsync(cancellationToken)
+            : null;
 
         var tenant = await db.Tenants.AsNoTracking()
             .SingleAsync(candidate => candidate.Id == TenantId(), cancellationToken);
         var settings = await db.TenantSettings.AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.TenantId == tenant.Id, cancellationToken);
 
-        await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         if (settings?.SmtpHost is not { } host
             || settings.SmtpPort is not { } port

@@ -49,6 +49,23 @@ services:
     ports:
       - '443:8443'
 
+  # The outbox dispatcher and the scheduled jobs (offer expiry, retention). It reads the same
+  # database and storage as the app, and the same signing key so it can open the SMTP secret.
+  worker:
+    image: cantera:dev
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=cantera'
+      Auth__SigningKey: 'container-signing-key-change-me-0123456789abcdef'
+      Tenant__Slug: 'acme'
+      Storage__Root: '/app/storage'
+    entrypoint: ['dotnet', '/app/worker/Cantera.Worker.dll']
+    command: ['--worker', '--slug', 'acme']
+    volumes:
+      - storage:/app/storage
+
   # One shot: creates the tenant, its five roles and the first administrator. Run it once
   # against an empty database; a second run fails on the duplicate slug, which is the point.
   provision:

@@ -81,6 +81,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<INotifier, EfNotifier>();
         services.AddScoped<INotificationTemplateDirectory, EfNotificationTemplateDirectory>();
         services.AddScoped<ISmtpMailer, MailKitSmtpMailer>();
+        services.AddScoped<INotificationOutbox, EfNotificationOutbox>();
+        services.AddScoped<INotificationValues, EfNotificationValues>();
         services.AddSingleton<ISecretProtector>(_ => new AesSecretProtector(
             configuration["Secrets:Key"]
             ?? configuration["Auth:SigningKey"]
