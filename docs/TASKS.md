@@ -1,6 +1,6 @@
 # Plan de tareas — Sistema de Reclutamiento
 
-Ola progresiva. `v0.0` a `v0.2` y `v0.3` están desglosadas y verificadas; `v0.4` a `v1.0` se declaran por release y se re-descomponen al abrirse.
+Ola progresiva. `v0.0` a `v0.3` están desglosadas y verificadas; `v0.4` está desglosada y en curso; `v0.5` a `v1.0` se declaran por release y se re-descomponen al abrirse.
 
 **Escala:** 1 h = 1 punto · 3 h = 2 puntos · 8 h = 3 puntos. **Techo:** 8 horas por tarea. Las horas incluyen lectura, pruebas, ejecución, corrección y auto-QA.
 
@@ -21,11 +21,11 @@ Ola progresiva. `v0.0` a `v0.2` y `v0.3` están desglosadas y verificadas; `v0.4
 | 0.3.1 | 7 | 10 | 56 h | 30 | completa |
 | 0.3.2 | 13 | 12 | 70 h | 35 | completa |
 | 0.3.3 | 11 | 6 | 30 h | 16 | completa |
-| 0.4.1 | 26 | — | — | — | sin plan |
+| 0.4.1 | 26 | 16 | 95 h | 47 | desglosada |
 | 0.5.1 | 6 | — | — | — | sin plan |
 | 1.0.0 | 2 | — | — | — | sin plan |
 
-**Totales de la ola:** 103 tareas · 569 h · 297 puntos de techo. La ola cubre 109 IDs de los 143.
+**Totales de la ola:** 119 tareas · 664 h · 344 puntos de techo. La ola cubre 135 IDs de los 143.
 
 **Nota de calibración.** La primera medición real se toma al cerrar `0.1.3`. Si un cubo duplica su estimación dos veces seguidas, se anota aquí y se corrigen los anclajes del plan, no los puntos en silencio. Las tareas de UI incluyen la corrida de axe y la revisión de teclado, porque una pantalla sin accesibilidad no está terminada.
 
@@ -235,10 +235,36 @@ Ola progresiva. `v0.0` a `v0.2` y `v0.3` están desglosadas y verificadas; `v0.4
 
 ---
 
+## 0.4.1 — El registro
+
+**Criterio de done:** los cinco eventos del proceso envían correo con su plantilla y su intento queda registrado; siete reportes responden por rango; un candidato fuera de retención se anonimiza; y la auditoría, la historia del personal y el SLA se pueden consultar.
+
+**Requisitos:** NOT-01 · NOT-02 · NOT-03 · NOT-04 · NOT-05 · RPT-01 · RPT-02 · RPT-03 · RPT-04 · RPT-05 · RPT-06 · RPT-07 · TEN-02 · AUD-02 · AUD-04 · ORG-13 · TPL-12 · CAN-05 · CAN-06 · CAN-07 · SCR-12 · SCR-13 · PIP-04 · PIP-05 · OFF-06 · SYS-08
+
+| ID | Tarea | Descripción | Traza | Release | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T-104 | Administrar plantillas de notificación | `notification_template` con clave, idioma, asunto y cuerpo con variables; las plantillas de los cinco eventos y la de rechazo por etapa se siembran, y una variable faltante se ve como marcador, no como vacío | NOT-01, SCR-12 | 0.4.1 | 8 h | 3 | T-021 | Una plantilla creada se renderiza con sus variables; una variable desconocida queda visible; el rechazo elige la plantilla de su etapa |
+| T-105 | Configurar SMTP y la identidad del remitente | `GET/PATCH /settings` guarda host, puerto, usuario, secreto cifrado y remitente por tenant; el envío de prueba reporta éxito o el código SMTP; el nombre, logo y reply-to salen en cada correo y en la cabecera | NOT-03, TEN-02 | 0.4.1 | 8 h | 3 | T-021 | El secreto no vuelve en la lectura; el envío de prueba distingue éxito de error; el correo lleva la identidad del tenant |
+| T-106 | Enviar la cola y registrar cada intento | El worker lee `notification_log` pendientes, envía por SMTP y marca `sent`, `failed` o `skipped` con intento y detalle; el reintento incrementa el contador y se detiene en tres | NOT-02, NOT-04, NOT-05 | 0.4.1 | 8 h | 3 | T-104, T-105 | Un pendiente se envía y queda `sent` con su fecha; un fallo queda `failed` con el detalle; el cuarto intento ya no sale |
+| T-107 | Notificar los cinco eventos del proceso | Recepción, rechazo, invitación, oferta y contrato encolan una notificación con su plantilla; un candidato bloqueado no recibe ninguna | NOT-02, CAN-07 | 0.4.1 | 6 h | 3 | T-106 | Cada evento deja una fila con su plantilla y destinatario; el candidato bloqueado no genera envío |
+| T-108 | Vencer ofertas automáticamente | Un job marca las ofertas extendidas con vencimiento pasado como `expired` y encola una notificación por oferta, no una por corrida | OFF-06 | 0.4.1 | 4 h | 3 | T-106 | Una oferta vencida cambia a `expired` en la corrida; una segunda corrida no duplica el aviso |
+| T-109 | Reportar embudo, tiempo de cobertura, costo y fuentes | Cuatro reportes por rango: embudo con conversión, días hábiles de aprobación a contrato, costo por contratación y efectividad por canal, con totales que cuadran | RPT-01, RPT-02, RPT-03, RPT-04 | 0.4.1 | 8 h | 3 | T-094 | El embudo suma las etapas; el tiempo excluye vacantes sin contrato; el costo muestra los ceros; las fuentes suman el total del embudo |
+| T-110 | Aplicar SLA por etapa y marcar vencidas | `pipeline_stage.sla_days` editable; la tarjeta muestra los días hábiles excedidos y el conteo coincide con el reporte | PIP-04, PIP-05 | 0.4.1 | 6 h | 3 | T-069 | Cambiar el SLA cambia la marca; una postulación pasada muestra los días excedidos |
+| T-111 | Reportar SLA, rechazos y bajas | Tres reportes por rango: cumplimiento por etapa con mediana y porcentaje, rechazos por motivo y etapa, y bajas por tipo, unidad y mes | RPT-05, RPT-06, RPT-07 | 0.4.1 | 8 h | 3 | T-110, T-094 | La mediana y el porcentaje cuadran con las postulaciones; los rechazos suman el total; las bajas suman las transiciones del periodo |
+| T-112 | Construir la pantalla de reportes | Una pantalla con los siete reportes, su rango de fechas visible y su definición en una línea; tabla y exportación de lo que se ve | RPT-01, RPT-02, RPT-03, RPT-04, RPT-05, RPT-06, RPT-07 | 0.4.1 | 6 h | 3 | T-109, T-111 | Cambiar el rango recalcula; cada reporte declara su periodo y su definición |
+| T-113 | Borrar y bloquear candidatos | `POST /candidates/{id}/erase` anonimiza los campos, borra sus archivos, conserva la historia con actor anónimo y escribe auditoría; `blocked` impide notificar y crear postulación (`CANDIDATE_BLOCKED`) | CAN-05, CAN-07 | 0.4.1 | 6 h | 3 | T-057 | Tras borrar, el correo y el teléfono no se leen y los archivos no están; un bloqueado no recibe aviso y el alta devuelve el código |
+| T-114 | Barrer candidatos fuera de retención | Un job anonimiza a los candidatos sin interacción durante los meses de retención del tenant y reporta cuántos procesó | CAN-06 | 0.4.1 | 5 h | 3 | T-113 | El candidato fuera del periodo queda anonimizado; el reporte cuenta solo los procesados |
+| T-115 | Exportar los datos del tenant | `POST /exports` entrega candidatos, postulaciones y contratos en CSV más los archivos en zip, con manifiesto de conteos | SYS-08 | 0.4.1 | 5 h | 3 | T-097 | El zip abre, el manifiesto cuadra con las filas y los archivos exportados son los del tenant |
+| T-116 | Consultar e inspeccionar la auditoría | `GET /audit` filtra por actor, entidad, id y rango, más nuevo primero; `GET /audit/{id}` muestra antes, después y motivo | AUD-02, AUD-04 | 0.4.1 | 5 h | 3 | T-021 | Cada filtro devuelve exactamente sus filas; una entrada muestra los dos snapshots y el motivo |
+| T-117 | Guardar la historia del personal | Los cambios de puesto y unidad de un empleado se listan con valor anterior, nuevo, actor y fecha, sin editar la fila del empleado | ORG-13 | 0.4.1 | 5 h | 3 | T-025 | Un cambio de puesto aparece en la historia con los dos valores y el actor |
+| T-118 | Clonar una plantilla de puesto | `POST /job-templates/{id}/clone` crea una copia independiente en versión 1 con responsabilidades, habilidades y documentos, y cero vacantes | TPL-12 | 0.4.1 | 3 h | 2 | T-023 | La copia conserva el contenido, nace en versión 1 y editar una no toca la otra |
+| T-119 | Reabrir una postulación rechazada | `POST /applications/{id}/reopen` devuelve la postulación a su etapa anterior, registra quién y por qué, y no borra el rechazo | SCR-13 | 0.4.1 | 4 h | 3 | T-068 | Reabrir deja la etapa anterior, la transición y el rechazo anteriores intactos |
+
+---
+
 ## Releases declaradas
 
 | Release | Alcance | Por qué no se desglosa hoy |
 | :--- | :--- | :--- |
-| `0.4.1` | Notificaciones, reportes, retención y auditoría visible | Se estima con datos reales de las releases anteriores |
 | `0.5.1` | Instalador, actualización y licencia | Se descompone al tener una instalación que actualizar |
 | `1.0.0` | Multi-tenant hospedado | Se descompone cuando existan dos clientes on-premise |
