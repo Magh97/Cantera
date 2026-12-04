@@ -250,6 +250,11 @@
           "Npgsql": "10.0.4"
         }
       },
+      "QuestPDF": {
+        "type": "Transitive",
+        "resolved": "2025.5.0",
+        "contentHash": "/FHAx7EUSv9Ir7RO7qHIvlQbU/2/zcHcCm8q9qTi1MmKp+rk1FQhVvtx1N/hPJmdgKLnor+7kAqyUf84OUyKIw=="
+      },
       "System.CodeDom": {
         "type": "Transitive",
         "resolved": "6.0.0",
@@ -320,7 +325,7 @@
       "cantera.application": {
         "type": "Project",
         "dependencies": {
-          "Cantera.Domain": "[0.1.3, )"
+          "Cantera.Domain": "[0.3.1, )"
         }
       },
       "cantera.domain": {
@@ -329,12 +334,13 @@
       "cantera.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "Cantera.Application": "[0.1.3, )",
-          "Cantera.Domain": "[0.1.3, )",
+          "Cantera.Application": "[0.3.1, )",
+          "Cantera.Domain": "[0.3.1, )",
           "Konscious.Security.Cryptography.Argon2": "[1.3.1, )",
           "MailKit": "[4.17.0, )",
           "Microsoft.IdentityModel.JsonWebTokens": "[8.23.0, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )",
+          "QuestPDF": "[2025.5.0, )",
           "System.Security.Cryptography.Pkcs": "[10.0.15, )"
         }
       }

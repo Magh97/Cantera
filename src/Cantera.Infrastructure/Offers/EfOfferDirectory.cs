@@ -1,3 +1,4 @@
+using System.Globalization;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Offers;
 using Cantera.Domain.Common;
@@ -6,6 +7,9 @@ using Cantera.Infrastructure.Persistence;
 using Cantera.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
 
 namespace Cantera.Infrastructure.Offers;
 
@@ -212,6 +216,97 @@ public sealed class EfOfferDirectory(
 
         return View(offer, bandMin, bandMax);
     }
+
+    public async Task<OfferLetter> LetterAsync(Guid offerId, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("An offer lives inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var offer = await db.Offers.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == offerId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The offer does not exist.");
+
+        if (offer.Status == OfferStatus.Draft)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The letter exists once the offer is extended.", field: "status");
+        }
+
+        var application = await db.Applications.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == offer.ApplicationId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The application does not exist.");
+
+        var vacancy = await db.Vacancies.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == application.VacancyId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
+
+        var candidate = await db.Candidates.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == application.CandidateId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The candidate does not exist.");
+
+        var tenant = await db.Tenants.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == tenantId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The tenant does not exist.");
+
+        var settings = await db.TenantSettings.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.TenantId == tenantId, cancellationToken);
+
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["candidato"] = candidate.FullName,
+            ["empresa"] = tenant.LegalName,
+            ["puesto"] = vacancy.TemplateSnapshot.PositionTitle,
+            ["unidad"] = vacancy.TemplateSnapshot.UnitName,
+            ["salario"] = $"{tenant.Currency} {offer.SalaryMonthly.ToString("N2", CultureInfo.InvariantCulture)}",
+            ["inicio"] = offer.StartDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+            ["tipo"] = TypeWords(offer.ContractType),
+            ["beneficios"] = string.IsNullOrWhiteSpace(offer.Benefits) ? "No especificados" : offer.Benefits,
+            ["vence"] = offer.ExpiresOn?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "Sin vencimiento",
+        };
+
+        var text = OfferLetterTemplate.Render(
+            settings?.OfferLetterTemplate ?? OfferLetterTemplate.Default, values);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        QuestPDF.Settings.License = LicenseType.Community;
+
+        var document = Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.Letter);
+                page.Margin(48);
+                page.DefaultTextStyle(style => style.FontSize(11).LineHeight(1.4f));
+
+                page.Header()
+                    .PaddingBottom(16)
+                    .Text("Carta de oferta")
+                    .FontSize(18)
+                    .SemiBold();
+
+                page.Content().Text(text);
+
+                page.Footer()
+                    .AlignCenter()
+                    .Text($"{tenant.LegalName} · {DateTimeOffset.UtcNow:dd/MM/yyyy}")
+                    .FontSize(8)
+                    .FontColor(Colors.Grey.Medium);
+            });
+        });
+
+        return new OfferLetter(document.GeneratePdf(), $"carta-oferta-{offer.Id:N}.pdf");
+    }
+
+    private static string TypeWords(ContractType type) => type switch
+    {
+        ContractType.Permanent => "Permanente",
+        ContractType.Temporary => "Temporal",
+        ContractType.Internship => "Prácticas",
+        _ => "Otro",
+    };
 
     private static OfferView View(Offer offer, decimal bandMin, decimal bandMax) =>
         new(

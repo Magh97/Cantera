@@ -104,6 +104,18 @@ public static class ApplicationEndpoints
             .WithSummary("Record acceptance or decline of an offer")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
+        endpoints.MapGet("/offers/{id:guid}/letter", async (
+                Guid id,
+                OfferLetterHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                var letter = await handler.HandleAsync(id, cancellationToken);
+                return Results.File(letter.Content, "application/pdf", letter.FileName);
+            })
+            .WithName("offers.letter")
+            .WithSummary("Offer letter as a PDF")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
         group.MapPost("/{id:guid}/interviews", async (
                 Guid id,
                 ScheduleInterviewCommand command,

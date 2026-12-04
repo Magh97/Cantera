@@ -41,6 +41,8 @@ public interface IOfferDirectory
 
     Task<OfferView> RespondAsync(
         Guid offerId, string response, string evidence, CancellationToken cancellationToken);
+
+    Task<OfferLetter> LetterAsync(Guid offerId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -145,4 +147,10 @@ public sealed class RespondOfferHandler(IOfferDirectory offers)
 
         return offers.RespondAsync(offerId, answer, proof, cancellationToken);
     }
+}
+/// <summary>OFF-05. The letter exists only once the offer was extended; a draft has nothing to send.</summary>
+public sealed class OfferLetterHandler(IOfferDirectory offers)
+{
+    public Task<OfferLetter> HandleAsync(Guid offerId, CancellationToken cancellationToken) =>
+        offers.LetterAsync(offerId, cancellationToken);
 }

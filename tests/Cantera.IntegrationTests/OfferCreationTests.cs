@@ -272,6 +272,32 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
         Assert.Equal("evidence", refusal.Field);
     }
 
+    [Fact]
+    public async Task The_letter_exists_only_after_the_offer_is_extended()
+    {
+        var seed = await SeedAsync("letter");
+        await using var db = _fixture.CreateContext();
+
+        var created = await Handler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            new CreateOfferCommand(38_000m, new DateOnly(2028, 1, 10), "permanent", "Seguro de gastos médicos"),
+            CancellationToken.None);
+
+        var draftRefusal = await Assert.ThrowsAsync<DomainException>(() =>
+            LetterHandler(db, seed.ActorId).HandleAsync(created.Id, CancellationToken.None));
+
+        Assert.Equal(ErrorCodes.ValidationFailed, draftRefusal.Code);
+        Assert.Equal("status", draftRefusal.Field);
+
+        await ExtendHandler(db, seed.ActorId).HandleAsync(created.Id, null, CancellationToken.None);
+
+        var letter = await LetterHandler(db, seed.ActorId).HandleAsync(created.Id, CancellationToken.None);
+
+        Assert.EndsWith(".pdf", letter.FileName, StringComparison.Ordinal);
+        Assert.True(letter.Content.Length > 500);
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(letter.Content, 0, 4));
+    }
+
     private CreateOfferHandler Handler(CanteraDbContext db, Guid actorId, string role = "recruiter")
     {
         var tenant = new CurrentTenant();
@@ -297,6 +323,15 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
         tenant.Bind(_fixture.Acme.Id);
         var actor = new Actor(actorId, role);
         return new RespondOfferHandler(
+            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock));
+    }
+
+    private OfferLetterHandler LetterHandler(CanteraDbContext db, Guid actorId, string role = "recruiter")
+    {
+        var tenant = new CurrentTenant();
+        tenant.Bind(_fixture.Acme.Id);
+        var actor = new Actor(actorId, role);
+        return new OfferLetterHandler(
             new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock));
     }
 
