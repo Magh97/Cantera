@@ -1,12 +1,15 @@
 using Cantera.Api.Security;
+using Cantera.Application.Pipeline;
 using Cantera.Application.Questionnaires;
 using Cantera.Domain.Iam;
 
 namespace Cantera.Api.Endpoints;
 
-/// <summary>SCR-06 and SCR-07. Capturing answers is the recruiter's work; the screen returns the result and why.</summary>
+/// <summary>SCR-06, SCR-07 and SCR-09. Capturing and rejecting are the recruiter's work.</summary>
 public static class ApplicationEndpoints
 {
+    private sealed record RejectApplicationRequest(string? ReasonCode);
+
     public static IEndpointRouteBuilder MapApplicationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/applications").WithTags("Applications");
@@ -19,6 +22,16 @@ public static class ApplicationEndpoints
                 Results.Ok(await handler.HandleAsync(id, command, cancellationToken)))
             .WithName("applications.screen")
             .WithSummary("Capture questionnaire answers and derive the screening result")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/reject", async (
+                Guid id,
+                RejectApplicationRequest request,
+                RejectApplicationHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, request.ReasonCode, cancellationToken)))
+            .WithName("applications.reject")
+            .WithSummary("Reject an application with a reason code")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         return endpoints;

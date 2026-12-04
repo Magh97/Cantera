@@ -1,6 +1,7 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Catalogs.Documents;
 using Cantera.Application.Catalogs.Publications;
+using Cantera.Application.Catalogs.Rejections;
 using Cantera.Application.Iam;
 using Cantera.Application.Pipeline;
 using Cantera.Domain.Catalogs;
@@ -64,6 +65,7 @@ static async Task SeedCataloguesAsync(string slug)
     var channelKeys = await db.PublicationChannels.Select(channel => channel.Key).ToListAsync();
     var typeKeys = await db.DocumentTypes.Select(type => type.Key).ToListAsync();
     var stageKeys = await db.PipelineStages.Select(stage => stage.Key).ToListAsync();
+    var reasonKeys = await db.RejectionReasons.Select(reason => reason.Key).ToListAsync();
 
     var channels = PublicationCatalog.FixedChannels
         .Where(channel => !channelKeys.Contains(channel.Key))
@@ -79,13 +81,19 @@ static async Task SeedCataloguesAsync(string slug)
         .Where(stage => !stageKeys.Contains(stage.Key))
         .ToList();
 
+    var reasons = RejectionCatalog.FixedReasons
+        .Where(reason => !reasonKeys.Contains(reason.Key))
+        .Select(reason => new Cantera.Domain.Pipeline.RejectionReason { TenantId = tenantId, Key = reason.Key, Name = reason.Name, Builtin = true })
+        .ToList();
+
     db.PublicationChannels.AddRange(channels);
     db.DocumentTypes.AddRange(types);
     db.PipelineStages.AddRange(stages);
+    db.RejectionReasons.AddRange(reasons);
     await db.SaveChangesAsync();
     await transaction.CommitAsync();
 
-    Console.WriteLine($"Tenant '{slug}': {channels.Count} channels, {types.Count} document types and {stages.Count} pipeline stages added.");
+    Console.WriteLine($"Tenant '{slug}': {channels.Count} channels, {types.Count} document types, {stages.Count} pipeline stages and {reasons.Count} rejection reasons added.");
 }
 
 static async Task ProvisionAsync(ProvisionOptions provision)
@@ -149,6 +157,12 @@ static async Task ProvisionAsync(ProvisionOptions provision)
     // PIP-01: the eight stages every tenant is born with, so the first application has a column.
     var stages = PipelineCatalog.StagesFor(tenant.Id);
     db.PipelineStages.AddRange(stages);
+
+    // PIP-07: the six rejection reasons, adjustable by the tenant afterwards.
+    var reasons = RejectionCatalog.FixedReasons
+        .Select(reason => new Cantera.Domain.Pipeline.RejectionReason { TenantId = tenant.Id, Key = reason.Key, Name = reason.Name, Builtin = true })
+        .ToList();
+    db.RejectionReasons.AddRange(reasons);
     await db.SaveChangesAsync();
 
     var administratorRole = roles.Single(role => role.Key == RoleKeys.Administrator);

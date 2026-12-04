@@ -12,6 +12,7 @@ using Cantera.Application.Catalogs.Templates;
 using Cantera.Application.Intakes;
 using Cantera.Application.Candidates;
 using Cantera.Application.Mailboxes;
+using Cantera.Application.Pipeline;
 using Cantera.Application.Questionnaires;
 using Cantera.Application.Tenancy;
 using Cantera.Application.Iam.Users;
@@ -85,6 +86,7 @@ builder.Services.AddScoped<MergeCandidatesHandler>();
 builder.Services.AddScoped<QuestionnaireHandlers>();
 builder.Services.AddScoped<VacancyQuestionnaireHandlers>();
 builder.Services.AddScoped<ScreenApplicationHandler>();
+builder.Services.AddScoped<RejectApplicationHandler>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;

@@ -1,3 +1,5 @@
+using Cantera.Domain.Common;
+
 namespace Cantera.Domain.Pipeline;
 
 /// <summary>An application in the search is either moving or finished.</summary>
@@ -49,4 +51,26 @@ public sealed class CandidateApplication
     public bool NeedsReview { get; set; }
 
     public ApplicationStatus Status { get; set; } = ApplicationStatus.Active;
+
+    /// <summary>
+    /// PIP-02. Records one move: the stage it leaves becomes the previous one, the new stage starts
+    /// its clock, and a move to a terminal stage may close the application.
+    /// </summary>
+    public void MoveTo(Guid stageId, DateTimeOffset at, bool close = false)
+    {
+        if (stageId == CurrentStageId)
+        {
+            throw new DomainException(
+                ErrorCodes.StageTransitionInvalid, "The application is already in that stage.");
+        }
+
+        PreviousStageId = CurrentStageId;
+        CurrentStageId = stageId;
+        CurrentSince = at;
+
+        if (close)
+        {
+            Status = ApplicationStatus.Closed;
+        }
+    }
 }

@@ -168,3 +168,65 @@ internal sealed class ApplicationConfiguration : IEntityTypeConfiguration<Candid
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+internal sealed class RejectionReasonConfiguration : IEntityTypeConfiguration<RejectionReason>
+{
+    public void Configure(EntityTypeBuilder<RejectionReason> builder)
+    {
+        builder.ToTable("rejection_reason");
+        builder.HasKey(reason => reason.Id);
+
+        builder.Property(reason => reason.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(reason => reason.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(reason => reason.Key).HasColumnName("key").IsRequired();
+        builder.Property(reason => reason.Name).HasColumnName("name").IsRequired();
+        builder.Property(reason => reason.Active).HasColumnName("active").HasDefaultValue(true);
+        builder.Property(reason => reason.Builtin).HasColumnName("builtin").HasDefaultValue(true);
+
+        builder.HasIndex(reason => new { reason.TenantId, reason.Key })
+            .IsUnique()
+            .HasDatabaseName("rejection_reason_key");
+    }
+}
+
+internal sealed class StageTransitionConfiguration : IEntityTypeConfiguration<StageTransition>
+{
+    public void Configure(EntityTypeBuilder<StageTransition> builder)
+    {
+        builder.ToTable("stage_transition");
+        builder.HasKey(transition => transition.Id);
+
+        builder.Property(transition => transition.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(transition => transition.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(transition => transition.ApplicationId).HasColumnName("application_id").IsRequired();
+        builder.Property(transition => transition.FromStageId).HasColumnName("from_stage_id");
+        builder.Property(transition => transition.ToStageId).HasColumnName("to_stage_id").IsRequired();
+        builder.Property(transition => transition.ActorId).HasColumnName("actor_id").IsRequired();
+        builder.Property(transition => transition.ReasonCode).HasColumnName("reason_code");
+        builder.Property(transition => transition.OccurredAt).HasColumnName("occurred_at").HasDefaultValueSql("now()").ValueGeneratedOnAdd();
+
+        // The flow history and the time-in-stage calculation.
+        builder.HasIndex(transition => new { transition.TenantId, transition.ApplicationId, transition.OccurredAt })
+            .HasDatabaseName("stage_transition_history");
+
+        builder.HasOne<CandidateApplication>()
+            .WithMany()
+            .HasForeignKey(transition => transition.ApplicationId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne<PipelineStage>()
+            .WithMany()
+            .HasForeignKey(transition => transition.FromStageId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<PipelineStage>()
+            .WithMany()
+            .HasForeignKey(transition => transition.ToStageId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Domain.Iam.UserAccount>()
+            .WithMany()
+            .HasForeignKey(transition => transition.ActorId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

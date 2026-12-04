@@ -524,6 +524,16 @@ create table pipeline_stage (
   unique (tenant_id, position)
 );
 
+create table rejection_reason (
+  id        uuid primary key,
+  tenant_id uuid not null references tenant(id),
+  key       text not null,
+  name      text not null,
+  active    boolean not null default true,
+  builtin   boolean not null default true,
+  unique (tenant_id, key)
+);
+
 create table application (
   id                uuid primary key,
   tenant_id         uuid not null references tenant(id),

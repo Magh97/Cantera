@@ -78,6 +78,10 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
 
     public DbSet<CandidateApplication> Applications => Set<CandidateApplication>();
 
+    public DbSet<RejectionReason> RejectionReasons => Set<RejectionReason>();
+
+    public DbSet<StageTransition> StageTransitions => Set<StageTransition>();
+
     public DbSet<Questionnaire> Questionnaires => Set<Questionnaire>();
 
     public DbSet<QuestionnaireQuestion> QuestionnaireQuestions => Set<QuestionnaireQuestion>();

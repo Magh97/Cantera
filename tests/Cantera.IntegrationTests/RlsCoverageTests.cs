@@ -17,6 +17,7 @@ public sealed class RlsCoverageTests : IClassFixture<PostgresFixture>
         "pipeline_stage", "application",
         "questionnaire", "questionnaire_question", "questionnaire_condition",
         "vacancy_questionnaire", "screening_decision",
+        "rejection_reason", "stage_transition",
     ];
 
     private readonly PostgresFixture _fixture;
