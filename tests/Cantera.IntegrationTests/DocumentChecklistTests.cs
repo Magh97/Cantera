@@ -1,4 +1,6 @@
 using Cantera.Application.Contracts;
+using Cantera.Application.Abstractions;
+using Cantera.Domain.Common;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Catalogs;
 using Cantera.Domain.Contracts;
@@ -8,6 +10,7 @@ using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Contracts;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.IntegrationTests;
@@ -16,7 +19,7 @@ namespace Cantera.IntegrationTests;
 /// T-092 and CTR-01. The checklist is the template's document set: a required type without a file
 /// makes the application incomplete and appears in the missing list; an optional one does not.
 /// </summary>
-public sealed class DocumentChecklistTests : IClassFixture<PostgresFixture>
+public sealed class DocumentChecklistTests : IClassFixture<PostgresFixture>, IDisposable
 {
     private static readonly VacancySnapshot Snapshot = new(
         "Puesto de prueba",
@@ -33,6 +36,8 @@ public sealed class DocumentChecklistTests : IClassFixture<PostgresFixture>
 
     private readonly PostgresFixture _fixture;
 
+    private readonly string _root = Path.Combine(Path.GetTempPath(), $"cantera-hiring-{Guid.NewGuid():N}");
+
     public DocumentChecklistTests(PostgresFixture fixture) => _fixture = fixture;
 
     [Fact]
@@ -41,7 +46,7 @@ public sealed class DocumentChecklistTests : IClassFixture<PostgresFixture>
         var seed = await SeedAsync("checklist");
 
         await using var db = _fixture.CreateContext();
-        var checklist = await Directory(db).ReadAsync(seed.ApplicationId, CancellationToken.None);
+        var checklist = await Checklist(db).ReadAsync(seed.ApplicationId, CancellationToken.None);
 
         Assert.False(checklist.Complete);
         Assert.Equal(2, checklist.Items.Count);
@@ -86,7 +91,7 @@ public sealed class DocumentChecklistTests : IClassFixture<PostgresFixture>
 
         await using (var db = _fixture.CreateContext())
         {
-            var checklist = await Directory(db).ReadAsync(seed.ApplicationId, CancellationToken.None);
+            var checklist = await Checklist(db).ReadAsync(seed.ApplicationId, CancellationToken.None);
             var required = Assert.Single(checklist.Items, item => item.DocumentTypeId == seed.RequiredTypeId);
 
             Assert.True(checklist.Complete);
@@ -97,11 +102,118 @@ public sealed class DocumentChecklistTests : IClassFixture<PostgresFixture>
         }
     }
 
-    private EfDocumentChecklistDirectory Directory(CanteraDbContext db)
+    [Fact]
+    public async Task Uploading_the_same_type_twice_creates_two_versions()
+    {
+        var seed = await SeedAsync("upload");
+        await using var db = _fixture.CreateContext();
+        var handler = UploadHandler(db, seed.ActorId);
+
+        var first = await handler.HandleAsync(
+            seed.ApplicationId,
+            seed.RequiredTypeId,
+            new MemoryStream(Pdf(Guid.NewGuid().ToString("N"))),
+            "identificacion.pdf",
+            "application/pdf",
+            CancellationToken.None);
+
+        Assert.Equal(1, (int)first.Version);
+
+        var second = await handler.HandleAsync(
+            seed.ApplicationId,
+            seed.RequiredTypeId,
+            new MemoryStream(Pdf(Guid.NewGuid().ToString("N"))),
+            "identificacion-corregida.pdf",
+            "application/pdf",
+            CancellationToken.None);
+
+        Assert.Equal(2, (int)second.Version);
+
+        var checklist = await Checklist(db).ReadAsync(seed.ApplicationId, CancellationToken.None);
+        var required = Assert.Single(checklist.Items, item => item.DocumentTypeId == seed.RequiredTypeId);
+
+        Assert.True(checklist.Complete);
+        Assert.Equal(2, (int)required.Version!.Value);
+        Assert.Equal("identificacion-corregida.pdf", required.FileName);
+    }
+
+    [Fact]
+    public async Task An_executable_is_refused_before_a_document_exists()
+    {
+        var seed = await SeedAsync("executable");
+        await using var db = _fixture.CreateContext();
+
+        var refusal = await Assert.ThrowsAsync<DomainException>(() =>
+            UploadHandler(db, seed.ActorId).HandleAsync(
+                seed.ApplicationId,
+                seed.RequiredTypeId,
+                new MemoryStream([(byte)'M', (byte)'Z', 0x00, 0x00]),
+                "identificacion.pdf",
+                "application/pdf",
+                CancellationToken.None));
+
+        Assert.Equal(ErrorCodes.FileRejected, refusal.Code);
+
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Acme.Id);
+        Assert.Equal(0, await db.HiringDocuments.CountAsync(row => row.ApplicationId == seed.ApplicationId));
+    }
+
+    [Fact]
+    public async Task A_type_the_template_does_not_ask_for_is_refused()
+    {
+        var seed = await SeedAsync("unexpected");
+        await using var db = _fixture.CreateContext();
+
+        var refusal = await Assert.ThrowsAsync<DomainException>(() =>
+            UploadHandler(db, seed.ActorId).HandleAsync(
+                seed.ApplicationId,
+                seed.UnexpectedTypeId,
+                new MemoryStream(Pdf(Guid.NewGuid().ToString("N"))),
+                "otro.pdf",
+                "application/pdf",
+                CancellationToken.None));
+
+        Assert.Equal(ErrorCodes.ValidationFailed, refusal.Code);
+        Assert.Equal("documentTypeId", refusal.Field);
+    }
+
+    private static byte[] Pdf(string marker) =>
+        System.Text.Encoding.ASCII.GetBytes($"%PDF-1.7 contenido de prueba {marker}");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+    }
+
+    private sealed class Actor(Guid actorId) : IAuditContext
+    {
+        public Guid? ActorId => actorId;
+
+        public string? ActorRole => null;
+
+        public string CorrelationId => "test";
+
+        public string? IpAddress => null;
+    }
+
+    private EfDocumentChecklistDirectory Checklist(CanteraDbContext db)
     {
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Acme.Id);
         return new EfDocumentChecklistDirectory(db, tenant);
+    }
+
+    private UploadHiringDocumentHandler UploadHandler(CanteraDbContext db, Guid actorId)
+    {
+        var tenant = new CurrentTenant();
+        tenant.Bind(_fixture.Acme.Id);
+        return new UploadHiringDocumentHandler(
+            new EfDocumentChecklistDirectory(db, tenant),
+            new LocalFileStorage(_root),
+            new Actor(actorId));
     }
 
     private async Task<Seed> SeedAsync(string prefix)
@@ -111,7 +223,7 @@ public sealed class DocumentChecklistTests : IClassFixture<PostgresFixture>
 
         var stage = await db.PipelineStages.OrderBy(row => row.Position).FirstAsync();
         var channel = await db.PublicationChannels.OrderBy(row => row.Key).FirstAsync();
-        var documentTypes = await db.DocumentTypes.OrderBy(row => row.Key).Take(2).ToListAsync();
+        var documentTypes = await db.DocumentTypes.OrderBy(row => row.Key).Take(3).ToListAsync();
         var actor = await db.UserAccounts.FirstAsync();
 
         var firstFile = File(db, actor.Id, "identificacion-v1.pdf");
@@ -221,6 +333,7 @@ public sealed class DocumentChecklistTests : IClassFixture<PostgresFixture>
             actor.Id,
             documentTypes[0].Id,
             documentTypes[0].Name,
+            documentTypes[2].Id,
             firstFile.Id,
             secondFile.Id);
     }
@@ -248,6 +361,7 @@ public sealed class DocumentChecklistTests : IClassFixture<PostgresFixture>
         Guid ActorId,
         Guid RequiredTypeId,
         string RequiredName,
+        Guid UnexpectedTypeId,
         Guid FirstFileId,
         Guid SecondFileId);
 }

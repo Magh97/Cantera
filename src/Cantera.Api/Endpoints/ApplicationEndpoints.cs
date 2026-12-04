@@ -4,6 +4,7 @@ using Cantera.Application.Interviews;
 using Cantera.Application.Offers;
 using Cantera.Application.Pipeline;
 using Cantera.Application.Questionnaires;
+using Cantera.Domain.Common;
 using Cantera.Domain.Iam;
 using System.Text;
 
@@ -80,6 +81,36 @@ public static class ApplicationEndpoints
             .WithName("applications.documents")
             .WithSummary("Hiring document checklist")
             .RequireSignedIn();
+
+        group.MapPost("/{id:guid}/documents", async (
+                Guid id,
+                IFormFile? file,
+                Guid? documentTypeId,
+                UploadHiringDocumentHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                if (file is null || file.Length == 0)
+                {
+                    throw new DomainException(
+                        ErrorCodes.ValidationFailed, "The upload needs a file.", field: "file");
+                }
+
+                await using var content = file.OpenReadStream();
+
+                var document = await handler.HandleAsync(
+                    id,
+                    documentTypeId ?? Guid.Empty,
+                    content,
+                    file.FileName,
+                    file.ContentType,
+                    cancellationToken);
+
+                return Results.Created($"/api/v1/applications/{id}/documents/{document.Id}", document);
+            })
+            .WithName("applications.uploadDocument")
+            .WithSummary("Upload a hiring document for a required or optional type")
+            .DisableAntiforgery()
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         group.MapPost("/{id:guid}/offer", async (
                 Guid id,

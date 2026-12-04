@@ -1,6 +1,9 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Contracts;
+using Cantera.Application.Storage;
+using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
+using Cantera.Domain.Contracts;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +15,7 @@ namespace Cantera.Infrastructure.Contracts;
 /// person completes it in.
 /// </summary>
 public sealed class EfDocumentChecklistDirectory(CanteraDbContext db, ICurrentTenant currentTenant)
-    : IDocumentChecklistDirectory
+    : IDocumentChecklistDirectory, IHiringDocumentDirectory
 {
     public async Task<DocumentChecklist> ReadAsync(Guid applicationId, CancellationToken cancellationToken)
     {
@@ -84,5 +87,100 @@ public sealed class EfDocumentChecklistDirectory(CanteraDbContext db, ICurrentTe
         await transaction.CommitAsync(cancellationToken);
 
         return new DocumentChecklist(application.Id, missing.Count == 0, items, missing);
+    }
+
+    public async Task<HiringDocumentView> AddAsync(
+        Guid applicationId,
+        Guid documentTypeId,
+        StoredBlob blob,
+        Guid uploadedBy,
+        CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("A hiring document lives inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var application = await db.Applications.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == applicationId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The application does not exist.");
+
+        var vacancy = await db.Vacancies.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == application.VacancyId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
+
+        var type = await db.DocumentTypes.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == documentTypeId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The document type does not exist.", field: "documentTypeId");
+
+        var expected = await db.JobTemplateDocuments.AsNoTracking()
+            .AnyAsync(
+                document => document.TemplateId == vacancy.TemplateId && document.DocumentTypeId == documentTypeId,
+                cancellationToken);
+
+        if (!expected)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The vacancy's template does not ask for that document type.",
+                field: "documentTypeId");
+        }
+
+        var existingFileId = await db.StoredFiles.AsNoTracking()
+            .Where(file => file.Sha256 == blob.Sha256)
+            .Select(file => (Guid?)file.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        Guid fileId;
+
+        if (existingFileId is { } known)
+        {
+            fileId = known;
+        }
+        else
+        {
+            var file = new StoredFile
+            {
+                TenantId = tenantId,
+                StorageKey = blob.StorageKey,
+                Sha256 = blob.Sha256,
+                SizeBytes = blob.SizeBytes,
+                Mime = blob.Mime,
+                OriginalName = blob.OriginalName,
+                UploadedBy = uploadedBy,
+            };
+
+            db.StoredFiles.Add(file);
+            fileId = file.Id;
+        }
+
+        var version = (short)((await db.HiringDocuments
+            .Where(document => document.ApplicationId == applicationId && document.DocumentTypeId == documentTypeId)
+            .Select(document => (short?)document.Version)
+            .MaxAsync(cancellationToken) ?? 0) + 1);
+
+        var hiringDocument = new HiringDocument
+        {
+            TenantId = tenantId,
+            ApplicationId = applicationId,
+            DocumentTypeId = documentTypeId,
+            FileId = fileId,
+            Version = version,
+            UploadedBy = uploadedBy,
+        };
+
+        db.HiringDocuments.Add(hiringDocument);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new HiringDocumentView(
+            hiringDocument.Id,
+            documentTypeId,
+            type.Name,
+            version,
+            fileId,
+            blob.OriginalName,
+            blob.SizeBytes,
+            hiringDocument.UploadedAt);
     }
 }
