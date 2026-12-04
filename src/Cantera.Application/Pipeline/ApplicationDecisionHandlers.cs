@@ -19,6 +19,9 @@ public interface IApplicationDecisionDirectory
 {
     Task<ApplicationDecisionView> RejectAsync(
         Guid applicationId, string reasonCode, Guid actorId, CancellationToken cancellationToken);
+
+    Task<ApplicationDecisionView> MoveAsync(
+        Guid applicationId, Guid toStageId, string? reasonCode, Guid actorId, CancellationToken cancellationToken);
 }
 
 public sealed class RejectApplicationHandler(
@@ -42,5 +45,31 @@ public sealed class RejectApplicationHandler(
             ?? throw new InvalidOperationException("A rejection has an actor; the endpoint is not guarded.");
 
         return applications.RejectAsync(applicationId, trimmed, actorId, cancellationToken);
+    }
+}
+
+/// <summary>PIP-02. A move names its destination; the declaration decides whether that destination is allowed.</summary>
+public sealed class MoveApplicationHandler(
+    IApplicationDecisionDirectory applications,
+    IAuditContext auditContext)
+{
+    public Task<ApplicationDecisionView> HandleAsync(
+        Guid applicationId, Guid toStageId, string? reasonCode, CancellationToken cancellationToken)
+    {
+        if (toStageId == Guid.Empty)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The destination stage is required.", field: "toStageId");
+        }
+
+        var actorId = auditContext.ActorId
+            ?? throw new InvalidOperationException("A move has an actor; the endpoint is not guarded.");
+
+        return applications.MoveAsync(
+            applicationId,
+            toStageId,
+            string.IsNullOrWhiteSpace(reasonCode) ? null : reasonCode.Trim(),
+            actorId,
+            cancellationToken);
     }
 }

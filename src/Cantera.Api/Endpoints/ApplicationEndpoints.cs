@@ -10,6 +10,8 @@ public static class ApplicationEndpoints
 {
     private sealed record RejectApplicationRequest(string? ReasonCode);
 
+    private sealed record MoveApplicationRequest(Guid ToStageId, string? ReasonCode);
+
     public static IEndpointRouteBuilder MapApplicationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/applications").WithTags("Applications");
@@ -32,6 +34,16 @@ public static class ApplicationEndpoints
                 Results.Ok(await handler.HandleAsync(id, request.ReasonCode, cancellationToken)))
             .WithName("applications.reject")
             .WithSummary("Reject an application with a reason code")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/move", async (
+                Guid id,
+                MoveApplicationRequest request,
+                MoveApplicationHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, request.ToStageId, request.ReasonCode, cancellationToken)))
+            .WithName("applications.move")
+            .WithSummary("Move the application to another allowed stage")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         return endpoints;

@@ -19,6 +19,101 @@ public sealed class EfApplicationDecisionDirectory(
     ICurrentTenant currentTenant,
     IClock clock) : IApplicationDecisionDirectory
 {
+    public async Task<ApplicationDecisionView> MoveAsync(
+        Guid applicationId, Guid toStageId, string? reasonCode, Guid actorId, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("A stage move happens inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var application = await db.Applications
+            .SingleOrDefaultAsync(candidate => candidate.Id == applicationId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The application does not exist.");
+
+        var from = await db.PipelineStages.AsNoTracking()
+            .SingleOrDefaultAsync(stage => stage.Id == application.CurrentStageId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.Conflict, "The current stage no longer exists.");
+
+        var to = await db.PipelineStages.AsNoTracking()
+            .SingleOrDefaultAsync(stage => stage.Id == toStageId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The destination stage does not exist.", field: "toStageId");
+
+        if (!PipelineTransitions.CanMove(from.Key, to.Key))
+        {
+            var allowed = PipelineTransitions.AllowedFrom(from.Key);
+            var names = await db.PipelineStages.AsNoTracking()
+                .Where(stage => allowed.Contains(stage.Key))
+                .OrderBy(stage => stage.Position)
+                .Select(stage => stage.Name)
+                .ToListAsync(cancellationToken);
+
+            throw new DomainException(
+                ErrorCodes.StageTransitionInvalid,
+                $"A move from '{from.Name}' to '{to.Name}' is not declared. Allowed destinations: {string.Join(", ", names)}.",
+                field: "toStageId");
+        }
+
+        string? code = null;
+
+        if (!string.IsNullOrWhiteSpace(reasonCode) || to.Kind == StageKind.Rejected)
+        {
+            var key = (reasonCode ?? string.Empty).Trim();
+
+            if (key.Length == 0)
+            {
+                throw new DomainException(
+                    ErrorCodes.RejectionReasonRequired,
+                    "Moving to Rechazado needs a reason code.",
+                    field: "reasonCode");
+            }
+
+            var reason = await db.RejectionReasons.AsNoTracking()
+                .SingleOrDefaultAsync(candidate => candidate.Key == key && candidate.Active, cancellationToken)
+                ?? throw new DomainException(
+                    ErrorCodes.ValidationFailed,
+                    $"'{key}' is not an active rejection reason.",
+                    field: "reasonCode");
+
+            code = reason.Key;
+        }
+
+        var at = clock.UtcNow;
+        var fromStageId = application.CurrentStageId;
+
+        application.MoveTo(to.Id, at, close: to.Kind != StageKind.Active);
+
+        db.StageTransitions.Add(new StageTransition
+        {
+            TenantId = tenantId,
+            ApplicationId = application.Id,
+            FromStageId = fromStageId,
+            ToStageId = to.Id,
+            ActorId = actorId,
+            ReasonCode = code,
+            OccurredAt = at,
+        });
+
+        db.CandidateEvents.Add(new CandidateEvent
+        {
+            TenantId = tenantId,
+            CandidateId = application.CandidateId,
+            Kind = "stage_moved",
+            ActorId = actorId,
+            Payload = new JsonObject
+            {
+                ["fromStageId"] = fromStageId.ToString("D"),
+                ["toStageId"] = to.Id.ToString("D"),
+                ["reasonCode"] = code,
+            },
+        });
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new ApplicationDecisionView(application.Id, to.Id, to.Name, code, at);
+    }
+
     public async Task<ApplicationDecisionView> RejectAsync(
         Guid applicationId, string reasonCode, Guid actorId, CancellationToken cancellationToken)
     {

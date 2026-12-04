@@ -87,6 +87,7 @@ builder.Services.AddScoped<QuestionnaireHandlers>();
 builder.Services.AddScoped<VacancyQuestionnaireHandlers>();
 builder.Services.AddScoped<ScreenApplicationHandler>();
 builder.Services.AddScoped<RejectApplicationHandler>();
+builder.Services.AddScoped<MoveApplicationHandler>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
