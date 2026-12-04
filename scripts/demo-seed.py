@@ -274,7 +274,7 @@ def main():
         ],
     }, admin)
 
-    post(f"/vacancies/{vacancy['id']}/questionnaires", {
+    call("PUT", f"/vacancies/{vacancy['id']}/questionnaires", {
         "generalQuestionnaireId": general_questionnaire["id"],
         "jobQuestionnaireId": job_questionnaire["id"],
     }, admin)
