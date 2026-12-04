@@ -121,6 +121,33 @@ public sealed class EfOfferDirectory(
             .SingleOrDefaultAsync(candidate => candidate.ApplicationId == applicationId, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "The application has no offer.");
 
+        var view = await ViewForAsync(offer, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return view;
+    }
+
+    public async Task<OfferView> ReadByIdAsync(Guid offerId, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("An offer lives inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var offer = await db.Offers.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == offerId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The offer does not exist.");
+
+        var view = await ViewForAsync(offer, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return view;
+    }
+
+    private async Task<OfferView> ViewForAsync(Offer offer, CancellationToken cancellationToken)
+    {
         var application = await db.Applications.AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.Id == offer.ApplicationId, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "The application does not exist.");
@@ -128,8 +155,6 @@ public sealed class EfOfferDirectory(
         var vacancy = await db.Vacancies.AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.Id == application.VacancyId, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
-
-        await transaction.CommitAsync(cancellationToken);
 
         return View(offer, vacancy.TemplateSnapshot.SalaryMin, vacancy.TemplateSnapshot.SalaryMax);
     }

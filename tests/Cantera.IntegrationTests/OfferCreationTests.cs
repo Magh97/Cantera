@@ -331,12 +331,53 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
         Assert.Equal(ErrorCodes.NotFound, refusal.Code);
     }
 
+    [Fact]
+    public async Task Reading_an_offer_by_id_returns_what_was_created()
+    {
+        var seed = await SeedAsync("readid");
+        await using var db = _fixture.CreateContext();
+
+        var created = await Handler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            new CreateOfferCommand(40_000m, new DateOnly(2027, 4, 1), "permanent", "Vales"),
+            CancellationToken.None);
+
+        var read = await ReadByIdHandler(db, seed.ActorId).HandleAsync(created.Id, CancellationToken.None);
+
+        Assert.Equal(created.Id, read.Id);
+        Assert.Equal(40_000m, read.SalaryMonthly);
+        Assert.Equal(created.BandMin, read.BandMin);
+        Assert.Equal(created.BandMax, read.BandMax);
+        Assert.Equal(created.Status, read.Status);
+    }
+
+    [Fact]
+    public async Task Reading_an_unknown_offer_is_not_found()
+    {
+        var seed = await SeedAsync("unknownid");
+        await using var db = _fixture.CreateContext();
+
+        var refusal = await Assert.ThrowsAsync<DomainException>(() =>
+            ReadByIdHandler(db, seed.ActorId).HandleAsync(Guid.CreateVersion7(), CancellationToken.None));
+
+        Assert.Equal(ErrorCodes.NotFound, refusal.Code);
+    }
+
     private ReadOfferHandler ReadHandler(CanteraDbContext db, Guid actorId)
     {
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Acme.Id);
         var actor = new Actor(actorId, "recruiter");
         return new ReadOfferHandler(
+            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock));
+    }
+
+    private ReadOfferByIdHandler ReadByIdHandler(CanteraDbContext db, Guid actorId)
+    {
+        var tenant = new CurrentTenant();
+        tenant.Bind(_fixture.Acme.Id);
+        var actor = new Actor(actorId, "recruiter");
+        return new ReadOfferByIdHandler(
             new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock));
     }
 

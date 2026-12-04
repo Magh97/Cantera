@@ -39,6 +39,8 @@ public interface IOfferDirectory
 
     Task<OfferView> ReadAsync(Guid applicationId, CancellationToken cancellationToken);
 
+    Task<OfferView> ReadByIdAsync(Guid offerId, CancellationToken cancellationToken);
+
     Task<OfferView> ExtendAsync(Guid offerId, DateOnly? expiresOn, CancellationToken cancellationToken);
 
     Task<OfferView> RespondAsync(
@@ -119,6 +121,13 @@ public sealed class ReadOfferHandler(IOfferDirectory offers)
 {
     public Task<OfferView> HandleAsync(Guid applicationId, CancellationToken cancellationToken) =>
         offers.ReadAsync(applicationId, cancellationToken);
+}
+
+/// <summary>OFF-04. The same offer, read by its own id, for a link that already carries it.</summary>
+public sealed class ReadOfferByIdHandler(IOfferDirectory offers)
+{
+    public Task<OfferView> HandleAsync(Guid offerId, CancellationToken cancellationToken) =>
+        offers.ReadByIdAsync(offerId, cancellationToken);
 }
 
 /// <summary>OFF-03. Extending is its own action; a past date is refused where the clock is known.</summary>

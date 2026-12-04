@@ -200,6 +200,15 @@ public static class ApplicationEndpoints
             .WithSummary("Record acceptance or decline of an offer")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
+        endpoints.MapGet("/offers/{id:guid}", async (
+                Guid id,
+                ReadOfferByIdHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            .WithName("offers.read")
+            .WithSummary("Read an offer by its id")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
         endpoints.MapGet("/offers/{id:guid}/letter", async (
                 Guid id,
                 OfferLetterHandler handler,
