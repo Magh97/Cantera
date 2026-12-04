@@ -13,6 +13,7 @@ export interface CandidateApplication {
   screeningResult: 'passed' | 'failed' | 'unknown' | null
   sourceChannelId: string
   sourceChannelName: string
+  needsReview: boolean
 }
 
 export interface CandidateEvent {
