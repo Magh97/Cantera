@@ -10,6 +10,7 @@ using Cantera.Application.Catalogs.Documents;
 using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Catalogs.Templates;
 using Cantera.Application.Intakes;
+using Cantera.Application.Candidates;
 using Cantera.Application.Mailboxes;
 using Cantera.Application.Tenancy;
 using Cantera.Application.Iam.Users;
@@ -75,6 +76,7 @@ builder.Services.AddScoped<ApprovalChainResolver>();
 builder.Services.AddScoped<UploadIntakeHandler>();
 builder.Services.AddScoped<SyncMailboxHandler>();
 builder.Services.AddScoped<IntakeRoutingHandlers>();
+builder.Services.AddScoped<CreateCandidateHandler>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
@@ -180,6 +182,7 @@ api.MapChartEndpoints();
 api.MapRequestEndpoints();
 api.MapVacancyEndpoints();
 api.MapIntakeEndpoints();
+api.MapCandidateEndpoints();
 
 var webRoot = app.Environment.WebRootPath;
 if (webRoot is not null && File.Exists(Path.Combine(webRoot, "index.html")))
