@@ -46,7 +46,7 @@ solicitud ──▶ aprobación ──▶ vacante ──▶ publicación ──�
 | Data model | 45 tables, every one with a row-level security policy |
 | API contract | 120 operations, specified before implementation |
 | Decision records | 9 |
-| First three waves, task-ready | 75 tasks · 413 h · `0.0.1` to `0.2.2` |
+| First three waves and interviews, task-ready | 85 tasks · 469 h · `0.0.1` to `0.3.1` |
 | Build estimate | 707 h, about 835 with integration |
 
 ## Status

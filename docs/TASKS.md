@@ -1,6 +1,6 @@
 # Plan de tareas — Sistema de Reclutamiento
 
-Ola progresiva. `v0.0`, `v0.1` y `v0.2` están desglosadas y verificadas; `v0.3` a `v1.0` se declaran por release y se re-descomponen al abrirse.
+Ola progresiva. `v0.0` a `v0.2` y `v0.3.1` están desglosadas y verificadas; `v0.3.2` a `v1.0` se declaran por release y se re-descomponen al abrirse.
 
 **Escala:** 1 h = 1 punto · 3 h = 2 puntos · 8 h = 3 puntos. **Techo:** 8 horas por tarea. Las horas incluyen lectura, pruebas, ejecución, corrección y auto-QA.
 
@@ -18,13 +18,13 @@ Ola progresiva. `v0.0`, `v0.1` y `v0.2` están desglosadas y verificadas; `v0.3`
 | 0.1.3 | 9 | 8 | 43 h | 23 | completa |
 | 0.2.1 | 15 | 13 | 68 h | 37 | completa |
 | 0.2.2 | 16 | 14 | 73 h | 39 | completa |
-| 0.3.1 | 7 | — | — | — | sin plan |
+| 0.3.1 | 7 | 10 | 56 h | 30 | desglosada |
 | 0.3.2 | 13 | — | — | — | sin plan |
 | 0.4.1 | 26 | — | — | — | sin plan |
 | 0.5.1 | 6 | — | — | — | sin plan |
 | 1.0.0 | 2 | — | — | — | sin plan |
 
-**Totales de la ola:** 75 tareas · 413 h · 216 puntos de techo. La ola cubre 89 IDs de los 143.
+**Totales de la ola:** 85 tareas · 469 h · 246 puntos de techo. La ola cubre 96 IDs de los 143.
 
 **Nota de calibración.** La primera medición real se toma al cerrar `0.1.3`. Si un cubo duplica su estimación dos veces seguidas, se anota aquí y se corrigen los anclajes del plan, no los puntos en silencio. Las tareas de UI incluyen la corrida de axe y la revisión de teclado, porque una pantalla sin accesibilidad no está terminada.
 
@@ -173,11 +173,31 @@ Ola progresiva. `v0.0`, `v0.1` y `v0.2` están desglosadas y verificadas; `v0.3`
 
 ---
 
+## 0.3.1 — Entrevistas y finalistas
+
+**Criterio de done:** tres entrevistadores califican al candidato, el promedio ponderado lo ordena frente a otro finalista, y la agenda muestra la entrevista con su conflicto antes de agendar.
+
+**Requisitos:** ITV-01 · ITV-02 · ITV-03 · ITV-04 · ITV-05 · ITV-06 · ITV-07
+
+| ID | Tarea | Descripción | Traza | Release | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T-076 | Migrar entrevistas, panel, retroalimentación y competencias | `interview` con fecha, duración, modalidad y estado; `interview_panel` con al menos un integrante; `interview_feedback` con scores jsonb, recomendación y versión; `interview_history` para la ranura anterior; las cinco competencias con pesos que suman 1 | ITV-01, ITV-03, ITV-04, ITV-06 | 0.3.1 | 6 h | 3 | T-051 | Una entrevista no existe sin panel; una retroalimentación repetida para la misma versión no se inserta; las cinco competencias suman 1 |
+| T-077 | Agendar entrevistas y detectar conflictos | `POST /applications/{id}/interviews` valida modalidad, duración, ubicación o enlace, y que cada integrante exista; un integrante con otra entrevista que se traslapa devuelve `INTERVIEW_CONFLICT` con la ranura | ITV-01, ITV-02 | 0.3.1 | 7 h | 3 | T-076 | Agendar con dos integrantes crea la entrevista y su panel; mover la hora para traslapar a un integrante devuelve el conflicto y no escribe fila |
+| T-078 | Reprogramar y cancelar con historia y aviso | `PATCH /interviews/{id}` reprograma o cancela; reprogramar guarda la ranura anterior en `interview_history`; cancelar exige motivo y ambos encolan el aviso al panel | ITV-06 | 0.3.1 | 6 h | 3 | T-077 | Reprogramar deja la hora anterior visible; cancelar sin motivo devuelve `REJECTION_REASON_REQUIRED`; cada integrante tiene su aviso en cola |
+| T-079 | Capturar retroalimentación por entrevistador | `POST /interviews/{id}/feedback` guarda cinco calificaciones de 1 a 5, recomendación y comentario; sólo el panel califica y una segunda entrega crea la versión siguiente | ITV-03 | 0.3.1 | 6 h | 3 | T-077 | Dos integrantes califican; reenviar la del primero produce versión 2 y la versión 1 sigue legible |
+| T-080 | Calcular el promedio ponderado | El resultado es la media ponderada de las calificaciones con los pesos configurados; una nueva versión de retroalimentación lo recalcula y el promedio del panel queda disponible | ITV-04 | 0.3.1 | 4 h | 3 | T-079 | Con pesos 0.30/0.25/0.20/0.15/0.10 y notas 5,4,3,2,1 el resultado es 3.50; reenviar la retroalimentación cambia el promedio sin tocar las otras |
+| T-081 | Exportar la invitación de calendario | `GET /interviews/{id}/ics` devuelve un archivo válido con resumen, inicio, fin y ubicación o enlace, sin token dentro | ITV-05 | 0.3.1 | 4 h | 3 | T-078 | El archivo abre como evento con la hora correcta y la ubicación; no contiene el token de sesión |
+| T-082 | Comparar finalistas | `GET /vacancies/{id}/finalists` devuelve dos o más finalistas lado a lado con resultado del filtro, promedio ponderado, días en etapa, canal y número de entrevistas | ITV-07 | 0.3.1 | 5 h | 3 | T-080 | Dos finalistas aparecen en columnas comparables y el número de entrevistas coincide con `GET /applications/{id}/interviews` |
+| T-083 | Construir la agenda y el agendado | Sección de entrevistas en la ficha del candidato y agenda por día; el diálogo de agendado muestra el conflicto antes de enviar y permite reprogramar o cancelar | ITV-01, ITV-02, ITV-06 | 0.3.1 | 6 h | 3 | T-077, T-078 | Agendar desde la ficha muestra el conflicto antes de enviar; la agenda lista por día y la cancelación pide motivo |
+| T-084 | Construir la captura de retroalimentación | Cinco competencias en escala 1 a 5 con texto de anclaje, recomendación y comentario; estado borrador, enviado y reenviado | ITV-03 | 0.3.1 | 6 h | 3 | T-079, T-080 | Reenviar muestra la versión 2 y el promedio ponderado se ve en la ficha sin recargar la página |
+| T-085 | Construir la comparación de finalistas | Comparación lado a lado con filtro, promedio, días, canal y entrevistas; con menos de dos finalistas lo dice | ITV-07 | 0.3.1 | 6 h | 3 | T-082 | Con dos finalistas se comparan en columnas; con uno, la pantalla explica qué falta |
+
+---
+
 ## Releases declaradas
 
 | Release | Alcance | Por qué no se desglosa hoy |
 | :--- | :--- | :--- |
-| `0.3.1` | Entrevistas, panel, feedback y comparación | Depende de cómo entrevista el cliente |
 | `0.3.2` | Oferta, banda, documentos y contrato | Depende de la plantilla de contrato y del checklist legal |
 | `0.4.1` | Notificaciones, reportes, retención y auditoría visible | Se estima con datos reales de las releases anteriores |
 | `0.5.1` | Instalador, actualización y licencia | Se descompone al tener una instalación que actualizar |
