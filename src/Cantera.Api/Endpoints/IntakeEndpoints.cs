@@ -1,5 +1,6 @@
 using Cantera.Api.Security;
 using Cantera.Application.Intakes;
+using Cantera.Application.Mailboxes;
 using Cantera.Domain.Common;
 using Cantera.Domain.Iam;
 
@@ -36,6 +37,14 @@ public static class IntakeEndpoints
             .WithName("intakes.upload")
             .WithSummary("Upload a CV manually")
             .DisableAntiforgery()
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        endpoints.MapPost("/intake-mailbox/sync", async (
+                SyncMailboxHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(cancellationToken)))
+            .WithName("intakeMailbox.sync")
+            .WithSummary("Poll the mailbox now")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         return endpoints;

@@ -10,6 +10,7 @@ using Cantera.Application.Catalogs.Documents;
 using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Catalogs.Templates;
 using Cantera.Application.Intakes;
+using Cantera.Application.Mailboxes;
 using Cantera.Application.Tenancy;
 using Cantera.Application.Iam.Users;
 using Cantera.Application.Org.Chart;
@@ -72,6 +73,7 @@ builder.Services.AddScoped<UpdateVacancyHandler>();
 builder.Services.AddScoped<VacancyQueries>();
 builder.Services.AddScoped<ApprovalChainResolver>();
 builder.Services.AddScoped<UploadIntakeHandler>();
+builder.Services.AddScoped<SyncMailboxHandler>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;

@@ -24,12 +24,15 @@ public sealed record IntakeView(
 /// </summary>
 public interface IIntakeDirectory
 {
+    Task<bool> HasMessageAsync(string messageId, CancellationToken cancellationToken);
+
     Task<IntakeView> RecordAsync(
         StoredBlob blob,
         string fromAddress,
         string? subject,
         DateTimeOffset receivedAt,
         Guid? uploadedBy,
+        string? messageId,
         CancellationToken cancellationToken);
 }
 
@@ -79,6 +82,7 @@ public sealed class UploadIntakeHandler(
             subject: null,
             clock.UtcNow,
             uploadedBy: actorId,
+            messageId: null,
             cancellationToken);
     }
 }

@@ -15,12 +15,26 @@ namespace Cantera.Infrastructure.Intakes;
 /// </summary>
 public sealed class EfIntakeDirectory(CanteraDbContext db, ICurrentTenant currentTenant) : IIntakeDirectory
 {
+    public async Task<bool> HasMessageAsync(string messageId, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("An intake lives inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var seen = await db.Intakes.AnyAsync(intake => intake.MessageId == messageId, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return seen;
+    }
+
     public async Task<IntakeView> RecordAsync(
         StoredBlob blob,
         string fromAddress,
         string? subject,
         DateTimeOffset receivedAt,
         Guid? uploadedBy,
+        string? messageId,
         CancellationToken cancellationToken)
     {
         var tenantId = currentTenant.TenantId
@@ -60,7 +74,7 @@ public sealed class EfIntakeDirectory(CanteraDbContext db, ICurrentTenant curren
         var intake = new Intake
         {
             TenantId = tenantId,
-            MessageId = null,
+            MessageId = messageId,
             FromAddress = fromAddress,
             Subject = subject,
             ReceivedAt = receivedAt,
