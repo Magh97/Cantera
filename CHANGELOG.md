@@ -4,6 +4,11 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-04
+
+The screening and the board: a questionnaire that shows what the answers allow, a result a knockout
+decides and a red flag only asks about, and the pipeline where the recruiter moves the candidacy.
+
 ### Added
 
 - The questionnaire tables (T-062): `questionnaire`, `questionnaire_question`, `questionnaire_condition`, `vacancy_questionnaire` and `screening_decision`, with the rules the screening will stand on. Exactly one general version is active per tenant and one per job template — partial unique indexes, not hope — a code and an order are unique inside a version, a condition cannot point at its own question or at a question that does not exist, and a decision stores its answers as `jsonb` beside the account that decided and the instant. The five tables carry row-level security like the rest; the inventory now names twenty-one.

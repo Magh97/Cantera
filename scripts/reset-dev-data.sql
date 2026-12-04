@@ -8,12 +8,18 @@
 
 delete from publication_record;
 delete from vacancy_channel;
+delete from vacancy_questionnaire;
+delete from stage_transition;
+delete from screening_decision;
 delete from application;
 delete from intake;
 delete from candidate_event;
 delete from candidate_consent;
 delete from candidate;
 delete from stored_file;
+delete from questionnaire_condition;
+delete from questionnaire_question;
+delete from questionnaire;
 delete from vacancy;
 
 delete from request_approval;
