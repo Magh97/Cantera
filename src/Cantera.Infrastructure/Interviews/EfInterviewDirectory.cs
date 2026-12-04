@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Interviews;
 using Cantera.Domain.Common;
@@ -209,6 +210,101 @@ public sealed class EfInterviewDirectory(
         return views[0];
     }
 
+    public async Task<FeedbackView> SubmitFeedbackAsync(
+        Guid interviewId, SubmitFeedbackCommand command, Guid actorId, CancellationToken cancellationToken)
+    {
+        var tenantId = TenantId();
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var interview = await db.Interviews
+            .SingleOrDefaultAsync(candidate => candidate.Id == interviewId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The interview does not exist.");
+
+        if (interview.Status is InterviewStatus.Cancelled or InterviewStatus.NoShow)
+        {
+            throw new DomainException(ErrorCodes.Conflict, "A cancelled or missed interview takes no feedback.");
+        }
+
+        var inPanel = await db.InterviewPanels.AsNoTracking()
+            .AnyAsync(member => member.InterviewId == interviewId && member.UserId == actorId, cancellationToken);
+
+        if (!inPanel)
+        {
+            throw new DomainException(ErrorCodes.Forbidden, "Only a panel member submits feedback for this interview.");
+        }
+
+        var scores = command.Scores ?? throw new DomainException(ErrorCodes.ValidationFailed, "Feedback needs the five competency scores.", field: "scores");
+
+        var competencies = await db.Competencies.AsNoTracking()
+            .Where(competency => competency.Active)
+            .OrderBy(competency => competency.Position)
+            .ToListAsync(cancellationToken);
+
+        if (competencies.Count == 0)
+        {
+            throw new DomainException(ErrorCodes.Conflict, "The tenant has no competencies. Run the catalogue seed.");
+        }
+
+        foreach (var competency in competencies)
+        {
+            if (!scores.TryGetPropertyValue(competency.Key, out var score)
+                || score is null
+                || score.GetValueKind() != JsonValueKind.Number
+                || score.GetValue<int>() is < 1 or > 5)
+            {
+                throw new DomainException(
+                    ErrorCodes.ValidationFailed,
+                    $"The score for '{competency.Key}' is a whole number from 1 to 5.",
+                    field: "scores");
+            }
+        }
+
+        var known = competencies.Select(competency => competency.Key).ToHashSet(StringComparer.Ordinal);
+        var unknown = scores.Select(pair => pair.Key).FirstOrDefault(key => !known.Contains(key));
+
+        if (unknown is not null)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, $"'{unknown}' is not a competency of this tenant.", field: "scores");
+        }
+
+        var version = (short)((await db.InterviewFeedbacks
+            .Where(feedback => feedback.InterviewId == interviewId && feedback.InterviewerId == actorId)
+            .Select(feedback => (short?)feedback.Version)
+            .MaxAsync(cancellationToken) ?? 0) + 1);
+
+        var feedback = new InterviewFeedback
+        {
+            TenantId = tenantId,
+            InterviewId = interviewId,
+            InterviewerId = actorId,
+            Version = version,
+            Scores = scores,
+            Recommendation = ParseRecommendation(command.Recommendation),
+            Comment = command.Comment,
+        };
+
+        db.InterviewFeedbacks.Add(feedback);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var views = await BuildAsync([interview], cancellationToken);
+        var view = views[0].Feedback.Single(candidate => candidate.Id == feedback.Id);
+
+        await transaction.CommitAsync(cancellationToken);
+        return view;
+    }
+
+    private static Recommendation ParseRecommendation(string? value) => value switch
+    {
+        "hire" => Recommendation.Hire,
+        "no_hire" => Recommendation.NoHire,
+        "undecided" => Recommendation.Undecided,
+        _ => throw new DomainException(
+            ErrorCodes.ValidationFailed,
+            "The recommendation is hire, no_hire or undecided.",
+            field: "recommendation"),
+    };
+
     private static InterviewHistory History(
         Interview interview, InterviewChange action, string? reason, Guid actorId, DateTimeOffset at) =>
         new()
@@ -249,7 +345,16 @@ public sealed class EfInterviewDirectory(
             .Where(member => ids.Contains(member.InterviewId))
             .ToListAsync(cancellationToken);
 
-        var userIds = panels.Select(member => member.UserId).Distinct().ToList();
+        var feedbacks = await db.InterviewFeedbacks.AsNoTracking()
+            .Where(feedback => ids.Contains(feedback.InterviewId))
+            .OrderBy(feedback => feedback.SubmittedAt)
+            .ToListAsync(cancellationToken);
+
+        var userIds = panels.Select(member => member.UserId)
+            .Concat(feedbacks.Select(feedback => feedback.InterviewerId))
+            .Distinct()
+            .ToList();
+
         var users = await db.UserAccounts.AsNoTracking()
             .Where(user => userIds.Contains(user.Id))
             .ToDictionaryAsync(user => user.Id, user => user.FullName, cancellationToken);
@@ -268,6 +373,19 @@ public sealed class EfInterviewDirectory(
                     .Where(member => member.InterviewId == interview.Id)
                     .Select(member => new InterviewPanelMember(
                         member.UserId, users.GetValueOrDefault(member.UserId, member.UserId.ToString("D"))))
+                    .ToList(),
+                feedbacks
+                    .Where(feedback => feedback.InterviewId == interview.Id)
+                    .Select(feedback => new FeedbackView(
+                        feedback.Id,
+                        feedback.InterviewerId,
+                        users.GetValueOrDefault(feedback.InterviewerId, feedback.InterviewerId.ToString("D")),
+                        feedback.Version,
+                        feedback.Scores.ToJsonString(),
+                        feedback.WeightedScore,
+                        InterviewWords.ToDatabase(feedback.Recommendation),
+                        feedback.Comment,
+                        feedback.SubmittedAt))
                     .ToList()))
             .ToList();
     }

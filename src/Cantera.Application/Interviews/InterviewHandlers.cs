@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Cantera.Application.Abstractions;
 using Cantera.Domain.Common;
 using Cantera.Domain.Interviews;
@@ -5,6 +6,17 @@ using Cantera.Domain.Interviews;
 namespace Cantera.Application.Interviews;
 
 public sealed record InterviewPanelMember(Guid UserId, string FullName);
+
+public sealed record FeedbackView(
+    Guid Id,
+    Guid InterviewerId,
+    string InterviewerName,
+    short Version,
+    string Scores,
+    decimal? WeightedScore,
+    string Recommendation,
+    string? Comment,
+    DateTimeOffset SubmittedAt);
 
 public sealed record InterviewView(
     Guid Id,
@@ -15,7 +27,8 @@ public sealed record InterviewView(
     string? Location,
     string Status,
     Guid CreatedBy,
-    IReadOnlyList<InterviewPanelMember> Panel);
+    IReadOnlyList<InterviewPanelMember> Panel,
+    IReadOnlyList<FeedbackView> Feedback);
 
 public sealed record ScheduleInterviewCommand(
     DateTimeOffset ScheduledAt,
@@ -32,6 +45,8 @@ public sealed record ChangeInterviewCommand(
     string? Status,
     string? Reason);
 
+public sealed record SubmitFeedbackCommand(JsonObject? Scores, string? Recommendation, string? Comment);
+
 public interface IInterviewDirectory
 {
     Task<IReadOnlyList<InterviewView>> ListAsync(Guid applicationId, CancellationToken cancellationToken);
@@ -41,6 +56,9 @@ public interface IInterviewDirectory
 
     Task<InterviewView> ChangeAsync(
         Guid interviewId, ChangeInterviewCommand command, Guid actorId, CancellationToken cancellationToken);
+
+    Task<FeedbackView> SubmitFeedbackAsync(
+        Guid interviewId, SubmitFeedbackCommand command, Guid actorId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -172,4 +190,41 @@ public sealed class InterviewHandlers(IInterviewDirectory interviews, IAuditCont
             ?? throw new InvalidOperationException("A reschedule has an actor; the endpoint is not guarded.");
 
         return interviews.ChangeAsync(interviewId, command, actorId, cancellationToken);
-    }}
+    }
+
+    public Task<FeedbackView> SubmitFeedbackAsync(
+        Guid interviewId, SubmitFeedbackCommand command, CancellationToken cancellationToken)
+    {
+        var recommendation = (command.Recommendation ?? string.Empty).Trim() switch
+        {
+            "hire" => Recommendation.Hire,
+            "no_hire" => Recommendation.NoHire,
+            "undecided" => Recommendation.Undecided,
+            _ => throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The recommendation is hire, no_hire or undecided.",
+                field: "recommendation"),
+        };
+
+        if (command.Scores is null || command.Scores.Count == 0)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "Feedback needs the five competency scores.", field: "scores");
+        }
+
+        var actorId = auditContext.ActorId
+            ?? throw new InvalidOperationException("Feedback has an author; the endpoint is not guarded.");
+
+        return interviews.SubmitFeedbackAsync(
+            interviewId,
+            command with
+            {
+                Recommendation = recommendation == Recommendation.Hire
+                    ? "hire"
+                    : recommendation == Recommendation.NoHire ? "no_hire" : "undecided",
+                Comment = string.IsNullOrWhiteSpace(command.Comment) ? null : command.Comment.Trim(),
+            },
+            actorId,
+            cancellationToken);
+    }
+}

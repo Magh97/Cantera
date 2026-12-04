@@ -88,6 +88,16 @@ public static class ApplicationEndpoints
             .WithSummary("Reschedule or cancel an interview")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
+        endpoints.MapPost("/interviews/{id:guid}/feedback", async (
+                Guid id,
+                SubmitFeedbackCommand command,
+                InterviewHandlers handlers,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handlers.SubmitFeedbackAsync(id, command, cancellationToken)))
+            .WithName("interviews.feedback")
+            .WithSummary("Submit structured feedback from a panel member")
+            .RequireSignedIn();
+
         return endpoints;
     }
 }
