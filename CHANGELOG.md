@@ -7,6 +7,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 ### Added
 
 - The interview tables and the competency weights (T-076): `interview`, `interview_panel`, `interview_feedback`, `competency` and `interview_history`, with a panel that cannot list the same interviewer twice, feedback unique per interview, interviewer and version, and scores stored as `jsonb` beside the weighted result. The five competencies are seeded per tenant with weights that sum to 1 (0.30, 0.25, 0.20, 0.15, 0.10), so the scorecard is a configured mean instead of a constant in code. `interview_history` is the slot an interview had before it moved, because the current row cannot hold its own past. All five tables carry row-level security; the inventory now names twenty-six and the schema declares forty-seven.
+- Scheduling interviews and detecting conflicts (T-077): `POST /applications/{id}/interviews` validates the slot, the duration, the mode, the place or link and the panel, then asks whether any interviewer already has a scheduled interview that overlaps. A conflict returns `INTERVIEW_CONFLICT` with the occupied slot and writes nothing; a clean slot writes the interview and every panel member in one transaction. `GET /applications/{id}/interviews` returns them ordered with the interviewers' names, and a panel of zero or an unknown interviewer is refused before the write.
 
 ## [0.2.2] - 2026-12-04
 

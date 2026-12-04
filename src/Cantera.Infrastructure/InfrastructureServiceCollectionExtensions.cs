@@ -15,6 +15,8 @@ using Cantera.Application.Candidates;
 using Cantera.Infrastructure.Candidates;
 using Cantera.Application.Pipeline;
 using Cantera.Infrastructure.Pipeline;
+using Cantera.Application.Interviews;
+using Cantera.Infrastructure.Interviews;
 using Cantera.Infrastructure.Requests;
 using Cantera.Infrastructure.Vacancies;
 using Cantera.Application.Catalogs.Documents;
@@ -80,6 +82,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IVacancyQuestionnaireDirectory, EfVacancyQuestionnaireDirectory>();
         services.AddScoped<IApplicationDecisionDirectory, EfApplicationDecisionDirectory>();
         services.AddScoped<IVacancyPipelineDirectory, EfVacancyPipelineDirectory>();
+        services.AddScoped<IInterviewDirectory, EfInterviewDirectory>();
         services.AddSingleton<IMailbox, ImapMailbox>();
         services.AddSingleton<IMailboxAccountProvider, ConfiguredMailboxAccount>();
         services.AddSingleton<IStorage>(new LocalFileStorage(configuration["Storage:Root"]));

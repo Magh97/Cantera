@@ -1,0 +1,114 @@
+using Cantera.Application.Abstractions;
+using Cantera.Domain.Common;
+using Cantera.Domain.Interviews;
+
+namespace Cantera.Application.Interviews;
+
+public sealed record InterviewPanelMember(Guid UserId, string FullName);
+
+public sealed record InterviewView(
+    Guid Id,
+    Guid ApplicationId,
+    DateTimeOffset ScheduledAt,
+    short DurationMin,
+    string Mode,
+    string? Location,
+    string Status,
+    Guid CreatedBy,
+    IReadOnlyList<InterviewPanelMember> Panel);
+
+public sealed record ScheduleInterviewCommand(
+    DateTimeOffset ScheduledAt,
+    short DurationMin,
+    string? Mode,
+    string? Location,
+    IReadOnlyList<Guid>? Panel);
+
+public interface IInterviewDirectory
+{
+    Task<IReadOnlyList<InterviewView>> ListAsync(Guid applicationId, CancellationToken cancellationToken);
+
+    Task<InterviewView> ScheduleAsync(
+        Guid applicationId, ScheduleInterviewCommand command, Guid actorId, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// ITV-01 and ITV-02. Scheduling validates the slot, the mode, the place and the panel before the
+/// directory looks for overlaps; the conflict is the directory's question because it needs every
+/// other interview of the same interviewers.
+/// </summary>
+public sealed class InterviewHandlers(IInterviewDirectory interviews, IAuditContext auditContext)
+{
+    private static readonly Dictionary<string, InterviewMode> Modes = new(StringComparer.Ordinal)
+    {
+        ["in_person"] = InterviewMode.InPerson,
+        ["phone"] = InterviewMode.Phone,
+        ["video"] = InterviewMode.Video,
+    };
+
+    public Task<IReadOnlyList<InterviewView>> ListAsync(Guid applicationId, CancellationToken cancellationToken) =>
+        interviews.ListAsync(applicationId, cancellationToken);
+
+    public Task<InterviewView> ScheduleAsync(
+        Guid applicationId, ScheduleInterviewCommand command, CancellationToken cancellationToken)
+    {
+        if (command.ScheduledAt == default)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The interview needs a date and time.", field: "scheduledAt");
+        }
+
+        if (command.DurationMin is < 15 or > 480)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The duration is 15 to 480 minutes.", field: "durationMin");
+        }
+
+        if (!Modes.TryGetValue(command.Mode ?? string.Empty, out var mode))
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The mode is in_person, phone or video.", field: "mode");
+        }
+
+        var location = (command.Location ?? string.Empty).Trim();
+
+        if (mode is InterviewMode.InPerson or InterviewMode.Video && location.Length == 0)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                mode == InterviewMode.InPerson
+                    ? "An in-person interview needs a place."
+                    : "A video interview needs a link.",
+                field: "location");
+        }
+
+        var panel = (command.Panel ?? []).Distinct().ToList();
+
+        if (panel.Count == 0)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "An interview needs at least one interviewer.", field: "panel");
+        }
+
+        if (panel.Count > 10)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "A panel holds at most ten interviewers.", field: "panel");
+        }
+
+        var actorId = auditContext.ActorId
+            ?? throw new InvalidOperationException("Scheduling an interview has an actor; the endpoint is not guarded.");
+
+        return interviews.ScheduleAsync(
+            applicationId,
+            command with
+            {
+                DurationMin = command.DurationMin,
+                Mode = command.Mode,
+                Location = location.Length == 0 ? null : location,
+                Panel = panel,
+            },
+            actorId,
+            cancellationToken);
+    }
+}

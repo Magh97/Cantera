@@ -41,6 +41,7 @@ public static class ErrorCodes
     public const string VacancyStateInvalid = "VACANCY_STATE_INVALID";
     public const string VacancyTemplateRequired = "VACANCY_TEMPLATE_REQUIRED";
     public const string StageTransitionInvalid = "STAGE_TRANSITION_INVALID";
+    public const string InterviewConflict = "INTERVIEW_CONFLICT";
     public const string OfferExpired = "OFFER_EXPIRED";
     public const string ContractTampered = "CONTRACT_TAMPERED";
     public const string CandidateHasActiveApplication = "CANDIDATE_HAS_ACTIVE_APPLICATION";

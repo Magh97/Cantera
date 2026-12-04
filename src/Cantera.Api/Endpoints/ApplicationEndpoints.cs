@@ -1,4 +1,5 @@
 using Cantera.Api.Security;
+using Cantera.Application.Interviews;
 using Cantera.Application.Pipeline;
 using Cantera.Application.Questionnaires;
 using Cantera.Domain.Iam;
@@ -53,6 +54,28 @@ public static class ApplicationEndpoints
                 Results.Ok(await handler.HandleAsync(id, request.ToStageId, request.ReasonCode, cancellationToken)))
             .WithName("applications.move")
             .WithSummary("Move the application to another allowed stage")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapGet("/{id:guid}/interviews", async (
+                Guid id,
+                InterviewHandlers handlers,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handlers.ListAsync(id, cancellationToken)))
+            .WithName("applications.interviews")
+            .WithSummary("Interviews of an application")
+            .RequireSignedIn();
+
+        group.MapPost("/{id:guid}/interviews", async (
+                Guid id,
+                ScheduleInterviewCommand command,
+                InterviewHandlers handlers,
+                CancellationToken cancellationToken) =>
+            {
+                var interview = await handlers.ScheduleAsync(id, command, cancellationToken);
+                return Results.Created($"/api/v1/interviews/{interview.Id}", interview);
+            })
+            .WithName("applications.scheduleInterview")
+            .WithSummary("Schedule an interview with its panel")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         return endpoints;

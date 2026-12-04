@@ -48,6 +48,7 @@ public static class ErrorCatalog
         ErrorCodes.VacancyStateInvalid,
         ErrorCodes.VacancyTemplateRequired,
         ErrorCodes.StageTransitionInvalid,
+        ErrorCodes.InterviewConflict,
         ErrorCodes.OfferExpired,
         ErrorCodes.ContractTampered,
         ErrorCodes.CandidateHasActiveApplication,
