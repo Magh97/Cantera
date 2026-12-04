@@ -36,6 +36,15 @@ public static class ApplicationEndpoints
             .WithSummary("Reject an application with a reason code")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
+        group.MapPost("/reject", async (
+                BulkRejectCommand command,
+                BulkRejectHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(command, cancellationToken)))
+            .WithName("applications.rejectBatch")
+            .WithSummary("Reject several applications with one reason code and a per-row report")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
         group.MapPost("/{id:guid}/move", async (
                 Guid id,
                 MoveApplicationRequest request,

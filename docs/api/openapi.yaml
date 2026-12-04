@@ -681,6 +681,13 @@ paths:
       x-status: v0.3
       responses:
         "200": { description: Rejected }
+  /applications/reject:
+    post:
+      tags: [Applications]
+      summary: Reject several applications with one reason code
+      x-status: v0.4
+      responses:
+        "200": { description: Per-application report }
         "422": { description: REJECTION_REASON_REQUIRED }
   /applications/{id}/reopen:
     post:

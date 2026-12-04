@@ -149,7 +149,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | SCR-08 | `PATCH /questionnaires/{id}` | questionnaire | integration: version created on edit |
 | SCR-09 | `POST /applications/{id}/reject` `POST /applications/{id}/move` | screening_decision, stage_transition | unit: reason required |
 | SCR-10 | `POST /applications/{id}/screen` | screening_decision | integration: summary and notes |
-| SCR-11 | `POST /applications/{id}/reject` | stage_transition | integration: partial failure does not roll back |
+| SCR-11 | `POST /applications/{id}/reject` `POST /applications/reject` | stage_transition | integration: partial failure does not roll back |
 | SCR-12 | `GET /notification-templates` | notification_template | integration: fallback per stage |
 | SCR-13 | `POST /applications/{id}/reopen` | stage_transition | integration: previous stage restored |
 

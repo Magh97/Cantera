@@ -116,6 +116,7 @@ One contract, one version prefix, one error envelope. 118 operations, all declar
 | `POST /applications/{id}/screen` | 0.2.2 | Capture answers and derive the result |
 | `POST /applications/{id}/move` | 0.2.2 | Move stage |
 | `POST /applications/{id}/reject` | 0.2.2 | Reject with a reason |
+| `POST /applications/reject` | 0.2.2 | Reject a selection with one reason |
 | `POST /applications/{id}/reopen` | 0.4.1 | Reopen |
 | `GET /applications/{id}/interviews` | 0.3.1 | Interviews |
 | `POST /applications/{id}/interviews` | 0.3.1 | Schedule with a panel |

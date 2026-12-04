@@ -88,6 +88,7 @@ builder.Services.AddScoped<VacancyQuestionnaireHandlers>();
 builder.Services.AddScoped<ScreenApplicationHandler>();
 builder.Services.AddScoped<RejectApplicationHandler>();
 builder.Services.AddScoped<MoveApplicationHandler>();
+builder.Services.AddScoped<BulkRejectHandler>();
 builder.Services.AddScoped<VacancyPipelineQueries>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {

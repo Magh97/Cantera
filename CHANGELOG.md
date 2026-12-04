@@ -15,6 +15,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - Moving applications through declared transitions (T-068): `POST /applications/{id}/move` checks the destination against the product's graph — Recepción to Filtro, Filtro to Entrevista, and so on, with Rechazado and Retirado reachable from the stages that can end — and refuses the rest with `STAGE_TRANSITION_INVALID` listing the destinations that are allowed, changing nothing. A declared move records from, to, actor and instant, closes the application when it lands in a terminal stage, and appends the `stage_moved` event; a move to Rechazado demands a seeded reason code, so `/move` and `/reject` cannot disagree about what a rejection is.
 - The vacancy pipeline (T-069): `GET /vacancies/{id}/pipeline` returns every stage of the tenant in order, each with its active applications as cards carrying candidate name and email, source channel, days in stage, screening result and the review flag. The total is the sum of the cards it just returned, and a closed application is not a card. Days in stage is computed against the injected clock, so the card and the SLA report cannot disagree about what day it is.
 - Screening summaries and notes (T-070): `POST /applications/{id}/screen` accepts a free-text summary and one or more notes, and writes them as `screened` and `note` events in the candidate's timeline with the actor and the instant. The profile renders the note text and the summary, so the panel reads them where the hiring conversation happens; a note is append-only because the timeline has no edit, only the next event.
+- Bulk rejection (T-071): `POST /applications/reject` takes a selection and one reason code, rejects each application in its own transaction and answers with a per-row report. A row that fails — an application already rejected, a stage that no longer exists — is reported with its code and the rest continue, because a batch that rolled back the successes because the third row was already rejected is a batch nobody dares use. The contract now declares 119 operations; the traceability row for `SCR-11` names both the single and the batch route.
 
 ## [0.2.1] - 2026-12-04
 
@@ -97,7 +98,7 @@ Twenty tasks: the catalogues every later screen reads from, the staff roster, th
 - 143 functional requirements across 17 modules, with the intake questionnaire as its own module.
 - 42 non-functional targets in 8 groups, each with a measurement method.
 - 45 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
-- 118 API operations declared in `docs/api/openapi.yaml` before implementation.
+- 119 API operations declared in `docs/api/openapi.yaml` before implementation.
 - Nine architecture decision records, each with the alternatives that were rejected.
 - The first and second waves decomposed into 75 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2`, `0.1.3`, `0.2.1` and `0.2.2`.
 - The four documentation gates the set references, written as four Python scripts under `.agents/skills/docs-pipeline/` with no third-party dependency.
