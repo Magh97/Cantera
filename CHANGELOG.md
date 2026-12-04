@@ -7,6 +7,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 ### Added
 
 - The questionnaire tables (T-062): `questionnaire`, `questionnaire_question`, `questionnaire_condition`, `vacancy_questionnaire` and `screening_decision`, with the rules the screening will stand on. Exactly one general version is active per tenant and one per job template — partial unique indexes, not hope — a code and an order are unique inside a version, a condition cannot point at its own question or at a question that does not exist, and a decision stores its answers as `jsonb` beside the account that decided and the instant. The five tables carry row-level security like the rest; the inventory now names twenty-one.
+- The questionnaire catalogue and its versions (T-063): `GET /questionnaires` lists by scope and template with question and condition counts and whether the questionnaire is in use; `GET /questionnaires/{id}` reads the tree; `POST` creates a whole definition and deactivates the active version it replaces; `PATCH` saves the definition whole. The editor sends conditions by the parent's code, and the handler refuses an unknown parent, a self-reference, a missing value or a cycle with `QUESTION_CONDITION_INVALID`. Editing a questionnaire attached to a vacancy writes version `n+1` and leaves the old questions untouched, so the vacancy and the applications that answered it keep pointing at `n`.
 
 ## [0.2.1] - 2026-12-04
 
