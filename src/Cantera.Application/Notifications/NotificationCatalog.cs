@@ -1,0 +1,91 @@
+namespace Cantera.Application.Notifications;
+
+/// <summary>
+/// NOT-02 and SCR-12. The keys the process enqueues. A rejection first looks for the stage's own
+/// key and falls back to the default, so a tenant can write one email per stage or only one.
+/// </summary>
+public static class NotificationKeys
+{
+    public const string RequestSubmitted = "request.submitted";
+    public const string RequestApproved = "request.approved";
+    public const string RequestRejected = "request.rejected";
+    public const string IntakeReceived = "intake.received";
+    public const string ApplicationRejected = "application.rejected";
+    public const string InterviewScheduled = "interview.scheduled";
+    public const string InterviewCancelled = "interview.cancelled";
+    public const string InterviewRescheduled = "interview.rescheduled";
+    public const string OfferExtended = "offer.extended";
+    public const string OfferExpired = "offer.expired";
+    public const string ContractRegistered = "contract.registered";
+
+    public const string DefaultLocale = "es-MX";
+
+    public static string RejectionFor(string stageKey) => $"{ApplicationRejected}.{stageKey}";
+}
+
+/// <summary>
+/// NOT-01 and SCR-12. The templates every tenant is born with. They are data: a tenant edits the
+/// subject and body, retires one, or adds a locale, without a deploy.
+/// </summary>
+public static class NotificationCatalog
+{
+    public static readonly IReadOnlyList<(string Key, string Subject, string Body)> FixedTemplates =
+    [
+        (
+            NotificationKeys.RequestSubmitted,
+            "Solicitud {folio} pendiente de aprobación",
+            "Hola,\n\nLa solicitud {folio} para {puesto} espera tu decisión.\n\nCantera"),
+        (
+            NotificationKeys.RequestApproved,
+            "Solicitud {folio} aprobada",
+            "La solicitud {folio} para {puesto} fue aprobada.\n\nCantera"),
+        (
+            NotificationKeys.RequestRejected,
+            "Solicitud {folio} rechazada",
+            "La solicitud {folio} fue rechazada: {motivo}.\n\nCantera"),
+        (
+            NotificationKeys.IntakeReceived,
+            "Recibimos tu CV",
+            "Hola {candidato},\n\nRecibimos tu CV para {puesto}. Te contactaremos si el perfil avanza.\n\nCantera"),
+        (
+            NotificationKeys.ApplicationRejected,
+            "Tu postulación a {puesto}",
+            "Hola {candidato},\n\nTu postulación a {puesto} no continuará en esta ocasión. Gracias por tu tiempo.\n\nCantera"),
+        (
+            NotificationKeys.RejectionFor("screening"),
+            "Tu postulación a {puesto} · filtro",
+            "Hola {candidato},\n\nTras el filtro inicial, tu postulación a {puesto} no continúa.\n\nCantera"),
+        (
+            NotificationKeys.RejectionFor("interview"),
+            "Tu postulación a {puesto} · entrevista",
+            "Hola {candidato},\n\nTras la entrevista, tu postulación a {puesto} no continúa.\n\nCantera"),
+        (
+            NotificationKeys.RejectionFor("finalist"),
+            "Tu postulación a {puesto} · finalistas",
+            "Hola {candidato},\n\nTras la etapa de finalistas, tu postulación a {puesto} no continúa.\n\nCantera"),
+        (
+            NotificationKeys.InterviewScheduled,
+            "Entrevista para {puesto}",
+            "Hola {candidato},\n\nTu entrevista para {puesto} quedó agendada para {fecha}.\n\nCantera"),
+        (
+            NotificationKeys.InterviewCancelled,
+            "Entrevista cancelada",
+            "La entrevista para {puesto} del {fecha} fue cancelada: {motivo}.\n\nCantera"),
+        (
+            NotificationKeys.InterviewRescheduled,
+            "Entrevista reprogramada",
+            "La entrevista para {puesto} se movió a {fecha}.\n\nCantera"),
+        (
+            NotificationKeys.OfferExtended,
+            "Tu oferta para {puesto}",
+            "Hola {candidato},\n\nTu oferta para {puesto} vence el {fecha}.\n\nCantera"),
+        (
+            NotificationKeys.OfferExpired,
+            "Tu oferta para {puesto} venció",
+            "Hola {candidato},\n\nLa oferta para {puesto} venció el {fecha}.\n\nCantera"),
+        (
+            NotificationKeys.ContractRegistered,
+            "Contrato registrado",
+            "Hola {candidato},\n\nTu contrato para {puesto} quedó registrado. Inicio: {fecha}.\n\nCantera"),
+    ];
+}

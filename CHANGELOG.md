@@ -2,6 +2,12 @@
 
 All notable changes to this documentation set. Format follows Keep a Changelog; versioning follows the release slices.
 
+## [Unreleased]
+
+### Added
+
+- Notification templates (T-104): `notification_template` stores a tenant's key, locale, subject and body with `{variable}` tokens; `GET`, `POST` and `PATCH /notification-templates` list, create and edit them. The catalog seeds the templates of the five events and one rejection per stage, and a rejection falls back to the general template when the stage has none. The renderer leaves an unknown token visible instead of sending an empty line.
+
 ## [0.3.3] - 2026-12-04
 
 Closing the record: the registered contract and the offer can be read back by id, uploaded files

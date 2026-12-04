@@ -61,6 +61,8 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
 
     public DbSet<NotificationLog> NotificationLog => Set<NotificationLog>();
 
+    public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();
+
     public DbSet<Vacancy> Vacancies => Set<Vacancy>();
 
     public DbSet<VacancyChannel> VacancyChannels => Set<VacancyChannel>();

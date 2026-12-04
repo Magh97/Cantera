@@ -4,9 +4,11 @@ using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Catalogs.Rejections;
 using Cantera.Application.Interviews;
 using Cantera.Application.Iam;
+using Cantera.Application.Notifications;
 using Cantera.Application.Pipeline;
 using Cantera.Domain.Catalogs;
 using Cantera.Domain.Iam;
+using Cantera.Domain.Notifications;
 using Cantera.Domain.Tenancy;
 using Cantera.Infrastructure;
 using Cantera.Infrastructure.Persistence;
@@ -68,6 +70,7 @@ static async Task SeedCataloguesAsync(string slug)
     var stageKeys = await db.PipelineStages.Select(stage => stage.Key).ToListAsync();
     var reasonKeys = await db.RejectionReasons.Select(reason => reason.Key).ToListAsync();
     var competencyKeys = await db.Competencies.Select(competency => competency.Key).ToListAsync();
+    var templateKeys = await db.NotificationTemplates.Select(template => template.Key).ToListAsync();
 
     var channels = PublicationCatalog.FixedChannels
         .Where(channel => !channelKeys.Contains(channel.Key))
@@ -100,15 +103,28 @@ static async Task SeedCataloguesAsync(string slug)
         })
         .ToList();
 
+    var templates = NotificationCatalog.FixedTemplates
+        .Where(template => !templateKeys.Contains(template.Key))
+        .Select(template => new NotificationTemplate
+        {
+            TenantId = tenantId,
+            Key = template.Key,
+            Locale = NotificationKeys.DefaultLocale,
+            Subject = template.Subject,
+            Body = template.Body,
+        })
+        .ToList();
+
     db.PublicationChannels.AddRange(channels);
     db.DocumentTypes.AddRange(types);
     db.PipelineStages.AddRange(stages);
     db.RejectionReasons.AddRange(reasons);
     db.Competencies.AddRange(competencies);
+    db.NotificationTemplates.AddRange(templates);
     await db.SaveChangesAsync();
     await transaction.CommitAsync();
 
-    Console.WriteLine($"Tenant '{slug}': {channels.Count} channels, {types.Count} document types, {stages.Count} pipeline stages, {reasons.Count} rejection reasons and {competencies.Count} competencies added.");
+    Console.WriteLine($"Tenant '{slug}': {channels.Count} channels, {types.Count} document types, {stages.Count} pipeline stages, {reasons.Count} rejection reasons, {competencies.Count} competencies and {templates.Count} templates added.");
 }
 
 static async Task ProvisionAsync(ProvisionOptions provision)
@@ -191,6 +207,17 @@ static async Task ProvisionAsync(ProvisionOptions provision)
         })
         .ToList();
     db.Competencies.AddRange(competencies);
+
+    // NOT-01: the templates every tenant is born with.
+    db.NotificationTemplates.AddRange(NotificationCatalog.FixedTemplates.Select(template => new NotificationTemplate
+    {
+        TenantId = tenant.Id,
+        Key = template.Key,
+        Locale = NotificationKeys.DefaultLocale,
+        Subject = template.Subject,
+        Body = template.Body,
+    }));
+
     await db.SaveChangesAsync();
 
     var administratorRole = roles.Single(role => role.Key == RoleKeys.Administrator);
