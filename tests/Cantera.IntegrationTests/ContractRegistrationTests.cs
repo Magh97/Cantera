@@ -151,13 +151,94 @@ public sealed class ContractRegistrationTests : IClassFixture<PostgresFixture>, 
         Assert.Equal("startDate", refusal.Field);
     }
 
+    [Fact]
+    public async Task Verifying_a_fresh_contract_matches_the_registered_hash()
+    {
+        var seed = await SeedAsync("verify");
+        await using var db = _fixture.CreateContext();
+
+        await UploadHandler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            seed.RequiredTypeId,
+            new MemoryStream(Pdf("document-verify")),
+            "identificacion.pdf",
+            "application/pdf",
+            CancellationToken.None);
+
+        var contract = await Handler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            new MemoryStream(Pdf("signed-verify")),
+            "contrato.pdf",
+            "application/pdf",
+            new DateOnly(2026, 12, 20),
+            "Ana Firmante",
+            "permanent",
+            new DateOnly(2027, 1, 5),
+            CancellationToken.None);
+
+        var verification = await Verifier(db).HandleAsync(contract.Id, CancellationToken.None);
+
+        Assert.True(verification.Matches);
+        Assert.Equal(contract.ContentHash, verification.RegisteredHash);
+        Assert.Equal(contract.ContentHash, verification.ComputedHash);
+    }
+
+    [Fact]
+    public async Task A_changed_file_is_reported_as_tampered()
+    {
+        var seed = await SeedAsync("tamper");
+        await using var db = _fixture.CreateContext();
+
+        await UploadHandler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            seed.RequiredTypeId,
+            new MemoryStream(Pdf("document-tamper")),
+            "identificacion.pdf",
+            "application/pdf",
+            CancellationToken.None);
+
+        var contract = await Handler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            new MemoryStream(Pdf("signed-tamper")),
+            "contrato.pdf",
+            "application/pdf",
+            new DateOnly(2026, 12, 20),
+            "Ana Firmante",
+            "permanent",
+            new DateOnly(2027, 1, 5),
+            CancellationToken.None);
+
+        var path = Path.Combine(
+            _root, "sha256", contract.ContentHash[..2], contract.ContentHash);
+        await File.WriteAllBytesAsync(path, Pdf("manipulado"), CancellationToken.None);
+
+        var refusal = await Assert.ThrowsAsync<DomainException>(() =>
+            Verifier(db).HandleAsync(contract.Id, CancellationToken.None));
+
+        Assert.Equal(ErrorCodes.ContractTampered, refusal.Code);
+
+        await using var read = _fixture.CreateContext();
+        await using var transaction = await read.BeginTenantTransactionAsync(_fixture.Acme.Id);
+        var stored = await read.Contracts.AsNoTracking().SingleAsync(row => row.Id == contract.Id);
+        Assert.Equal(contract.ContentHash, stored.ContentHash);
+        await transaction.CommitAsync();
+    }
+
+    private VerifyContractHandler Verifier(CanteraDbContext db)
+    {
+        var tenant = new CurrentTenant();
+        tenant.Bind(_fixture.Acme.Id);
+        return new VerifyContractHandler(
+            new EfContractDirectory(db, tenant, _fixture.Clock, new LocalFileStorage(_root)));
+    }
+
     private RegisterContractHandler Handler(CanteraDbContext db, Guid actorId)
     {
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Acme.Id);
         return new RegisterContractHandler(
             new EfDocumentChecklistDirectory(db, tenant),
-            new EfContractDirectory(db, tenant, _fixture.Clock),
+            new EfContractDirectory(db, tenant, _fixture.Clock, new LocalFileStorage(_root)),
             new LocalFileStorage(_root),
             new Actor(actorId));
     }

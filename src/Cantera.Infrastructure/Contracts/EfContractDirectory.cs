@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Contracts;
@@ -21,8 +22,44 @@ namespace Cantera.Infrastructure.Contracts;
 public sealed class EfContractDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
-    IClock clock) : IContractDirectory
+    IClock clock,
+    IStorage storage) : IContractDirectory
 {
+    public async Task<ContractVerification> VerifyAsync(Guid contractId, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("A contract lives inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var contract = await db.Contracts.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == contractId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The contract does not exist.");
+
+        var file = await db.StoredFiles.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == contract.FileId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The contract file does not exist.");
+
+        string computed;
+
+        await using (var stream = await storage.OpenReadAsync(file.StorageKey, cancellationToken))
+        {
+            computed = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken)).ToLowerInvariant();
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+
+        if (!string.Equals(computed, contract.ContentHash, StringComparison.Ordinal))
+        {
+            throw new DomainException(
+                ErrorCodes.ContractTampered,
+                $"The stored file does not match the registered hash ({contract.ContentHash} vs {computed}).",
+                field: "contentHash");
+        }
+
+        return new ContractVerification(contract.Id, true, contract.ContentHash, computed);
+    }
+
     public async Task<ContractView> RegisterAsync(
         Guid applicationId,
         StoredBlob blob,

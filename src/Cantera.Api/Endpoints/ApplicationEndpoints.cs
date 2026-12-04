@@ -203,6 +203,15 @@ public static class ApplicationEndpoints
             .WithSummary("Offer letter as a PDF")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
+        endpoints.MapGet("/contracts/{id:guid}/verify", async (
+                Guid id,
+                VerifyContractHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            .WithName("contracts.verify")
+            .WithSummary("Recompute the contract hash and report a mismatch")
+            .RequireSignedIn();
+
         group.MapPost("/{id:guid}/interviews", async (
                 Guid id,
                 ScheduleInterviewCommand command,

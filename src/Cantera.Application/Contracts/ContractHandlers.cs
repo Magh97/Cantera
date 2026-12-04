@@ -21,6 +21,12 @@ public sealed record ContractView(
     short FilledCount,
     bool RequestFilled);
 
+public sealed record ContractVerification(
+    Guid ContractId,
+    bool Matches,
+    string RegisteredHash,
+    string ComputedHash);
+
 public interface IContractDirectory
 {
     Task<ContractView> RegisterAsync(
@@ -32,6 +38,8 @@ public interface IContractDirectory
         DateOnly startDate,
         Guid registeredBy,
         CancellationToken cancellationToken);
+
+    Task<ContractVerification> VerifyAsync(Guid contractId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -125,4 +133,14 @@ public sealed class RegisterContractHandler(
             actorId,
             cancellationToken);
     }
+}
+
+/// <summary>
+/// T-095 and CTR-05. Verification is a read of the stored file; a mismatch is CONTRACT_TAMPERED and
+/// the registered row is never changed by the check.
+/// </summary>
+public sealed class VerifyContractHandler(IContractDirectory contracts)
+{
+    public Task<ContractVerification> HandleAsync(Guid contractId, CancellationToken cancellationToken) =>
+        contracts.VerifyAsync(contractId, cancellationToken);
 }
