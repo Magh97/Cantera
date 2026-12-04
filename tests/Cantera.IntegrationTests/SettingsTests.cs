@@ -104,6 +104,73 @@ public sealed class SettingsTests : IClassFixture<PostgresFixture>
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
     }
 
+    [Fact]
+    public async Task The_smtp_secret_is_write_only_and_a_failing_server_reports_its_code()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var admin = await AdminClientAsync(factory);
+        var secret = $"smtp-{Guid.NewGuid():N}";
+
+        var updated = await admin.PatchAsJsonAsync(
+            "/api/v1/settings",
+            new
+            {
+                smtpHost = "127.0.0.1",
+                smtpPort = 1,
+                smtpUser = "cantera",
+                smtpSender = "cantera@example.test",
+                smtpReplyTo = "reply@example.test",
+                smtpSecret = secret,
+                logoKey = "https://example.test/logo.png",
+            },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+
+        var raw = await admin.GetStringAsync("/api/v1/settings", CancellationToken.None);
+        Assert.DoesNotContain(secret, raw, StringComparison.Ordinal);
+
+        var settings = JsonSerializer.Deserialize<SettingsBody>(raw, Json)!;
+        Assert.True(settings.SmtpHasSecret);
+        Assert.Equal("127.0.0.1", settings.SmtpHost);
+        Assert.Equal("https://example.test/logo.png", settings.LogoKey);
+
+        var test = await admin.PostAsJsonAsync(
+            "/api/v1/settings/smtp/test", new { }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, test.StatusCode);
+        var result = await test.Content.ReadFromJsonAsync<SmtpTestBody>(Json, CancellationToken.None);
+        Assert.False(result!.Sent);
+        Assert.False(string.IsNullOrWhiteSpace(result.ErrorCode));
+    }
+
+    [Fact]
+    public async Task A_test_send_without_a_server_is_a_validation_refusal()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var admin = await AdminClientAsync(factory);
+
+        await admin.PatchAsJsonAsync(
+            "/api/v1/settings",
+            new
+            {
+                smtpHost = (string?)null,
+                smtpPort = (int?)null,
+                smtpUser = (string?)null,
+                smtpSender = (string?)null,
+                smtpReplyTo = (string?)null,
+            },
+            CancellationToken.None);
+
+        var refused = await admin.PostAsJsonAsync(
+            "/api/v1/settings/smtp/test", new { }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        var body = await refused.Content.ReadFromJsonAsync<ErrorBody>(Json, CancellationToken.None);
+        Assert.Equal("VALIDATION_FAILED", body!.Code);
+        Assert.Equal("smtpHost", body.Field);
+    }
+
     private static async Task<HttpClient> AdminClientAsync(CanteraApiFactory factory)
     {
         var client = factory.CreateClient();
@@ -127,7 +194,16 @@ public sealed class SettingsTests : IClassFixture<PostgresFixture>
         short OfferValidityDays,
         short RetentionMonths,
         short SlaBusinessDays,
-        short ApprovalLevels);
+        short ApprovalLevels,
+        string? SmtpHost,
+        int? SmtpPort,
+        string? SmtpUser,
+        string? SmtpSender,
+        string? SmtpReplyTo,
+        bool SmtpHasSecret,
+        string? LogoKey);
+
+    private sealed record SmtpTestBody(bool Sent, string? ErrorCode, string? Detail);
 
     private sealed record TokenBody(string AccessToken);
 

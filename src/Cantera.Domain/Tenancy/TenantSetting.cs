@@ -34,6 +34,8 @@ public sealed class TenantSetting
 
     public string? SmtpSender { get; set; }
 
+    public string? SmtpReplyTo { get; set; }
+
     public long StorageQuotaBytes { get; set; } = 10_737_418_240;
 
     public short BackupHour { get; set; } = 2;

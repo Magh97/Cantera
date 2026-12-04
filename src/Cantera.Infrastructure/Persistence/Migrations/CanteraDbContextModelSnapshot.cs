@@ -2458,6 +2458,10 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("smtp_port");
 
+                    b.Property<string>("SmtpReplyTo")
+                        .HasColumnType("text")
+                        .HasColumnName("smtp_reply_to");
+
                     b.Property<byte[]>("SmtpSecretEncrypted")
                         .HasColumnType("bytea")
                         .HasColumnName("smtp_secret_enc");

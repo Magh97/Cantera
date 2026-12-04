@@ -19,6 +19,11 @@ interface Version {
   version: string
 }
 
+interface Branding {
+  legalName: string
+  logoKey: string | null
+}
+
 /**
  * UI.md section 1. The rail is numbered like a table of contents because the number is
  * the folio prefix of the area. Administration only appears when the account can use it:
@@ -26,11 +31,17 @@ interface Version {
  */
 export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedOut: () => void }) {
   const [version, setVersion] = useState<Version | null>(null)
+  const [branding, setBranding] = useState<Branding | null>(null)
 
   useEffect(() => {
     apiRequest<Version>('/health/version')
       .then(setVersion)
       .catch(() => setVersion(null))
+
+    // TEN-02: the tenant's legal name and logo are read settings, not a build-time asset.
+    apiRequest<Branding>('/settings')
+      .then((settings) => setBranding({ legalName: settings.legalName, logoKey: settings.logoKey }))
+      .catch(() => setBranding(null))
   }, [])
 
   const isAdministrator = profile.roles.includes('administrator')
@@ -42,7 +53,10 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
       </a>
 
       <nav className="rail" aria-label="Áreas">
-        <p className="rail__tenant mono">{version?.tenant ?? 'cantera'}</p>
+        {branding?.logoKey ? (
+          <img className="rail__logo" src={branding.logoKey} alt="" />
+        ) : null}
+        <p className="rail__tenant mono">{branding?.legalName ?? version?.tenant ?? 'cantera'}</p>
 
         <ol className="rail__list">
           {areas.map((area) => (

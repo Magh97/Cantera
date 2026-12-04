@@ -87,6 +87,7 @@ create table tenant_setting (
   smtp_user             text,
   smtp_secret_enc       bytea,
   smtp_sender           text,
+  smtp_reply_to         text,
   storage_quota_bytes   bigint not null default 10737418240,
   backup_hour           smallint not null default 2,
   backup_destination    text,

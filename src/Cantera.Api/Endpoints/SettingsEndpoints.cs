@@ -1,4 +1,5 @@
 using Cantera.Api.Security;
+using Cantera.Application.Notifications;
 using Cantera.Application.Primitives;
 using Cantera.Application.Tenancy;
 using Cantera.Domain.Iam;
@@ -19,7 +20,14 @@ public static class SettingsEndpoints
         Patch<short> OfferValidityDays,
         Patch<short> RetentionMonths,
         Patch<short> SlaBusinessDays,
-        Patch<short> ApprovalLevels);
+        Patch<short> ApprovalLevels,
+        Patch<string?> SmtpHost,
+        Patch<int?> SmtpPort,
+        Patch<string?> SmtpUser,
+        Patch<string?> SmtpSender,
+        Patch<string?> SmtpReplyTo,
+        Patch<string?> SmtpSecret,
+        Patch<string?> LogoKey);
 
     public static IEndpointRouteBuilder MapSettingsEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -41,10 +49,25 @@ public static class SettingsEndpoints
                         request.OfferValidityDays,
                         request.RetentionMonths,
                         request.SlaBusinessDays,
-                        request.ApprovalLevels),
+                        request.ApprovalLevels,
+                        request.SmtpHost,
+                        request.SmtpPort,
+                        request.SmtpUser,
+                        request.SmtpSender,
+                        request.SmtpReplyTo,
+                        request.SmtpSecret,
+                        request.LogoKey),
                     cancellationToken)))
             .WithName("settings.update")
             .WithSummary("Update settings")
+            .RequireRoles(RoleKeys.Administrator);
+
+        group.MapPost("/smtp/test", async (
+                SmtpTestHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(cancellationToken)))
+            .WithName("settings.smtpTest")
+            .WithSummary("Send a test email with the stored SMTP settings")
             .RequireRoles(RoleKeys.Administrator);
 
         return endpoints;

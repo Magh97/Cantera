@@ -64,6 +64,7 @@ builder.Services.AddScoped<TemplateHandlers>();
 builder.Services.AddScoped<PublicationHandlers>();
 builder.Services.AddScoped<DocumentHandlers>();
 builder.Services.AddScoped<NotificationTemplateHandlers>();
+builder.Services.AddScoped<SmtpTestHandler>();
 builder.Services.AddScoped<SettingsHandlers>();
 builder.Services.AddScoped<ChartHandlers>();
 builder.Services.AddScoped<CreateRequestHandler>();

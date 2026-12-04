@@ -7,6 +7,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 ### Added
 
 - Notification templates (T-104): `notification_template` stores a tenant's key, locale, subject and body with `{variable}` tokens; `GET`, `POST` and `PATCH /notification-templates` list, create and edit them. The catalog seeds the templates of the five events and one rejection per stage, and a rejection falls back to the general template when the stage has none. The renderer leaves an unknown token visible instead of sending an empty line.
+- SMTP and sender identity (T-105): the settings carry host, port, user, sender, reply-to and a logo; `GET /settings` says whether a secret exists and never returns it, while `PATCH /settings` writes it through AES-256-GCM. `POST /settings/smtp/test` sends to the signed-in administrator and reports the SMTP status code when the server refuses. The rail shows the tenant's legal name and logo from the read settings, and the mailer adds the reply-to and the logo to the message.
 
 ## [0.3.3] - 2026-12-04
 
@@ -167,9 +168,9 @@ Twenty tasks: the catalogues every later screen reads from, the staff roster, th
 - 143 functional requirements across 17 modules, with the intake questionnaire as its own module.
 - 42 non-functional targets in 8 groups, each with a measurement method.
 - 47 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
-- 124 API operations declared in `docs/api/openapi.yaml` before implementation.
+- 125 API operations declared in `docs/api/openapi.yaml` before implementation.
 - Nine architecture decision records, each with the alternatives that were rejected.
-- The first three waves, the interviews slice, the offer-and-contract slice, its closing patch and the record decomposed into 119 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2`, `0.1.3`, `0.2.1`, `0.2.2`, `0.3.1`, `0.3.2`, `0.3.3` and `0.4.1`.
+- The first three waves, the interviews slice, the offer-and-contract slice, its closing patch and the record decomposed into 121 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2`, `0.1.3`, `0.2.1`, `0.2.2`, `0.3.1`, `0.3.2`, `0.3.3` and `0.4.1`.
 - The four documentation gates the set references, written as four Python scripts under `.agents/skills/docs-pipeline/` with no third-party dependency.
 - The solution scaffold (T-001): five .NET projects, four test projects, React 19 with Vite 7 and TypeScript strict, one publication script and two CI workflows.
 - The host with TLS (T-002): Kestrel terminates TLS for `cantera.local`, the static client is served by the same binary, and the Windows and systemd install scripts are written.

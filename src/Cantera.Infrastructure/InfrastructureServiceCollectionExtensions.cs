@@ -35,6 +35,7 @@ using Cantera.Application.Notifications;
 using Cantera.Infrastructure.Notifications;
 using Cantera.Infrastructure.Org;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Security;
 using Cantera.Infrastructure.Storage;
 using Cantera.Infrastructure.System;
 using Microsoft.EntityFrameworkCore;
@@ -79,6 +80,11 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IRequestDirectory, EfRequestDirectory>();
         services.AddScoped<INotifier, EfNotifier>();
         services.AddScoped<INotificationTemplateDirectory, EfNotificationTemplateDirectory>();
+        services.AddScoped<ISmtpMailer, MailKitSmtpMailer>();
+        services.AddSingleton<ISecretProtector>(_ => new AesSecretProtector(
+            configuration["Secrets:Key"]
+            ?? configuration["Auth:SigningKey"]
+            ?? throw new InvalidOperationException("Secrets:Key or Auth:SigningKey is required.")));
         services.AddScoped<IVacancyDirectory, EfVacancyDirectory>();
         services.AddScoped<IPublicationLog, EfVacancyDirectory>();
         services.AddScoped<IIntakeDirectory, EfIntakeDirectory>();

@@ -21,11 +21,11 @@ Ola progresiva. `v0.0` a `v0.3` están desglosadas y verificadas; `v0.4` está d
 | 0.3.1 | 7 | 10 | 56 h | 30 | completa |
 | 0.3.2 | 13 | 12 | 70 h | 35 | completa |
 | 0.3.3 | 11 | 6 | 30 h | 16 | completa |
-| 0.4.1 | 26 | 16 | 95 h | 47 | desglosada |
+| 0.4.1 | 26 | 18 | 109 h | 53 | desglosada |
 | 0.5.1 | 6 | — | — | — | sin plan |
 | 1.0.0 | 2 | — | — | — | sin plan |
 
-**Totales de la ola:** 119 tareas · 664 h · 344 puntos de techo. La ola cubre 135 IDs de los 143.
+**Totales de la ola:** 121 tareas · 678 h · 350 puntos de techo. La ola cubre 135 IDs de los 143.
 
 **Nota de calibración.** La primera medición real se toma al cerrar `0.1.3`. Si un cubo duplica su estimación dos veces seguidas, se anota aquí y se corrigen los anclajes del plan, no los puntos en silencio. Las tareas de UI incluyen la corrida de axe y la revisión de teclado, porque una pantalla sin accesibilidad no está terminada.
 
@@ -259,6 +259,8 @@ Ola progresiva. `v0.0` a `v0.3` están desglosadas y verificadas; `v0.4` está d
 | T-117 | Guardar la historia del personal | Los cambios de puesto y unidad de un empleado se listan con valor anterior, nuevo, actor y fecha, sin editar la fila del empleado | ORG-13 | 0.4.1 | 5 h | 3 | T-025 | Un cambio de puesto aparece en la historia con los dos valores y el actor |
 | T-118 | Clonar una plantilla de puesto | `POST /job-templates/{id}/clone` crea una copia independiente en versión 1 con responsabilidades, habilidades y documentos, y cero vacantes | TPL-12 | 0.4.1 | 3 h | 2 | T-023 | La copia conserva el contenido, nace en versión 1 y editar una no toca la otra |
 | T-119 | Reabrir una postulación rechazada | `POST /applications/{id}/reopen` devuelve la postulación a su etapa anterior, registra quién y por qué, y no borra el rechazo | SCR-13 | 0.4.1 | 4 h | 3 | T-068 | Reabrir deja la etapa anterior, la transición y el rechazo anteriores intactos |
+| T-120 | Construir la pantalla de configuración | Una pantalla con el registro del tenant, SMTP y envío de prueba, logo y las plantillas de correo; el secreto se escribe y no se vuelve a mostrar | NOT-01, NOT-03, TEN-02 | 0.4.1 | 8 h | 3 | T-104, T-105 | El envío de prueba muestra éxito o el código; el logo aparece en la cabecera; una plantilla se edita y se guarda |
+| T-121 | Construir la pantalla de auditoría | Consulta con filtros por actor, entidad, id y rango, más nuevo primero; una entrada muestra antes/después y motivo | AUD-02, AUD-04 | 0.4.1 | 6 h | 3 | T-116 | El filtro devuelve sus filas; la entrada muestra los dos snapshots y el motivo |
 
 ---
 

@@ -140,6 +140,13 @@ paths:
       x-status: v0.1
       responses:
         "200": { description: Updated }
+  /settings/smtp/test:
+    post:
+      tags: [Settings]
+      summary: Send a test email with the stored SMTP settings
+      x-status: v0.4
+      responses:
+        "200": { description: Sent, or the SMTP error code }
   /license:
     get:
       tags: [Settings]

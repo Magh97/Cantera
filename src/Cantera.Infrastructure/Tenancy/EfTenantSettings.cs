@@ -13,7 +13,10 @@ namespace Cantera.Infrastructure.Tenancy;
 /// row is created on first write: a tenant that never opened the screen still has defaults from
 /// the table definition, and inventing them here would be a second source of truth.
 /// </summary>
-public sealed class EfTenantSettings(CanteraDbContext db, ICurrentTenant currentTenant) : ITenantSettings
+public sealed class EfTenantSettings(
+    CanteraDbContext db,
+    ICurrentTenant currentTenant,
+    ISecretProtector protector) : ITenantSettings
 {
     public async Task<SettingsView> ReadAsync(CancellationToken cancellationToken)
     {
@@ -49,6 +52,18 @@ public sealed class EfTenantSettings(CanteraDbContext db, ICurrentTenant current
         settings.RetentionMonths = update.RetentionMonths;
         settings.SlaBusinessDays = update.SlaBusinessDays;
         settings.ApprovalLevels = update.ApprovalLevels;
+        settings.SmtpHost = update.SmtpHost;
+        settings.SmtpPort = update.SmtpPort;
+        settings.SmtpUser = update.SmtpUser;
+        settings.SmtpSender = update.SmtpSender;
+        settings.SmtpReplyTo = update.SmtpReplyTo;
+
+        if (update.SmtpSecretSet)
+        {
+            settings.SmtpSecretEncrypted = update.SmtpSecretEncrypted;
+        }
+
+        tenant.LogoKey = update.LogoKey;
 
         await db.SaveChangesAsync(cancellationToken);
 
@@ -56,6 +71,38 @@ public sealed class EfTenantSettings(CanteraDbContext db, ICurrentTenant current
 
         await transaction.CommitAsync(cancellationToken);
         return view;
+    }
+
+    public async Task<SmtpConfiguration?> ReadSmtpAsync(CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var tenant = await db.Tenants.AsNoTracking()
+            .SingleAsync(candidate => candidate.Id == TenantId(), cancellationToken);
+        var settings = await db.TenantSettings.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.TenantId == tenant.Id, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        if (settings?.SmtpHost is not { } host
+            || settings.SmtpPort is not { } port
+            || settings.SmtpSender is not { } sender)
+        {
+            return null;
+        }
+
+        var secret = settings.SmtpSecretEncrypted is { Length: > 0 } encrypted
+            ? protector.Unprotect(encrypted)
+            : null;
+
+        return new SmtpConfiguration(
+            host,
+            port,
+            settings.SmtpUser,
+            secret,
+            sender,
+            settings.SmtpReplyTo,
+            tenant.LogoKey);
     }
 
     private static SettingsView View(Tenant tenant, TenantSetting? settings) => new(
@@ -66,7 +113,14 @@ public sealed class EfTenantSettings(CanteraDbContext db, ICurrentTenant current
         settings?.OfferValidityDays ?? DefaultOfferValidity,
         settings?.RetentionMonths ?? DefaultRetention,
         settings?.SlaBusinessDays ?? DefaultSla,
-        settings?.ApprovalLevels ?? DefaultApprovalLevels);
+        settings?.ApprovalLevels ?? DefaultApprovalLevels,
+        settings?.SmtpHost,
+        settings?.SmtpPort,
+        settings?.SmtpUser,
+        settings?.SmtpSender,
+        settings?.SmtpReplyTo,
+        settings?.SmtpSecretEncrypted is { Length: > 0 },
+        tenant.LogoKey);
 
     // The same numbers the table declares as defaults, named once so a missing row reads the same
     // as a row nobody edited.
