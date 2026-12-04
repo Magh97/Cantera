@@ -310,6 +310,22 @@ public sealed class EfInterviewDirectory(
         return interviewers;
     }
 
+    public async Task<IReadOnlyList<CompetencyView>> ListCompetenciesAsync(CancellationToken cancellationToken)
+    {
+        var tenantId = TenantId();
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var competencies = await db.Competencies.AsNoTracking()
+            .Where(competency => competency.Active)
+            .OrderBy(competency => competency.Position)
+            .Select(competency => new CompetencyView(
+                competency.Key, competency.Name, competency.Weight, competency.Position))
+            .ToListAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return competencies;
+    }
+
     public async Task<IReadOnlyList<AgendaEntry>> AgendaAsync(
         DateTimeOffset? from, DateTimeOffset? until, CancellationToken cancellationToken)
     {

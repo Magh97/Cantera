@@ -125,6 +125,7 @@ One contract, one version prefix, one error envelope. 118 operations, all declar
 | `POST /interviews/{id}/feedback` | 0.3.1 | Submit feedback |
 | `GET /interviews/{id}/ics` | 0.3.1 | Calendar file |
 | `GET /interviewers` | 0.3.1 | Accounts that can sit on a panel |
+| `GET /competencies` | 0.3.1 | Weighted competencies |
 | `GET /interviews` | 0.3.1 | Interview agenda by day |
 | `POST /applications/{id}/offer` | 0.3.2 | Create an offer |
 | `GET /offers/{id}` | 0.3.2 | Read an offer |

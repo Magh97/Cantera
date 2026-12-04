@@ -37,6 +37,13 @@ export interface Interviewer {
   email: string
 }
 
+export interface Competency {
+  key: string
+  name: string
+  weight: string
+  position: number
+}
+
 export interface AgendaEntry {
   id: string
   applicationId: string
@@ -93,6 +100,24 @@ export function changeInterview(
 
 export function listInterviewers(token: string): Promise<Interviewer[]> {
   return apiRequest<Interviewer[]>('/interviewers', { token })
+}
+
+export function listCompetencies(token: string): Promise<Competency[]> {
+  return apiRequest<Competency[]>('/competencies', { token })
+}
+
+export function submitFeedback(
+  token: string,
+  interviewId: string,
+  scores: Record<string, number>,
+  recommendation: 'hire' | 'no_hire' | 'undecided',
+  comment?: string,
+): Promise<InterviewFeedback> {
+  return apiRequest<InterviewFeedback>(`/interviews/${interviewId}/feedback`, {
+    method: 'POST',
+    body: { scores, recommendation, comment },
+    token,
+  })
 }
 
 export function interviewAgenda(

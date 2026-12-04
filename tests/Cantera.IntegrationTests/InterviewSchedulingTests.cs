@@ -174,6 +174,10 @@ public sealed class InterviewSchedulingTests : IClassFixture<PostgresFixture>
         var interviewers = await handler.ListInterviewersAsync(CancellationToken.None);
         Assert.Contains(interviewers, person => person.UserId == seed.ActorId);
         Assert.Contains(interviewers, person => person.UserId == seed.SecondId);
+
+        var competencies = await handler.ListCompetenciesAsync(CancellationToken.None);
+        Assert.Equal(5, competencies.Count);
+        Assert.Equal(1m, competencies.Sum(competency => competency.Weight));
     }
 
     private InterviewHandlers Handler(CanteraDbContext db, Guid actorId)

@@ -52,6 +52,8 @@ public sealed record CalendarFile(string Content, string FileName);
 
 public sealed record InterviewerView(Guid UserId, string FullName, string Email);
 
+public sealed record CompetencyView(string Key, string Name, decimal Weight, short Position);
+
 public sealed record AgendaEntry(
     Guid Id,
     Guid ApplicationId,
@@ -82,6 +84,8 @@ public interface IInterviewDirectory
     Task<CalendarFile> IcsAsync(Guid interviewId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<InterviewerView>> ListInterviewersAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CompetencyView>> ListCompetenciesAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<AgendaEntry>> AgendaAsync(
         DateTimeOffset? from, DateTimeOffset? until, CancellationToken cancellationToken);
@@ -259,6 +263,9 @@ public sealed class InterviewHandlers(IInterviewDirectory interviews, IAuditCont
 
     public Task<IReadOnlyList<InterviewerView>> ListInterviewersAsync(CancellationToken cancellationToken) =>
         interviews.ListInterviewersAsync(cancellationToken);
+
+    public Task<IReadOnlyList<CompetencyView>> ListCompetenciesAsync(CancellationToken cancellationToken) =>
+        interviews.ListCompetenciesAsync(cancellationToken);
 
     public Task<IReadOnlyList<AgendaEntry>> AgendaAsync(
         DateTimeOffset? from, DateTimeOffset? until, CancellationToken cancellationToken) =>

@@ -14,6 +14,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The calendar invitation (T-081): `GET /interviews/{id}/ics` returns a `text/calendar` file with the summary, the UTC start and end, the location or link and the duration, named after the slot. The candidate's name is escaped for iCalendar text, and no session token appears inside the file because none is ever written there.
 - Finalist comparison (T-082): `GET /vacancies/{id}/finalists` reads only the applications standing in Finalista and places them side by side with screening result, weighted score, days in stage, source channel, review flag and interview count. The weighted score is the average of the latest version of each interviewer across the application's interviews, so a resubmission moves the number while the stored versions stay; a finalist without feedback appears with a null score instead of a zero. The interview count is the same rows `GET /applications/{id}/interviews` returns.
 - The interview agenda and scheduling screen (T-083): the candidate profile opens an interviews dialog with the scheduled list, a schedule form whose panel comes from `GET /interviewers`, a reschedule path and a cancellation that asks for a reason and shows `INTERVIEW_CONFLICT` with the occupied slot if the API refuses. `/entrevistas` groups the agenda by day with time, candidate, vacancy, mode and panel count, read from `GET /interviews`; the rail gets its own area and the catalogues move to folio 06. The contract count moves to 122.
+- Feedback capture (T-084): the interviews dialog lists each version with its author and weighted score, and a panel member opens a five-competency form whose scale is 1 to 5 with anchor text per value, a recommendation and a comment. The competencies come from `GET /competencies`, so a tenant's own weights and names drive the form instead of a hard-coded list. Saving refreshes the list in place: a resubmission shows version 2 and the new weighted score without reloading the profile; the contract count moves to 123.
 
 ## [0.2.2] - 2026-12-04
 
@@ -118,7 +119,7 @@ Twenty tasks: the catalogues every later screen reads from, the staff roster, th
 - 143 functional requirements across 17 modules, with the intake questionnaire as its own module.
 - 42 non-functional targets in 8 groups, each with a measurement method.
 - 47 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
-- 122 API operations declared in `docs/api/openapi.yaml` before implementation.
+- 123 API operations declared in `docs/api/openapi.yaml` before implementation.
 - Nine architecture decision records, each with the alternatives that were rejected.
 - The first three waves and the interviews slice decomposed into 85 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2`, `0.1.3`, `0.2.1`, `0.2.2` and `0.3.1`.
 - The four documentation gates the set references, written as four Python scripts under `.agents/skills/docs-pipeline/` with no third-party dependency.

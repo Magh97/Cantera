@@ -3,13 +3,16 @@ import { ApiFailure } from '../../api/client'
 import {
   changeInterview,
   downloadIcs,
+  listCompetencies,
   listInterviewers,
   listInterviews,
   scheduleInterview,
+  submitFeedback,
+  type Competency,
   type InterviewView,
   type Interviewer,
 } from '../../api/interviews'
-import { currentToken } from '../../api/session'
+import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateTime } from '../../i18n/labels'
@@ -32,9 +35,16 @@ export function InterviewsDialog({
 }) {
   const [interviews, setInterviews] = useState<InterviewView[]>([])
   const [interviewers, setInterviewers] = useState<Interviewer[]>([])
+  const [competencies, setCompetencies] = useState<Competency[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
+
+  const [feedbackFor, setFeedbackFor] = useState<string | null>(null)
+  const [scores, setScores] = useState<Record<string, number>>({})
+  const [recommendation, setRecommendation] = useState<'hire' | 'no_hire' | 'undecided'>('undecided')
+  const [comment, setComment] = useState('')
+  const profile = signedInProfile()
 
   const [editing, setEditing] = useState<string | null>(null)
   const [scheduledAt, setScheduledAt] = useState('')
@@ -49,11 +59,16 @@ export function InterviewsDialog({
   useEffect(() => {
     let alive = true
 
-    Promise.all([listInterviews(currentToken(), applicationId), listInterviewers(currentToken())])
-      .then(([rows, people]) => {
+    Promise.all([
+      listInterviews(currentToken(), applicationId),
+      listInterviewers(currentToken()),
+      listCompetencies(currentToken()),
+    ])
+      .then(([rows, people, weights]) => {
         if (alive) {
           setInterviews(rows)
           setInterviewers(people)
+          setCompetencies(weights)
           setLoading(false)
         }
       })
@@ -169,6 +184,43 @@ export function InterviewsDialog({
     }
   }
 
+  function openFeedback(interview: InterviewView) {
+    const mine = profile
+      ? interview.feedback
+          .filter((entry) => entry.interviewerId === profile.id)
+          .sort((left, right) => right.version - left.version)[0]
+      : undefined
+
+    const parsed = mine ? (JSON.parse(mine.scores) as Record<string, number>) : {}
+    const next: Record<string, number> = {}
+
+    for (const competency of competencies) {
+      next[competency.key] = parsed[competency.key] ?? 3
+    }
+
+    setScores(next)
+    setRecommendation(mine?.recommendation ?? 'undecided')
+    setComment(mine?.comment ?? '')
+    setFeedbackFor(interview.id)
+  }
+
+  async function saveFeedback(interviewId: string) {
+    setBusy(true)
+    setFailure(null)
+
+    try {
+      await submitFeedback(currentToken(), interviewId, scores, recommendation, comment.trim() || undefined)
+      setInterviews(await listInterviews(currentToken(), applicationId))
+      setFeedbackFor(null)
+    } catch (error) {
+      if (error instanceof ApiFailure) {
+        setFailure(error)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <section className="panel" role="dialog" aria-labelledby="interviews-titulo">
       <h2 id="interviews-titulo">Entrevistas de {candidateName}</h2>
@@ -245,6 +297,101 @@ export function InterviewsDialog({
                       </Button>
                     </div>
                   </div>
+                ) : null}
+
+                {interview.feedback.length > 0 ? (
+                  <ul className="agenda__list">
+                    {interview.feedback.map((entry) => (
+                      <li className="agenda__item" key={entry.id}>
+                        <span className="mono">v{entry.version}</span>
+                        <span>{entry.interviewerName}</span>
+                        <span className="meta">
+                          {entry.weightedScore ?? '—'} · {recommendationLabel(entry.recommendation)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+
+                {profile && interview.panel.some((member) => member.userId === profile.id) &&
+                interview.status !== 'cancelled' ? (
+                  <button type="button" className="link" onClick={() => openFeedback(interview)}>
+                    Calificar
+                  </button>
+                ) : null}
+
+                {feedbackFor === interview.id ? (
+                  <section className="panel" aria-labelledby={`feedback-${interview.id}`}>
+                    <h3 id={`feedback-${interview.id}`}>Retroalimentación</h3>
+
+                    {competencies.map((competency) => (
+                      <fieldset className="field" key={competency.key}>
+                        <legend className="field__label">{competency.name}</legend>
+                        <div className="flags">
+                          {anchors.map((anchor, index) => (
+                            <label
+                              className={
+                                scores[competency.key] === index + 1
+                                  ? 'choice__option choice__option--chosen'
+                                  : 'choice__option'
+                              }
+                              key={anchor}
+                            >
+                              <input
+                                type="radio"
+                                name={`${interview.id}-${competency.key}`}
+                                checked={scores[competency.key] === index + 1}
+                                onChange={() => setScores((current) => ({ ...current, [competency.key]: index + 1 }))}
+                              />
+                              <span>
+                                {index + 1} · {anchor}
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    ))}
+
+                    <div className="field">
+                      <label className="field__label" htmlFor={`recommendation-${interview.id}`}>
+                        Recomendación
+                      </label>
+                      <select
+                        id={`recommendation-${interview.id}`}
+                        className="field__input"
+                        value={recommendation}
+                        onChange={(event) =>
+                          setRecommendation(event.target.value as 'hire' | 'no_hire' | 'undecided')
+                        }
+                      >
+                        <option value="undecided">Por decidir</option>
+                        <option value="hire">Contratar</option>
+                        <option value="no_hire">No contratar</option>
+                      </select>
+                    </div>
+
+                    <div className="field">
+                      <label className="field__label" htmlFor={`comment-${interview.id}`}>
+                        Comentario (opcional)
+                      </label>
+                      <textarea
+                        id={`comment-${interview.id}`}
+                        className="field__input field__textarea"
+                        rows={3}
+                        value={comment}
+                        onChange={(event) => setComment(event.target.value)}
+                      />
+                    </div>
+
+                    <div className="form__actions">
+                      <Button loading={busy} onClick={() => void saveFeedback(interview.id)}>
+                        Guardar retroalimentación
+                      </Button>
+                      <Button variant="quiet" onClick={() => setFeedbackFor(null)}>
+                        Cerrar
+                      </Button>
+                    </div>
+                  </section>
                 ) : null}
               </article>
             ))
@@ -377,4 +524,10 @@ function localInput(value: string): string {
 
 function modeLabel(mode: Mode): string {
   return mode === 'in_person' ? 'Presencial' : mode === 'phone' ? 'Teléfono' : 'Videollamada'
+}
+
+const anchors = ['Muy por debajo', 'Por debajo', 'Cumple', 'Por encima', 'Excepcional']
+
+function recommendationLabel(value: 'hire' | 'no_hire' | 'undecided'): string {
+  return value === 'hire' ? 'Contratar' : value === 'no_hire' ? 'No contratar' : 'Por decidir'
 }

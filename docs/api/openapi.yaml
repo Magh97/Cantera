@@ -746,6 +746,13 @@ paths:
       x-status: v0.3
       responses:
         "200": { description: Interviewers }
+  /competencies:
+    get:
+      tags: [Interviews]
+      summary: The five weighted competencies
+      x-status: v0.3
+      responses:
+        "200": { description: Competencies }
   /interviews:
     get:
       tags: [Interviews]

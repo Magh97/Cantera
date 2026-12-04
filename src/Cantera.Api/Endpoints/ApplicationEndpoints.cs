@@ -120,6 +120,14 @@ public static class ApplicationEndpoints
             .WithSummary("Accounts that can sit on an interview panel")
             .RequireSignedIn();
 
+        endpoints.MapGet("/competencies", async (
+                InterviewHandlers handlers,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handlers.ListCompetenciesAsync(cancellationToken)))
+            .WithName("competencies.list")
+            .WithSummary("The five weighted competencies")
+            .RequireSignedIn();
+
         endpoints.MapGet("/interviews", async (
                 DateTimeOffset? from,
                 DateTimeOffset? to,
