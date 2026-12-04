@@ -5,6 +5,7 @@ using Cantera.Domain.Iam;
 using Cantera.Domain.Notifications;
 using Cantera.Domain.Org;
 using Cantera.Domain.Pipeline;
+using Cantera.Domain.Questionnaires;
 using Cantera.Domain.Requests;
 using Cantera.Domain.Tenancy;
 using Cantera.Domain.Vacancies;
@@ -76,6 +77,16 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
     public DbSet<PipelineStage> PipelineStages => Set<PipelineStage>();
 
     public DbSet<CandidateApplication> Applications => Set<CandidateApplication>();
+
+    public DbSet<Questionnaire> Questionnaires => Set<Questionnaire>();
+
+    public DbSet<QuestionnaireQuestion> QuestionnaireQuestions => Set<QuestionnaireQuestion>();
+
+    public DbSet<QuestionnaireCondition> QuestionnaireConditions => Set<QuestionnaireCondition>();
+
+    public DbSet<VacancyQuestionnaire> VacancyQuestionnaires => Set<VacancyQuestionnaire>();
+
+    public DbSet<ScreeningDecision> ScreeningDecisions => Set<ScreeningDecision>();
 
     /// <summary>
     /// Opens a transaction and binds it to one tenant with <c>set_config(..., true)</c>,
