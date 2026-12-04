@@ -104,7 +104,8 @@ public sealed class ScreeningCaptureTests : IClassFixture<PostgresFixture>
                     Answer("licencia_vigente", true),
                     Answer("disponibilidad", false),
                 ],
-                "Revisar la disponibilidad para viajar."),
+                "Revisar la disponibilidad para viajar.",
+                ["Confirmar la disponibilidad por teléfono."] ),
             seed.ActorId,
             CancellationToken.None);
 
@@ -118,6 +119,19 @@ public sealed class ScreeningCaptureTests : IClassFixture<PostgresFixture>
         var application = await read.Applications.AsNoTracking().SingleAsync(row => row.Id == seed.ApplicationId);
         Assert.Equal(ScreeningResult.Passed, application.ScreeningResult);
         Assert.True(application.NeedsReview);
+
+        var events = await read.CandidateEvents.AsNoTracking()
+            .Where(row => row.CandidateId == seed.CandidateId)
+            .OrderBy(row => row.OccurredAt)
+            .ToListAsync();
+
+        var screened = Assert.Single(events, row => row.Kind == "screened");
+        Assert.Equal(seed.ActorId, screened.ActorId);
+        Assert.Equal("Revisar la disponibilidad para viajar.", screened.Payload["summary"]!.GetValue<string>());
+
+        var note = Assert.Single(events, row => row.Kind == "note");
+        Assert.Equal(seed.ActorId, note.ActorId);
+        Assert.Equal("Confirmar la disponibilidad por teléfono.", note.Payload["text"]!.GetValue<string>());
 
         await transaction.CommitAsync();
     }
@@ -272,8 +286,8 @@ public sealed class ScreeningCaptureTests : IClassFixture<PostgresFixture>
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
 
-        return new Seed(vacancy.Id, application.Id, actor.Id);
+        return new Seed(vacancy.Id, application.Id, actor.Id, candidate.Id);
     }
 
-    private sealed record Seed(Guid VacancyId, Guid ApplicationId, Guid ActorId);
+    private sealed record Seed(Guid VacancyId, Guid ApplicationId, Guid ActorId, Guid CandidateId);
 }

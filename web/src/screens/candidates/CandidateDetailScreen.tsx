@@ -209,7 +209,9 @@ export function CandidateDetailScreen() {
                       <span className="meta"> · {event.actorName ?? 'Sistema'}</span>
                     </p>
                     <p className="meta">{dateTime(event.occurredAt)}</p>
-                    {event.kind === 'merged' ? <p className="meta">{mergedSummary(event.payload)}</p> : null}
+                    {eventDetail(event.kind, event.payload) ? (
+                      <p className="meta">{eventDetail(event.kind, event.payload)}</p>
+                    ) : null}
                   </li>
                 ))}
               </ol>
@@ -245,6 +247,30 @@ function mergedSummary(payload: string): string {
   } catch {
     return ''
   }
+}
+
+/** Notes and screening summaries live in the event payload; the panel reads them as text. */
+function eventDetail(kind: string, payload: string): string | null {
+  if (kind === 'merged') {
+    return mergedSummary(payload)
+  }
+
+  try {
+    const parsed = JSON.parse(payload) as { text?: string; result?: string; summary?: string }
+
+    if (kind === 'note') {
+      return parsed.text ?? null
+    }
+
+    if (kind === 'screened') {
+      const result = screeningResult(parsed.result ?? null)
+      return [result, parsed.summary].filter(Boolean).join(' · ') || null
+    }
+  } catch {
+    return null
+  }
+
+  return null
 }
 
 /**

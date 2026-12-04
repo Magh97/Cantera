@@ -27,7 +27,10 @@ public sealed record ScreeningView(
     bool NeedsReview,
     IReadOnlyList<ScreeningQuestionOutcome> Questions);
 
-public sealed record ScreenApplicationCommand(IReadOnlyList<ScreeningAnswer>? Answers, string? Summary);
+public sealed record ScreenApplicationCommand(
+    IReadOnlyList<ScreeningAnswer>? Answers,
+    string? Summary,
+    IReadOnlyList<string>? Notes = null);
 
 /// <summary>SCR-05. Which version of which questionnaire the vacancy answers, and whether it is explicit or inherited.</summary>
 public sealed record QuestionnaireLinkView(Guid QuestionnaireId, int Version, string Name, bool Inherited);

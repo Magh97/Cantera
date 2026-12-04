@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Questionnaires;
+using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
 using Cantera.Domain.Pipeline;
 using Cantera.Domain.Questionnaires;
@@ -235,6 +236,47 @@ public sealed class EfVacancyQuestionnaireDirectory(CanteraDbContext db, ICurren
         };
 
         db.ScreeningDecisions.Add(decision);
+
+        if (decision.Summary is { } summary)
+        {
+            db.CandidateEvents.Add(new CandidateEvent
+            {
+                TenantId = tenantId,
+                CandidateId = application.CandidateId,
+                Kind = "screened",
+                ActorId = actorId,
+                Payload = new JsonObject
+                {
+                    ["decisionId"] = decision.Id.ToString("D"),
+                    ["result"] = PipelineWords.ScreeningToDatabase(result),
+                    ["summary"] = summary,
+                },
+            });
+        }
+
+        foreach (var note in command.Notes ?? [])
+        {
+            var text = (note ?? string.Empty).Trim();
+
+            if (text.Length == 0)
+            {
+                continue;
+            }
+
+            db.CandidateEvents.Add(new CandidateEvent
+            {
+                TenantId = tenantId,
+                CandidateId = application.CandidateId,
+                Kind = "note",
+                ActorId = actorId,
+                Payload = new JsonObject
+                {
+                    ["applicationId"] = applicationId.ToString("D"),
+                    ["decisionId"] = decision.Id.ToString("D"),
+                    ["text"] = text,
+                },
+            });
+        }
 
         application.ScreeningResult = result;
         application.NeedsReview = redFlag;

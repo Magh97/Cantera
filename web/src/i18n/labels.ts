@@ -68,6 +68,10 @@ const candidateEvents: Record<string, string> = {
   created: 'Alta del candidato',
   merged: 'Fusión de dos registros',
   contact_updated: 'Datos de contacto actualizados',
+  screened: 'Filtro registrado',
+  note: 'Nota',
+  rejected: 'Postulación rechazada',
+  stage_moved: 'Cambio de etapa',
 }
 
 export function candidateEventLabel(key: string): string {
