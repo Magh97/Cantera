@@ -901,8 +901,8 @@
 
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--s4);
+  grid-template-columns: max-content 1fr;
+  gap: var(--s2) var(--s4);
   margin: 0;
   padding: var(--s4) 0;
   border-top: var(--b-rule);
@@ -920,6 +920,40 @@
   margin: 0;
   font-size: 15px;
   line-height: 23px;
+}
+
+/* Each pair is one row of the grid; the wrapper is only there to keep dt and dd together. */
+.facts__row {
+  display: contents;
+}
+
+/* The candidate timeline: a ruled line with one mark per event, oldest at the top. */
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--s4);
+  display: grid;
+  gap: var(--s3);
+  border-left: 1px solid var(--rule-strong);
+}
+
+.timeline__item {
+  position: relative;
+}
+
+.timeline__item::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--s4) - 3px);
+  top: 9px;
+  width: 6px;
+  height: 6px;
+  background: var(--folio);
+}
+
+.timeline__what {
+  margin: 0;
+  font-weight: 500;
 }
 
 /* The native file control speaks the browser's language; this one speaks the product's. */

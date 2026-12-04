@@ -81,7 +81,11 @@ public sealed class CandidateQueryTests : IClassFixture<PostgresFixture>
         var survivor = await Directory(read).GetAsync(survivorId, CancellationToken.None);
         Assert.NotNull(survivor);
         Assert.Equal(2, survivor.Applications.Count);
-        Assert.Contains(survivor.Timeline, entry => entry.Kind == "merged");
+
+        var merged = survivor.Timeline.Single(entry => entry.Kind == "merged");
+        Assert.Equal(seed.ActorName, merged.ActorName);
+        Assert.Contains(absorbedId.ToString("D"), merged.Payload, StringComparison.Ordinal);
+
         Assert.Contains(
             survivor.Timeline,
             entry => entry.Kind == "merged" && entry.Payload.Contains(absorbedId.ToString("D"), StringComparison.Ordinal));
@@ -231,9 +235,9 @@ public sealed class CandidateQueryTests : IClassFixture<PostgresFixture>
 
         await transaction.CommitAsync();
 
-        return new Seed(ids, channel.Id, received.Id, requester.Id);
+        return new Seed(ids, channel.Id, received.Id, requester.Id, requester.FullName);
     }
 
     private sealed record Seed(
-        IReadOnlyList<Guid> Vacancies, Guid ChannelId, Guid ReceivedStageId, Guid ActorId);
+        IReadOnlyList<Guid> Vacancies, Guid ChannelId, Guid ReceivedStageId, Guid ActorId, string ActorName);
 }

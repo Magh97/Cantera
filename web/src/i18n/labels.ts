@@ -63,6 +63,47 @@ export function intakeState(key: string): string {
   return intakeStates[key] ?? key
 }
 
+/** CAN-08. What happened, in the timeline's words. An unknown kind is shown as it came. */
+const candidateEvents: Record<string, string> = {
+  created: 'Alta del candidato',
+  merged: 'Fusión de dos registros',
+  contact_updated: 'Datos de contacto actualizados',
+}
+
+export function candidateEventLabel(key: string): string {
+  return candidateEvents[key] ?? key
+}
+
+const applicationStates: Record<string, string> = {
+  active: 'Activa',
+  closed: 'Cerrada',
+}
+
+export function applicationState(key: string): string {
+  return applicationStates[key] ?? key
+}
+
+const screeningResults: Record<string, string> = {
+  passed: 'Aprobado',
+  failed: 'Rechazado',
+  unknown: 'Por revisar',
+}
+
+export function screeningResult(key: string | null): string | null {
+  return key === null ? null : (screeningResults[key] ?? key)
+}
+
+/** Whole days between an instant and now, floored, for "days in stage". */
+export function daysSince(value: string): number | null {
+  const parsed = new Date(value)
+
+  if (Number.isNaN(parsed.getTime())) {
+    return null
+  }
+
+  return Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 86_400_000))
+}
+
 /** A timestamp from the API, read as a person reads it. */
 export function dateTime(value: string): string {
   const parsed = new Date(value)

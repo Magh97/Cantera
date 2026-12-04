@@ -176,6 +176,16 @@ public sealed class EfCandidateDirectory(
 
         var applications = await ApplicationsAsync(people.Select(person => person.Id).ToList(), cancellationToken);
 
+        var channelIds = people
+            .Where(person => person.SourceChannelId is not null)
+            .Select(person => person.SourceChannelId!.Value)
+            .Distinct()
+            .ToList();
+
+        var channelNames = await db.PublicationChannels.AsNoTracking()
+            .Where(channel => channelIds.Contains(channel.Id))
+            .ToDictionaryAsync(channel => channel.Id, channel => channel.Name, cancellationToken);
+
         var summaries = people
             .Select(person => new CandidateSummary(
                 person.Id,
@@ -184,6 +194,7 @@ public sealed class EfCandidateDirectory(
                 person.Phone,
                 person.Blocked,
                 person.SourceChannelId,
+                person.SourceChannelId is { } source ? channelNames.GetValueOrDefault(source) : null,
                 applications.GetValueOrDefault(person.Id) ?? []))
             .ToList();
 
@@ -365,6 +376,23 @@ public sealed class EfCandidateDirectory(
             .OrderBy(entry => entry.OccurredAt)
             .ToListAsync(cancellationToken);
 
+        var actorIds = events
+            .Where(entry => entry.ActorId is not null)
+            .Select(entry => entry.ActorId!.Value)
+            .Distinct()
+            .ToList();
+
+        var actors = await db.UserAccounts.AsNoTracking()
+            .Where(user => actorIds.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id, user => user.FullName, cancellationToken);
+
+        var sourceName = candidate.SourceChannelId is { } source
+            ? await db.PublicationChannels.AsNoTracking()
+                .Where(channel => channel.Id == source)
+                .Select(channel => channel.Name)
+                .SingleOrDefaultAsync(cancellationToken)
+            : null;
+
         return new CandidateDetail(
             candidate.Id,
             candidate.FullName,
@@ -372,6 +400,7 @@ public sealed class EfCandidateDirectory(
             candidate.Phone,
             candidate.Blocked,
             candidate.SourceChannelId,
+            sourceName,
             candidate.AnonymizedAt,
             applications.GetValueOrDefault(candidate.Id) ?? [],
             events
@@ -379,6 +408,7 @@ public sealed class EfCandidateDirectory(
                     entry.Kind,
                     entry.OccurredAt,
                     entry.ActorId,
+                    entry.ActorId is { } actor ? actors.GetValueOrDefault(actor) : null,
                     entry.Payload.ToJsonString()))
                 .ToList());
     }
@@ -394,6 +424,7 @@ public sealed class EfCandidateDirectory(
         var rows = await (
             from application in db.Applications.AsNoTracking()
             join stage in db.PipelineStages.AsNoTracking() on application.CurrentStageId equals stage.Id
+            join channel in db.PublicationChannels.AsNoTracking() on application.SourceChannelId equals channel.Id
             where candidateIds.Contains(application.CandidateId)
             orderby application.CurrentSince
             select new
@@ -407,6 +438,7 @@ public sealed class EfCandidateDirectory(
                 application.CurrentSince,
                 application.ScreeningResult,
                 application.SourceChannelId,
+                Channel = channel.Name,
             }).ToListAsync(cancellationToken);
 
         var vacancyIds = rows.Select(row => row.VacancyId).Distinct().ToList();
@@ -435,7 +467,8 @@ public sealed class EfCandidateDirectory(
                 row.Status == ApplicationStatus.Active ? "active" : "closed",
                 row.CurrentSince,
                 row.ScreeningResult is { } screening ? WordOf(screening) : null,
-                row.SourceChannelId));
+                row.SourceChannelId,
+                row.Channel));
         }
 
         return result;

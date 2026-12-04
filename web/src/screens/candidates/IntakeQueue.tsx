@@ -6,6 +6,7 @@ import { getVacancy, listVacancies, type VacancyDetail, type VacancyListItem } f
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateTime, fileSize, intakeState } from '../../i18n/labels'
+import { CandidatesNav } from './CandidatesNav'
 
 /**
  * UI.md section 7, `Intake queue`. The oldest unrouted CV first, with the sender, the subject, the
@@ -101,6 +102,8 @@ export function IntakeQueue() {
           />
         </div>
       </header>
+
+      <CandidatesNav />
 
       {failure ? (
         <ErrorNotice

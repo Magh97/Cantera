@@ -19,6 +19,8 @@ import { RequestDetailScreen } from './screens/requests/RequestDetailScreen'
 import { VacancyList } from './screens/vacancies/VacancyList'
 import { VacancyDetailScreen } from './screens/vacancies/VacancyDetailScreen'
 import { IntakeQueue } from './screens/candidates/IntakeQueue'
+import { CandidateSearch } from './screens/candidates/CandidateSearch'
+import { CandidateDetailScreen } from './screens/candidates/CandidateDetailScreen'
 import { AppShell } from './shell/AppShell'
 
 /**
@@ -85,6 +87,8 @@ export default function App() {
           <Route path="vacantes" element={<VacancyList />} />
           <Route path="vacantes/:id" element={<VacancyDetailScreen />} />
           <Route path="candidatos" element={<IntakeQueue />} />
+          <Route path="candidatos/buscar" element={<CandidateSearch />} />
+          <Route path="candidatos/:id" element={<CandidateDetailScreen />} />
           <Route path="catalogos" element={<TemplateList />} />
           <Route path="catalogos/plantillas/nueva" element={<TemplateEditor />} />
           <Route path="catalogos/plantillas/:id" element={<TemplateEditor />} />

@@ -12,13 +12,15 @@ public sealed record CandidateApplicationView(
     string Status,
     DateTimeOffset CurrentSince,
     string? ScreeningResult,
-    Guid SourceChannelId);
+    Guid SourceChannelId,
+    string SourceChannelName);
 
 /// <summary>One line of the candidate timeline. The payload is the event's own JSON.</summary>
 public sealed record CandidateEventView(
     string Kind,
     DateTimeOffset OccurredAt,
     Guid? ActorId,
+    string? ActorName,
     string Payload);
 
 /// <summary>CAN-01 and CAN-08. The profile, its applications and its timeline in one read.</summary>
@@ -29,6 +31,7 @@ public sealed record CandidateDetail(
     string? Phone,
     bool Blocked,
     Guid? SourceChannelId,
+    string? SourceChannelName,
     DateTimeOffset? AnonymizedAt,
     IReadOnlyList<CandidateApplicationView> Applications,
     IReadOnlyList<CandidateEventView> Timeline);
@@ -41,6 +44,7 @@ public sealed record CandidateSummary(
     string? Phone,
     bool Blocked,
     Guid? SourceChannelId,
+    string? SourceChannelName,
     IReadOnlyList<CandidateApplicationView> Applications);
 
 /// <summary>CAN-03. What a merge moved and what it had to drop because the survivor already had it.</summary>
