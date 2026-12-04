@@ -4,6 +4,7 @@ using Cantera.Application.Iam.Users;
 using Cantera.Application.Org.Chart;
 using Cantera.Application.Org.Employees;
 using Cantera.Application.Requests;
+using Cantera.Application.Storage;
 using Cantera.Infrastructure.Requests;
 using Cantera.Infrastructure.Vacancies;
 using Cantera.Application.Catalogs.Documents;
@@ -18,6 +19,7 @@ using Cantera.Infrastructure.Identity;
 using Cantera.Infrastructure.Notifications;
 using Cantera.Infrastructure.Org;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Storage;
 using Cantera.Infrastructure.System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -62,6 +64,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<INotifier, EfNotifier>();
         services.AddScoped<IVacancyDirectory, EfVacancyDirectory>();
         services.AddScoped<IPublicationLog, EfVacancyDirectory>();
+        services.AddSingleton<IStorage>(new LocalFileStorage(configuration["Storage:Root"]));
         services.AddScoped<SystemProbe>();
 
         return services;
