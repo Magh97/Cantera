@@ -136,4 +136,315 @@ public sealed class EfCandidateDirectory(
             stage.Id,
             stage.Name);
     }
+
+    public async Task<IReadOnlyList<CandidateSummary>> SearchAsync(
+        string? name, string? email, Guid? stageId, Guid? channelId, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("A candidate search runs inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var query = db.Candidates.AsNoTracking().Where(candidate => candidate.AnonymizedAt == null);
+
+        if (name is not null)
+        {
+            query = query.Where(candidate => EF.Functions.ILike(candidate.FullName, $"%{name}%"));
+        }
+
+        if (email is not null)
+        {
+            query = query.Where(candidate => candidate.Email.Contains(email));
+        }
+
+        if (stageId is { } stage)
+        {
+            query = query.Where(candidate =>
+                db.Applications.Any(application => application.CandidateId == candidate.Id && application.CurrentStageId == stage));
+        }
+
+        if (channelId is { } channel)
+        {
+            query = query.Where(candidate =>
+                db.Applications.Any(application => application.CandidateId == candidate.Id && application.SourceChannelId == channel));
+        }
+
+        var people = await query
+            .OrderBy(candidate => candidate.FullName)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+
+        var applications = await ApplicationsAsync(people.Select(person => person.Id).ToList(), cancellationToken);
+
+        var summaries = people
+            .Select(person => new CandidateSummary(
+                person.Id,
+                person.FullName,
+                person.Email,
+                person.Phone,
+                person.Blocked,
+                person.SourceChannelId,
+                applications.GetValueOrDefault(person.Id) ?? []))
+            .ToList();
+
+        await transaction.CommitAsync(cancellationToken);
+        return summaries;
+    }
+
+    public async Task<CandidateDetail?> GetAsync(Guid candidateId, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("A candidate read runs inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var candidate = await db.Candidates.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == candidateId && item.AnonymizedAt == null, cancellationToken);
+
+        if (candidate is null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+            return null;
+        }
+
+        var detail = await DetailOfAsync(candidate, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return detail;
+    }
+
+    public async Task<CandidateDetail> UpdateContactAsync(
+        Guid candidateId,
+        string fullName,
+        string email,
+        string? phone,
+        DateTimeOffset at,
+        CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("A candidate edit runs inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var candidate = await db.Candidates
+            .SingleOrDefaultAsync(item => item.Id == candidateId && item.AnonymizedAt == null, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The candidate does not exist.");
+
+        candidate.Register(fullName, email, phone);
+        candidate.LastActivityAt = at;
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException failure) when (failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "candidate_email" })
+        {
+            throw new DomainException(
+                ErrorCodes.EmailAlreadyExists,
+                "A candidate with that email already exists in this tenant.",
+                field: "email");
+        }
+
+        var detail = await DetailOfAsync(candidate, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return detail;
+    }
+
+    public async Task<MergeResult> MergeAsync(
+        Guid survivorId, Guid absorbedId, Guid actorId, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("A candidate merge runs inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var survivor = await db.Candidates
+            .SingleOrDefaultAsync(item => item.Id == survivorId && item.AnonymizedAt == null, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The survivor candidate does not exist.", field: "survivorId");
+
+        var absorbed = await db.Candidates
+            .SingleOrDefaultAsync(item => item.Id == absorbedId && item.AnonymizedAt == null, cancellationToken)
+            ?? throw new DomainException(
+                ErrorCodes.NotFound,
+                "The candidate to absorb does not exist or was already merged.",
+                field: "absorbedId");
+
+        var survivorVacancies = await db.Applications
+            .Where(application => application.CandidateId == survivorId)
+            .Select(application => application.VacancyId)
+            .ToListAsync(cancellationToken);
+
+        var absorbedApplications = await db.Applications
+            .Where(application => application.CandidateId == absorbedId)
+            .ToListAsync(cancellationToken);
+
+        var moved = 0;
+        var dropped = 0;
+
+        foreach (var application in absorbedApplications)
+        {
+            if (survivorVacancies.Contains(application.VacancyId))
+            {
+                // The survivor already has a candidacy for that vacancy; the absorbed one is the
+                // same candidacy and keeping both would violate the one-per-vacancy rule.
+                db.Applications.Remove(application);
+                dropped++;
+            }
+            else
+            {
+                application.CandidateId = survivorId;
+                survivorVacancies.Add(application.VacancyId);
+                moved++;
+            }
+        }
+
+        var survivorVersions = await db.CandidateConsents
+            .Where(consent => consent.CandidateId == survivorId)
+            .Select(consent => consent.NoticeVersion)
+            .ToListAsync(cancellationToken);
+
+        var absorbedConsents = await db.CandidateConsents
+            .Where(consent => consent.CandidateId == absorbedId)
+            .ToListAsync(cancellationToken);
+
+        foreach (var consent in absorbedConsents)
+        {
+            if (survivorVersions.Contains(consent.NoticeVersion))
+            {
+                db.CandidateConsents.Remove(consent);
+            }
+            else
+            {
+                consent.CandidateId = survivorId;
+                survivorVersions.Add(consent.NoticeVersion);
+            }
+        }
+
+        var intakesMoved = await db.Intakes
+            .Where(intake => intake.CandidateId == absorbedId)
+            .ExecuteUpdateAsync(
+                update => update.SetProperty(intake => intake.CandidateId, survivorId),
+                cancellationToken);
+
+        await db.CandidateEvents
+            .Where(entry => entry.CandidateId == absorbedId)
+            .ExecuteUpdateAsync(
+                update => update.SetProperty(entry => entry.CandidateId, survivorId),
+                cancellationToken);
+
+        db.CandidateEvents.Add(new CandidateEvent
+        {
+            TenantId = tenantId,
+            CandidateId = survivorId,
+            Kind = "merged",
+            ActorId = actorId,
+            Payload = new JsonObject
+            {
+                ["absorbedId"] = absorbedId.ToString("D"),
+                ["applicationsMoved"] = moved,
+                ["applicationsDropped"] = dropped,
+                ["intakesMoved"] = intakesMoved,
+            },
+        });
+
+        absorbed.Anonymize(at);
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new MergeResult(survivorId, absorbedId, moved, dropped, intakesMoved);
+    }
+
+    private async Task<CandidateDetail> DetailOfAsync(Candidate candidate, CancellationToken cancellationToken)
+    {
+        var applications = await ApplicationsAsync([candidate.Id], cancellationToken);
+
+        var events = await db.CandidateEvents.AsNoTracking()
+            .Where(entry => entry.CandidateId == candidate.Id)
+            .OrderBy(entry => entry.OccurredAt)
+            .ToListAsync(cancellationToken);
+
+        return new CandidateDetail(
+            candidate.Id,
+            candidate.FullName,
+            candidate.Email,
+            candidate.Phone,
+            candidate.Blocked,
+            candidate.SourceChannelId,
+            candidate.AnonymizedAt,
+            applications.GetValueOrDefault(candidate.Id) ?? [],
+            events
+                .Select(entry => new CandidateEventView(
+                    entry.Kind,
+                    entry.OccurredAt,
+                    entry.ActorId,
+                    entry.Payload.ToJsonString()))
+                .ToList());
+    }
+
+    private async Task<Dictionary<Guid, List<CandidateApplicationView>>> ApplicationsAsync(
+        List<Guid> candidateIds, CancellationToken cancellationToken)
+    {
+        if (candidateIds.Count == 0)
+        {
+            return [];
+        }
+
+        var rows = await (
+            from application in db.Applications.AsNoTracking()
+            join stage in db.PipelineStages.AsNoTracking() on application.CurrentStageId equals stage.Id
+            where candidateIds.Contains(application.CandidateId)
+            orderby application.CurrentSince
+            select new
+            {
+                application.Id,
+                application.CandidateId,
+                application.VacancyId,
+                StageId = stage.Id,
+                Stage = stage.Name,
+                application.Status,
+                application.CurrentSince,
+                application.ScreeningResult,
+                application.SourceChannelId,
+            }).ToListAsync(cancellationToken);
+
+        var vacancyIds = rows.Select(row => row.VacancyId).Distinct().ToList();
+        var vacancies = await db.Vacancies.AsNoTracking()
+            .Where(vacancy => vacancyIds.Contains(vacancy.Id))
+            .ToListAsync(cancellationToken);
+
+        var titles = vacancies.ToDictionary(vacancy => vacancy.Id, vacancy => vacancy.TemplateSnapshot.Name);
+
+        var result = new Dictionary<Guid, List<CandidateApplicationView>>();
+
+        foreach (var row in rows)
+        {
+            if (!result.TryGetValue(row.CandidateId, out var list))
+            {
+                list = [];
+                result[row.CandidateId] = list;
+            }
+
+            list.Add(new CandidateApplicationView(
+                row.Id,
+                row.VacancyId,
+                titles.GetValueOrDefault(row.VacancyId, "Vacante"),
+                row.StageId,
+                row.Stage,
+                row.Status == ApplicationStatus.Active ? "active" : "closed",
+                row.CurrentSince,
+                row.ScreeningResult is { } screening ? WordOf(screening) : null,
+                row.SourceChannelId));
+        }
+
+        return result;
+    }
+
+    private static string WordOf(ScreeningResult result) => result switch
+    {
+        ScreeningResult.Passed => "passed",
+        ScreeningResult.Failed => "failed",
+        _ => "unknown",
+    };
 }

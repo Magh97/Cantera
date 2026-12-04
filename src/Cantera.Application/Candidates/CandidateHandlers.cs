@@ -32,6 +32,22 @@ public interface ICandidateDirectory
 {
     Task<CandidateView> CreateAsync(
         CreateCandidateCommand command, Guid actorId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CandidateSummary>> SearchAsync(
+        string? name, string? email, Guid? stageId, Guid? channelId, CancellationToken cancellationToken);
+
+    Task<CandidateDetail?> GetAsync(Guid candidateId, CancellationToken cancellationToken);
+
+    Task<CandidateDetail> UpdateContactAsync(
+        Guid candidateId,
+        string fullName,
+        string email,
+        string? phone,
+        DateTimeOffset at,
+        CancellationToken cancellationToken);
+
+    Task<MergeResult> MergeAsync(
+        Guid survivorId, Guid absorbedId, Guid actorId, DateTimeOffset at, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -78,5 +94,84 @@ public sealed class CreateCandidateHandler(ICandidateDirectory candidates, IAudi
                 noticeVersion.Trim()),
             actorId,
             cancellationToken);
+    }
+}
+
+/// <summary>CAN-01 and CAN-08. Reading a candidate by identifier, or the refusal when it is gone.</summary>
+public sealed class CandidateQueries(ICandidateDirectory candidates)
+{
+    public Task<IReadOnlyList<CandidateSummary>> SearchAsync(
+        string? name, string? email, Guid? stageId, Guid? channelId, CancellationToken cancellationToken) =>
+        candidates.SearchAsync(
+            string.IsNullOrWhiteSpace(name) ? null : name.Trim(),
+            string.IsNullOrWhiteSpace(email) ? null : email.Trim(),
+            stageId,
+            channelId,
+            cancellationToken);
+
+    public async Task<CandidateDetail> GetAsync(Guid candidateId, CancellationToken cancellationToken) =>
+        await candidates.GetAsync(candidateId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The candidate does not exist.");
+}
+
+/// <summary>CAN-02. Contact edits keep the same three-state patch the rest of the product uses.</summary>
+public sealed class UpdateCandidateHandler(ICandidateDirectory candidates, IClock clock)
+{
+    public async Task<CandidateDetail> HandleAsync(
+        Guid candidateId, CandidateContactPatch patch, CancellationToken cancellationToken)
+    {
+        var current = await candidates.GetAsync(candidateId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The candidate does not exist.");
+
+        var fullName = patch.FullName.IsSet ? patch.FullName.Value : current.FullName;
+
+        if (string.IsNullOrWhiteSpace(fullName))
+        {
+            throw new DomainException(ErrorCodes.ValidationFailed, "The candidate needs a name.", field: "fullName");
+        }
+
+        var email = patch.Email.IsSet ? patch.Email.Value : current.Email;
+
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The candidate needs an email; it is the identity among living records.",
+                field: "email");
+        }
+
+        var phone = patch.Phone.IsSet ? patch.Phone.Value : current.Phone;
+
+        return await candidates.UpdateContactAsync(
+            candidateId,
+            fullName.Trim(),
+            email.Trim(),
+            phone?.Trim(),
+            clock.UtcNow,
+            cancellationToken);
+    }
+}
+
+/// <summary>
+/// CAN-03. Two records of one person become one: the survivor keeps the readable row and the
+/// history moves to it. A candidate does not merge into itself, and an anonymised record cannot be
+/// the survivor of a merge.
+/// </summary>
+public sealed class MergeCandidatesHandler(ICandidateDirectory candidates, IAuditContext auditContext, IClock clock)
+{
+    public Task<MergeResult> HandleAsync(Guid survivorId, Guid absorbedId, CancellationToken cancellationToken)
+    {
+        if (survivorId == absorbedId)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "A candidate cannot be merged into itself.",
+                field: "absorbedId");
+        }
+
+        var actorId = auditContext.ActorId
+            ?? throw new InvalidOperationException("A merge has an actor; the endpoint is not guarded.");
+
+        return candidates.MergeAsync(survivorId, absorbedId, actorId, clock.UtcNow, cancellationToken);
     }
 }

@@ -1,5 +1,6 @@
 using Cantera.Api.Security;
 using Cantera.Application.Candidates;
+using Cantera.Application.Primitives;
 using Cantera.Domain.Iam;
 
 namespace Cantera.Api.Endpoints;
@@ -17,6 +18,13 @@ public static class CandidateEndpoints
         string? Phone,
         string? NoticeVersion,
         bool? ConsentAccepted);
+
+    private sealed record UpdateCandidateRequest(
+        Patch<string> FullName,
+        Patch<string?> Email,
+        Patch<string?> Phone);
+
+    private sealed record MergeCandidateRequest(Guid AbsorbedId);
 
     public static IEndpointRouteBuilder MapCandidateEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -40,6 +48,50 @@ public static class CandidateEndpoints
             })
             .WithName("candidates.create")
             .WithSummary("Create a candidate from an intake with consent")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapGet("/", async (
+                string? name,
+                string? email,
+                Guid? stageId,
+                Guid? channelId,
+                CandidateQueries queries,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await queries.SearchAsync(name, email, stageId, channelId, cancellationToken)))
+            .WithName("candidates.search")
+            .WithSummary("Search candidates by name, email, stage or source channel")
+            .RequireSignedIn();
+
+        group.MapGet("/{id:guid}", async (
+                Guid id,
+                CandidateQueries queries,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await queries.GetAsync(id, cancellationToken)))
+            .WithName("candidates.get")
+            .WithSummary("Candidate with applications and timeline")
+            .RequireSignedIn();
+
+        group.MapPatch("/{id:guid}", async (
+                Guid id,
+                UpdateCandidateRequest request,
+                UpdateCandidateHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(
+                    id,
+                    new CandidateContactPatch(request.FullName, request.Email, request.Phone),
+                    cancellationToken)))
+            .WithName("candidates.update")
+            .WithSummary("Update the candidate's contact data")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/merge", async (
+                Guid id,
+                MergeCandidateRequest request,
+                MergeCandidatesHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, request.AbsorbedId, cancellationToken)))
+            .WithName("candidates.merge")
+            .WithSummary("Merge a duplicate into this candidate")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         return endpoints;
