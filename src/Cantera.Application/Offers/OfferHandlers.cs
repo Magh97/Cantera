@@ -1,5 +1,6 @@
 using Cantera.Application.Abstractions;
 using Cantera.Domain.Common;
+using Cantera.Domain.Iam;
 using Cantera.Domain.Offers;
 
 namespace Cantera.Application.Offers;
@@ -9,7 +10,8 @@ public sealed record CreateOfferCommand(
     decimal? SalaryMonthly,
     DateOnly StartDate,
     string? ContractType,
-    string? Benefits);
+    string? Benefits,
+    string? OverrideReason = null);
 
 public sealed record OfferView(
     Guid Id,
@@ -29,7 +31,11 @@ public sealed record OfferView(
 public interface IOfferDirectory
 {
     Task<OfferView> CreateAsync(
-        Guid applicationId, CreateOfferCommand command, Guid actorId, CancellationToken cancellationToken);
+        Guid applicationId,
+        CreateOfferCommand command,
+        Guid actorId,
+        bool canOverride,
+        CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -69,14 +75,32 @@ public sealed class CreateOfferHandler(IOfferDirectory offers, IAuditContext aud
         var actorId = auditContext.ActorId
             ?? throw new InvalidOperationException("Creating an offer has an actor; the endpoint is not guarded.");
 
+        var canOverride = auditContext.ActorRole?
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Contains(RoleKeys.Approver, StringComparer.Ordinal) == true;
+
+        var overrideReason = string.IsNullOrWhiteSpace(command.OverrideReason)
+            ? null
+            : command.OverrideReason.Trim();
+
+        if (overrideReason is not null && !canOverride)
+        {
+            throw new DomainException(
+                ErrorCodes.Forbidden,
+                "Only an approver can override the salary band.",
+                field: "overrideReason");
+        }
+
         return offers.CreateAsync(
             applicationId,
             command with
             {
                 ContractType = string.IsNullOrWhiteSpace(command.ContractType) ? "permanent" : command.ContractType,
                 Benefits = string.IsNullOrWhiteSpace(command.Benefits) ? null : command.Benefits.Trim(),
+                OverrideReason = overrideReason,
             },
             actorId,
+            canOverride,
             cancellationToken);
     }
 }

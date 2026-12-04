@@ -8,6 +8,7 @@ using Cantera.Domain.Pipeline;
 using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Offers;
+using Cantera.Infrastructure.Audit;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -91,11 +92,77 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
         Assert.Equal("contractType", refusal.Field);
     }
 
-    private CreateOfferHandler Handler(CanteraDbContext db, Guid actorId)
+    [Fact]
+    public async Task A_salary_outside_the_band_is_refused_without_an_approver()
+    {
+        var seed = await SeedAsync("band");
+        await using var db = _fixture.CreateContext();
+
+        var refusal = await Assert.ThrowsAsync<DomainException>(() =>
+            Handler(db, seed.ActorId).HandleAsync(
+                seed.ApplicationId,
+                new CreateOfferCommand(52_000m, new DateOnly(2027, 5, 1), null, null),
+                CancellationToken.None));
+
+        Assert.Equal(ErrorCodes.OfferOutOfBand, refusal.Code);
+        Assert.Equal("salaryMonthly", refusal.Field);
+    }
+
+    [Fact]
+    public async Task An_approver_overrides_the_band_with_a_reason_and_the_audit_names_it()
+    {
+        var seed = await SeedAsync("override");
+        await using var db = _fixture.CreateContext();
+
+        var offer = await Handler(db, seed.ActorId, "recruiter,approver").HandleAsync(
+            seed.ApplicationId,
+            new CreateOfferCommand(
+                52_000m,
+                new DateOnly(2027, 6, 1),
+                "permanent",
+                null,
+                "La banda no alcanza para el perfil; dirección lo autorizó."),
+            CancellationToken.None);
+
+        Assert.Equal(52_000m, offer.SalaryMonthly);
+        Assert.Equal("La banda no alcanza para el perfil; dirección lo autorizó.", offer.BandOverrideReason);
+
+        await using var read = _fixture.CreateContext();
+        await using var transaction = await read.BeginTenantTransactionAsync(_fixture.Acme.Id);
+
+        var audit = await read.AuditLog.AsNoTracking()
+            .SingleAsync(row => row.Entity == "offer" && row.Action == "band_override");
+
+        Assert.Equal(offer.Id, audit.EntityId);
+        Assert.Equal("La banda no alcanza para el perfil; dirección lo autorizó.", audit.Reason);
+
+        await transaction.CommitAsync();
+    }
+
+    [Fact]
+    public async Task An_approver_without_a_reason_cannot_override()
+    {
+        var seed = await SeedAsync("noreason");
+        await using var db = _fixture.CreateContext();
+
+        var refusal = await Assert.ThrowsAsync<DomainException>(() =>
+            Handler(db, seed.ActorId, "approver").HandleAsync(
+                seed.ApplicationId,
+                new CreateOfferCommand(52_000m, new DateOnly(2027, 7, 1), null, null),
+                CancellationToken.None));
+
+        Assert.Equal(ErrorCodes.OfferOutOfBand, refusal.Code);
+        Assert.Equal("overrideReason", refusal.Field);
+    }
+
+    private CreateOfferHandler Handler(CanteraDbContext db, Guid actorId, string role = "recruiter")
     {
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Acme.Id);
-        return new CreateOfferHandler(new EfOfferDirectory(db, tenant), new Actor(actorId));
+        var actor = new Actor(actorId, role);
+        return new CreateOfferHandler(
+            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant)),
+            actor);
     }
 
     private async Task<Seed> SeedAsync(string prefix)
@@ -193,11 +260,11 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
 
     private sealed record Seed(Guid ApplicationId, Guid ActorId);
 
-    private sealed class Actor(Guid actorId) : IAuditContext
+    private sealed class Actor(Guid actorId, string role) : IAuditContext
     {
         public Guid? ActorId => actorId;
 
-        public string? ActorRole => null;
+        public string? ActorRole => role;
 
         public string CorrelationId => "test";
 

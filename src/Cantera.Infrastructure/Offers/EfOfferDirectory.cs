@@ -14,10 +14,17 @@ namespace Cantera.Infrastructure.Offers;
 /// midpoint is the starting number; with one, the value is kept and OFF-02 decides whether it is
 /// allowed.
 /// </summary>
-public sealed class EfOfferDirectory(CanteraDbContext db, ICurrentTenant currentTenant) : IOfferDirectory
+public sealed class EfOfferDirectory(
+    CanteraDbContext db,
+    ICurrentTenant currentTenant,
+    IAuditWriter audit) : IOfferDirectory
 {
     public async Task<OfferView> CreateAsync(
-        Guid applicationId, CreateOfferCommand command, Guid actorId, CancellationToken cancellationToken)
+        Guid applicationId,
+        CreateOfferCommand command,
+        Guid actorId,
+        bool canOverride,
+        CancellationToken cancellationToken)
     {
         var tenantId = currentTenant.TenantId
             ?? throw new InvalidOperationException("An offer lives inside a tenant; none is bound.");
@@ -38,6 +45,25 @@ public sealed class EfOfferDirectory(CanteraDbContext db, ICurrentTenant current
         var salary = command.SalaryMonthly
             ?? decimal.Round((bandMin + bandMax) / 2m, 4, MidpointRounding.AwayFromZero);
 
+        if (salary < bandMin || salary > bandMax)
+        {
+            if (!canOverride)
+            {
+                throw new DomainException(
+                    ErrorCodes.OfferOutOfBand,
+                    $"The salary {salary} is outside the band {bandMin} to {bandMax}.",
+                    field: "salaryMonthly");
+            }
+
+            if (string.IsNullOrWhiteSpace(command.OverrideReason))
+            {
+                throw new DomainException(
+                    ErrorCodes.OfferOutOfBand,
+                    "A salary outside the band needs the approver's written reason.",
+                    field: "overrideReason");
+            }
+        }
+
         var offer = new Offer
         {
             TenantId = tenantId,
@@ -46,6 +72,7 @@ public sealed class EfOfferDirectory(CanteraDbContext db, ICurrentTenant current
             StartDate = command.StartDate,
             ContractType = ClosingWords.ContractFromDatabase(command.ContractType ?? "permanent"),
             Benefits = command.Benefits,
+            BandOverrideReason = salary < bandMin || salary > bandMax ? command.OverrideReason : null,
             Status = OfferStatus.Draft,
             CreatedBy = actorId,
         };
@@ -59,6 +86,18 @@ public sealed class EfOfferDirectory(CanteraDbContext db, ICurrentTenant current
         catch (DbUpdateException failure) when (failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             throw new DomainException(ErrorCodes.Conflict, "The application already has an offer.");
+        }
+
+        if (offer.BandOverrideReason is not null)
+        {
+            await audit.WriteAsync(
+                "offer",
+                offer.Id,
+                "band_override",
+                null,
+                new { Salary = offer.SalaryMonthly, BandMin = bandMin, BandMax = bandMax },
+                offer.BandOverrideReason,
+                cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);
