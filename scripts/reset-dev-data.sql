@@ -38,3 +38,7 @@ delete from job_template;
 delete from employee;
 delete from position;
 delete from org_unit;
+
+-- The demo recruiter was created once with an encoding mistake; reset repairs the name so the
+-- screens do not show it as "IvÃ¡n". U& keeps this file ASCII and survives a Windows pipe.
+update user_account set full_name = U&'Iv\00e1n Pardo' where email = 'reclutador@acme.test';
