@@ -2,6 +2,7 @@ using Cantera.Application.Abstractions;
 using Cantera.Application.Catalogs.Documents;
 using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Iam;
+using Cantera.Application.Pipeline;
 using Cantera.Domain.Catalogs;
 using Cantera.Domain.Iam;
 using Cantera.Domain.Tenancy;
@@ -62,6 +63,7 @@ static async Task SeedCataloguesAsync(string slug)
 
     var channelKeys = await db.PublicationChannels.Select(channel => channel.Key).ToListAsync();
     var typeKeys = await db.DocumentTypes.Select(type => type.Key).ToListAsync();
+    var stageKeys = await db.PipelineStages.Select(stage => stage.Key).ToListAsync();
 
     var channels = PublicationCatalog.FixedChannels
         .Where(channel => !channelKeys.Contains(channel.Key))
@@ -73,12 +75,17 @@ static async Task SeedCataloguesAsync(string slug)
         .Select(type => new DocumentType { TenantId = tenantId, Key = type.Key, Name = type.Name, IsBuiltin = true })
         .ToList();
 
+    var stages = PipelineCatalog.StagesFor(tenantId)
+        .Where(stage => !stageKeys.Contains(stage.Key))
+        .ToList();
+
     db.PublicationChannels.AddRange(channels);
     db.DocumentTypes.AddRange(types);
+    db.PipelineStages.AddRange(stages);
     await db.SaveChangesAsync();
     await transaction.CommitAsync();
 
-    Console.WriteLine($"Tenant '{slug}': {channels.Count} channels and {types.Count} document types added.");
+    Console.WriteLine($"Tenant '{slug}': {channels.Count} channels, {types.Count} document types and {stages.Count} pipeline stages added.");
 }
 
 static async Task ProvisionAsync(ProvisionOptions provision)
@@ -138,6 +145,10 @@ static async Task ProvisionAsync(ProvisionOptions provision)
         .Select(type => new DocumentType { TenantId = tenant.Id, Key = type.Key, Name = type.Name, IsBuiltin = true })
         .ToList();
     db.DocumentTypes.AddRange(documentTypes);
+
+    // PIP-01: the eight stages every tenant is born with, so the first application has a column.
+    var stages = PipelineCatalog.StagesFor(tenant.Id);
+    db.PipelineStages.AddRange(stages);
     await db.SaveChangesAsync();
 
     var administratorRole = roles.Single(role => role.Key == RoleKeys.Administrator);
@@ -153,6 +164,7 @@ static async Task ProvisionAsync(ProvisionOptions provision)
     Console.WriteLine($"Tenant '{tenant.Slug}' provisioned with administrator {administrator.Email}.");
     Console.WriteLine($"Roles seeded: {string.Join(", ", roles.Select(role => role.Key))}.");
     Console.WriteLine($"Channels seeded: {string.Join(", ", channels.Select(channel => channel.Key))}.");
+    Console.WriteLine($"Pipeline stages seeded: {string.Join(", ", stages.Select(stage => stage.Key))}.");
     Console.WriteLine($"Tenant id: {tenant.Id}");
 }
 

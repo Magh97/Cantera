@@ -1123,6 +1123,137 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.ToTable("position", (string)null);
                 });
 
+            modelBuilder.Entity("Cantera.Domain.Pipeline.CandidateApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CandidateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidate_id");
+
+                    b.Property<DateTimeOffset>("CurrentSince")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("current_since")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CurrentStageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("current_stage_id");
+
+                    b.Property<Guid?>("PreviousStageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("previous_stage_id");
+
+                    b.Property<string>("ScreeningResult")
+                        .HasColumnType("text")
+                        .HasColumnName("screening_result");
+
+                    b.Property<Guid>("SourceChannelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_channel_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("active")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("VacancyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vacancy_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CandidateId");
+
+                    b.HasIndex("CurrentStageId");
+
+                    b.HasIndex("PreviousStageId");
+
+                    b.HasIndex("SourceChannelId");
+
+                    b.HasIndex("TenantId", "CandidateId")
+                        .HasDatabaseName("application_candidate");
+
+                    b.HasIndex("TenantId", "SourceChannelId")
+                        .HasDatabaseName("application_source");
+
+                    b.HasIndex("VacancyId", "CandidateId")
+                        .IsUnique()
+                        .HasDatabaseName("application_once");
+
+                    b.HasIndex("TenantId", "VacancyId", "CurrentStageId", "CurrentSince")
+                        .HasDatabaseName("application_pipeline");
+
+                    b.ToTable("application", null, t =>
+                        {
+                            t.HasCheckConstraint("application_move_check", "current_stage_id <> previous_stage_id");
+
+                            t.HasCheckConstraint("application_screening_check", "screening_result in ('passed','failed','unknown')");
+
+                            t.HasCheckConstraint("application_status_check", "status in ('active','closed')");
+                        });
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Pipeline.PipelineStage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<short>("Position")
+                        .HasColumnType("smallint")
+                        .HasColumnName("position");
+
+                    b.Property<short>("SlaDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)5)
+                        .HasColumnName("sla_days");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("pipeline_stage_key");
+
+                    b.HasIndex("TenantId", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("pipeline_stage_position");
+
+                    b.ToTable("pipeline_stage", null, t =>
+                        {
+                            t.HasCheckConstraint("pipeline_stage_kind_check", "kind in ('active','rejected','withdrawn')");
+                        });
+                });
+
             modelBuilder.Entity("Cantera.Domain.Requests.HeadcountRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1836,6 +1967,38 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.HasOne("Cantera.Domain.Org.OrgUnit", null)
                         .WithMany()
                         .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Pipeline.CandidateApplication", b =>
+                {
+                    b.HasOne("Cantera.Domain.Candidates.Candidate", null)
+                        .WithMany()
+                        .HasForeignKey("CandidateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Pipeline.PipelineStage", null)
+                        .WithMany()
+                        .HasForeignKey("CurrentStageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Pipeline.PipelineStage", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousStageId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Cantera.Domain.Catalogs.PublicationChannel", null)
+                        .WithMany()
+                        .HasForeignKey("SourceChannelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Vacancies.Vacancy", null)
+                        .WithMany()
+                        .HasForeignKey("VacancyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
