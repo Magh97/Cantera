@@ -17,6 +17,8 @@ public static class ApplicationEndpoints
 
     private sealed record ExtendOfferRequest(DateOnly? ExpiresOn);
 
+    private sealed record RespondOfferRequest(string? Response, string? Evidence);
+
     public static IEndpointRouteBuilder MapApplicationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/applications").WithTags("Applications");
@@ -90,6 +92,16 @@ public static class ApplicationEndpoints
                 Results.Ok(await handler.HandleAsync(id, request.ExpiresOn, cancellationToken)))
             .WithName("offers.extend")
             .WithSummary("Extend an offer with its expiry")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        endpoints.MapPost("/offers/{id:guid}/response", async (
+                Guid id,
+                RespondOfferRequest request,
+                RespondOfferHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, request.Response, request.Evidence, cancellationToken)))
+            .WithName("offers.response")
+            .WithSummary("Record acceptance or decline of an offer")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         group.MapPost("/{id:guid}/interviews", async (

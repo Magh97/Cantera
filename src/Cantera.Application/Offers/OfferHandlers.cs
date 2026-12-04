@@ -38,6 +38,9 @@ public interface IOfferDirectory
         CancellationToken cancellationToken);
 
     Task<OfferView> ExtendAsync(Guid offerId, DateOnly? expiresOn, CancellationToken cancellationToken);
+
+    Task<OfferView> RespondAsync(
+        Guid offerId, string response, string evidence, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -112,4 +115,34 @@ public sealed class ExtendOfferHandler(IOfferDirectory offers)
 {
     public Task<OfferView> HandleAsync(Guid offerId, DateOnly? expiresOn, CancellationToken cancellationToken) =>
         offers.ExtendAsync(offerId, expiresOn, cancellationToken);
+}
+/// <summary>
+/// OFF-04. A response is accepted or declined with evidence; the clock decides whether the offer is
+/// still open, and the expired state is written before the refusal is returned.
+/// </summary>
+public sealed class RespondOfferHandler(IOfferDirectory offers)
+{
+    public Task<OfferView> HandleAsync(
+        Guid offerId, string? response, string? evidence, CancellationToken cancellationToken)
+    {
+        var answer = (response ?? string.Empty).Trim().ToLowerInvariant();
+
+        if (answer is not ("accepted" or "declined"))
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The response is accepted or declined.", field: "response");
+        }
+
+        var proof = (evidence ?? string.Empty).Trim();
+
+        if (proof.Length == 0)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "A response needs its evidence: the email, the note or the call that recorded it.",
+                field: "evidence");
+        }
+
+        return offers.RespondAsync(offerId, answer, proof, cancellationToken);
+    }
 }

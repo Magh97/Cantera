@@ -195,6 +195,83 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
         Assert.Equal("expiresOn", refusal.Field);
     }
 
+    [Fact]
+    public async Task Accepting_an_extended_offer_records_the_evidence()
+    {
+        var seed = await SeedAsync("accept");
+        await using var db = _fixture.CreateContext();
+
+        var created = await Handler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            new CreateOfferCommand(null, new DateOnly(2027, 10, 1), null, null),
+            CancellationToken.None);
+
+        await ExtendHandler(db, seed.ActorId).HandleAsync(created.Id, null, CancellationToken.None);
+
+        var accepted = await RespondHandler(db, seed.ActorId).HandleAsync(
+            created.Id, "accepted", "Correo del candidato del 4 de diciembre.", CancellationToken.None);
+
+        Assert.Equal("accepted", accepted.Status);
+        Assert.Equal("Correo del candidato del 4 de diciembre.", accepted.ResponseEvidence);
+        Assert.Equal(_fixture.Clock.UtcNow, accepted.RespondedAt!.Value, TimeSpan.FromMicroseconds(1));
+    }
+
+    [Fact]
+    public async Task Responding_after_the_expiry_marks_the_offer_expired_and_refuses()
+    {
+        var seed = await SeedAsync("expired");
+        await using var db = _fixture.CreateContext();
+
+        var created = await Handler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            new CreateOfferCommand(null, new DateOnly(2027, 11, 1), null, null),
+            CancellationToken.None);
+
+        await ExtendHandler(db, seed.ActorId).HandleAsync(created.Id, null, CancellationToken.None);
+
+        await using (var edit = _fixture.CreateContext())
+        {
+            await using var transaction = await edit.BeginTenantTransactionAsync(_fixture.Acme.Id);
+            var offer = await edit.Offers.SingleAsync(row => row.Id == created.Id);
+            offer.ExpiresOn = DateOnly.FromDateTime(_fixture.Clock.UtcNow.UtcDateTime).AddDays(-1);
+            await edit.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+
+        db.ChangeTracker.Clear();
+
+        var refusal = await Assert.ThrowsAsync<DomainException>(() =>
+            RespondHandler(db, seed.ActorId).HandleAsync(
+                created.Id, "accepted", "Correo del candidato.", CancellationToken.None));
+        Assert.Equal(ErrorCodes.OfferExpired, refusal.Code);
+
+        await using var read = _fixture.CreateContext();
+        await using var readTransaction = await read.BeginTenantTransactionAsync(_fixture.Acme.Id);
+        var stored = await read.Offers.AsNoTracking().SingleAsync(row => row.Id == created.Id);
+        Assert.Equal(Cantera.Domain.Offers.OfferStatus.Expired, stored.Status);
+        await readTransaction.CommitAsync();
+    }
+
+    [Fact]
+    public async Task A_response_without_evidence_is_refused()
+    {
+        var seed = await SeedAsync("evidence");
+        await using var db = _fixture.CreateContext();
+
+        var created = await Handler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            new CreateOfferCommand(null, new DateOnly(2027, 12, 1), null, null),
+            CancellationToken.None);
+
+        await ExtendHandler(db, seed.ActorId).HandleAsync(created.Id, null, CancellationToken.None);
+
+        var refusal = await Assert.ThrowsAsync<DomainException>(() =>
+            RespondHandler(db, seed.ActorId).HandleAsync(created.Id, "accepted", "   ", CancellationToken.None));
+
+        Assert.Equal(ErrorCodes.ValidationFailed, refusal.Code);
+        Assert.Equal("evidence", refusal.Field);
+    }
+
     private CreateOfferHandler Handler(CanteraDbContext db, Guid actorId, string role = "recruiter")
     {
         var tenant = new CurrentTenant();
@@ -211,6 +288,15 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
         tenant.Bind(_fixture.Acme.Id);
         var actor = new Actor(actorId, role);
         return new ExtendOfferHandler(
+            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock));
+    }
+
+    private RespondOfferHandler RespondHandler(CanteraDbContext db, Guid actorId, string role = "recruiter")
+    {
+        var tenant = new CurrentTenant();
+        tenant.Bind(_fixture.Acme.Id);
+        var actor = new Actor(actorId, role);
+        return new RespondOfferHandler(
             new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock));
     }
 

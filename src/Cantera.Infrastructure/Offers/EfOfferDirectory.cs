@@ -153,6 +153,66 @@ public sealed class EfOfferDirectory(
         return View(offer, vacancy.TemplateSnapshot.SalaryMin, vacancy.TemplateSnapshot.SalaryMax);
     }
 
+    public async Task<OfferView> RespondAsync(
+        Guid offerId, string response, string evidence, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("An offer lives inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var offer = await db.Offers
+            .SingleOrDefaultAsync(candidate => candidate.Id == offerId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The offer does not exist.");
+
+        var application = await db.Applications.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == offer.ApplicationId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The application does not exist.");
+
+        var vacancy = await db.Vacancies.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == application.VacancyId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
+
+        var bandMin = vacancy.TemplateSnapshot.SalaryMin;
+        var bandMax = vacancy.TemplateSnapshot.SalaryMax;
+
+        if (offer.Status == OfferStatus.Expired)
+        {
+            throw new DomainException(ErrorCodes.OfferExpired, "The offer has expired.");
+        }
+
+        if (offer.Status is OfferStatus.Accepted or OfferStatus.Declined)
+        {
+            throw new DomainException(ErrorCodes.Conflict, "The offer already has a response.");
+        }
+
+        if (offer.Status != OfferStatus.Extended || offer.ExpiresOn is null)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The offer must be extended before a response.", field: "status");
+        }
+
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+
+        if (today > offer.ExpiresOn.Value)
+        {
+            offer.Status = OfferStatus.Expired;
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            throw new DomainException(ErrorCodes.OfferExpired, "The offer expired before the response.");
+        }
+
+        offer.Status = response == "accepted" ? OfferStatus.Accepted : OfferStatus.Declined;
+        offer.RespondedAt = clock.UtcNow;
+        offer.ResponseEvidence = evidence;
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return View(offer, bandMin, bandMax);
+    }
+
     private static OfferView View(Offer offer, decimal bandMin, decimal bandMax) =>
         new(
             offer.Id,
