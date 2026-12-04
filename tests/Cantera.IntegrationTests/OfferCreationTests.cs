@@ -155,14 +155,63 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
         Assert.Equal("overrideReason", refusal.Field);
     }
 
+    [Fact]
+    public async Task Extending_uses_the_business_days_of_the_tenant()
+    {
+        var seed = await SeedAsync("extend");
+        await using var db = _fixture.CreateContext();
+
+        var created = await Handler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            new CreateOfferCommand(null, new DateOnly(2027, 8, 1), null, null),
+            CancellationToken.None);
+
+        var extended = await ExtendHandler(db, seed.ActorId).HandleAsync(created.Id, null, CancellationToken.None);
+
+        Assert.Equal("extended", extended.Status);
+
+        var today = DateOnly.FromDateTime(_fixture.Clock.UtcNow.UtcDateTime);
+        Assert.Equal(BusinessDays.Add(today, 5), extended.ExpiresOn);
+        Assert.True(extended.ExpiresOn!.Value.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday));
+    }
+
+    [Fact]
+    public async Task An_expiry_in_the_past_is_refused()
+    {
+        var seed = await SeedAsync("pastextend");
+        await using var db = _fixture.CreateContext();
+
+        var created = await Handler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            new CreateOfferCommand(null, new DateOnly(2027, 9, 1), null, null),
+            CancellationToken.None);
+
+        var yesterday = DateOnly.FromDateTime(_fixture.Clock.UtcNow.UtcDateTime).AddDays(-1);
+
+        var refusal = await Assert.ThrowsAsync<DomainException>(() =>
+            ExtendHandler(db, seed.ActorId).HandleAsync(created.Id, yesterday, CancellationToken.None));
+
+        Assert.Equal(ErrorCodes.ValidationFailed, refusal.Code);
+        Assert.Equal("expiresOn", refusal.Field);
+    }
+
     private CreateOfferHandler Handler(CanteraDbContext db, Guid actorId, string role = "recruiter")
     {
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Acme.Id);
         var actor = new Actor(actorId, role);
         return new CreateOfferHandler(
-            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant)),
+            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock),
             actor);
+    }
+
+    private ExtendOfferHandler ExtendHandler(CanteraDbContext db, Guid actorId, string role = "recruiter")
+    {
+        var tenant = new CurrentTenant();
+        tenant.Bind(_fixture.Acme.Id);
+        var actor = new Actor(actorId, role);
+        return new ExtendOfferHandler(
+            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock));
     }
 
     private async Task<Seed> SeedAsync(string prefix)

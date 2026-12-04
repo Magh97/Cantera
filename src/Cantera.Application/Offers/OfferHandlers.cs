@@ -36,6 +36,8 @@ public interface IOfferDirectory
         Guid actorId,
         bool canOverride,
         CancellationToken cancellationToken);
+
+    Task<OfferView> ExtendAsync(Guid offerId, DateOnly? expiresOn, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -103,4 +105,11 @@ public sealed class CreateOfferHandler(IOfferDirectory offers, IAuditContext aud
             canOverride,
             cancellationToken);
     }
+}
+
+/// <summary>OFF-03. Extending is its own action; a past date is refused where the clock is known.</summary>
+public sealed class ExtendOfferHandler(IOfferDirectory offers)
+{
+    public Task<OfferView> HandleAsync(Guid offerId, DateOnly? expiresOn, CancellationToken cancellationToken) =>
+        offers.ExtendAsync(offerId, expiresOn, cancellationToken);
 }

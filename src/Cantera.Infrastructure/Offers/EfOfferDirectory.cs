@@ -17,7 +17,8 @@ namespace Cantera.Infrastructure.Offers;
 public sealed class EfOfferDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
-    IAuditWriter audit) : IOfferDirectory
+    IAuditWriter audit,
+    IClock clock) : IOfferDirectory
 {
     public async Task<OfferView> CreateAsync(
         Guid applicationId,
@@ -102,7 +103,58 @@ public sealed class EfOfferDirectory(
 
         await transaction.CommitAsync(cancellationToken);
 
-        return new OfferView(
+        return View(offer, bandMin, bandMax);
+    }
+
+    public async Task<OfferView> ExtendAsync(
+        Guid offerId, DateOnly? expiresOn, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("An offer lives inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var offer = await db.Offers
+            .SingleOrDefaultAsync(candidate => candidate.Id == offerId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The offer does not exist.");
+
+        if (offer.Status is OfferStatus.Accepted or OfferStatus.Declined or OfferStatus.Expired)
+        {
+            throw new DomainException(ErrorCodes.Conflict, "The offer has already ended.");
+        }
+
+        var application = await db.Applications.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == offer.ApplicationId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The application does not exist.");
+
+        var vacancy = await db.Vacancies.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == application.VacancyId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
+
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+
+        if (expiresOn is { } requested && requested < today)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The expiry cannot be in the past.", field: "expiresOn");
+        }
+
+        var settings = await db.TenantSettings.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.TenantId == tenantId, cancellationToken);
+
+        var validityDays = settings?.OfferValidityDays ?? 5;
+
+        offer.ExpiresOn = expiresOn ?? BusinessDays.Add(today, validityDays);
+        offer.Status = OfferStatus.Extended;
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return View(offer, vacancy.TemplateSnapshot.SalaryMin, vacancy.TemplateSnapshot.SalaryMax);
+    }
+
+    private static OfferView View(Offer offer, decimal bandMin, decimal bandMax) =>
+        new(
             offer.Id,
             offer.ApplicationId,
             offer.SalaryMonthly,
@@ -116,5 +168,4 @@ public sealed class EfOfferDirectory(
             offer.ResponseEvidence,
             bandMin,
             bandMax);
-    }
 }

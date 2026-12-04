@@ -15,6 +15,8 @@ public static class ApplicationEndpoints
 
     private sealed record MoveApplicationRequest(Guid ToStageId, string? ReasonCode);
 
+    private sealed record ExtendOfferRequest(DateOnly? ExpiresOn);
+
     public static IEndpointRouteBuilder MapApplicationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/applications").WithTags("Applications");
@@ -78,6 +80,16 @@ public static class ApplicationEndpoints
             })
             .WithName("applications.offer")
             .WithSummary("Create an offer from the salary band")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        endpoints.MapPost("/offers/{id:guid}/extend", async (
+                Guid id,
+                ExtendOfferRequest request,
+                ExtendOfferHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, request.ExpiresOn, cancellationToken)))
+            .WithName("offers.extend")
+            .WithSummary("Extend an offer with its expiry")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         group.MapPost("/{id:guid}/interviews", async (

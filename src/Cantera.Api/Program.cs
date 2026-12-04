@@ -93,6 +93,7 @@ builder.Services.AddScoped<MoveApplicationHandler>();
 builder.Services.AddScoped<BulkRejectHandler>();
 builder.Services.AddScoped<InterviewHandlers>();
 builder.Services.AddScoped<CreateOfferHandler>();
+builder.Services.AddScoped<ExtendOfferHandler>();
 builder.Services.AddScoped<VacancyPipelineQueries>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
