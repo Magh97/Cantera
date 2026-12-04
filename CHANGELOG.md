@@ -4,6 +4,10 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-04
+
+The candidates: a CV from a mailbox or a hand becomes a person with consent, a queue and a profile.
+
 ### Added
 
 - The receipt tables (T-049): `stored_file` names a file by its content hash, unique per tenant, and `intake` records one arrival of it — sender, subject, received instant and mailbox identifier, unique per tenant. The same CV twice is one file and two receipts, the second marked `duplicate`: it did arrive, and a queue that hides it cannot explain itself. A manual upload carries no message to collide with, and Postgres leaves its nulls out of the unique index.
