@@ -39,11 +39,13 @@ services:
       Tls__CertificatePassword: 'cantera-dev'
       Tenant__Slug: 'acme'
       Database__MigrateOnStart: 'true'
+      Storage__Root: '/app/storage'
       # The allowlist is the host's decision, not the image's: a client reached by its LAN
       # address needs that address here, and a hosted tenant behind a proxy needs its name.
       AllowedHosts: '${CANTERA_ALLOWED_HOSTS:-localhost;cantera.local}'
     volumes:
       - certs:/app/certs:ro
+      - storage:/app/storage
     ports:
       - '443:8443'
 
@@ -81,4 +83,7 @@ volumes:
   # scripts/docker-up.ps1 copies it in; the explicit name keeps the script and compose in sync.
   certs:
     name: cantera-certs
+  # Uploaded CVs, hiring documents and contracts survive a rebuild like the database does.
+  storage:
+    name: cantera-storage
 

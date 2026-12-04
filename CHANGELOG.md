@@ -8,6 +8,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 - Reading a contract back (T-098): `GET /contracts/{id}` returns the registered contract with its hash and the vacancy state it left, and the checklist names that contract so the screen reopens the record on reload instead of offering the registration form again.
 - Reading an offer by id (T-099): `GET /offers/{id}` returns the same view the application-scoped read returns — salary, band, status, expiry and response — so a link that already carries the offer id does not need the application id first.
+- Persistent uploads (T-100): the compose mounts a named `storage` volume at `/app/storage`, and the image creates the directory owned by the application user. A CV, a hiring document or a contract survives a container rebuild, and the contract hash still verifies against the file.
 
 ## [0.3.2] - 2026-12-04
 

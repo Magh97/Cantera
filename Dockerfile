@@ -61,6 +61,7 @@ ENV Tls__Port=8443 \
     ASPNETCORE_ENVIRONMENT=Production
 
 RUN useradd --create-home --uid 10001 cantera \
+ && mkdir -p /app/storage \
  && chown -R cantera:cantera /app
 USER cantera
 
