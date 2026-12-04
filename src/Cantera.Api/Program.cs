@@ -74,6 +74,7 @@ builder.Services.AddScoped<VacancyQueries>();
 builder.Services.AddScoped<ApprovalChainResolver>();
 builder.Services.AddScoped<UploadIntakeHandler>();
 builder.Services.AddScoped<SyncMailboxHandler>();
+builder.Services.AddScoped<IntakeRoutingHandlers>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;

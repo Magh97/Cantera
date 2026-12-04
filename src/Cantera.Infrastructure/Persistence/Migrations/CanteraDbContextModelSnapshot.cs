@@ -268,6 +268,10 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("rejection_reason");
 
+                    b.Property<Guid?>("SourceChannelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_channel_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -292,6 +296,8 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.HasIndex("CandidateId");
 
                     b.HasIndex("FileId");
+
+                    b.HasIndex("SourceChannelId");
 
                     b.HasIndex("VacancyId");
 
@@ -1823,6 +1829,11 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasForeignKey("FileId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Catalogs.PublicationChannel", null)
+                        .WithMany()
+                        .HasForeignKey("SourceChannelId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Cantera.Domain.Vacancies.Vacancy", null)
                         .WithMany()

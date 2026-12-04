@@ -1,3 +1,5 @@
+using Cantera.Domain.Common;
+
 namespace Cantera.Domain.Candidates;
 
 public enum IntakeStatus
@@ -39,5 +41,31 @@ public sealed class Intake
 
     public Guid? VacancyId { get; set; }
 
+    /// <summary>The channel the receipt was routed through; the application inherits it at T-056.</summary>
+    public Guid? SourceChannelId { get; set; }
+
     public Guid? CandidateId { get; set; }
+
+    public void Route(Guid vacancyId, Guid channelId)
+    {
+        if (Status is IntakeStatus.Routed or IntakeStatus.Rejected)
+        {
+            throw new DomainException(ErrorCodes.Conflict, "The intake has already been decided.");
+        }
+
+        VacancyId = vacancyId;
+        SourceChannelId = channelId;
+        Status = IntakeStatus.Routed;
+    }
+
+    public void Reject(string reason)
+    {
+        if (Status is IntakeStatus.Routed or IntakeStatus.Rejected)
+        {
+            throw new DomainException(ErrorCodes.Conflict, "The intake has already been decided.");
+        }
+
+        RejectionReason = reason;
+        Status = IntakeStatus.Rejected;
+    }
 }

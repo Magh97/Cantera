@@ -15,7 +15,9 @@ public sealed record IntakeView(
     string Mime,
     string FromAddress,
     string? Subject,
-    DateTimeOffset ReceivedAt);
+    DateTimeOffset ReceivedAt,
+    Guid? VacancyId,
+    Guid? SourceChannelId);
 
 /// <summary>
 /// CVS-02 and CVS-03. Persists one arrival after the bytes are written. The directory decides
@@ -34,6 +36,39 @@ public interface IIntakeDirectory
         Guid? uploadedBy,
         string? messageId,
         CancellationToken cancellationToken);
+
+    Task<IntakeView> RouteAsync(
+        Guid intakeId, Guid vacancyId, Guid channelId, CancellationToken cancellationToken);
+
+    Task<IntakeView> RejectAsync(Guid intakeId, string reason, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// T-055, CVS-04 and JOB-07. Routing binds a receipt to a vacancy and to the channel it came
+/// through, and the channel must be one the vacancy publishes on: the application created later
+/// inherits it, and a source that was never published is not a source. Rejecting needs a reason
+/// because a receipt removed without one is a CV nobody can explain.
+/// </summary>
+public sealed class IntakeRoutingHandlers(IIntakeDirectory intakes)
+{
+    public Task<IntakeView> RouteAsync(
+        Guid intakeId, Guid vacancyId, Guid channelId, CancellationToken cancellationToken) =>
+        intakes.RouteAsync(intakeId, vacancyId, channelId, cancellationToken);
+
+    public Task<IntakeView> RejectAsync(Guid intakeId, string? reason, CancellationToken cancellationToken)
+    {
+        var trimmed = (reason ?? string.Empty).Trim();
+
+        if (trimmed.Length == 0)
+        {
+            throw new DomainException(
+                ErrorCodes.RejectionReasonRequired,
+                "Rejecting an intake needs a reason.",
+                field: "reason");
+        }
+
+        return intakes.RejectAsync(intakeId, trimmed, cancellationToken);
+    }
 }
 
 /// <summary>

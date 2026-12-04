@@ -12,6 +12,10 @@ namespace Cantera.Api.Endpoints;
 /// </summary>
 public static class IntakeEndpoints
 {
+    private sealed record RouteIntakeRequest(Guid VacancyId, Guid ChannelId);
+
+    private sealed record RejectIntakeRequest(string? Reason);
+
     public static IEndpointRouteBuilder MapIntakeEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/intakes").WithTags("Intake");
@@ -37,6 +41,26 @@ public static class IntakeEndpoints
             .WithName("intakes.upload")
             .WithSummary("Upload a CV manually")
             .DisableAntiforgery()
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/route", async (
+                Guid id,
+                RouteIntakeRequest request,
+                IntakeRoutingHandlers handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.RouteAsync(id, request.VacancyId, request.ChannelId, cancellationToken)))
+            .WithName("intakes.route")
+            .WithSummary("Route an intake to a vacancy and its source channel")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/reject", async (
+                Guid id,
+                RejectIntakeRequest request,
+                IntakeRoutingHandlers handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.RejectAsync(id, request.Reason, cancellationToken)))
+            .WithName("intakes.reject")
+            .WithSummary("Reject an intake with a reason")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         endpoints.MapPost("/intake-mailbox/sync", async (

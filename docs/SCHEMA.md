@@ -471,6 +471,7 @@ create table intake (
                   check (status in ('unrouted','routed','rejected','duplicate')),
   rejection_reason text,
   vacancy_id      uuid references vacancy(id),
+  source_channel_id uuid references publication_channel(id),
   candidate_id    uuid references candidate(id),
   unique (tenant_id, message_id)
 );

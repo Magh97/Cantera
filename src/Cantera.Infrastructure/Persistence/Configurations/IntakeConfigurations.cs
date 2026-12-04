@@ -72,6 +72,7 @@ internal sealed class IntakeConfiguration : IEntityTypeConfiguration<Intake>
         builder.Property(intake => intake.FileId).HasColumnName("file_id").IsRequired();
         builder.Property(intake => intake.RejectionReason).HasColumnName("rejection_reason");
         builder.Property(intake => intake.VacancyId).HasColumnName("vacancy_id");
+        builder.Property(intake => intake.SourceChannelId).HasColumnName("source_channel_id");
         builder.Property(intake => intake.CandidateId).HasColumnName("candidate_id");
 
         builder.Property(intake => intake.Status)
@@ -111,6 +112,11 @@ internal sealed class IntakeConfiguration : IEntityTypeConfiguration<Intake>
         builder.HasOne<Candidate>()
             .WithMany()
             .HasForeignKey(intake => intake.CandidateId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Domain.Catalogs.PublicationChannel>()
+            .WithMany()
+            .HasForeignKey(intake => intake.SourceChannelId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

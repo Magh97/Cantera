@@ -2,6 +2,8 @@ using Cantera.Application.Abstractions;
 using Cantera.Application.Intakes;
 using Cantera.Application.Storage;
 using Cantera.Domain.Candidates;
+using Cantera.Domain.Common;
+using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -96,7 +98,92 @@ public sealed class EfIntakeDirectory(CanteraDbContext db, ICurrentTenant curren
             blob.Mime,
             fromAddress,
             subject,
-            receivedAt);
+            receivedAt,
+            intake.VacancyId,
+            intake.SourceChannelId);
+    }
+
+    public async Task<IntakeView> RouteAsync(
+        Guid intakeId, Guid vacancyId, Guid channelId, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("An intake lives inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var intake = await db.Intakes.SingleOrDefaultAsync(candidate => candidate.Id == intakeId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The intake does not exist.");
+
+        var vacancy = await db.Vacancies.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == vacancyId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.", field: "vacancyId");
+
+        // FLOWS.md F3: a paused or closed vacancy refuses the route and the intake stays unrouted.
+        if (vacancy.Status != VacancyStatus.Open)
+        {
+            throw new DomainException(
+                ErrorCodes.VacancyStateInvalid,
+                "The vacancy is not open for applications.",
+                field: "vacancyId");
+        }
+
+        var published = await db.VacancyChannels
+            .AnyAsync(link => link.VacancyId == vacancyId && link.ChannelId == channelId, cancellationToken);
+
+        if (!published)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The channel is not selected for this vacancy.",
+                field: "channelId");
+        }
+
+        intake.Route(vacancyId, channelId);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var view = await ViewAsync(intake, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return view;
+    }
+
+    public async Task<IntakeView> RejectAsync(Guid intakeId, string reason, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("An intake lives inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var intake = await db.Intakes.SingleOrDefaultAsync(candidate => candidate.Id == intakeId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The intake does not exist.");
+
+        intake.Reject(reason);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var view = await ViewAsync(intake, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return view;
+    }
+
+    private async Task<IntakeView> ViewAsync(Intake intake, CancellationToken cancellationToken)
+    {
+        var file = await db.StoredFiles.AsNoTracking()
+            .SingleAsync(candidate => candidate.Id == intake.FileId, cancellationToken);
+
+        return new IntakeView(
+            intake.Id,
+            WordOf(intake.Status),
+            intake.FileId,
+            file.Sha256,
+            file.OriginalName,
+            file.SizeBytes,
+            file.Mime,
+            intake.FromAddress,
+            intake.Subject,
+            intake.ReceivedAt,
+            intake.VacancyId,
+            intake.SourceChannelId);
     }
 
     private static string WordOf(IntakeStatus status) => status switch
