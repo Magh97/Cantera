@@ -763,6 +763,13 @@ paths:
 
   # ---------------------------------------------------------------- Offers
   /applications/{id}/offer:
+    get:
+      tags: [Offers]
+      summary: Read the offer of an application
+      x-status: v0.3
+      responses:
+        "200": { description: Offer }
+        "404": { description: No offer for the application }
     post:
       tags: [Offers]
       summary: Create an offer from the salary band

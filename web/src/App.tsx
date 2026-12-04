@@ -24,6 +24,7 @@ import { VacancyPipelineScreen } from './screens/vacancies/VacancyPipelineScreen
 import { VacancyQuestionnaireScreen } from './screens/vacancies/VacancyQuestionnaireScreen'
 import { InterviewAgenda } from './screens/interviews/InterviewAgenda'
 import { FinalistComparisonScreen } from './screens/vacancies/FinalistComparisonScreen'
+import { OfferScreen } from './screens/vacancies/OfferScreen'
 import { IntakeQueue } from './screens/candidates/IntakeQueue'
 import { CandidateSearch } from './screens/candidates/CandidateSearch'
 import { CandidateDetailScreen } from './screens/candidates/CandidateDetailScreen'
@@ -95,6 +96,7 @@ export default function App() {
           <Route path="vacantes/:id/embudo" element={<VacancyPipelineScreen />} />
           <Route path="vacantes/:id/cuestionario" element={<VacancyQuestionnaireScreen />} />
           <Route path="vacantes/:id/finalistas" element={<FinalistComparisonScreen />} />
+          <Route path="vacantes/:id/postulaciones/:applicationId/oferta" element={<OfferScreen />} />
           <Route path="candidatos" element={<IntakeQueue />} />
           <Route path="candidatos/buscar" element={<CandidateSearch />} />
           <Route path="candidatos/:id" element={<CandidateDetailScreen />} />

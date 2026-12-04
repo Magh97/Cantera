@@ -158,6 +158,15 @@ public static class ApplicationEndpoints
             .DisableAntiforgery()
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
+        group.MapGet("/{id:guid}/offer", async (
+                Guid id,
+                ReadOfferHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            .WithName("applications.offer.read")
+            .WithSummary("Read the offer of an application")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
         group.MapPost("/{id:guid}/offer", async (
                 Guid id,
                 CreateOfferCommand command,

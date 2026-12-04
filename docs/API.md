@@ -128,6 +128,7 @@ One contract, one version prefix, one error envelope. 118 operations, all declar
 | `GET /competencies` | 0.3.1 | Weighted competencies |
 | `GET /interviews` | 0.3.1 | Interview agenda by day |
 | `POST /applications/{id}/offer` | 0.3.2 | Create an offer |
+| `GET /applications/{id}/offer` | 0.3.2 | Read the offer of an application |
 | `GET /offers/{id}` | 0.3.2 | Read an offer |
 | `POST /offers/{id}/extend` | 0.3.2 | Extend with expiry |
 | `POST /offers/{id}/response` | 0.3.2 | Accept or decline |

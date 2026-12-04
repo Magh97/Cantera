@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiFailure } from '../../api/client'
 import { getFinalists, type FinalistComparison } from '../../api/pipeline'
-import { currentToken } from '../../api/session'
+import { currentToken, signedInProfile } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { screeningResult, scoreText } from '../../i18n/labels'
 
@@ -13,6 +13,8 @@ import { screeningResult, scoreText } from '../../i18n/labels'
  */
 export function FinalistComparisonScreen() {
   const { id } = useParams()
+  const canOffer =
+    signedInProfile()?.roles.some((role) => role === 'recruiter' || role === 'administrator') ?? false
   const [comparison, setComparison] = useState<FinalistComparison | null>(null)
   const [loading, setLoading] = useState(true)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
@@ -157,6 +159,21 @@ export function FinalistComparisonScreen() {
                 </td>
               ))}
             </tr>
+            {canOffer ? (
+              <tr>
+                <th scope="row">Oferta</th>
+                {comparison.finalists.map((finalist) => (
+                  <td key={finalist.applicationId}>
+                    <Link
+                      className="link"
+                      to={`/vacantes/${id}/postulaciones/${finalist.applicationId}/oferta`}
+                    >
+                      Gestionar oferta
+                    </Link>
+                  </td>
+                ))}
+              </tr>
+            ) : null}
           </tbody>
         </table>
       ) : null}

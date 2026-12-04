@@ -94,6 +94,7 @@ builder.Services.AddScoped<MoveApplicationHandler>();
 builder.Services.AddScoped<BulkRejectHandler>();
 builder.Services.AddScoped<InterviewHandlers>();
 builder.Services.AddScoped<CreateOfferHandler>();
+builder.Services.AddScoped<ReadOfferHandler>();
 builder.Services.AddScoped<ExtendOfferHandler>();
 builder.Services.AddScoped<RespondOfferHandler>();
 builder.Services.AddScoped<OfferLetterHandler>();

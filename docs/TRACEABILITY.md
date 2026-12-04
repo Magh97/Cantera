@@ -185,7 +185,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | OFF-01 | `POST /applications/{id}/offer` | offer | integration: band midpoint default |
 | OFF-02 | `POST /applications/{id}/offer` | offer | unit: out of band rejected; override audited |
 | OFF-03 | `POST /offers/{id}/extend` | offer | unit: past expiry rejected |
-| OFF-04 | `GET /offers/{id}` `POST /offers/{id}/response` | offer | integration: acceptance after expiry refused |
+| OFF-04 | `GET /applications/{id}/offer` `GET /offers/{id}` `POST /offers/{id}/response` | offer | integration: acceptance after expiry refused |
 | OFF-05 | `GET /offers/{id}/letter` | offer | integration: PDF rendered from template |
 | OFF-06 | internal — expiry job | offer | integration: one notification per offer |
 

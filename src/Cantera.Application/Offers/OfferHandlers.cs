@@ -37,6 +37,8 @@ public interface IOfferDirectory
         bool canOverride,
         CancellationToken cancellationToken);
 
+    Task<OfferView> ReadAsync(Guid applicationId, CancellationToken cancellationToken);
+
     Task<OfferView> ExtendAsync(Guid offerId, DateOnly? expiresOn, CancellationToken cancellationToken);
 
     Task<OfferView> RespondAsync(
@@ -110,6 +112,13 @@ public sealed class CreateOfferHandler(IOfferDirectory offers, IAuditContext aud
             canOverride,
             cancellationToken);
     }
+}
+
+/// <summary>OFF-01 and OFF-04. The screen reopens on the offer that already belongs to the application.</summary>
+public sealed class ReadOfferHandler(IOfferDirectory offers)
+{
+    public Task<OfferView> HandleAsync(Guid applicationId, CancellationToken cancellationToken) =>
+        offers.ReadAsync(applicationId, cancellationToken);
 }
 
 /// <summary>OFF-03. Extending is its own action; a past date is refused where the clock is known.</summary>

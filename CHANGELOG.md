@@ -16,6 +16,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - Uploading hiring documents (T-093): `POST /applications/{id}/documents` takes a file and its document type, validates it with the same storage rules as a CV and writes it as version `n+1` of that type. The type must be one the vacancy's template asks for; an executable is `FILE_REJECTED` before a row exists, and the same bytes reuse one stored file while each upload keeps its own version.
 - Registering the signed contract (T-094): `POST /applications/{id}/contract` refuses while a required document is missing with `HIRING_DOCUMENTS_MISSING` naming every one, and refuses a start before the signature. With everything in place, one transaction stores the contract and its hash, moves the application to Contratado, takes one opening, and closes the vacancy as filled when the last chair is taken and the request as filled with it. A second contract for the same application is `CONFLICT`.
 - Verifying a contract (T-095): `GET /contracts/{id}/verify` recomputes the SHA-256 of the stored file and compares it with the hash written at registration. A match answers the two hashes; a difference is `CONTRACT_TAMPERED`, because a signed contract whose bytes changed is not the contract that was signed. The check never rewrites the registered row.
+- The offer screen (T-096): `GET /applications/{id}/offer` reads back the single offer of an application so the screen reopens where it left off, and the finalist comparison links each finalist to it. The create form starts the salary at the exact midpoint of the vacancy band, shows the band beside the amount and, when the value falls outside it, asks an approver for the written override reason before the save; a recruiter without that role sees the refusal instead. Extending sets the expiry — the configured business days when left empty — and accepting or declining records the evidence, both reflected in the same view without a reload.
 
 ## [0.3.1] - 2026-12-04
 
@@ -142,7 +143,7 @@ Twenty tasks: the catalogues every later screen reads from, the staff roster, th
 - 143 functional requirements across 17 modules, with the intake questionnaire as its own module.
 - 42 non-functional targets in 8 groups, each with a measurement method.
 - 47 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
-- 123 API operations declared in `docs/api/openapi.yaml` before implementation.
+- 124 API operations declared in `docs/api/openapi.yaml` before implementation.
 - Nine architecture decision records, each with the alternatives that were rejected.
 - The first three waves, the interviews slice and the offer-and-contract slice decomposed into 97 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2`, `0.1.3`, `0.2.1`, `0.2.2`, `0.3.1` and `0.3.2`.
 - The four documentation gates the set references, written as four Python scripts under `.agents/skills/docs-pipeline/` with no third-party dependency.

@@ -110,6 +110,30 @@ public sealed class EfOfferDirectory(
         return View(offer, bandMin, bandMax);
     }
 
+    public async Task<OfferView> ReadAsync(Guid applicationId, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("An offer lives inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var offer = await db.Offers.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.ApplicationId == applicationId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The application has no offer.");
+
+        var application = await db.Applications.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == offer.ApplicationId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The application does not exist.");
+
+        var vacancy = await db.Vacancies.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == application.VacancyId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return View(offer, vacancy.TemplateSnapshot.SalaryMin, vacancy.TemplateSnapshot.SalaryMax);
+    }
+
     public async Task<OfferView> ExtendAsync(
         Guid offerId, DateOnly? expiresOn, CancellationToken cancellationToken)
     {

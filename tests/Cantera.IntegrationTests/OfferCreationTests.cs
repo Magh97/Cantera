@@ -298,6 +298,48 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
         Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(letter.Content, 0, 4));
     }
 
+    [Fact]
+    public async Task Reading_the_offer_of_an_application_returns_what_was_created()
+    {
+        var seed = await SeedAsync("read");
+        await using var db = _fixture.CreateContext();
+
+        var created = await Handler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            new CreateOfferCommand(null, new DateOnly(2027, 3, 1), "temporary", "Vales de despensa"),
+            CancellationToken.None);
+
+        var read = await ReadHandler(db, seed.ActorId).HandleAsync(seed.ApplicationId, CancellationToken.None);
+
+        Assert.Equal(created.Id, read.Id);
+        Assert.Equal(37_500m, read.SalaryMonthly);
+        Assert.Equal("temporary", read.ContractType);
+        Assert.Equal(created.BandMin, read.BandMin);
+        Assert.Equal(created.BandMax, read.BandMax);
+        Assert.Equal(created.Status, read.Status);
+    }
+
+    [Fact]
+    public async Task Reading_an_application_without_an_offer_is_not_found()
+    {
+        var seed = await SeedAsync("nooffer");
+        await using var db = _fixture.CreateContext();
+
+        var refusal = await Assert.ThrowsAsync<DomainException>(() =>
+            ReadHandler(db, seed.ActorId).HandleAsync(seed.ApplicationId, CancellationToken.None));
+
+        Assert.Equal(ErrorCodes.NotFound, refusal.Code);
+    }
+
+    private ReadOfferHandler ReadHandler(CanteraDbContext db, Guid actorId)
+    {
+        var tenant = new CurrentTenant();
+        tenant.Bind(_fixture.Acme.Id);
+        var actor = new Actor(actorId, "recruiter");
+        return new ReadOfferHandler(
+            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock));
+    }
+
     private CreateOfferHandler Handler(CanteraDbContext db, Guid actorId, string role = "recruiter")
     {
         var tenant = new CurrentTenant();

@@ -51,6 +51,31 @@ export function vacancyState(key: string): string {
   return vacancyStates[key] ?? key
 }
 
+/** OFF-04. An offer is a draft until it is extended, and then it ends one way or the other. */
+const offerStates: Record<string, string> = {
+  draft: 'Borrador',
+  extended: 'Extendida',
+  accepted: 'Aceptada',
+  declined: 'Rechazada',
+  expired: 'Vencida',
+}
+
+export function offerState(key: string): string {
+  return offerStates[key] ?? key
+}
+
+/** The four contract types the API accepts, in the screen's words. */
+const contractTypes: Record<string, string> = {
+  permanent: 'Permanente',
+  temporary: 'Temporal',
+  internship: 'Prácticas',
+  other: 'Otro',
+}
+
+export function contractTypeLabel(key: string): string {
+  return contractTypes[key] ?? key
+}
+
 /** CVS-07. What happened to a receipt, in the queue's words. */
 const intakeStates: Record<string, string> = {
   unrouted: 'Sin enrutar',
@@ -144,6 +169,21 @@ export function daysSince(value: string): number | null {
   }
 
   return Math.max(0, Math.floor((Date.now() - parsed.getTime()) / 86_400_000))
+}
+
+/** A date from the API (`2027-02-01`), read without the UTC shift a bare `new Date` would add. */
+export function dateOnly(value: string): string {
+  const [year, month, day] = value.split('-').map(Number)
+
+  if (!year || !month || !day) {
+    return value
+  }
+
+  return new Intl.DateTimeFormat('es-MX', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(year, month - 1, day))
 }
 
 /** A timestamp from the API, read as a person reads it. */
