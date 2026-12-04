@@ -24,12 +24,23 @@ public sealed record ScheduleInterviewCommand(
     string? Location,
     IReadOnlyList<Guid>? Panel);
 
+public sealed record ChangeInterviewCommand(
+    DateTimeOffset? ScheduledAt,
+    short? DurationMin,
+    string? Mode,
+    string? Location,
+    string? Status,
+    string? Reason);
+
 public interface IInterviewDirectory
 {
     Task<IReadOnlyList<InterviewView>> ListAsync(Guid applicationId, CancellationToken cancellationToken);
 
     Task<InterviewView> ScheduleAsync(
         Guid applicationId, ScheduleInterviewCommand command, Guid actorId, CancellationToken cancellationToken);
+
+    Task<InterviewView> ChangeAsync(
+        Guid interviewId, ChangeInterviewCommand command, Guid actorId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -111,4 +122,54 @@ public sealed class InterviewHandlers(IInterviewDirectory interviews, IAuditCont
             actorId,
             cancellationToken);
     }
-}
+
+    public Task<InterviewView> ChangeAsync(
+        Guid interviewId, ChangeInterviewCommand command, CancellationToken cancellationToken)
+    {
+        var cancelling = string.Equals(command.Status, "cancelled", StringComparison.OrdinalIgnoreCase);
+
+        if (!string.IsNullOrWhiteSpace(command.Status) && !cancelling)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The only status a PATCH may set is cancelled.", field: "status");
+        }
+
+        if (cancelling)
+        {
+            var reason = (command.Reason ?? string.Empty).Trim();
+
+            if (reason.Length == 0)
+            {
+                throw new DomainException(
+                    ErrorCodes.RejectionReasonRequired,
+                    "Cancelling an interview needs a reason.",
+                    field: "reason");
+            }
+
+            var actor = auditContext.ActorId
+                ?? throw new InvalidOperationException("Cancelling an interview has an actor; the endpoint is not guarded.");
+
+            return interviews.ChangeAsync(
+                interviewId, command with { Reason = reason }, actor, cancellationToken);
+        }
+
+        if (command.ScheduledAt is null && command.DurationMin is null
+            && string.IsNullOrWhiteSpace(command.Mode) && command.Location is null)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "A reschedule needs a date, a duration, a mode or a location.",
+                field: "scheduledAt");
+        }
+
+        if (command.DurationMin is { } duration && duration is < 15 or > 480)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The duration is 15 to 480 minutes.", field: "durationMin");
+        }
+
+        var actorId = auditContext.ActorId
+            ?? throw new InvalidOperationException("A reschedule has an actor; the endpoint is not guarded.");
+
+        return interviews.ChangeAsync(interviewId, command, actorId, cancellationToken);
+    }}

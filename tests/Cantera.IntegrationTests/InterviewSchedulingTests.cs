@@ -9,6 +9,7 @@ using Cantera.Domain.Pipeline;
 using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Interviews;
+using Cantera.Infrastructure.Notifications;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -122,7 +123,9 @@ public sealed class InterviewSchedulingTests : IClassFixture<PostgresFixture>
     {
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Acme.Id);
-        return new InterviewHandlers(new EfInterviewDirectory(db, tenant), new Actor(actorId));
+        return new InterviewHandlers(
+            new EfInterviewDirectory(db, tenant, _fixture.Clock, new EfNotifier(db, tenant)),
+            new Actor(actorId));
     }
 
     private async Task<Seed> SeedAsync(string prefix)

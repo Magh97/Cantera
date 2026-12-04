@@ -1,3 +1,5 @@
+using Cantera.Domain.Common;
+
 namespace Cantera.Domain.Interviews;
 
 /// <summary>ITV-01. How the interview happens, because the invitation says where to be.</summary>
@@ -42,4 +44,28 @@ public sealed class Interview
     public string? CancelReason { get; set; }
 
     public Guid CreatedBy { get; set; }
+
+    public void Reschedule(DateTimeOffset at, short durationMin, InterviewMode mode, string? location)
+    {
+        if (Status != InterviewStatus.Scheduled)
+        {
+            throw new DomainException(ErrorCodes.Conflict, "Only a scheduled interview can be rescheduled.");
+        }
+
+        ScheduledAt = at;
+        DurationMin = durationMin;
+        Mode = mode;
+        Location = location;
+    }
+
+    public void Cancel(string reason)
+    {
+        if (Status != InterviewStatus.Scheduled)
+        {
+            throw new DomainException(ErrorCodes.Conflict, "Only a scheduled interview can be cancelled.");
+        }
+
+        Status = InterviewStatus.Cancelled;
+        CancelReason = reason;
+    }
 }

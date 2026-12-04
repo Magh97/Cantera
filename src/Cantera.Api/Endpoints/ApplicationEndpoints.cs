@@ -78,6 +78,16 @@ public static class ApplicationEndpoints
             .WithSummary("Schedule an interview with its panel")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
+        endpoints.MapPatch("/interviews/{id:guid}", async (
+                Guid id,
+                ChangeInterviewCommand command,
+                InterviewHandlers handlers,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handlers.ChangeAsync(id, command, cancellationToken)))
+            .WithName("interviews.change")
+            .WithSummary("Reschedule or cancel an interview")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
         return endpoints;
     }
 }
