@@ -105,5 +105,12 @@ internal sealed class IntakeConfiguration : IEntityTypeConfiguration<Intake>
             .WithMany()
             .HasForeignKey(intake => intake.VacancyId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // The candidate this receipt became. The column waited in T-049 for the table; the
+        // constraint arrives with it, which is the order the schema can actually be built in.
+        builder.HasOne<Candidate>()
+            .WithMany()
+            .HasForeignKey(intake => intake.CandidateId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

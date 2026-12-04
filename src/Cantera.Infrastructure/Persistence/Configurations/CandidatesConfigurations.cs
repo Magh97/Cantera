@@ -1,0 +1,119 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Cantera.Domain.Candidates;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace Cantera.Infrastructure.Persistence.Configurations;
+
+internal sealed class CandidateConfiguration : IEntityTypeConfiguration<Candidate>
+{
+    public void Configure(EntityTypeBuilder<Candidate> builder)
+    {
+        builder.ToTable("candidate");
+        builder.HasKey(candidate => candidate.Id);
+
+        builder.Property(candidate => candidate.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(candidate => candidate.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(candidate => candidate.FullName).HasColumnName("full_name").IsRequired();
+        builder.Property(candidate => candidate.Email).HasColumnName("email").IsRequired();
+        builder.Property(candidate => candidate.Phone).HasColumnName("phone");
+        builder.Property(candidate => candidate.SourceChannelId).HasColumnName("source_channel_id");
+        builder.Property(candidate => candidate.Blocked).HasColumnName("blocked").HasDefaultValue(false);
+        builder.Property(candidate => candidate.AnonymizedAt).HasColumnName("anonymized_at");
+        builder.Property(candidate => candidate.LastActivityAt).HasColumnName("last_activity_at").HasDefaultValueSql("now()").ValueGeneratedOnAdd();
+        builder.Property(candidate => candidate.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()").ValueGeneratedOnAdd();
+
+        // CAN-02. One living record per address: two candidates with the same email are one person
+        // the recruiter cannot tell apart. Anonymised rows are left out — the address they had is
+        // free again, which is exactly what erasure means — and their synthetic replacement is
+        // unique anyway.
+        builder.HasIndex(candidate => new { candidate.TenantId, candidate.Email })
+            .IsUnique()
+            .HasFilter("anonymized_at is null")
+            .HasDatabaseName("candidate_email");
+
+        builder.HasOne<Domain.Catalogs.PublicationChannel>()
+            .WithMany()
+            .HasForeignKey(candidate => candidate.SourceChannelId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class CandidateConsentConfiguration : IEntityTypeConfiguration<CandidateConsent>
+{
+    public void Configure(EntityTypeBuilder<CandidateConsent> builder)
+    {
+        builder.ToTable("candidate_consent");
+        builder.HasKey(consent => consent.Id);
+
+        builder.Property(consent => consent.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(consent => consent.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(consent => consent.CandidateId).HasColumnName("candidate_id").IsRequired();
+        builder.Property(consent => consent.NoticeVersion).HasColumnName("notice_version").IsRequired();
+        builder.Property(consent => consent.AcceptedAt).HasColumnName("accepted_at").IsRequired();
+        builder.Property(consent => consent.Evidence).HasColumnName("evidence").IsRequired();
+
+        // CAN-04. A version is accepted once. Accepting it again is the same consent and does not
+        // become a second row that makes the record look like it was asked twice.
+        builder.HasIndex(consent => new { consent.CandidateId, consent.NoticeVersion })
+            .IsUnique()
+            .HasDatabaseName("candidate_consent_version");
+
+        builder.HasOne<Candidate>()
+            .WithMany()
+            .HasForeignKey(consent => consent.CandidateId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class CandidateEventConfiguration : IEntityTypeConfiguration<CandidateEvent>
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public void Configure(EntityTypeBuilder<CandidateEvent> builder)
+    {
+        builder.ToTable("candidate_event");
+        builder.HasKey(entry => entry.Id);
+
+        builder.Property(entry => entry.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(entry => entry.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(entry => entry.CandidateId).HasColumnName("candidate_id").IsRequired();
+        builder.Property(entry => entry.Kind).HasColumnName("kind").IsRequired();
+        builder.Property(entry => entry.ActorId).HasColumnName("actor_id");
+        builder.Property(entry => entry.OccurredAt).HasColumnName("occurred_at").HasDefaultValueSql("now()").ValueGeneratedOnAdd();
+
+        // The payload is jsonb because each kind carries what it needs, and the database is the
+        // one place that reads it without a table per event shape.
+        builder.Property(entry => entry.Payload)
+            .HasColumnName("payload")
+            .HasColumnType("jsonb")
+            .HasConversion(PayloadConverter, PayloadComparer)
+            .HasDefaultValueSql("'{}'::jsonb")
+            .IsRequired();
+
+        builder.HasIndex(entry => new { entry.TenantId, entry.CandidateId, entry.OccurredAt })
+            .HasDatabaseName("candidate_event_timeline");
+
+        builder.HasOne<Candidate>()
+            .WithMany()
+            .HasForeignKey(entry => entry.CandidateId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne<Domain.Iam.UserAccount>()
+            .WithMany()
+            .HasForeignKey(entry => entry.ActorId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+
+    private static readonly ValueConverter<JsonObject, string> PayloadConverter = new(
+        payload => payload.ToJsonString(Json),
+        json => JsonNode.Parse(json) as JsonObject ?? new JsonObject());
+
+    private static readonly ValueComparer<JsonObject> PayloadComparer = new(
+        (left, right) => left!.ToJsonString(Json) == right!.ToJsonString(Json),
+        payload => payload.ToJsonString(Json).GetHashCode(),
+        payload => JsonNode.Parse(payload.ToJsonString(Json)) as JsonObject ?? new JsonObject());
+}

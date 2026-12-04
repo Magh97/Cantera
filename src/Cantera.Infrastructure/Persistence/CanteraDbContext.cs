@@ -66,6 +66,12 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
 
     public DbSet<Intake> Intakes => Set<Intake>();
 
+    public DbSet<Candidate> Candidates => Set<Candidate>();
+
+    public DbSet<CandidateConsent> CandidateConsents => Set<CandidateConsent>();
+
+    public DbSet<CandidateEvent> CandidateEvents => Set<CandidateEvent>();
+
     /// <summary>
     /// Opens a transaction and binds it to one tenant with <c>set_config(..., true)</c>,
     /// the <c>set local</c> equivalent. The binding dies with the transaction, so a
