@@ -46,12 +46,12 @@ solicitud ──▶ aprobación ──▶ vacante ──▶ publicación ──�
 | Data model | 45 tables, every one with a row-level security policy |
 | API contract | 120 operations, specified before implementation |
 | Decision records | 9 |
-| First and second wave, task-ready | 75 tasks · 413 h · `0.0.1` to `0.2.2` |
+| First three waves, task-ready | 75 tasks · 413 h · `0.0.1` to `0.2.2` |
 | Build estimate | 707 h, about 835 with integration |
 
 ## Status
 
-Design complete. Implementation not started. The first wave (`0.0.1` through `0.1.3`) is decomposed into atomic tasks; `0.2` through `1.0` are declared and re-decomposed when opened.
+Implementation through `0.2.2`. The first three waves (`0.0.1` through `0.2.2`) are complete and their tasks are closed; `0.3` through `1.0` are declared and re-decomposed when opened.
 
 Open with a date: the product name (P32), the e-signature provider if a client requires one, and the uptime target for hosted mode. See [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md).
 
