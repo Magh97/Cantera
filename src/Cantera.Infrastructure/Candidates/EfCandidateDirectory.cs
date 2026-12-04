@@ -439,6 +439,7 @@ public sealed class EfCandidateDirectory(
                 application.ScreeningResult,
                 application.SourceChannelId,
                 Channel = channel.Name,
+                application.NeedsReview,
             }).ToListAsync(cancellationToken);
 
         var vacancyIds = rows.Select(row => row.VacancyId).Distinct().ToList();
@@ -468,7 +469,8 @@ public sealed class EfCandidateDirectory(
                 row.CurrentSince,
                 row.ScreeningResult is { } screening ? WordOf(screening) : null,
                 row.SourceChannelId,
-                row.Channel));
+                row.Channel,
+                row.NeedsReview));
         }
 
         return result;

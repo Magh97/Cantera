@@ -534,6 +534,7 @@ create table application (
   current_since     timestamptz not null default now(),
   source_channel_id uuid not null references publication_channel(id),
   screening_result  text check (screening_result in ('passed','failed','unknown')),
+  needs_review      boolean not null default false,
   status            text not null default 'active' check (status in ('active','closed')),
   unique (vacancy_id, candidate_id),
   check (current_stage_id <> previous_stage_id)

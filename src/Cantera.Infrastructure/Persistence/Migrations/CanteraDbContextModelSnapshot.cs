@@ -1149,6 +1149,12 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("current_stage_id");
 
+                    b.Property<bool>("NeedsReview")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("needs_review");
+
                     b.Property<Guid?>("PreviousStageId")
                         .HasColumnType("uuid")
                         .HasColumnName("previous_stage_id");

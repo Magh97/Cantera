@@ -102,6 +102,10 @@ internal sealed class ApplicationConfiguration : IEntityTypeConfiguration<Candid
                 result => PipelineWords.ScreeningToDatabase(result),
                 value => PipelineWords.ScreeningFromDatabase(value)));
 
+        builder.Property(application => application.NeedsReview)
+            .HasColumnName("needs_review")
+            .HasDefaultValue(false);
+
         builder.Property(application => application.Status)
             .HasColumnName("status")
             .HasConversion(

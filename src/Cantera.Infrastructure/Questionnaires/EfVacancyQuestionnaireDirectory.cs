@@ -1,10 +1,13 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Questionnaires;
 using Cantera.Domain.Common;
+using Cantera.Domain.Pipeline;
 using Cantera.Domain.Questionnaires;
 using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.Infrastructure.Questionnaires;
@@ -18,7 +21,11 @@ namespace Cantera.Infrastructure.Questionnaires;
 public sealed class EfVacancyQuestionnaireDirectory(CanteraDbContext db, ICurrentTenant currentTenant)
     : IVacancyQuestionnaireDirectory
 {
-    public async Task<VacancyQuestionnaireView> ReadAsync(Guid vacancyId, CancellationToken cancellationToken)
+    public Task<VacancyQuestionnaireView> ReadAsync(Guid vacancyId, CancellationToken cancellationToken) =>
+        ReadAsync(vacancyId, new Dictionary<string, JsonNode?>(), cancellationToken);
+
+    public async Task<VacancyQuestionnaireView> ReadAsync(
+        Guid vacancyId, IReadOnlyDictionary<string, JsonNode?> answers, CancellationToken cancellationToken)
     {
         var tenantId = TenantId();
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
@@ -27,7 +34,7 @@ public sealed class EfVacancyQuestionnaireDirectory(CanteraDbContext db, ICurren
             .SingleOrDefaultAsync(candidate => candidate.Id == vacancyId, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
 
-        var view = await BuildAsync(vacancy, cancellationToken);
+        var view = await BuildAsync(vacancy, answers, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return view;
@@ -114,13 +121,155 @@ public sealed class EfVacancyQuestionnaireDirectory(CanteraDbContext db, ICurren
 
         await db.SaveChangesAsync(cancellationToken);
 
-        var view = await BuildAsync(vacancy, cancellationToken);
+        var view = await BuildAsync(vacancy, new Dictionary<string, JsonNode?>(), cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return view;
     }
 
-    private async Task<VacancyQuestionnaireView> BuildAsync(Vacancy vacancy, CancellationToken cancellationToken)
+    public async Task<ScreeningView> ScreenAsync(
+        Guid applicationId, ScreenApplicationCommand command, Guid actorId, CancellationToken cancellationToken)
+    {
+        var tenantId = TenantId();
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var application = await db.Applications
+            .SingleOrDefaultAsync(candidate => candidate.Id == applicationId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The application does not exist.");
+
+        var vacancy = await db.Vacancies.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == application.VacancyId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
+
+        var answers = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
+
+        foreach (var answer in command.Answers ?? [])
+        {
+            var code = (answer.Code ?? string.Empty).Trim();
+
+            if (code.Length == 0)
+            {
+                throw new DomainException(
+                    ErrorCodes.ValidationFailed, "An answer needs its question code.", field: "answers");
+            }
+
+            if (!answers.TryAdd(code, answer.Value))
+            {
+                throw new DomainException(
+                    ErrorCodes.ValidationFailed, $"The code '{code}' appears twice in the answers.", field: "answers");
+            }
+        }
+
+        var view = await BuildAsync(vacancy, answers, cancellationToken);
+        var known = view.Questions.Select(question => question.Code).ToHashSet(StringComparer.Ordinal);
+        var unknown = answers.Keys.FirstOrDefault(code => !known.Contains(code));
+
+        if (unknown is not null)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                $"The question '{unknown}' is not asked by this vacancy.",
+                field: "answers");
+        }
+
+        var missing = view.Questions.FirstOrDefault(question =>
+            question.Visible
+            && question.Required
+            && (!answers.TryGetValue(question.Code, out var value) || value is null));
+
+        if (missing is not null)
+        {
+            throw new DomainException(
+                ErrorCodes.QuestionAnswerRequired,
+                $"The question '{missing.Code}' needs an answer.",
+                field: "answers");
+        }
+
+        var outcomes = new List<ScreeningQuestionOutcome>();
+        var persisted = new JsonArray();
+        var knockout = false;
+        var redFlag = false;
+
+        foreach (var question in view.Questions)
+        {
+            var answered = answers.TryGetValue(question.Code, out var value) && value is not null;
+            var knockoutTriggered = question.Visible && question.Knockout && answered && Matches(question, value!);
+            var redFlagTriggered = question.Visible && question.RedFlag && answered && Matches(question, value!);
+
+            knockout |= knockoutTriggered;
+            redFlag |= redFlagTriggered;
+
+            outcomes.Add(new ScreeningQuestionOutcome(
+                question.Code,
+                question.Prompt,
+                question.Kind,
+                question.Visible,
+                question.Required,
+                question.Knockout,
+                question.RedFlag,
+                answered,
+                knockoutTriggered,
+                redFlagTriggered));
+
+            // SCR-03 and SCR-06: an answer to a hidden question is not persisted.
+            if (question.Visible && answered)
+            {
+                persisted.Add(new JsonObject
+                {
+                    ["code"] = question.Code,
+                    ["value"] = value!.DeepClone(),
+                });
+            }
+        }
+
+        var result = knockout ? ScreeningResult.Failed : ScreeningResult.Passed;
+
+        var decision = new ScreeningDecision
+        {
+            TenantId = tenantId,
+            ApplicationId = applicationId,
+            Result = result,
+            Answers = persisted,
+            Summary = string.IsNullOrWhiteSpace(command.Summary) ? null : command.Summary.Trim(),
+            DecidedBy = actorId,
+        };
+
+        db.ScreeningDecisions.Add(decision);
+
+        application.ScreeningResult = result;
+        application.NeedsReview = redFlag;
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new ScreeningView(
+            decision.Id,
+            applicationId,
+            PipelineWords.ScreeningToDatabase(result),
+            redFlag,
+            outcomes);
+    }
+
+    private static bool Matches(ResolvedQuestion question, JsonNode answer)
+    {
+        if (string.IsNullOrWhiteSpace(question.ExpectedValue))
+        {
+            return false;
+        }
+
+        try
+        {
+            var expected = JsonNode.Parse(question.ExpectedValue);
+            return expected is not null && JsonNode.DeepEquals(answer, expected);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private async Task<VacancyQuestionnaireView> BuildAsync(
+        Vacancy vacancy, IReadOnlyDictionary<string, JsonNode?> answers, CancellationToken cancellationToken)
     {
         var links = await db.VacancyQuestionnaires.AsNoTracking()
             .Where(link => link.VacancyId == vacancy.Id)
@@ -180,8 +329,7 @@ public sealed class EfVacancyQuestionnaireDirectory(CanteraDbContext db, ICurren
         var generalView = Build(general);
         var jobView = Build(job);
 
-        var resolved = QuestionnaireResolver.Resolve(
-            generalView, jobView, new Dictionary<string, JsonNode?>());
+        var resolved = QuestionnaireResolver.Resolve(generalView, jobView, answers);
 
         return new VacancyQuestionnaireView(
             vacancy.Id,

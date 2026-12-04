@@ -84,6 +84,7 @@ builder.Services.AddScoped<UpdateCandidateHandler>();
 builder.Services.AddScoped<MergeCandidatesHandler>();
 builder.Services.AddScoped<QuestionnaireHandlers>();
 builder.Services.AddScoped<VacancyQuestionnaireHandlers>();
+builder.Services.AddScoped<ScreenApplicationHandler>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
@@ -191,6 +192,7 @@ api.MapVacancyEndpoints();
 api.MapIntakeEndpoints();
 api.MapCandidateEndpoints();
 api.MapQuestionnaireEndpoints();
+api.MapApplicationEndpoints();
 
 var webRoot = app.Environment.WebRootPath;
 if (webRoot is not null && File.Exists(Path.Combine(webRoot, "index.html")))

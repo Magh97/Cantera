@@ -13,7 +13,8 @@ public sealed record CandidateApplicationView(
     DateTimeOffset CurrentSince,
     string? ScreeningResult,
     Guid SourceChannelId,
-    string SourceChannelName);
+    string SourceChannelName,
+    bool NeedsReview);
 
 /// <summary>One line of the candidate timeline. The payload is the event's own JSON.</summary>
 public sealed record CandidateEventView(

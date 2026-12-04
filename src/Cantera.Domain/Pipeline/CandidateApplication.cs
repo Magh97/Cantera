@@ -45,5 +45,8 @@ public sealed class CandidateApplication
 
     public ScreeningResult? ScreeningResult { get; set; }
 
+    /// <summary>SCR-07. A red-flag answer does not change the result; it asks a person to look.</summary>
+    public bool NeedsReview { get; set; }
+
     public ApplicationStatus Status { get; set; } = ApplicationStatus.Active;
 }

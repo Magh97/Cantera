@@ -1,4 +1,33 @@
+using System.Text.Json.Nodes;
+using Cantera.Application.Abstractions;
+
 namespace Cantera.Application.Questionnaires;
+
+/// <summary>One answer as the capture screen sends it: the question's code and the value.</summary>
+public sealed record ScreeningAnswer(string? Code, JsonNode? Value);
+
+/// <summary>What the screen did with each question, so the client can mark the knockout and the flag.</summary>
+public sealed record ScreeningQuestionOutcome(
+    string Code,
+    string Prompt,
+    string Kind,
+    bool Visible,
+    bool Required,
+    bool Knockout,
+    bool RedFlag,
+    bool Answered,
+    bool KnockoutTriggered,
+    bool RedFlagTriggered);
+
+/// <summary>SCR-06 and SCR-07. The decision, the application's new result and whether it needs a look.</summary>
+public sealed record ScreeningView(
+    Guid DecisionId,
+    Guid ApplicationId,
+    string Result,
+    bool NeedsReview,
+    IReadOnlyList<ScreeningQuestionOutcome> Questions);
+
+public sealed record ScreenApplicationCommand(IReadOnlyList<ScreeningAnswer>? Answers, string? Summary);
 
 /// <summary>SCR-05. Which version of which questionnaire the vacancy answers, and whether it is explicit or inherited.</summary>
 public sealed record QuestionnaireLinkView(Guid QuestionnaireId, int Version, string Name, bool Inherited);
@@ -17,8 +46,14 @@ public interface IVacancyQuestionnaireDirectory
 {
     Task<VacancyQuestionnaireView> ReadAsync(Guid vacancyId, CancellationToken cancellationToken);
 
+    Task<VacancyQuestionnaireView> ReadAsync(
+        Guid vacancyId, IReadOnlyDictionary<string, JsonNode?> answers, CancellationToken cancellationToken);
+
     Task<VacancyQuestionnaireView> AttachAsync(
         Guid vacancyId, Guid? generalQuestionnaireId, Guid? jobQuestionnaireId, CancellationToken cancellationToken);
+
+    Task<ScreeningView> ScreenAsync(
+        Guid applicationId, ScreenApplicationCommand command, Guid actorId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -35,4 +70,17 @@ public sealed class VacancyQuestionnaireHandlers(IVacancyQuestionnaireDirectory 
     public Task<VacancyQuestionnaireView> AttachAsync(
         Guid vacancyId, Guid? generalQuestionnaireId, Guid? jobQuestionnaireId, CancellationToken cancellationToken) =>
         questionnaires.AttachAsync(vacancyId, generalQuestionnaireId, jobQuestionnaireId, cancellationToken);
+}
+
+/// <summary>T-066 and SCR-06. Capturing is the recruiter's action; the actor is the account behind it.</summary>
+public sealed class ScreenApplicationHandler(IVacancyQuestionnaireDirectory questionnaires, IAuditContext auditContext)
+{
+    public Task<ScreeningView> HandleAsync(
+        Guid applicationId, ScreenApplicationCommand command, CancellationToken cancellationToken)
+    {
+        var actorId = auditContext.ActorId
+            ?? throw new InvalidOperationException("A screening has an actor; the endpoint is not guarded.");
+
+        return questionnaires.ScreenAsync(applicationId, command, actorId, cancellationToken);
+    }
 }

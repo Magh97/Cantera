@@ -23,6 +23,7 @@ public sealed record ResolvedQuestion(
     bool Knockout,
     bool RedFlag,
     string Options,
+    string? ExpectedValue,
     bool Visible,
     QuestionnaireConditionView? Condition);
 
@@ -110,6 +111,7 @@ public static class QuestionnaireResolver
                 item.Question.Knockout,
                 item.Question.RedFlag,
                 item.Question.Options,
+                item.Question.ExpectedValue,
                 Visible(item.Question.Code),
                 item.Question.Condition))
             .ToList();
