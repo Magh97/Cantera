@@ -54,6 +54,33 @@ export interface CandidateFilters {
   channelId?: string
 }
 
+export interface CandidateCreated {
+  id: string
+  fullName: string
+  email: string
+  phone: string | null
+  sourceChannelId: string | null
+  applicationId: string
+  vacancyId: string
+  stageId: string
+  stageName: string
+}
+
+/** CAN-01 and CAN-04. Consent is a field because no candidate exists without it. */
+export function createCandidate(
+  token: string,
+  body: {
+    intakeId: string
+    fullName: string
+    email?: string | null
+    phone?: string | null
+    noticeVersion: string
+    consentAccepted: boolean
+  },
+): Promise<CandidateCreated> {
+  return apiRequest<CandidateCreated>('/candidates', { method: 'POST', body, token })
+}
+
 /** CAN-02. What the recruiter typed, sent as the four filters the API declares. */
 export function searchCandidates(token: string, filters: CandidateFilters): Promise<CandidateSummary[]> {
   const query = new URLSearchParams()

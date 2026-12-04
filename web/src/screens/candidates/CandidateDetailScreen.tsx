@@ -1,8 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
-import { getCandidate, type CandidateDetail } from '../../api/candidates'
+import {
+  getCandidate,
+  mergeCandidate,
+  searchCandidates,
+  type CandidateDetail,
+  type CandidateSummary,
+} from '../../api/candidates'
 import { ApiFailure } from '../../api/client'
 import { currentToken } from '../../api/session'
+import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import {
   applicationState,
@@ -25,6 +32,8 @@ export function CandidateDetailScreen() {
   const [loading, setLoading] = useState(true)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
   const [gone, setGone] = useState(false)
+  const [reload, setReload] = useState(0)
+  const [merging, setMerging] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -54,7 +63,14 @@ export function CandidateDetailScreen() {
     return () => {
       alive = false
     }
-  }, [id])
+  }, [id, reload])
+
+  function refresh() {
+    setLoading(true)
+    setFailure(null)
+    setGone(false)
+    setReload((count) => count + 1)
+  }
 
   return (
     <article className="page">
@@ -65,9 +81,16 @@ export function CandidateDetailScreen() {
             Perfil, postulaciones y bitácora. Un registro anonimizado no se puede abrir.
           </p>
         </div>
-        <Link className="link" to="/candidatos/buscar">
-          Volver a la búsqueda
-        </Link>
+        <div className="row-actions">
+          {candidate ? (
+            <button type="button" className="link" onClick={() => setMerging(true)}>
+              Fusionar
+            </button>
+          ) : null}
+          <Link className="link" to="/candidatos/buscar">
+            Volver a la búsqueda
+          </Link>
+        </div>
       </header>
 
       <CandidatesNav />
@@ -194,6 +217,17 @@ export function CandidateDetailScreen() {
           </section>
         </>
       ) : null}
+
+      {merging && candidate ? (
+        <MergeDialog
+          survivor={candidate}
+          onClose={() => setMerging(false)}
+          onMerged={() => {
+            setMerging(false)
+            refresh()
+          }}
+        />
+      ) : null}
     </article>
   )
 }
@@ -211,4 +245,176 @@ function mergedSummary(payload: string): string {
   } catch {
     return ''
   }
+}
+
+/**
+ * T-061 and CAN-03. The dialog searches for the duplicate and states, before the confirmation, how
+ * many applications travel and how many are dropped because the survivor already has that vacancy.
+ * The number is computed with the same rule the merge uses, so the promise and the outcome agree.
+ */
+function MergeDialog({
+  survivor,
+  onClose,
+  onMerged,
+}: {
+  survivor: CandidateDetail
+  onClose: () => void
+  onMerged: () => void
+}) {
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [results, setResults] = useState<CandidateSummary[]>([])
+  const [absorbed, setAbsorbed] = useState<CandidateSummary | null>(null)
+  const [searching, setSearching] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState<ApiFailure | null>(null)
+
+  const survivorVacancies = new Set(survivor.applications.map((application) => application.vacancyId))
+  const moved = absorbed
+    ? absorbed.applications.filter((application) => !survivorVacancies.has(application.vacancyId)).length
+    : 0
+  const dropped = absorbed ? absorbed.applications.length - moved : 0
+
+  async function search(event: FormEvent) {
+    event.preventDefault()
+    setSearching(true)
+    setFailure(null)
+    setAbsorbed(null)
+
+    try {
+      const rows = await searchCandidates(currentToken(), {
+        name: name.trim() || undefined,
+        email: email.trim() || undefined,
+      })
+      setResults(rows.filter((candidate) => candidate.id !== survivor.id))
+    } catch (error) {
+      if (error instanceof ApiFailure) {
+        setFailure(error)
+      }
+    } finally {
+      setSearching(false)
+    }
+  }
+
+  async function submit() {
+    if (!absorbed) {
+      return
+    }
+
+    setBusy(true)
+    setFailure(null)
+
+    try {
+      await mergeCandidate(currentToken(), survivor.id, absorbed.id)
+      onMerged()
+    } catch (error) {
+      if (error instanceof ApiFailure) {
+        setFailure(error)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="panel" role="dialog" aria-labelledby="merge-titulo">
+      <h2 id="merge-titulo">Fusionar «{survivor.fullName}» con otro registro</h2>
+      <p className="meta">
+        El registro que elijas se absorbe: sus postulaciones y su bitácora pasan al superviviente, y el
+        absorbido queda anonimizado.
+      </p>
+
+      {failure ? (
+        <ErrorNotice
+          failure={failure}
+          message={
+            failure.code === 'NOT_FOUND'
+              ? 'El candidato a absorber ya no existe o fue fusionado.'
+              : failure.code === 'VALIDATION_FAILED'
+                ? 'Un candidato no puede fusionarse consigo mismo.'
+                : 'No se pudo fusionar los registros.'
+          }
+        />
+      ) : null}
+
+      <form className="form" onSubmit={(event) => void search(event)}>
+        <div className="field">
+          <label className="field__label" htmlFor="merge-name">
+            Nombre a buscar
+          </label>
+          <input
+            id="merge-name"
+            className="field__input"
+            type="search"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label className="field__label" htmlFor="merge-email">
+            Correo a buscar
+          </label>
+          <input
+            id="merge-email"
+            className="field__input"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </div>
+        <div className="form__actions">
+          <button className="button button--primary" type="submit" disabled={searching}>
+            <span className="button__label">{searching ? 'Buscando…' : 'Buscar el duplicado'}</span>
+          </button>
+        </div>
+      </form>
+
+      {results.length === 0 ? (
+        <p className="meta">Busca por nombre o correo para encontrar el registro que se absorberá.</p>
+      ) : (
+        <fieldset className="choice">
+          <legend className="field__label">Registro a absorber</legend>
+          <div className="choice__options">
+            {results.map((candidate) => (
+              <label
+                key={candidate.id}
+                className={`choice__option${absorbed?.id === candidate.id ? ' choice__option--chosen' : ''}`}
+              >
+                <input
+                  type="radio"
+                  name="absorbed"
+                  checked={absorbed?.id === candidate.id}
+                  onChange={() => setAbsorbed(candidate)}
+                />
+                <span>
+                  {candidate.fullName}
+                  <span className="meta">
+                    {' '}
+                    · {candidate.email} · {candidate.applications.length} postulación
+                    {candidate.applications.length === 1 ? '' : 'es'}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      {absorbed ? (
+        <p className="meta" aria-live="polite">
+          Se moverán {moved} postulación{moved === 1 ? '' : 'es'} y se descartarán {dropped} que el
+          superviviente ya tiene; la bitácora del absorbido se mueve y su registro se anonimiza.
+        </p>
+      ) : null}
+
+      <div className="form__actions">
+        <Button loading={busy} disabled={!absorbed} onClick={() => void submit()}>
+          Fusionar
+        </Button>
+        <Button variant="quiet" onClick={onClose}>
+          Cancelar
+        </Button>
+      </div>
+    </section>
+  )
 }

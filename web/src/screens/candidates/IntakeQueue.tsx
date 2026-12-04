@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { ApiFailure } from '../../api/client'
+import { createCandidate } from '../../api/candidates'
 import { listIntakes, rejectIntake, routeIntake, uploadIntake, type IntakeQueueItem } from '../../api/intakes'
 import { currentToken } from '../../api/session'
 import { getVacancy, listVacancies, type VacancyDetail, type VacancyListItem } from '../../api/vacancies'
@@ -15,12 +17,14 @@ import { CandidatesNav } from './CandidatesNav'
  * which is why the list is re-read after every action instead of patched in place.
  */
 export function IntakeQueue() {
+  const navigate = useNavigate()
   const [items, setItems] = useState<IntakeQueueItem[]>([])
   const [loading, setLoading] = useState(true)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
   const [reload, setReload] = useState(0)
   const [routing, setRouting] = useState<IntakeQueueItem | null>(null)
   const [rejecting, setRejecting] = useState<IntakeQueueItem | null>(null)
+  const [creating, setCreating] = useState<IntakeQueueItem | null>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadFailure, setUploadFailure] = useState<ApiFailure | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -167,7 +171,11 @@ export function IntakeQueue() {
                   <span className={`chip chip--${item.status}`}>{intakeState(item.status)}</span>
                 </td>
                 <td>
-                  {item.status === 'unrouted' || item.status === 'duplicate' ? (
+                  {item.status === 'routed' ? (
+                    <button type="button" className="link" onClick={() => setCreating(item)}>
+                      Crear candidato
+                    </button>
+                  ) : item.status === 'unrouted' || item.status === 'duplicate' ? (
                     <div className="row-actions">
                       <button type="button" className="link" onClick={() => setRouting(item)}>
                         Enrutar
@@ -177,7 +185,7 @@ export function IntakeQueue() {
                       </button>
                     </div>
                   ) : (
-                    <span className="meta">Pendiente de alta</span>
+                    <span className="meta">—</span>
                   )}
                 </td>
               </tr>
@@ -205,6 +213,14 @@ export function IntakeQueue() {
             setRejecting(null)
             refresh()
           }}
+        />
+      ) : null}
+
+      {creating ? (
+        <CreateCandidateDialog
+          item={creating}
+          onClose={() => setCreating(null)}
+          onCreated={(candidateId) => navigate(`/candidatos/${candidateId}`)}
         />
       ) : null}
 
@@ -474,6 +490,144 @@ function RejectDialog({
       <div className="form__actions">
         <Button loading={busy} onClick={() => void submit()}>
           Rechazar
+        </Button>
+        <Button variant="quiet" onClick={onClose}>
+          Cancelar
+        </Button>
+      </div>
+    </section>
+  )
+}
+
+/**
+ * T-061 and CAN-01. The receipt already knows the sender and the file, so the dialog does not ask
+ * for them again: it asks for the name a mailbox line cannot give, and for the notice acceptance
+ * that makes a candidate legal to keep.
+ */
+function CreateCandidateDialog({
+  item,
+  onClose,
+  onCreated,
+}: {
+  item: IntakeQueueItem
+  onClose: () => void
+  onCreated: (candidateId: string) => void
+}) {
+  const [fullName, setFullName] = useState('')
+  const [phone, setPhone] = useState('')
+  const [noticeVersion, setNoticeVersion] = useState('2026-01')
+  const [accepted, setAccepted] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState<ApiFailure | null>(null)
+
+  const ready = fullName.trim().length > 0 && noticeVersion.trim().length > 0 && accepted
+
+  async function submit() {
+    if (!ready) {
+      return
+    }
+
+    setBusy(true)
+    setFailure(null)
+
+    try {
+      const created = await createCandidate(currentToken(), {
+        intakeId: item.id,
+        fullName: fullName.trim(),
+        email: item.fromAddress,
+        phone: phone.trim() || null,
+        noticeVersion: noticeVersion.trim(),
+        consentAccepted: accepted,
+      })
+      onCreated(created.id)
+    } catch (error) {
+      if (error instanceof ApiFailure) {
+        setFailure(error)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="panel" role="dialog" aria-labelledby="create-titulo">
+      <h2 id="create-titulo">Crear el candidato de {item.fromAddress}</h2>
+      <p className="meta">
+        Vacante: {item.vacancyTitle ?? 'la vacante enrutada'} · archivo: {item.fileName}. La postulación
+        nacerá en Recepción con el canal de la ruta.
+      </p>
+
+      {failure ? (
+        <ErrorNotice
+          failure={failure}
+          message={
+            failure.code === 'CONSENT_REQUIRED'
+              ? 'Registra el aviso de privacidad aceptado antes de crear el candidato.'
+              : failure.code === 'EMAIL_ALREADY_EXISTS'
+                ? 'Ya existe un candidato con ese correo. Fusiónalos en lugar de crear otro.'
+                : failure.code === 'VALIDATION_FAILED'
+                  ? 'Revisa el nombre y el correo del candidato.'
+                  : 'No se pudo crear el candidato.'
+          }
+        />
+      ) : null}
+
+      <div className="field">
+        <label className="field__label" htmlFor="create-name">
+          Nombre completo
+        </label>
+        <input
+          id="create-name"
+          className="field__input"
+          type="text"
+          value={fullName}
+          onChange={(event) => setFullName(event.target.value)}
+          autoFocus
+        />
+      </div>
+
+      <div className="field">
+        <label className="field__label" htmlFor="create-email">
+          Correo del remitente
+        </label>
+        <input id="create-email" className="field__input" type="email" value={item.fromAddress} readOnly />
+        <p className="meta">Viene de la recepción; no se vuelve a pedir.</p>
+      </div>
+
+      <div className="field">
+        <label className="field__label" htmlFor="create-phone">
+          Teléfono <span className="meta">(opcional)</span>
+        </label>
+        <input
+          id="create-phone"
+          className="field__input"
+          type="tel"
+          value={phone}
+          onChange={(event) => setPhone(event.target.value)}
+        />
+      </div>
+
+      <div className="field">
+        <label className="field__label" htmlFor="create-notice">
+          Versión del aviso de privacidad
+        </label>
+        <input
+          id="create-notice"
+          className="field__input"
+          type="text"
+          value={noticeVersion}
+          onChange={(event) => setNoticeVersion(event.target.value)}
+        />
+      </div>
+
+      <label className="choice__option">
+        <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
+        <span>La persona aceptó el aviso de privacidad en esta versión.</span>
+      </label>
+
+      <div className="form__actions">
+        <Button loading={busy} disabled={!ready} onClick={() => void submit()}>
+          Crear candidato
         </Button>
         <Button variant="quiet" onClick={onClose}>
           Cancelar
