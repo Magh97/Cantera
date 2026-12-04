@@ -1,0 +1,128 @@
+using Cantera.Application.Abstractions;
+using Cantera.Application.Storage;
+using Cantera.Domain.Common;
+using Cantera.Domain.Offers;
+
+namespace Cantera.Application.Contracts;
+
+/// <summary>CTR-04 and PIP-08. What registration answers: the contract, its hash and the vacancy it closed.</summary>
+public sealed record ContractView(
+    Guid Id,
+    Guid ApplicationId,
+    Guid FileId,
+    string ContentHash,
+    DateOnly SignatureDate,
+    string SignerName,
+    string ContractType,
+    DateOnly StartDate,
+    DateTimeOffset RegisteredAt,
+    string VacancyStatus,
+    short Openings,
+    short FilledCount,
+    bool RequestFilled);
+
+public interface IContractDirectory
+{
+    Task<ContractView> RegisterAsync(
+        Guid applicationId,
+        StoredBlob blob,
+        DateOnly signatureDate,
+        string signerName,
+        string contractType,
+        DateOnly startDate,
+        Guid registeredBy,
+        CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// T-094, CTR-03, CTR-04, CTR-06, CTR-07 and PIP-08. The checklist is complete, the file is a valid
+/// document, and one transaction registers the contract, moves the application to Contratado,
+/// decrements the opening and closes the vacancy and the request when the last chair is taken.
+/// </summary>
+public sealed class RegisterContractHandler(
+    IDocumentChecklistDirectory checklist,
+    IContractDirectory contracts,
+    IStorage storage,
+    IAuditContext auditContext)
+{
+    private static readonly HashSet<string> Types = new(StringComparer.Ordinal)
+    {
+        "permanent", "temporary", "internship", "other",
+    };
+
+    public async Task<ContractView> HandleAsync(
+        Guid applicationId,
+        Stream content,
+        string? fileName,
+        string? mime,
+        DateOnly signatureDate,
+        string? signerName,
+        string? contractType,
+        DateOnly startDate,
+        CancellationToken cancellationToken)
+    {
+        if (signatureDate == default || startDate == default)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The contract needs its signature and start dates.", field: "signatureDate");
+        }
+
+        if (startDate < signatureDate)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The contract cannot start before it is signed.",
+                field: "startDate");
+        }
+
+        var signer = (signerName ?? string.Empty).Trim();
+
+        if (signer.Length == 0)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The contract needs the signer's name.", field: "signerName");
+        }
+
+        if (!Types.Contains(contractType ?? string.Empty))
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The contract type is permanent, temporary, internship or other.",
+                field: "contractType");
+        }
+
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            throw new DomainException(ErrorCodes.ValidationFailed, "The contract needs its file.", field: "file");
+        }
+
+        var documents = await checklist.ReadAsync(applicationId, cancellationToken);
+
+        if (!documents.Complete)
+        {
+            throw new DomainException(
+                ErrorCodes.HiringDocumentsMissing,
+                $"The contract is missing: {string.Join(", ", documents.MissingRequired)}.",
+                field: "documents");
+        }
+
+        var actorId = auditContext.ActorId
+            ?? throw new InvalidOperationException("Registering a contract has an actor; the endpoint is not guarded.");
+
+        var blob = await storage.PutAsync(
+            content,
+            fileName,
+            string.IsNullOrWhiteSpace(mime) ? "application/pdf" : mime,
+            cancellationToken);
+
+        return await contracts.RegisterAsync(
+            applicationId,
+            blob,
+            signatureDate,
+            signer,
+            contractType!,
+            startDate,
+            actorId,
+            cancellationToken);
+    }
+}

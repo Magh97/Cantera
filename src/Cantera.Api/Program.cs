@@ -99,6 +99,7 @@ builder.Services.AddScoped<RespondOfferHandler>();
 builder.Services.AddScoped<OfferLetterHandler>();
 builder.Services.AddScoped<DocumentChecklistQueries>();
 builder.Services.AddScoped<UploadHiringDocumentHandler>();
+builder.Services.AddScoped<RegisterContractHandler>();
 builder.Services.AddScoped<VacancyPipelineQueries>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {

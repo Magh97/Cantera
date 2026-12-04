@@ -7,6 +7,7 @@ using Cantera.Application.Questionnaires;
 using Cantera.Domain.Common;
 using Cantera.Domain.Iam;
 using System.Text;
+using System.Globalization;
 
 namespace Cantera.Api.Endpoints;
 
@@ -109,6 +110,51 @@ public static class ApplicationEndpoints
             })
             .WithName("applications.uploadDocument")
             .WithSummary("Upload a hiring document for a required or optional type")
+            .DisableAntiforgery()
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/contract", async (
+                Guid id,
+                IFormFile? file,
+                string? signatureDate,
+                string? signerName,
+                string? contractType,
+                string? startDate,
+                RegisterContractHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                if (file is null || file.Length == 0)
+                {
+                    throw new DomainException(
+                        ErrorCodes.ValidationFailed, "The contract needs its file.", field: "file");
+                }
+
+                if (!DateOnly.TryParse(signatureDate, CultureInfo.InvariantCulture, out var signed)
+                    || !DateOnly.TryParse(startDate, CultureInfo.InvariantCulture, out var starts))
+                {
+                    throw new DomainException(
+                        ErrorCodes.ValidationFailed,
+                        "The signature and start dates are ISO dates.",
+                        field: "signatureDate");
+                }
+
+                await using var content = file.OpenReadStream();
+
+                var contract = await handler.HandleAsync(
+                    id,
+                    content,
+                    file.FileName,
+                    file.ContentType,
+                    signed,
+                    signerName,
+                    contractType,
+                    starts,
+                    cancellationToken);
+
+                return Results.Created($"/api/v1/contracts/{contract.Id}", contract);
+            })
+            .WithName("applications.contract")
+            .WithSummary("Register the signed contract and close the vacancy when full")
             .DisableAntiforgery()
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 

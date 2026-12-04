@@ -90,6 +90,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IOfferDirectory, EfOfferDirectory>();
         services.AddScoped<IDocumentChecklistDirectory, EfDocumentChecklistDirectory>();
         services.AddScoped<IHiringDocumentDirectory, EfDocumentChecklistDirectory>();
+        services.AddScoped<IContractDirectory, EfContractDirectory>();
         services.AddSingleton<IMailbox, ImapMailbox>();
         services.AddSingleton<IMailboxAccountProvider, ConfiguredMailboxAccount>();
         services.AddSingleton<IStorage>(new LocalFileStorage(configuration["Storage:Root"]));

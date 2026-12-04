@@ -81,6 +81,32 @@ public sealed partial class Vacancy
         Status = VacancyStatus.ClosedAbandoned;
     }
 
+    /// <summary>PIP-08. One signed contract takes one chair; the last chair closes the vacancy as filled.</summary>
+    public void RegisterHire()
+    {
+        if (Status is not (VacancyStatus.Open or VacancyStatus.Paused))
+        {
+            throw new DomainException(
+                ErrorCodes.VacancyStateInvalid,
+                $"Only an open or paused vacancy can receive a hire; this one is {VacancyWord.Of(Status)}.",
+                field: "status");
+        }
+
+        if (Openings <= 0)
+        {
+            throw new DomainException(
+                ErrorCodes.VacancyStateInvalid, "The vacancy has no openings left.", field: "openings");
+        }
+
+        Openings--;
+        FilledCount++;
+
+        if (Openings == 0)
+        {
+            Status = VacancyStatus.ClosedFilled;
+        }
+    }
+
     public void ChangeOpenings(short openings)
     {
         EnsureOpen();
