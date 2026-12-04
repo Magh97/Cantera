@@ -83,6 +83,15 @@ internal static class JsonColumns
         array => array.ToJsonString(Json).GetHashCode(),
         array => JsonNode.Parse(array.ToJsonString(Json)) as JsonArray ?? new JsonArray());
 
+    public static readonly ValueConverter<JsonObject, string> Object = new(
+        value => value.ToJsonString(Json),
+        text => JsonNode.Parse(text) as JsonObject ?? new JsonObject());
+
+    public static readonly ValueComparer<JsonObject> ObjectComparer = new(
+        (left, right) => left!.ToJsonString(Json) == right!.ToJsonString(Json),
+        value => value.ToJsonString(Json).GetHashCode(),
+        value => JsonNode.Parse(value.ToJsonString(Json)) as JsonObject ?? new JsonObject());
+
     private static string? Serialize(JsonNode? node) => node?.ToJsonString(Json);
 
     private static int Hash(JsonNode? node) => Serialize(node)?.GetHashCode() ?? 0;

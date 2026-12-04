@@ -2,6 +2,7 @@ using Cantera.Application.Abstractions;
 using Cantera.Application.Catalogs.Documents;
 using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Catalogs.Rejections;
+using Cantera.Application.Interviews;
 using Cantera.Application.Iam;
 using Cantera.Application.Pipeline;
 using Cantera.Domain.Catalogs;
@@ -66,6 +67,7 @@ static async Task SeedCataloguesAsync(string slug)
     var typeKeys = await db.DocumentTypes.Select(type => type.Key).ToListAsync();
     var stageKeys = await db.PipelineStages.Select(stage => stage.Key).ToListAsync();
     var reasonKeys = await db.RejectionReasons.Select(reason => reason.Key).ToListAsync();
+    var competencyKeys = await db.Competencies.Select(competency => competency.Key).ToListAsync();
 
     var channels = PublicationCatalog.FixedChannels
         .Where(channel => !channelKeys.Contains(channel.Key))
@@ -86,14 +88,27 @@ static async Task SeedCataloguesAsync(string slug)
         .Select(reason => new Cantera.Domain.Pipeline.RejectionReason { TenantId = tenantId, Key = reason.Key, Name = reason.Name, Builtin = true })
         .ToList();
 
+    var competencies = CompetencyCatalog.FixedCompetencies
+        .Where(competency => !competencyKeys.Contains(competency.Key))
+        .Select(competency => new Cantera.Domain.Interviews.Competency
+        {
+            TenantId = tenantId,
+            Key = competency.Key,
+            Name = competency.Name,
+            Weight = competency.Weight,
+            Position = competency.Position,
+        })
+        .ToList();
+
     db.PublicationChannels.AddRange(channels);
     db.DocumentTypes.AddRange(types);
     db.PipelineStages.AddRange(stages);
     db.RejectionReasons.AddRange(reasons);
+    db.Competencies.AddRange(competencies);
     await db.SaveChangesAsync();
     await transaction.CommitAsync();
 
-    Console.WriteLine($"Tenant '{slug}': {channels.Count} channels, {types.Count} document types, {stages.Count} pipeline stages and {reasons.Count} rejection reasons added.");
+    Console.WriteLine($"Tenant '{slug}': {channels.Count} channels, {types.Count} document types, {stages.Count} pipeline stages, {reasons.Count} rejection reasons and {competencies.Count} competencies added.");
 }
 
 static async Task ProvisionAsync(ProvisionOptions provision)
@@ -163,6 +178,19 @@ static async Task ProvisionAsync(ProvisionOptions provision)
         .Select(reason => new Cantera.Domain.Pipeline.RejectionReason { TenantId = tenant.Id, Key = reason.Key, Name = reason.Name, Builtin = true })
         .ToList();
     db.RejectionReasons.AddRange(reasons);
+
+    // ITV-04: the five competencies with weights summing to 1.
+    var competencies = CompetencyCatalog.FixedCompetencies
+        .Select(competency => new Cantera.Domain.Interviews.Competency
+        {
+            TenantId = tenant.Id,
+            Key = competency.Key,
+            Name = competency.Name,
+            Weight = competency.Weight,
+            Position = competency.Position,
+        })
+        .ToList();
+    db.Competencies.AddRange(competencies);
     await db.SaveChangesAsync();
 
     var administratorRole = roles.Single(role => role.Key == RoleKeys.Administrator);

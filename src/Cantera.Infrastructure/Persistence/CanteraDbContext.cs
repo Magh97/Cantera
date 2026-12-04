@@ -2,6 +2,7 @@ using Cantera.Domain.Audit;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Catalogs;
 using Cantera.Domain.Iam;
+using Cantera.Domain.Interviews;
 using Cantera.Domain.Notifications;
 using Cantera.Domain.Org;
 using Cantera.Domain.Pipeline;
@@ -81,6 +82,16 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
     public DbSet<RejectionReason> RejectionReasons => Set<RejectionReason>();
 
     public DbSet<StageTransition> StageTransitions => Set<StageTransition>();
+
+    public DbSet<Interview> Interviews => Set<Interview>();
+
+    public DbSet<InterviewPanel> InterviewPanels => Set<InterviewPanel>();
+
+    public DbSet<InterviewFeedback> InterviewFeedbacks => Set<InterviewFeedback>();
+
+    public DbSet<Competency> Competencies => Set<Competency>();
+
+    public DbSet<InterviewHistory> InterviewHistories => Set<InterviewHistory>();
 
     public DbSet<Questionnaire> Questionnaires => Set<Questionnaire>();
 

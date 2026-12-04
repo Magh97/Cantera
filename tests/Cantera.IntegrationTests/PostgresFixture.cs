@@ -3,6 +3,7 @@ using Cantera.Application.Catalogs.Documents;
 using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Catalogs.Rejections;
 using Cantera.Application.Iam;
+using Cantera.Application.Interviews;
 using Cantera.Application.Pipeline;
 using Cantera.Domain.Catalogs;
 using Cantera.Domain.Iam;
@@ -248,6 +249,15 @@ public sealed class PostgresFixture : IAsyncLifetime
         db.PipelineStages.AddRange(PipelineCatalog.StagesFor(tenant.Id));
         db.RejectionReasons.AddRange(RejectionCatalog.FixedReasons
             .Select(reason => new Cantera.Domain.Pipeline.RejectionReason { TenantId = tenant.Id, Key = reason.Key, Name = reason.Name, Builtin = true }));
+        db.Competencies.AddRange(CompetencyCatalog.FixedCompetencies
+            .Select(competency => new Cantera.Domain.Interviews.Competency
+            {
+                TenantId = tenant.Id,
+                Key = competency.Key,
+                Name = competency.Name,
+                Weight = competency.Weight,
+                Position = competency.Position,
+            }));
         await db.SaveChangesAsync();
 
         if (password is not null)

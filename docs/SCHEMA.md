@@ -626,6 +626,18 @@ create table stage_transition (
   occurred_at     timestamptz not null default now()
 );
 
+create table competency (
+  id        uuid primary key,
+  tenant_id uuid not null references tenant(id),
+  key       text not null,
+  name      text not null,
+  weight    numeric(4,3) not null check (weight > 0 and weight <= 1),
+  position  smallint not null,
+  active    boolean not null default true,
+  unique (tenant_id, key),
+  unique (tenant_id, position)
+);
+
 create table interview (
   id            uuid primary key,
   tenant_id     uuid not null references tenant(id),
@@ -659,6 +671,20 @@ create table interview_feedback (
   comment         text,
   submitted_at    timestamptz not null default now(),
   unique (interview_id, interviewer_id, version)
+);
+
+create table interview_history (
+  id                    uuid primary key,
+  tenant_id             uuid not null references tenant(id),
+  interview_id          uuid not null references interview(id) on delete cascade,
+  action                text not null check (action in ('rescheduled','cancelled')),
+  previous_scheduled_at timestamptz,
+  previous_duration_min smallint,
+  previous_mode         text,
+  previous_location     text,
+  reason                text,
+  changed_by            uuid not null references user_account(id),
+  changed_at            timestamptz not null default now()
 );
 
 -- ============================================================ Closing
@@ -792,5 +818,6 @@ Every tenant is created with:
 | Document types | 6 (identificación, comprobante de domicilio, constancia fiscal, título o cédula, resultado de antecedentes, otro) |
 | Notification templates | 5 (recibo, rechazo, invitación a entrevista, oferta, contrato registrado) |
 | Rejection reasons | 6 (perfil insuficiente, expectativa salarial, sin respuesta, no se presentó, proceso cerrado, otro) |
+| Competencies | 5 (conocimiento técnico 0.30, resolución de problemas 0.25, comunicación 0.20, colaboración 0.15, responsabilidad 0.10) |
 
 A seed is data, not schema: [`OPERATIONS.md`](OPERATIONS.md) documents how to reset it without touching business records.

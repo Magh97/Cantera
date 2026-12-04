@@ -4,6 +4,10 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 ## [Unreleased]
 
+### Added
+
+- The interview tables and the competency weights (T-076): `interview`, `interview_panel`, `interview_feedback`, `competency` and `interview_history`, with a panel that cannot list the same interviewer twice, feedback unique per interview, interviewer and version, and scores stored as `jsonb` beside the weighted result. The five competencies are seeded per tenant with weights that sum to 1 (0.30, 0.25, 0.20, 0.15, 0.10), so the scorecard is a configured mean instead of a constant in code. `interview_history` is the slot an interview had before it moved, because the current row cannot hold its own past. All five tables carry row-level security; the inventory now names twenty-six and the schema declares forty-seven.
+
 ## [0.2.2] - 2026-12-04
 
 The screening and the board: a questionnaire that shows what the answers allow, a result a knockout
@@ -106,7 +110,7 @@ Twenty tasks: the catalogues every later screen reads from, the staff roster, th
 - The complete design set for the recruitment system: requirements, non-functional targets, architecture, schema, API contract, UI specification, design system, security design, critical flows, technical specification, traceability, operations runbook, roadmap, glossary.
 - 143 functional requirements across 17 modules, with the intake questionnaire as its own module.
 - 42 non-functional targets in 8 groups, each with a measurement method.
-- 45 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
+- 47 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
 - 120 API operations declared in `docs/api/openapi.yaml` before implementation.
 - Nine architecture decision records, each with the alternatives that were rejected.
 - The first three waves and the interviews slice decomposed into 85 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2`, `0.1.3`, `0.2.1`, `0.2.2` and `0.3.1`.
