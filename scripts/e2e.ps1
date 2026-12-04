@@ -39,6 +39,11 @@ if ($LASTEXITCODE -ne 0) {
     throw 'The suite could not clear the rows of its earlier runs. Is cantera-postgres up?'
 }
 
+Write-Host 'Repairing the catalogues the flows read...' -ForegroundColor Cyan
+$env:ConnectionStrings__Default = $connection
+& dotnet run --project (Join-Path $root 'src/Cantera.Worker') --no-build -- --seed-catalogues --slug $Slug
+if ($LASTEXITCODE -ne 0) { throw 'The catalogue seed failed.' }
+
 Write-Host 'Starting the API on https://cantera.local:7080...' -ForegroundColor Cyan
 $env:ConnectionStrings__Default = $connection
 $api = Start-Process dotnet -ArgumentList "run --project src/Cantera.Api --no-build" `
