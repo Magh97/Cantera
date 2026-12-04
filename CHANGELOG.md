@@ -2,7 +2,11 @@
 
 All notable changes to this documentation set. Format follows Keep a Changelog; versioning follows the release slices.
 
-## [Unreleased]
+## [0.3.2] - 2026-12-04
+
+Offers and contracts: the band and its audited override, the business-day expiry, the response with
+evidence, the signed contract that closes the chair and the vacancy, the versioned hiring documents,
+and the two screens that drive them.
 
 ### Added
 

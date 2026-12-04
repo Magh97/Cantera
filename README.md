@@ -46,12 +46,12 @@ solicitud ──▶ aprobación ──▶ vacante ──▶ publicación ──�
 | Data model | 47 tables, every one with a row-level security policy |
 | API contract | 124 operations, specified before implementation |
 | Decision records | 9 |
-| First three waves and interviews, task-ready | 97 tasks · 539 h · `0.0.1` to `0.3.2` |
+| Three waves, interviews and closing, task-ready | 97 tasks · 539 h · `0.0.1` to `0.3.2` |
 | Build estimate | 707 h, about 835 with integration |
 
 ## Status
 
-Implementation through `0.3.1`. The first three waves (`0.0.1` through `0.2.2`) and the interviews slice (`0.3.1`) are complete and their tasks are closed; `0.3.2` is decomposed and in progress; `0.4` through `1.0` are declared and re-decomposed when opened.
+Implementation through `0.3.2`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`) and the offer-and-contract slice (`0.3.2`) are complete and their tasks are closed; `0.4` through `1.0` are declared and re-decomposed when opened.
 
 Open with a date: the product name (P32), the e-signature provider if a client requires one, and the uptime target for hosted mode. See [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md).
 

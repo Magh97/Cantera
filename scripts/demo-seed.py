@@ -77,6 +77,8 @@ def main():
         {"email": "jefe@acme.test", "fullName": "Ana Ruvalcaba", "roles": ["requester", "approver"]},
         {"email": "direccion@acme.test", "fullName": "Marta Cepeda", "roles": ["direction"]},
         {"email": "reclutador@acme.test", "fullName": "Iván Pardo", "roles": ["recruiter"]},
+        # The override path belongs to an approver who can also work the offer screen.
+        {"email": "aprobador@acme.test", "fullName": "Sofía Delgado", "roles": ["recruiter", "approver"]},
     ]
 
     for person in people:
@@ -128,6 +130,15 @@ def main():
         "salaryMax": "34000.0000",
         "responsibilities": ["Tableros de capacidad", "Informe mensual de operación"],
         "skills": [{"name": "SQL", "required": True}],
+    }, admin)
+
+    # The checklist the contract screen reads: identification is owed, the address proof is optional.
+    document_types = {row["key"]: row for row in call("GET", "/document-types", token=admin)}
+    call("PUT", f"/job-templates/{template_ejecutivo['id']}/documents", {
+        "documents": [
+            {"documentTypeId": document_types["identification"]["id"], "required": True},
+            {"documentTypeId": document_types["address_proof"]["id"], "required": False},
+        ],
     }, admin)
 
     post("/employees", {"employeeNumber": "DEMO-001", "fullName": "Ana Ruvalcaba", "workEmail": "jefe@acme.test", "positionId": root["id"], "unitId": unit["id"], "hireDate": "2019-04-01"}, admin)
@@ -336,6 +347,26 @@ def main():
     move(maria["applicationId"], "interview")
     move(maria["applicationId"], "finalist")
 
+    # The closing slice: Lucía has an accepted offer and her identification on file; María is
+    # waiting for an offer and owes the required document, which the contract screen names.
+    offer = post(f"/applications/{lucia['applicationId']}/offer", {
+        "startDate": "2027-02-01",
+        "contractType": "permanent",
+        "benefits": "Seguro de gastos médicos mayores y vales de despensa.",
+    }, recruiter)
+    post(f"/offers/{offer['id']}/extend", {}, recruiter)
+    post(f"/offers/{offer['id']}/response", {
+        "response": "accepted",
+        "evidence": "Correo de Lucía del 2 de diciembre aceptando la oferta.",
+    }, recruiter)
+
+    upload(
+        f"/applications/{lucia['applicationId']}/documents?documentTypeId={document_types['identification']['id']}",
+        "identificacion-lucia-mena.pdf",
+        b"%PDF-1.4\n% Cantera demo identification Lucia\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
+        recruiter,
+    )
+
     admin_id = next(user["id"] for user in roster if user["email"] == "admin@acme.test")
     recruiter_id = next(user["id"] for user in roster if user["email"] == "reclutador@acme.test")
 
@@ -379,6 +410,9 @@ def main():
     print(f"candidate-in-recepcion={ivan['id']}")
     print(f"candidate-in-finalista={lucia['id']}")
     print(f"candidate-finalist-two={maria['id']}")
+    print(f"application-lucia={lucia['applicationId']}")
+    print(f"application-maria={maria['applicationId']}")
+    print(f"offer-lucia={offer['id']}")
 
 
 if __name__ == "__main__":
