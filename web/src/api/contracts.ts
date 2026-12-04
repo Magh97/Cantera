@@ -1,0 +1,117 @@
+import { apiRequest } from './client'
+
+/** CTR-01. One type of the vacancy template's checklist, with its latest file when there is one. */
+export interface DocumentChecklistItem {
+  documentTypeId: string
+  key: string
+  name: string
+  required: boolean
+  present: boolean
+  fileId: string | null
+  fileName: string | null
+  version: number | null
+}
+
+export interface DocumentChecklist {
+  applicationId: string
+  complete: boolean
+  items: DocumentChecklistItem[]
+  missingRequired: string[]
+}
+
+/** CTR-02. The upload answers the version it just wrote. */
+export interface HiringDocument {
+  id: string
+  documentTypeId: string
+  documentTypeName: string
+  version: number
+  fileId: string
+  fileName: string
+  sizeBytes: number
+  uploadedAt: string
+}
+
+/** CTR-04. Registration answers the contract and what it closed. */
+export interface ContractView {
+  id: string
+  applicationId: string
+  fileId: string
+  contentHash: string
+  signatureDate: string
+  signerName: string
+  contractType: string
+  startDate: string
+  registeredAt: string
+  vacancyStatus: string
+  openings: number
+  filledCount: number
+  requestFilled: boolean
+}
+
+/** CTR-05. The hash recomputed from the stored file, compared with the registered one. */
+export interface ContractVerification {
+  contractId: string
+  matches: boolean
+  registeredHash: string
+  computedHash: string
+}
+
+export function getChecklist(token: string, applicationId: string): Promise<DocumentChecklist> {
+  return apiRequest<DocumentChecklist>(`/applications/${applicationId}/documents`, { token })
+}
+
+/**
+ * CTR-02. The file is the body and the type names which checklist row it answers. The type travels
+ * in the form and in the query, so the binding finds it whichever way the endpoint reads it.
+ */
+export function uploadDocument(
+  token: string,
+  applicationId: string,
+  documentTypeId: string,
+  file: File,
+): Promise<HiringDocument> {
+  const form = new FormData()
+  form.append('file', file)
+  form.append('documentTypeId', documentTypeId)
+
+  const query = new URLSearchParams({ documentTypeId })
+
+  return apiRequest<HiringDocument>(
+    `/applications/${applicationId}/documents?${query.toString()}`,
+    { method: 'POST', body: form, token },
+  )
+}
+
+/** CTR-03, CTR-04, CTR-06 and CTR-07. The signed contract closes the chair and the vacancy. */
+export function registerContract(
+  token: string,
+  applicationId: string,
+  body: {
+    file: File
+    signatureDate: string
+    signerName: string
+    contractType: string
+    startDate: string
+  },
+): Promise<ContractView> {
+  const form = new FormData()
+  form.append('file', body.file)
+
+  const query = new URLSearchParams({
+    signatureDate: body.signatureDate,
+    signerName: body.signerName.trim(),
+    contractType: body.contractType,
+    startDate: body.startDate,
+  })
+
+  return apiRequest<ContractView>(`/applications/${applicationId}/contract?${query.toString()}`, {
+    method: 'POST',
+    body: form,
+    token,
+  })
+}
+
+/** CTR-05. A mismatch comes back as `CONTRACT_TAMPERED`, with both hashes in the message. */
+export function verifyContract(token: string, contractId: string): Promise<ContractVerification> {
+  return apiRequest<ContractVerification>(`/contracts/${contractId}/verify`, { token })
+}

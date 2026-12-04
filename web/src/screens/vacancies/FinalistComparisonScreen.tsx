@@ -174,6 +174,21 @@ export function FinalistComparisonScreen() {
                 ))}
               </tr>
             ) : null}
+            {canOffer ? (
+              <tr>
+                <th scope="row">Contrato</th>
+                {comparison.finalists.map((finalist) => (
+                  <td key={finalist.applicationId}>
+                    <Link
+                      className="link"
+                      to={`/vacantes/${id}/postulaciones/${finalist.applicationId}/contrato`}
+                    >
+                      Gestionar contrato
+                    </Link>
+                  </td>
+                ))}
+              </tr>
+            ) : null}
           </tbody>
         </table>
       ) : null}

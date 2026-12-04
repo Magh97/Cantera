@@ -248,6 +248,11 @@ export function OfferScreen() {
               Volver a finalistas
             </Link>
           ) : null}
+          {id && applicationId ? (
+            <Link className="link" to={`/vacantes/${id}/postulaciones/${applicationId}/contrato`}>
+              Ir al contrato
+            </Link>
+          ) : null}
           {id ? (
             <Link className="link" to={`/vacantes/${id}/embudo`}>
               Ver el embudo
