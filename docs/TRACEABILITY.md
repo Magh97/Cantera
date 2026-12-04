@@ -143,7 +143,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | SCR-02 | `POST /questionnaires/{id}/questions` `PATCH /questions/{id}` `DELETE /questions/{id}` | questionnaire_question | unit: required unanswered blocks |
 | SCR-03 | `POST /questionnaires/{id}/questions` | questionnaire_condition | unit: false condition hides and discards |
 | SCR-04 | `POST /questionnaires` | questionnaire, job_template | integration: job questionnaire per template |
-| SCR-05 | `PUT /vacancies/{id}/questionnaires` | vacancy_questionnaire | integration: merged ordered list |
+| SCR-05 | `PUT /vacancies/{id}/questionnaires` `GET /vacancies/{id}/questionnaires` | vacancy_questionnaire | integration: merged ordered list |
 | SCR-06 | `GET /applications/{id}` `POST /applications/{id}/screen` | screening_decision | integration: answers stored with version |
 | SCR-07 | `POST /applications/{id}/screen` | screening_decision, application | unit: knockout fails, red flag does not |
 | SCR-08 | `PATCH /questionnaires/{id}` | questionnaire | integration: version created on edit |

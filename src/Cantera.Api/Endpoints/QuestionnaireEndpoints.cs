@@ -69,6 +69,15 @@ public static class QuestionnaireEndpoints
             .WithSummary("Attach the general and job questionnaire versions")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
+        endpoints.MapGet("/vacancies/{id:guid}/questionnaires", async (
+                Guid id,
+                VacancyQuestionnaireHandlers handlers,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handlers.ReadAsync(id, cancellationToken)))
+            .WithName("vacancies.questionnaires.read")
+            .WithSummary("Effective questionnaires and the merged question list")
+            .RequireSignedIn();
+
         return endpoints;
     }
 }

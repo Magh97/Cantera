@@ -496,6 +496,12 @@ paths:
       x-status: v0.3
       responses:
         "200": { description: Attached }
+    get:
+      tags: [Vacancies]
+      summary: Effective questionnaires and the merged question list
+      x-status: v0.4
+      responses:
+        "200": { description: Questionnaires and questions }
   /vacancies/{id}/finalists:
     get:
       tags: [Vacancies]

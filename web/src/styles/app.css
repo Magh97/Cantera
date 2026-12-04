@@ -856,6 +856,49 @@
   min-width: 220px;
 }
 
+/* The questionnaire editor: fields that share a line, questions stacked, dependents indented. */
+.inline-fields {
+  display: flex;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+
+.inline-fields .field {
+  flex: 1 1 220px;
+}
+
+.question-list {
+  display: grid;
+  gap: var(--s3);
+}
+
+.question-editor {
+  gap: var(--s2);
+}
+
+.question-editor__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.question-editor__head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.question-editor--dependent {
+  margin-left: var(--s6);
+  border-left: 3px solid var(--folio);
+}
+
+.flags {
+  display: flex;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+
 /* --------------------------------------------------------------- Counter */
 
 .counter {

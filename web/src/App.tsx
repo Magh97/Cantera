@@ -8,6 +8,8 @@ import { TemplateEditor } from './screens/templates/TemplateEditor'
 import { ChannelsScreen } from './screens/catalogs/ChannelsScreen'
 import { PublicationTemplatesScreen } from './screens/catalogs/PublicationTemplatesScreen'
 import { DocumentTypesScreen } from './screens/catalogs/DocumentTypesScreen'
+import { QuestionnaireList } from './screens/questionnaires/QuestionnaireList'
+import { QuestionnaireEditor } from './screens/questionnaires/QuestionnaireEditor'
 import { StaffList } from './screens/staff/StaffList'
 import { EmployeeDetail } from './screens/staff/EmployeeDetail'
 import { RosterImport } from './screens/staff/RosterImport'
@@ -95,6 +97,9 @@ export default function App() {
           <Route path="catalogos/canales" element={<ChannelsScreen />} />
           <Route path="catalogos/publicacion" element={<PublicationTemplatesScreen />} />
           <Route path="catalogos/documentos" element={<DocumentTypesScreen />} />
+          <Route path="catalogos/cuestionarios" element={<QuestionnaireList />} />
+          <Route path="catalogos/cuestionarios/nuevo" element={<QuestionnaireEditor />} />
+          <Route path="catalogos/cuestionarios/:id" element={<QuestionnaireEditor />} />
           <Route path="catalogos/personal" element={<StaffList />} />
           <Route path="catalogos/personal/importar" element={<RosterImport />} />
           <Route path="catalogos/personal/:id" element={<EmployeeDetail />} />

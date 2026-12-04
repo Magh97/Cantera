@@ -91,6 +91,7 @@ One contract, one version prefix, one error envelope. 118 operations, all declar
 | `POST /vacancies/{id}/close` | 0.1.3 | Close filled or abandoned |
 | `GET /vacancies/{id}/pipeline` | 0.2.2 | Applications by stage |
 | `PUT /vacancies/{id}/questionnaires` | 0.2.2 | Attach questionnaire versions |
+| `GET /vacancies/{id}/questionnaires` | 0.2.2 | Effective questionnaires |
 | `GET /vacancies/{id}/finalists` | 0.3.1 | Finalist comparison |
 | `GET /pipeline-stages` | 0.4.1 | Stage list with SLA |
 | `PATCH /pipeline-stages/{id}` | 0.4.1 | Rename, reorder or set SLA |
