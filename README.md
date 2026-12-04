@@ -51,7 +51,7 @@ solicitud ──▶ aprobación ──▶ vacante ──▶ publicación ──�
 
 ## Status
 
-Implementation through `0.2.2`. The first three waves (`0.0.1` through `0.2.2`) are complete and their tasks are closed; `0.3` through `1.0` are declared and re-decomposed when opened.
+Implementation through `0.3.1`. The first three waves (`0.0.1` through `0.2.2`) and the interviews slice (`0.3.1`) are complete and their tasks are closed; `0.3.2` through `1.0` are declared and re-decomposed when opened.
 
 Open with a date: the product name (P32), the e-signature provider if a client requires one, and the uptime target for hosted mode. See [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md).
 

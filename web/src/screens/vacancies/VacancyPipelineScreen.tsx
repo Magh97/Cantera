@@ -155,6 +155,11 @@ export function VacancyPipelineScreen() {
               Ver el cuestionario
             </Link>
           ) : null}
+          {id ? (
+            <Link className="link" to={`/vacantes/${id}/finalistas`}>
+              Ver finalistas
+            </Link>
+          ) : null}
         </div>
       </header>
 

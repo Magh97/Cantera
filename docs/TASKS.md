@@ -18,7 +18,7 @@ Ola progresiva. `v0.0` a `v0.2` y `v0.3.1` están desglosadas y verificadas; `v0
 | 0.1.3 | 9 | 8 | 43 h | 23 | completa |
 | 0.2.1 | 15 | 13 | 68 h | 37 | completa |
 | 0.2.2 | 16 | 14 | 73 h | 39 | completa |
-| 0.3.1 | 7 | 10 | 56 h | 30 | desglosada |
+| 0.3.1 | 7 | 10 | 56 h | 30 | completa |
 | 0.3.2 | 13 | — | — | — | sin plan |
 | 0.4.1 | 26 | — | — | — | sin plan |
 | 0.5.1 | 6 | — | — | — | sin plan |

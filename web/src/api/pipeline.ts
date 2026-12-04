@@ -36,6 +36,27 @@ export interface ApplicationDecision {
   occurredAt: string
 }
 
+export interface FinalistColumn {
+  applicationId: string
+  candidateId: string
+  candidateName: string
+  candidateEmail: string
+  screeningResult: 'passed' | 'failed' | 'unknown' | null
+  weightedScore: string | null
+  daysInStage: number
+  sourceChannelId: string
+  sourceChannelName: string
+  interviewCount: number
+  needsReview: boolean
+}
+
+export interface FinalistComparison {
+  vacancyId: string
+  vacancyTitle: string
+  finalistCount: number
+  finalists: FinalistColumn[]
+}
+
 export interface ScreeningAnswer {
   code: string
   value: unknown
@@ -78,6 +99,10 @@ export interface BulkRejectResult {
 
 export function getVacancyPipeline(token: string, vacancyId: string): Promise<VacancyPipeline> {
   return apiRequest<VacancyPipeline>(`/vacancies/${vacancyId}/pipeline`, { token })
+}
+
+export function getFinalists(token: string, vacancyId: string): Promise<FinalistComparison> {
+  return apiRequest<FinalistComparison>(`/vacancies/${vacancyId}/finalists`, { token })
 }
 
 export function moveApplication(

@@ -4,6 +4,11 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-04
+
+Interviews and finalists: the panel with its conflicts, the five weighted competencies, the versions
+of feedback, the calendar file and the comparison that ranks two finalists.
+
 ### Added
 
 - The interview tables and the competency weights (T-076): `interview`, `interview_panel`, `interview_feedback`, `competency` and `interview_history`, with a panel that cannot list the same interviewer twice, feedback unique per interview, interviewer and version, and scores stored as `jsonb` beside the weighted result. The five competencies are seeded per tenant with weights that sum to 1 (0.30, 0.25, 0.20, 0.15, 0.10), so the scorecard is a configured mean instead of a constant in code. `interview_history` is the slot an interview had before it moved, because the current row cannot hold its own past. All five tables carry row-level security; the inventory now names twenty-six and the schema declares forty-seven.
@@ -15,6 +20,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - Finalist comparison (T-082): `GET /vacancies/{id}/finalists` reads only the applications standing in Finalista and places them side by side with screening result, weighted score, days in stage, source channel, review flag and interview count. The weighted score is the average of the latest version of each interviewer across the application's interviews, so a resubmission moves the number while the stored versions stay; a finalist without feedback appears with a null score instead of a zero. The interview count is the same rows `GET /applications/{id}/interviews` returns.
 - The interview agenda and scheduling screen (T-083): the candidate profile opens an interviews dialog with the scheduled list, a schedule form whose panel comes from `GET /interviewers`, a reschedule path and a cancellation that asks for a reason and shows `INTERVIEW_CONFLICT` with the occupied slot if the API refuses. `/entrevistas` groups the agenda by day with time, candidate, vacancy, mode and panel count, read from `GET /interviews`; the rail gets its own area and the catalogues move to folio 06. The contract count moves to 122.
 - Feedback capture (T-084): the interviews dialog lists each version with its author and weighted score, and a panel member opens a five-competency form whose scale is 1 to 5 with anchor text per value, a recommendation and a comment. The competencies come from `GET /competencies`, so a tenant's own weights and names drive the form instead of a hard-coded list. Saving refreshes the list in place: a resubmission shows version 2 and the new weighted score without reloading the profile; the contract count moves to 123.
+- Finalist comparison screen (T-085): `/vacantes/{id}/finalistas` puts each finalist in a column and each attribute in a row — screening, weighted score, days in stage, source, interview count and review flag — with the candidate linked to their profile. Fewer than two finalists is a state with the count and the way to move somebody from the pipeline, not an error page. The vacancy detail and the board link to it, so the comparison is reachable without typing the URL.
 
 ## [0.2.2] - 2026-12-04
 

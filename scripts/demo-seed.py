@@ -238,6 +238,12 @@ def main():
         b"%PDF-1.4\n% Cantera demo CV Diego\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
         recruiter,
     )
+    intake_maria = upload(
+        "/intakes/upload",
+        "cv-maria-nunez.pdf",
+        b"%PDF-1.4\n% Cantera demo CV Maria\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
+        recruiter,
+    )
 
     general_questionnaire = post("/questionnaires", {
         "name": "Cuestionario general de ingreso",
@@ -294,24 +300,76 @@ def main():
     ivan = hire(intake_ivan, "Iván Pardo", "ivan.pardo@example.test")
     lucia = hire(intake_lucia, "Lucía Mena", "lucia.mena@example.test")
     diego = hire(intake_diego, "Diego Salas", "diego.salas@example.test")
+    maria = hire(intake_maria, "María Núñez", "maria.nunez@example.test")
+
+    def move(application_id, stage_key):
+        pipeline = call("GET", f"/vacancies/{vacancy['id']}/pipeline", token=recruiter)
+        stage = next(item for item in pipeline["stages"] if item["key"] == stage_key)
+        post(f"/applications/{application_id}/move", {"toStageId": stage["stageId"]}, recruiter)
+
+    answers = [
+        {"code": "auto", "value": True},
+        {"code": "licencia", "value": "A"},
+        {"code": "licencia_vigente", "value": True},
+        {"code": "disponibilidad", "value": True},
+        {"code": "experiencia", "value": 4},
+    ]
 
     post(f"/applications/{lucia['applicationId']}/screen", {
-        "answers": [
-            {"code": "auto", "value": True},
-            {"code": "licencia", "value": "A"},
-            {"code": "licencia_vigente", "value": True},
-            {"code": "disponibilidad", "value": True},
-            {"code": "experiencia", "value": 4},
-        ],
+        "answers": answers,
         "summary": "Cumple los requisitos y tiene experiencia atendiendo cuentas del corredor norte.",
         "notes": ["Confirmar referencias laborales por teléfono."],
     }, recruiter)
 
-    pipeline = call("GET", f"/vacancies/{vacancy['id']}/pipeline", token=recruiter)
-    screening = next(stage for stage in pipeline["stages"] if stage["key"] == "screening")
-    post(f"/applications/{lucia['applicationId']}/move", {"toStageId": screening["stageId"]}, recruiter)
+    post(f"/applications/{maria['applicationId']}/screen", {
+        "answers": answers,
+        "summary": "Perfil correcto; menos experiencia pero buena referencia del sector.",
+    }, recruiter)
 
     post(f"/applications/{diego['applicationId']}/reject", {"reasonCode": "no_response"}, recruiter)
+
+    move(lucia["applicationId"], "screening")
+    move(lucia["applicationId"], "interview")
+    move(lucia["applicationId"], "finalist")
+
+    move(maria["applicationId"], "screening")
+    move(maria["applicationId"], "interview")
+    move(maria["applicationId"], "finalist")
+
+    admin_id = next(user["id"] for user in roster if user["email"] == "admin@acme.test")
+    recruiter_id = next(user["id"] for user in roster if user["email"] == "reclutador@acme.test")
+
+    def interview(application_id, when, panel, reviewer, scores, recommendation="hire", comment=None):
+        scheduled = post(f"/applications/{application_id}/interviews", {
+            "scheduledAt": when,
+            "durationMin": 45,
+            "mode": "video",
+            "location": "https://meet.example.test/entrevista",
+            "panel": panel,
+        }, recruiter)
+        post(f"/interviews/{scheduled['id']}/feedback", {
+            "scores": scores,
+            "recommendation": recommendation,
+            "comment": comment,
+        }, reviewer)
+        return scheduled
+
+    interview(
+        lucia["applicationId"], "2026-12-21T15:00:00Z", [recruiter_id, admin_id], recruiter,
+        {"technical": 5, "problem_solving": 4, "communication": 4, "collaboration": 4, "ownership": 5},
+        comment="Sólida en cuentas clave y buena comunicación con el cliente.",
+    )
+    interview(
+        lucia["applicationId"], "2026-12-21T17:00:00Z", [admin_id], admin,
+        {"technical": 4, "problem_solving": 4, "communication": 4, "collaboration": 4, "ownership": 4},
+        comment="Cumple el perfil; confirmaría referencias.",
+    )
+    interview(
+        maria["applicationId"], "2026-12-22T16:00:00Z", [recruiter_id], recruiter,
+        {"technical": 3, "problem_solving": 3, "communication": 4, "collaboration": 3, "ownership": 3},
+        recommendation="undecided",
+        comment="Buena actitud; falta profundidad técnica.",
+    )
 
     print(f"unit={unit['id']}")
     print(f"vacancy={vacancy['id']}")
@@ -319,7 +377,8 @@ def main():
     print(f"replacement-pending={replacement['id']}")
     print(f"on-behalf-pending={on_behalf['id']}")
     print(f"candidate-in-recepcion={ivan['id']}")
-    print(f"candidate-in-filtro={lucia['id']}")
+    print(f"candidate-in-finalista={lucia['id']}")
+    print(f"candidate-finalist-two={maria['id']}")
 
 
 if __name__ == "__main__":

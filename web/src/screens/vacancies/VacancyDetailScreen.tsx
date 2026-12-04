@@ -221,6 +221,9 @@ export function VacancyDetailScreen() {
           <Link className="link" to={`/vacantes/${vacancy.id}/cuestionario`}>
             Cuestionario
           </Link>
+          <Link className="link" to={`/vacantes/${vacancy.id}/finalistas`}>
+            Finalistas
+          </Link>
           <Link className="link" to="/vacantes">
             Volver a vacantes
           </Link>
