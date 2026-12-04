@@ -280,7 +280,7 @@ public sealed class EfQuestionnaireDirectory(CanteraDbContext db, ICurrentTenant
         return (questions, conditions);
     }
 
-    private static QuestionnaireView View(
+    internal static QuestionnaireView View(
         Questionnaire questionnaire,
         IReadOnlyList<QuestionnaireQuestion> questions,
         IReadOnlyList<QuestionnaireCondition> conditions)

@@ -36,12 +36,16 @@ public sealed record ResolvedQuestionnaire(IReadOnlyList<ResolvedQuestion> Quest
 public static class QuestionnaireResolver
 {
     public static ResolvedQuestionnaire Resolve(
-        QuestionnaireView general,
+        QuestionnaireView? general,
         QuestionnaireView? job,
         IReadOnlyDictionary<string, JsonNode?> answers)
     {
         var ordered = new List<(QuestionnaireView Owner, QuestionnaireQuestionView Question)>();
-        ordered.AddRange(general.Questions.Select(question => (general, question)));
+
+        if (general is not null)
+        {
+            ordered.AddRange(general.Questions.Select(question => (general, question)));
+        }
 
         if (job is not null)
         {

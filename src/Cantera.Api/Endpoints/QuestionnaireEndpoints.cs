@@ -11,6 +11,8 @@ namespace Cantera.Api.Endpoints;
 /// </summary>
 public static class QuestionnaireEndpoints
 {
+    private sealed record AttachQuestionnairesRequest(Guid? GeneralQuestionnaireId, Guid? JobQuestionnaireId);
+
     public static IEndpointRouteBuilder MapQuestionnaireEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/questionnaires").WithTags("Questionnaires");
@@ -54,6 +56,17 @@ public static class QuestionnaireEndpoints
                 Results.Ok(await handlers.ReplaceAsync(id, draft, cancellationToken)))
             .WithName("questionnaires.update")
             .WithSummary("Edit a questionnaire, producing a new version when it is in use")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        endpoints.MapPut("/vacancies/{id:guid}/questionnaires", async (
+                Guid id,
+                AttachQuestionnairesRequest request,
+                VacancyQuestionnaireHandlers handlers,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handlers.AttachAsync(
+                    id, request.GeneralQuestionnaireId, request.JobQuestionnaireId, cancellationToken)))
+            .WithName("vacancies.questionnaires")
+            .WithSummary("Attach the general and job questionnaire versions")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         return endpoints;
