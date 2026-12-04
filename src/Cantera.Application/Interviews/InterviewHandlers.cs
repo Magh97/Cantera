@@ -27,6 +27,7 @@ public sealed record InterviewView(
     string? Location,
     string Status,
     Guid CreatedBy,
+    decimal? WeightedScore,
     IReadOnlyList<InterviewPanelMember> Panel,
     IReadOnlyList<FeedbackView> Feedback);
 

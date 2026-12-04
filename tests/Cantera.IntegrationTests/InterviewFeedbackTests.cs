@@ -61,6 +61,7 @@ public sealed class InterviewFeedbackTests : IClassFixture<PostgresFixture>
 
         Assert.Equal(1, first.Version);
         Assert.Equal("hire", first.Recommendation);
+        Assert.Equal(3.50m, first.WeightedScore);
 
         var second = await handler.SubmitFeedbackAsync(
             interview.Id,
@@ -68,6 +69,7 @@ public sealed class InterviewFeedbackTests : IClassFixture<PostgresFixture>
             CancellationToken.None);
 
         Assert.Equal(2, second.Version);
+        Assert.Equal(3.00m, second.WeightedScore);
 
         await using var read = _fixture.CreateContext();
         await using var transaction = await read.BeginTenantTransactionAsync(_fixture.Acme.Id);
@@ -125,6 +127,39 @@ public sealed class InterviewFeedbackTests : IClassFixture<PostgresFixture>
                 CancellationToken.None));
 
         Assert.Equal(ErrorCodes.ValidationFailed, outOfRange.Code);
+    }
+
+    [Fact]
+    public async Task The_panel_average_uses_the_latest_version_of_each_interviewer()
+    {
+        var seed = await SeedAsync("average");
+        var handler = Handler(seed.ActorId);
+        var interview = await handler.ScheduleAsync(
+            seed.ApplicationId,
+            new ScheduleInterviewCommand(
+                new DateTimeOffset(2026, 12, 17, 9, 0, 0, TimeSpan.Zero),
+                45,
+                "phone",
+                null,
+                [seed.ActorId, seed.SecondId]),
+            CancellationToken.None);
+
+        await handler.SubmitFeedbackAsync(
+            interview.Id,
+            new SubmitFeedbackCommand(Scores(5, 4, 3, 2, 1), "hire", null),
+            CancellationToken.None);
+
+        var second = Handler(seed.SecondId);
+        await second.SubmitFeedbackAsync(
+            interview.Id,
+            new SubmitFeedbackCommand(Scores(4, 4, 4, 4, 4), "hire", null),
+            CancellationToken.None);
+
+        var list = await handler.ListAsync(seed.ApplicationId, CancellationToken.None);
+
+        var stored = Assert.Single(list);
+        Assert.Equal(3.75m, stored.WeightedScore);
+        Assert.Equal(2, stored.Feedback.Count);
     }
 
     private static JsonObject Scores(int technical, int problem, int communication, int collaboration, int ownership) =>

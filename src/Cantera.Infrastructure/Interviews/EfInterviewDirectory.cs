@@ -280,6 +280,7 @@ public sealed class EfInterviewDirectory(
             InterviewerId = actorId,
             Version = version,
             Scores = scores,
+            WeightedScore = Cantera.Application.Interviews.WeightedScore.Compute(scores, competencies),
             Recommendation = ParseRecommendation(command.Recommendation),
             Comment = command.Comment,
         };
@@ -359,6 +360,22 @@ public sealed class EfInterviewDirectory(
             .Where(user => userIds.Contains(user.Id))
             .ToDictionaryAsync(user => user.Id, user => user.FullName, cancellationToken);
 
+        decimal? PanelScore(Guid interviewId)
+        {
+            var latest = feedbacks
+                .Where(feedback => feedback.InterviewId == interviewId)
+                .GroupBy(feedback => feedback.InterviewerId)
+                .Select(group => group.OrderByDescending(feedback => feedback.Version).First())
+                .Select(feedback => feedback.WeightedScore)
+                .Where(score => score.HasValue)
+                .Select(score => score!.Value)
+                .ToList();
+
+            return latest.Count == 0
+                ? null
+                : decimal.Round(latest.Average(), 2, MidpointRounding.AwayFromZero);
+        }
+
         return interviews
             .Select(interview => new InterviewView(
                 interview.Id,
@@ -369,6 +386,7 @@ public sealed class EfInterviewDirectory(
                 interview.Location,
                 InterviewWords.ToDatabase(interview.Status),
                 interview.CreatedBy,
+                PanelScore(interview.Id),
                 panels
                     .Where(member => member.InterviewId == interview.Id)
                     .Select(member => new InterviewPanelMember(
