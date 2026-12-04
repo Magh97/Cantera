@@ -1,0 +1,82 @@
+using Cantera.Application.Abstractions;
+using Cantera.Domain.Common;
+using Cantera.Domain.Offers;
+
+namespace Cantera.Application.Offers;
+
+/// <summary>OFF-01. What the offer screen sends and what it reads back, with the band that explains it.</summary>
+public sealed record CreateOfferCommand(
+    decimal? SalaryMonthly,
+    DateOnly StartDate,
+    string? ContractType,
+    string? Benefits);
+
+public sealed record OfferView(
+    Guid Id,
+    Guid ApplicationId,
+    decimal SalaryMonthly,
+    DateOnly StartDate,
+    string ContractType,
+    string? Benefits,
+    string? BandOverrideReason,
+    string Status,
+    DateOnly? ExpiresOn,
+    DateTimeOffset? RespondedAt,
+    string? ResponseEvidence,
+    decimal BandMin,
+    decimal BandMax);
+
+public interface IOfferDirectory
+{
+    Task<OfferView> CreateAsync(
+        Guid applicationId, CreateOfferCommand command, Guid actorId, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// T-087 and OFF-01. A missing salary is not a missing offer: it is the midpoint of the band the
+/// vacancy froze, so the recruiter starts from a number the template already approved.
+/// </summary>
+public sealed class CreateOfferHandler(IOfferDirectory offers, IAuditContext auditContext)
+{
+    private static readonly HashSet<string> Types = new(StringComparer.Ordinal)
+    {
+        "permanent", "temporary", "internship", "other",
+    };
+
+    public Task<OfferView> HandleAsync(
+        Guid applicationId, CreateOfferCommand command, CancellationToken cancellationToken)
+    {
+        if (command.StartDate == default)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The offer needs a start date.", field: "startDate");
+        }
+
+        if (command.SalaryMonthly is { } salary && salary <= 0)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The salary is a positive amount.", field: "salaryMonthly");
+        }
+
+        if (command.ContractType is { } type && !Types.Contains(type))
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The contract type is permanent, temporary, internship or other.",
+                field: "contractType");
+        }
+
+        var actorId = auditContext.ActorId
+            ?? throw new InvalidOperationException("Creating an offer has an actor; the endpoint is not guarded.");
+
+        return offers.CreateAsync(
+            applicationId,
+            command with
+            {
+                ContractType = string.IsNullOrWhiteSpace(command.ContractType) ? "permanent" : command.ContractType,
+                Benefits = string.IsNullOrWhiteSpace(command.Benefits) ? null : command.Benefits.Trim(),
+            },
+            actorId,
+            cancellationToken);
+    }
+}

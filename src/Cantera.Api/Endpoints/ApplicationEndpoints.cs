@@ -1,5 +1,6 @@
 using Cantera.Api.Security;
 using Cantera.Application.Interviews;
+using Cantera.Application.Offers;
 using Cantera.Application.Pipeline;
 using Cantera.Application.Questionnaires;
 using Cantera.Domain.Iam;
@@ -65,6 +66,19 @@ public static class ApplicationEndpoints
             .WithName("applications.interviews")
             .WithSummary("Interviews of an application")
             .RequireSignedIn();
+
+        group.MapPost("/{id:guid}/offer", async (
+                Guid id,
+                CreateOfferCommand command,
+                CreateOfferHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                var offer = await handler.HandleAsync(id, command, cancellationToken);
+                return Results.Created($"/api/v1/offers/{offer.Id}", offer);
+            })
+            .WithName("applications.offer")
+            .WithSummary("Create an offer from the salary band")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         group.MapPost("/{id:guid}/interviews", async (
                 Guid id,
