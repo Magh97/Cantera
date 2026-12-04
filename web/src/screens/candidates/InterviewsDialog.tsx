@@ -15,7 +15,7 @@ import {
 import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
-import { dateTime } from '../../i18n/labels'
+import { dateTime, scoreText } from '../../i18n/labels'
 
 type Mode = 'in_person' | 'phone' | 'video'
 
@@ -260,7 +260,7 @@ export function InterviewsDialog({
                   {interview.panel.map((member) => member.fullName).join(' · ')}
                   {' · '}
                   {interview.status === 'cancelled' ? 'Cancelada' : 'Agendada'}
-                  {interview.weightedScore ? ` · promedio ${interview.weightedScore}` : ''}
+                  {interview.weightedScore ? ` · promedio ${scoreText(interview.weightedScore)}` : ''}
                   {interview.feedback.length > 0 ? ` · ${interview.feedback.length} calificaciones` : ''}
                 </p>
                 <div className="row-actions">
@@ -306,7 +306,7 @@ export function InterviewsDialog({
                         <span className="mono">v{entry.version}</span>
                         <span>{entry.interviewerName}</span>
                         <span className="meta">
-                          {entry.weightedScore ?? '—'} · {recommendationLabel(entry.recommendation)}
+                          {scoreText(entry.weightedScore) ?? '—'} · {recommendationLabel(entry.recommendation)}
                         </span>
                       </li>
                     ))}

@@ -4,7 +4,7 @@ import { ApiFailure } from '../../api/client'
 import { getFinalists, type FinalistComparison } from '../../api/pipeline'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
-import { screeningResult } from '../../i18n/labels'
+import { screeningResult, scoreText } from '../../i18n/labels'
 
 /**
  * UI.md section 8, `Finalist comparison`. One row per attribute and one column per finalist, because
@@ -123,7 +123,7 @@ export function FinalistComparisonScreen() {
               <th scope="row">Promedio ponderado</th>
               {comparison.finalists.map((finalist) => (
                 <td className="mono" key={finalist.applicationId}>
-                  {finalist.weightedScore ?? <span className="meta">Sin calificar</span>}
+                  {scoreText(finalist.weightedScore) ?? <span className="meta">Sin calificar</span>}
                 </td>
               ))}
             </tr>

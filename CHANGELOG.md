@@ -22,6 +22,10 @@ of feedback, the calendar file and the comparison that ranks two finalists.
 - Feedback capture (T-084): the interviews dialog lists each version with its author and weighted score, and a panel member opens a five-competency form whose scale is 1 to 5 with anchor text per value, a recommendation and a comment. The competencies come from `GET /competencies`, so a tenant's own weights and names drive the form instead of a hard-coded list. Saving refreshes the list in place: a resubmission shows version 2 and the new weighted score without reloading the profile; the contract count moves to 123.
 - Finalist comparison screen (T-085): `/vacantes/{id}/finalistas` puts each finalist in a column and each attribute in a row — screening, weighted score, days in stage, source, interview count and review flag — with the candidate linked to their profile. Fewer than two finalists is a state with the count and the way to move somebody from the pipeline, not an error page. The vacancy detail and the board link to it, so the comparison is reachable without typing the URL.
 
+### Changed
+
+- Weighted scores are formatted with two decimals in the dialog and the comparison. The API sends a decimal string and the panel reads `4.20`, not `4.2000`; the difference is presentation, and presentation is what the screen is for.
+
 ## [0.2.2] - 2026-12-04
 
 The screening and the board: a questionnaire that shows what the answers allow, a result a knockout

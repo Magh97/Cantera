@@ -126,6 +126,16 @@ const transitions: Record<string, string[]> = {
 export function allowedStagesFrom(key: string): string[] {
   return transitions[key] ?? []
 }
+/** A weighted score arrives as a decimal string; two decimals is how a panel reads it. */
+export function scoreText(value: string | null): string | null {
+  if (value === null) {
+    return null
+  }
+
+  const parsed = Number.parseFloat(value)
+  return Number.isFinite(parsed) ? parsed.toFixed(2) : value
+}
+
 export function daysSince(value: string): number | null {
   const parsed = new Date(value)
 
