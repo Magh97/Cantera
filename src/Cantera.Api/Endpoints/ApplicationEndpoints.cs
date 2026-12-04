@@ -1,4 +1,5 @@
 using Cantera.Api.Security;
+using Cantera.Application.Contracts;
 using Cantera.Application.Interviews;
 using Cantera.Application.Offers;
 using Cantera.Application.Pipeline;
@@ -69,6 +70,15 @@ public static class ApplicationEndpoints
                 Results.Ok(await handlers.ListAsync(id, cancellationToken)))
             .WithName("applications.interviews")
             .WithSummary("Interviews of an application")
+            .RequireSignedIn();
+
+        group.MapGet("/{id:guid}/documents", async (
+                Guid id,
+                DocumentChecklistQueries documents,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await documents.HandleAsync(id, cancellationToken)))
+            .WithName("applications.documents")
+            .WithSummary("Hiring document checklist")
             .RequireSignedIn();
 
         group.MapPost("/{id:guid}/offer", async (

@@ -13,6 +13,7 @@ using Cantera.Application.Intakes;
 using Cantera.Application.Candidates;
 using Cantera.Application.Mailboxes;
 using Cantera.Application.Interviews;
+using Cantera.Application.Contracts;
 using Cantera.Application.Offers;
 using Cantera.Application.Pipeline;
 using Cantera.Application.Questionnaires;
@@ -96,6 +97,7 @@ builder.Services.AddScoped<CreateOfferHandler>();
 builder.Services.AddScoped<ExtendOfferHandler>();
 builder.Services.AddScoped<RespondOfferHandler>();
 builder.Services.AddScoped<OfferLetterHandler>();
+builder.Services.AddScoped<DocumentChecklistQueries>();
 builder.Services.AddScoped<VacancyPipelineQueries>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {

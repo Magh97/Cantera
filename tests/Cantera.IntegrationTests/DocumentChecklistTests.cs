@@ -1,186 +1,253 @@
-using Cantera.Domain.Iam;
-using System.Net;
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using System.Text.Json;
+using Cantera.Application.Contracts;
+using Cantera.Domain.Candidates;
+using Cantera.Domain.Catalogs;
+using Cantera.Domain.Contracts;
+using Cantera.Domain.Org;
+using Cantera.Domain.Pipeline;
+using Cantera.Domain.Requests;
+using Cantera.Domain.Vacancies;
+using Cantera.Infrastructure.Contracts;
+using Cantera.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.IntegrationTests;
 
 /// <summary>
-/// T-020. The criterion: repeating a type in the same checklist returns VALIDATION_FAILED, and
-/// the refusal names the field instead of leaving a primary-key error. The rest proves the six
-/// seeded types and that the set is replaced whole.
+/// T-092 and CTR-01. The checklist is the template's document set: a required type without a file
+/// makes the application incomplete and appears in the missing list; an optional one does not.
 /// </summary>
 public sealed class DocumentChecklistTests : IClassFixture<PostgresFixture>
 {
-    private const string Password = "Cantera.2026!";
-
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    private static readonly string[] Responsibilities = ["Una responsabilidad"];
+    private static readonly VacancySnapshot Snapshot = new(
+        "Puesto de prueba",
+        "Sostener el servicio",
+        "Responsable de una parte concreta del servicio.",
+        30000m,
+        45000m,
+        1,
+        ["Una responsabilidad"],
+        [new VacancySkill("Inglés", false)],
+        ["Identificación oficial", "Carta de recomendación"],
+        "Puesto de prueba",
+        "Unidad de prueba");
 
     private readonly PostgresFixture _fixture;
 
     public DocumentChecklistTests(PostgresFixture fixture) => _fixture = fixture;
 
     [Fact]
-    public async Task The_six_document_types_are_seeded_for_the_tenant()
+    public async Task A_required_type_without_a_file_makes_the_checklist_incomplete()
     {
-        using var factory = new CanteraApiFactory(_fixture);
-        using var client = await RecruiterClientAsync(factory);
+        var seed = await SeedAsync("checklist");
 
-        var types = await client.GetFromJsonAsync<List<TypeBody>>("/api/v1/document-types", Json, CancellationToken.None);
+        await using var db = _fixture.CreateContext();
+        var checklist = await Directory(db).ReadAsync(seed.ApplicationId, CancellationToken.None);
 
-        Assert.Equal(6, types!.Count(type => type.Builtin));
-        Assert.Contains(types!, type => type.Key == "identification");
-        Assert.Contains(types!, type => type.Key == "background_check");
+        Assert.False(checklist.Complete);
+        Assert.Equal(2, checklist.Items.Count);
+        Assert.True(checklist.Items[0].Required);
+        Assert.Contains(seed.RequiredName, checklist.MissingRequired);
+        Assert.Null(checklist.Items[0].FileId);
+        Assert.False(checklist.Items[1].Required);
     }
 
     [Fact]
-    public async Task Repeating_a_type_in_the_same_checklist_is_a_validation_refusal()
+    public async Task The_latest_version_is_the_one_the_checklist_shows()
     {
-        using var factory = new CanteraApiFactory(_fixture);
-        using var client = await RecruiterClientAsync(factory);
-        var template = await TemplateAsync(client, "DOCCK");
-        var types = await client.GetFromJsonAsync<List<TypeBody>>("/api/v1/document-types", Json, CancellationToken.None);
-        var identification = types!.Single(type => type.Key == "identification").Id;
+        var seed = await SeedAsync("versions");
 
-        var refused = await client.PutAsJsonAsync(
-            $"/api/v1/job-templates/{template}/documents",
-            new
+        await using (var db = _fixture.CreateContext())
+        {
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Acme.Id);
+
+            db.HiringDocuments.Add(new HiringDocument
             {
-                documents = new object[]
-                {
-                    new { documentTypeId = identification, required = true },
-                    new { documentTypeId = identification, required = false },
-                },
-            },
-            CancellationToken.None);
+                TenantId = _fixture.Acme.Id,
+                ApplicationId = seed.ApplicationId,
+                DocumentTypeId = seed.RequiredTypeId,
+                FileId = seed.FirstFileId,
+                Version = 1,
+                UploadedBy = seed.ActorId,
+            });
 
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
-        var body = await refused.Content.ReadFromJsonAsync<ErrorBody>(Json, CancellationToken.None);
-        Assert.Equal("VALIDATION_FAILED", body!.Code);
-        Assert.Equal("documents", body.Field);
-    }
-
-    [Fact]
-    public async Task The_checklist_is_replaced_whole_and_keeps_the_required_flag()
-    {
-        using var factory = new CanteraApiFactory(_fixture);
-        using var client = await RecruiterClientAsync(factory);
-        var template = await TemplateAsync(client, "DOCSET");
-        var types = await client.GetFromJsonAsync<List<TypeBody>>("/api/v1/document-types", Json, CancellationToken.None);
-
-        var first = await client.PutAsJsonAsync(
-            $"/api/v1/job-templates/{template}/documents",
-            new
+            db.HiringDocuments.Add(new HiringDocument
             {
-                documents = new object[]
-                {
-                    new { documentTypeId = types!.Single(type => type.Key == "identification").Id, required = true },
-                    new { documentTypeId = types!.Single(type => type.Key == "other").Id, required = false },
-                },
-            },
-            CancellationToken.None);
+                TenantId = _fixture.Acme.Id,
+                ApplicationId = seed.ApplicationId,
+                DocumentTypeId = seed.RequiredTypeId,
+                FileId = seed.SecondFileId,
+                Version = 2,
+                UploadedBy = seed.ActorId,
+            });
 
-        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
-        var set = await first.Content.ReadFromJsonAsync<List<SetBody>>(Json, CancellationToken.None);
-        Assert.Equal(2, set!.Count);
-        Assert.False(set.Single(item => item.Key == "other").Required);
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
 
-        // Replacing with a single type retires the other one, it does not add to it.
-        var second = await client.PutAsJsonAsync(
-            $"/api/v1/job-templates/{template}/documents",
-            new
+        await using (var db = _fixture.CreateContext())
+        {
+            var checklist = await Directory(db).ReadAsync(seed.ApplicationId, CancellationToken.None);
+            var required = Assert.Single(checklist.Items, item => item.DocumentTypeId == seed.RequiredTypeId);
+
+            Assert.True(checklist.Complete);
+            Assert.True(required.Present);
+            Assert.Equal(2, (int)required.Version!.Value);
+            Assert.Equal("identificacion-v2.pdf", required.FileName);
+            Assert.Empty(checklist.MissingRequired);
+        }
+    }
+
+    private EfDocumentChecklistDirectory Directory(CanteraDbContext db)
+    {
+        var tenant = new CurrentTenant();
+        tenant.Bind(_fixture.Acme.Id);
+        return new EfDocumentChecklistDirectory(db, tenant);
+    }
+
+    private async Task<Seed> SeedAsync(string prefix)
+    {
+        await using var db = _fixture.CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Acme.Id);
+
+        var stage = await db.PipelineStages.OrderBy(row => row.Position).FirstAsync();
+        var channel = await db.PublicationChannels.OrderBy(row => row.Key).FirstAsync();
+        var documentTypes = await db.DocumentTypes.OrderBy(row => row.Key).Take(2).ToListAsync();
+        var actor = await db.UserAccounts.FirstAsync();
+
+        var firstFile = File(db, actor.Id, "identificacion-v1.pdf");
+        var secondFile = File(db, actor.Id, "identificacion-v2.pdf");
+        await db.SaveChangesAsync();
+
+        var unit = new OrgUnit
+        {
+            TenantId = _fixture.Acme.Id,
+            Code = $"DC-{prefix}-{Guid.NewGuid():N}"[..16],
+            Name = $"Unidad {prefix}",
+        };
+        db.OrgUnits.Add(unit);
+        await db.SaveChangesAsync();
+
+        var position = new Position
+        {
+            TenantId = _fixture.Acme.Id,
+            UnitId = unit.Id,
+            Code = $"DC-{prefix}-P-{Guid.NewGuid():N}"[..20],
+            Title = $"Puesto {prefix}",
+            SingleHeadcount = false,
+        };
+        db.Positions.Add(position);
+        await db.SaveChangesAsync();
+
+        var template = new JobTemplate
+        {
+            TenantId = _fixture.Acme.Id,
+            UnitId = unit.Id,
+            PositionId = position.Id,
+            Name = $"Plantilla {prefix}",
+            Purpose = "Sostener el servicio",
+            Description = "Responsable de una parte concreta del servicio.",
+            SalaryMin = 30000m,
+            SalaryMax = 45000m,
+            Version = 1,
+        };
+        db.JobTemplates.Add(template);
+        await db.SaveChangesAsync();
+
+        db.JobTemplateDocuments.AddRange(
+            new JobTemplateDocument
             {
-                documents = new object[]
-                {
-                    new { documentTypeId = types!.Single(type => type.Key == "degree").Id, required = true },
-                },
+                TenantId = _fixture.Acme.Id,
+                TemplateId = template.Id,
+                DocumentTypeId = documentTypes[0].Id,
+                Required = true,
             },
-            CancellationToken.None);
-
-        var after = await second.Content.ReadFromJsonAsync<List<SetBody>>(Json, CancellationToken.None);
-        var only = Assert.Single(after!);
-        Assert.Equal("degree", only.Key);
-        Assert.True(only.Required);
-    }
-
-    [Fact]
-    public async Task An_unknown_document_type_is_a_not_found_with_the_field()
-    {
-        using var factory = new CanteraApiFactory(_fixture);
-        using var client = await RecruiterClientAsync(factory);
-        var template = await TemplateAsync(client, "DOC404");
-
-        var refused = await client.PutAsJsonAsync(
-            $"/api/v1/job-templates/{template}/documents",
-            new { documents = new object[] { new { documentTypeId = Guid.CreateVersion7(), required = true } } },
-            CancellationToken.None);
-
-        Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
-        var body = await refused.Content.ReadFromJsonAsync<ErrorBody>(Json, CancellationToken.None);
-        Assert.Equal("documents", body!.Field);
-    }
-
-    private async Task<HttpClient> RecruiterClientAsync(CanteraApiFactory factory)
-    {
-        var email = $"doc-{Guid.NewGuid():N}"[..14] + "@login.test";
-        await _fixture.CreateUserAsync(email, Password, RoleKeys.Recruiter);
-
-        var client = factory.CreateClient();
-        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password = Password }, CancellationToken.None);
-        login.EnsureSuccessStatusCode();
-        var token = (await login.Content.ReadFromJsonAsync<TokenBody>(Json, CancellationToken.None))!.AccessToken;
-
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        return client;
-    }
-
-    private static async Task<Guid> TemplateAsync(HttpClient client, string code)
-    {
-        var unit = await client.PostAsJsonAsync(
-            "/api/v1/org-units", new { code = $"{code}-U", name = $"Unidad {code}" }, CancellationToken.None);
-        unit.EnsureSuccessStatusCode();
-        var unitId = (await unit.Content.ReadFromJsonAsync<UnitBody>(Json, CancellationToken.None))!.Id;
-
-        var position = await client.PostAsJsonAsync(
-            "/api/v1/positions",
-            new { code = $"{code}-P", title = $"Puesto {code}", unitId, singleHeadcount = false },
-            CancellationToken.None);
-        position.EnsureSuccessStatusCode();
-        var positionId = (await position.Content.ReadFromJsonAsync<PositionBody>(Json, CancellationToken.None))!.Id;
-
-        var template = await client.PostAsJsonAsync(
-            "/api/v1/job-templates",
-            new
+            new JobTemplateDocument
             {
-                name = $"Plantilla {code}",
-                purpose = "Propósito",
-                description = "Descripción",
-                positionId,
-                salaryMin = 10000m,
-                salaryMax = 20000m,
-                responsibilities = Responsibilities,
-                skills = Array.Empty<object>(),
-            },
-            CancellationToken.None);
+                TenantId = _fixture.Acme.Id,
+                TemplateId = template.Id,
+                DocumentTypeId = documentTypes[1].Id,
+                Required = false,
+            });
 
-        template.EnsureSuccessStatusCode();
-        return (await template.Content.ReadFromJsonAsync<TemplateBody>(Json, CancellationToken.None))!.Id;
+        var request = new HeadcountRequest
+        {
+            TenantId = _fixture.Acme.Id,
+            Kind = RequestKind.New,
+            UnitId = unit.Id,
+            TemplateId = template.Id,
+            PositionId = position.Id,
+            Headcount = 1,
+            Justification = "La plaza quedó vacante y sostiene una parte concreta del servicio.",
+            BudgetMonthly = 38000m,
+            FundingSource = "Presupuesto de operación",
+            RequesterId = actor.Id,
+        };
+        db.HeadcountRequests.Add(request);
+        await db.SaveChangesAsync();
+
+        var vacancy = new Vacancy
+        {
+            TenantId = _fixture.Acme.Id,
+            RequestId = request.Id,
+            TemplateId = template.Id,
+            TemplateVersion = template.Version,
+            TemplateSnapshot = Snapshot,
+            UnitId = unit.Id,
+            PositionId = position.Id,
+            Openings = 1,
+        };
+        db.Vacancies.Add(vacancy);
+
+        var candidate = new Candidate { TenantId = _fixture.Acme.Id, LastActivityAt = _fixture.Clock.UtcNow };
+        candidate.Register("Persona Documentada", $"documents-{Guid.NewGuid():N}@example.test", phone: null);
+        db.Candidates.Add(candidate);
+
+        await db.SaveChangesAsync();
+
+        var application = new CandidateApplication
+        {
+            TenantId = _fixture.Acme.Id,
+            VacancyId = vacancy.Id,
+            CandidateId = candidate.Id,
+            CurrentStageId = stage.Id,
+            SourceChannelId = channel.Id,
+        };
+        db.Applications.Add(application);
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return new Seed(
+            application.Id,
+            actor.Id,
+            documentTypes[0].Id,
+            documentTypes[0].Name,
+            firstFile.Id,
+            secondFile.Id);
     }
 
-    private sealed record TypeBody(Guid Id, string Key, string Name, bool Builtin, bool Active);
+    private StoredFile File(CanteraDbContext db, Guid actorId, string name)
+    {
+        var hash = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
+        var file = new StoredFile
+        {
+            TenantId = _fixture.Acme.Id,
+            StorageKey = $"acme/docs/{hash}",
+            Sha256 = hash,
+            SizeBytes = 1024,
+            Mime = "application/pdf",
+            OriginalName = name,
+            UploadedBy = actorId,
+        };
 
-    private sealed record SetBody(Guid DocumentTypeId, string Key, string Name, bool Required);
+        db.StoredFiles.Add(file);
+        return file;
+    }
 
-    private sealed record UnitBody(Guid Id);
-
-    private sealed record PositionBody(Guid Id);
-
-    private sealed record TemplateBody(Guid Id);
-
-    private sealed record TokenBody(string AccessToken);
-
-    private sealed record ErrorBody(string Code, string Message, string? Field, string CorrelationId);
+    private sealed record Seed(
+        Guid ApplicationId,
+        Guid ActorId,
+        Guid RequiredTypeId,
+        string RequiredName,
+        Guid FirstFileId,
+        Guid SecondFileId);
 }
-
