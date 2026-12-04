@@ -279,6 +279,12 @@ test('the offer starts at the band midpoint, extends and records the answer', as
   await expect(page.getByText('Aceptada')).toBeVisible()
   await expect(page.getByText('Respondida')).toBeVisible()
   await expect(page.getByText('Correo del candidato del 4 de diciembre.')).toBeVisible()
+
+  // T-103: the letter exists once the offer was extended, and the download names itself.
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Carta PDF' }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toMatch(/^carta-oferta-.+\.pdf$/)
 })
 
 test('an approver overrides an out-of-band salary with a written reason', async ({ page, request }) => {
