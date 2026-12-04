@@ -89,7 +89,8 @@ create table tenant_setting (
   smtp_sender           text,
   storage_quota_bytes   bigint not null default 10737418240,
   backup_hour           smallint not null default 2,
-  backup_destination    text
+  backup_destination    text,
+  offer_letter_template text
 );
 
 create table license (

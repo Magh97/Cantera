@@ -693,6 +693,128 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.ToTable("publication_template", (string)null);
                 });
 
+            modelBuilder.Entity("Cantera.Domain.Contracts.Contract", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content_hash");
+
+                    b.Property<string>("ContractType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("contract_type");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<DateTimeOffset>("RegisteredAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registered_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("RegisteredBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("registered_by");
+
+                    b.Property<DateOnly>("SignatureDate")
+                        .HasColumnType("date")
+                        .HasColumnName("signature_date");
+
+                    b.Property<string>("SignerName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("signer_name");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicationId")
+                        .IsUnique()
+                        .HasDatabaseName("contract_application");
+
+                    b.HasIndex("FileId");
+
+                    b.HasIndex("RegisteredBy");
+
+                    b.ToTable("contract", null, t =>
+                        {
+                            t.HasCheckConstraint("contract_dates_check", "start_date >= signature_date");
+
+                            t.HasCheckConstraint("contract_type_check", "contract_type in ('permanent','temporary','internship','other')");
+                        });
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Contracts.HiringDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<Guid>("DocumentTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_type_id");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("UploadedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by");
+
+                    b.Property<short>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1)
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentTypeId");
+
+                    b.HasIndex("FileId");
+
+                    b.HasIndex("UploadedBy");
+
+                    b.HasIndex("ApplicationId", "DocumentTypeId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("hiring_document_version");
+
+                    b.ToTable("hiring_document", (string)null);
+                });
+
             modelBuilder.Entity("Cantera.Domain.Iam.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1189,6 +1311,82 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.ToTable("notification_log", null, t =>
                         {
                             t.HasCheckConstraint("notification_log_status_check", "status in ('pending','sent','failed','skipped')");
+                        });
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Offers.Offer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<string>("BandOverrideReason")
+                        .HasColumnType("text")
+                        .HasColumnName("band_override_reason");
+
+                    b.Property<string>("Benefits")
+                        .HasColumnType("text")
+                        .HasColumnName("benefits");
+
+                    b.Property<string>("ContractType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("contract_type");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date")
+                        .HasColumnName("expires_on");
+
+                    b.Property<DateTimeOffset?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("responded_at");
+
+                    b.Property<string>("ResponseEvidence")
+                        .HasColumnType("text")
+                        .HasColumnName("response_evidence");
+
+                    b.Property<decimal>("SalaryMonthly")
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("salary_monthly");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("draft")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicationId")
+                        .IsUnique()
+                        .HasDatabaseName("offer_application");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.ToTable("offer", null, t =>
+                        {
+                            t.HasCheckConstraint("offer_contract_type_check", "contract_type in ('permanent','temporary','internship','other')");
+
+                            t.HasCheckConstraint("offer_salary_check", "salary_monthly > 0");
+
+                            t.HasCheckConstraint("offer_status_check", "status in ('draft','extended','accepted','declined','expired')");
                         });
                 });
 
@@ -2184,6 +2382,10 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("mailbox_user");
 
+                    b.Property<string>("OfferLetterTemplate")
+                        .HasColumnType("text")
+                        .HasColumnName("offer_letter_template");
+
                     b.Property<short>("OfferValidityDays")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("smallint")
@@ -2552,6 +2754,54 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Cantera.Domain.Contracts.Contract", b =>
+                {
+                    b.HasOne("Cantera.Domain.Pipeline.CandidateApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Candidates.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Iam.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RegisteredBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Contracts.HiringDocument", b =>
+                {
+                    b.HasOne("Cantera.Domain.Pipeline.CandidateApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Catalogs.DocumentType", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Candidates.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Iam.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Cantera.Domain.Iam.RefreshToken", b =>
                 {
                     b.HasOne("Cantera.Domain.Iam.UserAccount", null)
@@ -2632,6 +2882,21 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.HasOne("Cantera.Domain.Iam.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Offers.Offer", b =>
+                {
+                    b.HasOne("Cantera.Domain.Pipeline.CandidateApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Iam.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

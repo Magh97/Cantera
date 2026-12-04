@@ -4,6 +4,10 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 ## [Unreleased]
 
+### Added
+
+- The closing tables (T-086): `offer` unique per application with salary, start, type, benefits, override reason, status and expiry; `contract` with its file, hash, signature, signer, type and start; and `hiring_document` versioned per application and type. An application cannot receive a second offer, a contract cannot start before it is signed, and a document version cannot repeat. `tenant_setting` gains `offer_letter_template` for the letter T-091 will render. The three tables carry row-level security; the inventory now names twenty-nine.
+
 ## [0.3.1] - 2026-12-04
 
 Interviews and finalists: the panel with its conflicts, the five weighted competencies, the versions

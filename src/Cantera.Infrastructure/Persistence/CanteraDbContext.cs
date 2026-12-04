@@ -1,9 +1,11 @@
 using Cantera.Domain.Audit;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Catalogs;
+using Cantera.Domain.Contracts;
 using Cantera.Domain.Iam;
 using Cantera.Domain.Interviews;
 using Cantera.Domain.Notifications;
+using Cantera.Domain.Offers;
 using Cantera.Domain.Org;
 using Cantera.Domain.Pipeline;
 using Cantera.Domain.Questionnaires;
@@ -92,6 +94,12 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
     public DbSet<Competency> Competencies => Set<Competency>();
 
     public DbSet<InterviewHistory> InterviewHistories => Set<InterviewHistory>();
+
+    public DbSet<Offer> Offers => Set<Offer>();
+
+    public DbSet<Contract> Contracts => Set<Contract>();
+
+    public DbSet<HiringDocument> HiringDocuments => Set<HiringDocument>();
 
     public DbSet<Questionnaire> Questionnaires => Set<Questionnaire>();
 

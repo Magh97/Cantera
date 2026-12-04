@@ -39,4 +39,7 @@ public sealed class TenantSetting
     public short BackupHour { get; set; } = 2;
 
     public string? BackupDestination { get; set; }
+
+    /// <summary>OFF-05. The tenant's letter template; null falls back to the built-in layout.</summary>
+    public string? OfferLetterTemplate { get; set; }
 }
