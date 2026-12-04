@@ -79,6 +79,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IQuestionnaireDirectory, EfQuestionnaireDirectory>();
         services.AddScoped<IVacancyQuestionnaireDirectory, EfVacancyQuestionnaireDirectory>();
         services.AddScoped<IApplicationDecisionDirectory, EfApplicationDecisionDirectory>();
+        services.AddScoped<IVacancyPipelineDirectory, EfVacancyPipelineDirectory>();
         services.AddSingleton<IMailbox, ImapMailbox>();
         services.AddSingleton<IMailboxAccountProvider, ConfiguredMailboxAccount>();
         services.AddSingleton<IStorage>(new LocalFileStorage(configuration["Storage:Root"]));
