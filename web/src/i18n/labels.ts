@@ -51,6 +51,52 @@ export function vacancyState(key: string): string {
   return vacancyStates[key] ?? key
 }
 
+/** CVS-07. What happened to a receipt, in the queue's words. */
+const intakeStates: Record<string, string> = {
+  unrouted: 'Sin enrutar',
+  routed: 'Enrutada',
+  rejected: 'Rechazada',
+  duplicate: 'Duplicada',
+}
+
+export function intakeState(key: string): string {
+  return intakeStates[key] ?? key
+}
+
+/** A timestamp from the API, read as a person reads it. */
+export function dateTime(value: string): string {
+  const parsed = new Date(value)
+
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : new Intl.DateTimeFormat('es-MX', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(parsed)
+}
+
+/** Bytes as a person compares them: 2.4 MB, not 2,411,724. */
+export function fileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return '—'
+  }
+
+  if (bytes < 1024) {
+    return `${bytes} B`
+  }
+
+  const kilobytes = bytes / 1024
+  if (kilobytes < 1024) {
+    return `${kilobytes.toLocaleString('es-MX', { maximumFractionDigits: 0 })} KB`
+  }
+
+  const megabytes = kilobytes / 1024
+  return `${megabytes.toLocaleString('es-MX', { maximumFractionDigits: 1 })} MB`
+}
+
 /**
  * The folio a person reads. Not the first characters of the UUID: they are a timestamp, and two
  * records created in the same minute would share it. The last characters are the random ones.

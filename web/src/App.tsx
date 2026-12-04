@@ -18,6 +18,7 @@ import { RequestInbox } from './screens/requests/RequestInbox'
 import { RequestDetailScreen } from './screens/requests/RequestDetailScreen'
 import { VacancyList } from './screens/vacancies/VacancyList'
 import { VacancyDetailScreen } from './screens/vacancies/VacancyDetailScreen'
+import { IntakeQueue } from './screens/candidates/IntakeQueue'
 import { AppShell } from './shell/AppShell'
 
 /**
@@ -83,14 +84,7 @@ export default function App() {
           <Route path="solicitudes/:id" element={<RequestDetailScreen />} />
           <Route path="vacantes" element={<VacancyList />} />
           <Route path="vacantes/:id" element={<VacancyDetailScreen />} />
-          <Route
-            path="candidatos"
-            element={
-              <AreaPending title="Candidatos" release="0.2.1">
-                Los CV que llegan al buzón se convierten en candidatos con su consentimiento registrado.
-              </AreaPending>
-            }
-          />
+          <Route path="candidatos" element={<IntakeQueue />} />
           <Route path="catalogos" element={<TemplateList />} />
           <Route path="catalogos/plantillas/nueva" element={<TemplateEditor />} />
           <Route path="catalogos/plantillas/:id" element={<TemplateEditor />} />

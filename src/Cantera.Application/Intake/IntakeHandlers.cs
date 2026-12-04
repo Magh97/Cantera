@@ -19,6 +19,21 @@ public sealed record IntakeView(
     Guid? VacancyId,
     Guid? SourceChannelId);
 
+/// <summary>CVS-07. One row of the queue: what arrived, from whom, and the file that came with it.</summary>
+public sealed record IntakeQueueItem(
+    Guid Id,
+    string Status,
+    string FromAddress,
+    string? Subject,
+    DateTimeOffset ReceivedAt,
+    string FileName,
+    long SizeBytes,
+    string Mime,
+    Guid FileId,
+    Guid? VacancyId,
+    string? VacancyTitle,
+    Guid? SourceChannelId);
+
 /// <summary>
 /// CVS-02 and CVS-03. Persists one arrival after the bytes are written. The directory decides
 /// duplicate by content, not by the caller: a stored file with the same hash already exists, so the
@@ -26,6 +41,8 @@ public sealed record IntakeView(
 /// </summary>
 public interface IIntakeDirectory
 {
+    Task<IReadOnlyList<IntakeQueueItem>> ListQueueAsync(CancellationToken cancellationToken);
+
     Task<bool> HasMessageAsync(string messageId, CancellationToken cancellationToken);
 
     Task<IntakeView> RecordAsync(
@@ -120,4 +137,14 @@ public sealed class UploadIntakeHandler(
             messageId: null,
             cancellationToken);
     }
+}
+
+/// <summary>
+/// T-059 and CVS-07. The queue: receipts without a candidate, oldest first. A rejected receipt is
+/// not waiting for anything, and a receipt that became a candidate has left the queue.
+/// </summary>
+public sealed class IntakeQueries(IIntakeDirectory intakes)
+{
+    public Task<IReadOnlyList<IntakeQueueItem>> ListAsync(CancellationToken cancellationToken) =>
+        intakes.ListQueueAsync(cancellationToken);
 }

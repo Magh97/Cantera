@@ -826,6 +826,36 @@
   color: var(--stamp);
 }
 
+.chip--unrouted {
+  border-color: var(--stamp);
+  color: var(--stamp);
+}
+
+.chip--duplicate {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.chip--routed {
+  border-color: var(--approve);
+  color: var(--approve);
+}
+
+/* Two actions in a cell, not a paragraph with a separator. */
+.row-actions {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+
+/* The manual CV door: a labelled file input beside the queue, not a floating button. */
+.upload {
+  display: grid;
+  gap: var(--s1);
+  align-content: start;
+  min-width: 220px;
+}
+
 /* --------------------------------------------------------------- Counter */
 
 .counter {

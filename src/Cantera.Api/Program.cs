@@ -76,6 +76,7 @@ builder.Services.AddScoped<ApprovalChainResolver>();
 builder.Services.AddScoped<UploadIntakeHandler>();
 builder.Services.AddScoped<SyncMailboxHandler>();
 builder.Services.AddScoped<IntakeRoutingHandlers>();
+builder.Services.AddScoped<IntakeQueries>();
 builder.Services.AddScoped<CreateCandidateHandler>();
 builder.Services.AddScoped<CandidateQueries>();
 builder.Services.AddScoped<UpdateCandidateHandler>();

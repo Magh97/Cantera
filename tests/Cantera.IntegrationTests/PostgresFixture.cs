@@ -2,6 +2,7 @@ using Cantera.Application.Abstractions;
 using Cantera.Application.Catalogs.Documents;
 using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Iam;
+using Cantera.Application.Pipeline;
 using Cantera.Domain.Catalogs;
 using Cantera.Domain.Iam;
 using Cantera.Domain.Tenancy;
@@ -243,6 +244,7 @@ public sealed class PostgresFixture : IAsyncLifetime
             .Select(type => new DocumentType { TenantId = tenant.Id, Key = type.Key, Name = type.Name, IsBuiltin = true }));
         db.PublicationChannels.AddRange(PublicationCatalog.FixedChannels
             .Select(channel => new PublicationChannel { TenantId = tenant.Id, Key = channel.Key, Name = channel.Name, IsBuiltin = true }));
+        db.PipelineStages.AddRange(PipelineCatalog.StagesFor(tenant.Id));
         await db.SaveChangesAsync();
 
         if (password is not null)

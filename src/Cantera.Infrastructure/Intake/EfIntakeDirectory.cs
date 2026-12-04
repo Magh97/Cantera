@@ -17,6 +17,52 @@ namespace Cantera.Infrastructure.Intakes;
 /// </summary>
 public sealed class EfIntakeDirectory(CanteraDbContext db, ICurrentTenant currentTenant) : IIntakeDirectory
 {
+    public async Task<IReadOnlyList<IntakeQueueItem>> ListQueueAsync(CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("An intake lives inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var rows = await (
+            from intake in db.Intakes.AsNoTracking()
+            join file in db.StoredFiles.AsNoTracking() on intake.FileId equals file.Id
+            where intake.CandidateId == null && intake.Status != IntakeStatus.Rejected
+            orderby intake.ReceivedAt
+            select new { Intake = intake, File = file }).ToListAsync(cancellationToken);
+
+        var vacancyIds = rows
+            .Where(row => row.Intake.VacancyId is not null)
+            .Select(row => row.Intake.VacancyId!.Value)
+            .Distinct()
+            .ToList();
+
+        var vacancies = await db.Vacancies.AsNoTracking()
+            .Where(vacancy => vacancyIds.Contains(vacancy.Id))
+            .ToListAsync(cancellationToken);
+
+        var titles = vacancies.ToDictionary(vacancy => vacancy.Id, vacancy => vacancy.TemplateSnapshot.Name);
+
+        var queue = rows
+            .Select(row => new IntakeQueueItem(
+                row.Intake.Id,
+                WordOf(row.Intake.Status),
+                row.Intake.FromAddress,
+                row.Intake.Subject,
+                row.Intake.ReceivedAt,
+                row.File.OriginalName,
+                row.File.SizeBytes,
+                row.File.Mime,
+                row.File.Id,
+                row.Intake.VacancyId,
+                row.Intake.VacancyId is { } vacancyId ? titles.GetValueOrDefault(vacancyId) : null,
+                row.Intake.SourceChannelId))
+            .ToList();
+
+        await transaction.CommitAsync(cancellationToken);
+        return queue;
+    }
+
     public async Task<bool> HasMessageAsync(string messageId, CancellationToken cancellationToken)
     {
         var tenantId = currentTenant.TenantId

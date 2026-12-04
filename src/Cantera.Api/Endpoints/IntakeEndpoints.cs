@@ -20,6 +20,12 @@ public static class IntakeEndpoints
     {
         var group = endpoints.MapGroup("/intakes").WithTags("Intake");
 
+        group.MapGet("/", async (IntakeQueries queries, CancellationToken cancellationToken) =>
+                Results.Ok(await queries.ListAsync(cancellationToken)))
+            .WithName("intakes.list")
+            .WithSummary("Intake queue, oldest first")
+            .RequireSignedIn();
+
         group.MapPost("/upload", async (
                 IFormFile? file,
                 UploadIntakeHandler handler,

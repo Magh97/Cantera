@@ -15,6 +15,7 @@ import ssl
 import sys
 import urllib.error
 import urllib.request
+import uuid
 
 BASE = os.environ.get("CANTERA_BASE", "https://localhost") + "/api/v1"
 PASSWORD = "Cantera.2026!"
@@ -41,6 +42,28 @@ def call(method, path, payload=None, token=None):
 
 def post(path, payload=None, token=None):
     return call("POST", path, payload if payload is not None else {}, token)
+
+
+def upload(path, filename, content, token):
+    """One multipart upload, because a CV is a file and the endpoint expects a file."""
+    boundary = f"----cantera{uuid.uuid4().hex}"
+    head = (
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
+        "Content-Type: application/pdf\r\n\r\n"
+    ).encode("utf-8")
+    tail = f"\r\n--{boundary}--\r\n".encode("utf-8")
+
+    request = urllib.request.Request(f"{BASE}{path}", data=head + content + tail, method="POST")
+    request.add_header("Content-Type", f"multipart/form-data; boundary={boundary}")
+    request.add_header("Authorization", f"Bearer {token}")
+
+    try:
+        with urllib.request.urlopen(request, context=CONTEXT) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as failure:
+        detail = failure.read().decode("utf-8")
+        raise SystemExit(f"POST {path} -> {failure.code} {detail}") from failure
 
 
 def token(email):
@@ -196,6 +219,18 @@ def main():
         "budgetMonthly": "30000.0000",
         "fundingSource": "Presupuesto de operación",
     }, admin)
+
+    # Three CVs in the intake queue: one unrouted, its re-send marked duplicate, and a second person.
+    recruiter = token("reclutador@acme.test")
+    cv = b"%PDF-1.4\n% Cantera demo CV\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"
+    upload("/intakes/upload", "cv-ivan-pardo.pdf", cv, recruiter)
+    upload("/intakes/upload", "cv-ivan-pardo-otra-vez.pdf", cv, recruiter)
+    upload(
+        "/intakes/upload",
+        "cv-lucia-mena.pdf",
+        b"%PDF-1.4\n% Cantera demo CV Lucia\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
+        recruiter,
+    )
 
     print(f"unit={unit['id']}")
     print(f"vacancy={vacancy['id']}")
