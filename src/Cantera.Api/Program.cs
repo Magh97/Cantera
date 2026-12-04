@@ -9,6 +9,7 @@ using Cantera.Application.Abstractions;
 using Cantera.Application.Catalogs.Documents;
 using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Catalogs.Templates;
+using Cantera.Application.Intakes;
 using Cantera.Application.Tenancy;
 using Cantera.Application.Iam.Users;
 using Cantera.Application.Org.Chart;
@@ -70,6 +71,7 @@ builder.Services.AddScoped<CloseVacancyHandler>();
 builder.Services.AddScoped<UpdateVacancyHandler>();
 builder.Services.AddScoped<VacancyQueries>();
 builder.Services.AddScoped<ApprovalChainResolver>();
+builder.Services.AddScoped<UploadIntakeHandler>();
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
@@ -174,6 +176,7 @@ api.MapSettingsEndpoints();
 api.MapChartEndpoints();
 api.MapRequestEndpoints();
 api.MapVacancyEndpoints();
+api.MapIntakeEndpoints();
 
 var webRoot = app.Environment.WebRootPath;
 if (webRoot is not null && File.Exists(Path.Combine(webRoot, "index.html")))
