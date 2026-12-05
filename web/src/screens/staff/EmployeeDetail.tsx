@@ -5,6 +5,7 @@ import { getEmployee, listEmployees, type Employee } from '../../api/employees'
 import { listActivePositions, type PositionOption } from '../../api/catalogs'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { dateTime } from '../../i18n/labels'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
 
 /**
@@ -97,6 +98,37 @@ export function EmployeeDetail() {
           <dd>{employee.status === 'active' ? 'Activo' : 'Baja'}</dd>
         </div>
       </dl>
+
+      {employee.history.length > 0 ? (
+        <section className="panel" aria-labelledby="history-title">
+          <h2 id="history-title">Historial de puesto y unidad</h2>
+          <table className="table">
+            <caption className="visually-hidden">Cambios de puesto y unidad del empleado</caption>
+            <thead>
+              <tr>
+                <th scope="col">Fecha</th>
+                <th scope="col">Puesto anterior</th>
+                <th scope="col">Puesto nuevo</th>
+                <th scope="col">Unidad anterior</th>
+                <th scope="col">Unidad nueva</th>
+                <th scope="col">Actor</th>
+              </tr>
+            </thead>
+            <tbody>
+              {employee.history.map((entry) => (
+                <tr key={entry.id}>
+                  <td className="mono">{dateTime(entry.occurredAt)}</td>
+                  <td>{entry.fromPosition ?? '—'}</td>
+                  <td>{entry.toPosition ?? '—'}</td>
+                  <td>{entry.fromUnit ?? '—'}</td>
+                  <td>{entry.toUnit ?? '—'}</td>
+                  <td>{entry.actorName ?? entry.actorRole ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
     </article>
   )
 }

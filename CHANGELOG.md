@@ -19,6 +19,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The retention sweep (T-114): the worker anonymizes every candidate whose last activity is older than the tenant's retention months, through the same erasure path, and reports how many it processed; the next pass finds them stamped and does nothing.
 - The tenant export (T-115): `POST /exports` answers a zip with the candidates, applications and contracts as CSV, the stored files under their hash, and a manifest whose counts are the rows the CSVs carry. A file whose bytes were deleted with an erasure is left out of both the zip and the manifest.
 - The audit query (T-116): `GET /audit` filters by actor, entity, entity id and date range, newest first and capped at 500; `GET /audit/{id}` is the only view that carries the before and after snapshots, the reason and the correlation id.
+- The roster history (T-117): a position or unit change writes a `transfer` audit entry in the same transaction as the employee update, and `GET /employees/{id}` returns the changes with the previous and new position and unit, the actor and the date. The employee detail screen lists them under the facts.
 
 ## [0.3.3] - 2026-12-04
 

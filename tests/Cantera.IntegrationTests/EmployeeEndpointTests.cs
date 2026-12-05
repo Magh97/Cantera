@@ -225,6 +225,34 @@ public sealed class EmployeeEndpointTests : IClassFixture<PostgresFixture>
         return (await response.Content.ReadFromJsonAsync<TokenBody>(CancellationToken.None))!.AccessToken;
     }
 
+    [Fact]
+    public async Task Moving_an_employee_records_the_previous_position_in_the_history()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await RecruiterClientAsync(factory);
+        var first = await PositionAsync(client, "EMPHIS-A", singleHeadcount: false);
+        var second = await PositionAsync(client, "EMPHIS-B", singleHeadcount: false);
+        var created = await CreateEmployeeAsync(client, "EMP-H1", first);
+
+        var moved = await client.PatchAsJsonAsync(
+            $"/api/v1/employees/{created}",
+            new { positionId = second },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, moved.StatusCode);
+
+        var loaded = await client.GetFromJsonAsync<EmployeeBody>(
+            $"/api/v1/employees/{created}", CancellationToken.None);
+
+        Assert.NotNull(loaded);
+        var entry = Assert.Single(loaded.History);
+        Assert.Equal(first, entry.FromPositionId);
+        Assert.Equal(second, entry.ToPositionId);
+        Assert.False(string.IsNullOrWhiteSpace(entry.ActorName));
+        Assert.NotNull(entry.FromPosition);
+        Assert.NotNull(entry.ToPosition);
+    }
+
     private static async Task<Guid> UnitAsync(HttpClient client, string code)
     {
         var response = await client.PostAsJsonAsync(
@@ -283,7 +311,23 @@ public sealed class EmployeeEndpointTests : IClassFixture<PostgresFixture>
         Guid UnitId,
         Guid? ManagerId,
         DateOnly HireDate,
-        string Status);
+        string Status,
+        List<HistoryBody> History);
+
+    private sealed record HistoryBody(
+        Guid Id,
+        DateTimeOffset OccurredAt,
+        Guid? ActorId,
+        string? ActorRole,
+        string? ActorName,
+        Guid? FromPositionId,
+        string? FromPosition,
+        Guid? FromUnitId,
+        string? FromUnit,
+        Guid? ToPositionId,
+        string? ToPosition,
+        Guid? ToUnitId,
+        string? ToUnit);
 
     private sealed record TokenBody(string AccessToken, string RefreshToken, int ExpiresIn);
 

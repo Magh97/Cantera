@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Org.Employees;
 using Cantera.Domain.Common;
@@ -129,6 +130,11 @@ public sealed class EfEmployeeDirectory(CanteraDbContext db, ICurrentTenant curr
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
+        var before = await db.Employees.AsNoTracking()
+            .Where(candidate => candidate.Id == employee.Id)
+            .Select(candidate => new { candidate.PositionId, candidate.UnitId })
+            .SingleAsync(cancellationToken);
+
         db.Employees.Update(employee);
 
         try
@@ -144,7 +150,104 @@ public sealed class EfEmployeeDirectory(CanteraDbContext db, ICurrentTenant curr
                 field: "positionId");
         }
 
+        if (before.PositionId != employee.PositionId || before.UnitId != employee.UnitId)
+        {
+            await audit.WriteAsync(
+                entity: "employee",
+                entityId: employee.Id,
+                action: "transfer",
+                before: new { positionId = before.PositionId, unitId = before.UnitId },
+                after: new { positionId = employee.PositionId, unitId = employee.UnitId },
+                reason: null,
+                cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<EmployeeHistoryView>> HistoryAsync(
+        Guid employeeId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var rows = await db.AuditLog.AsNoTracking()
+            .Where(entry => entry.Entity == "employee"
+                && entry.EntityId == employeeId
+                && entry.Action == "transfer")
+            .OrderByDescending(entry => entry.OccurredAt)
+            .ThenByDescending(entry => entry.Id)
+            .ToListAsync(cancellationToken);
+
+        var parsed = rows
+            .Select(entry => new
+            {
+                Entry = entry,
+                Before = Parse(entry.Before),
+                After = Parse(entry.After),
+            })
+            .ToList();
+
+        var positionIds = parsed
+            .SelectMany(row => new[] { row.Before.PositionId, row.After.PositionId })
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
+
+        var unitIds = parsed
+            .SelectMany(row => new[] { row.Before.UnitId, row.After.UnitId })
+            .OfType<Guid>()
+            .Distinct()
+            .ToList();
+
+        var positions = await db.Positions.AsNoTracking()
+            .Where(position => positionIds.Contains(position.Id))
+            .ToDictionaryAsync(position => position.Id, position => position.Title, cancellationToken);
+
+        var units = await db.OrgUnits.AsNoTracking()
+            .Where(unit => unitIds.Contains(unit.Id))
+            .ToDictionaryAsync(unit => unit.Id, unit => unit.Name, cancellationToken);
+
+        var actors = await db.UserAccounts.AsNoTracking()
+            .Where(user => user.TenantId == TenantId())
+            .ToDictionaryAsync(user => user.Id, user => user.FullName, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return parsed
+            .Select(row => new EmployeeHistoryView(
+                row.Entry.Id,
+                row.Entry.OccurredAt,
+                row.Entry.ActorId,
+                row.Entry.ActorRole,
+                row.Entry.ActorId is { } actor ? actors.GetValueOrDefault(actor) : null,
+                row.Before.PositionId,
+                row.Before.PositionId is { } fromPosition ? positions.GetValueOrDefault(fromPosition) : null,
+                row.Before.UnitId,
+                row.Before.UnitId is { } fromUnit ? units.GetValueOrDefault(fromUnit) : null,
+                row.After.PositionId,
+                row.After.PositionId is { } toPosition ? positions.GetValueOrDefault(toPosition) : null,
+                row.After.UnitId,
+                row.After.UnitId is { } toUnit ? units.GetValueOrDefault(toUnit) : null))
+            .ToList();
+    }
+
+    private static (Guid? PositionId, Guid? UnitId) Parse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return (null, null);
+        }
+
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+
+        return (
+            root.TryGetProperty("positionId", out var position) && Guid.TryParse(position.GetString(), out var positionId)
+                ? positionId
+                : null,
+            root.TryGetProperty("unitId", out var unit) && Guid.TryParse(unit.GetString(), out var unitId)
+                ? unitId
+                : null);
     }
 
     /// <summary>
@@ -191,6 +294,10 @@ public sealed class EfEmployeeDirectory(CanteraDbContext db, ICurrentTenant curr
         await transaction.CommitAsync(cancellationToken);
         return employee;
     }
+
+    private Guid TenantId() =>
+        currentTenant.TenantId
+        ?? throw new InvalidOperationException("A roster query runs inside a tenant; none is bound.");
 
     private async Task<IDbContextTransaction> BeginAsync(CancellationToken cancellationToken)
     {

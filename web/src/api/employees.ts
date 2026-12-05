@@ -1,5 +1,21 @@
 import { ApiFailure, apiRequest } from './client'
 
+export interface EmployeeHistory {
+  id: string
+  occurredAt: string
+  actorId: string | null
+  actorRole: string | null
+  actorName: string | null
+  fromPositionId: string | null
+  fromPosition: string | null
+  fromUnitId: string | null
+  fromUnit: string | null
+  toPositionId: string | null
+  toPosition: string | null
+  toUnitId: string | null
+  toUnit: string | null
+}
+
 export interface Employee {
   id: string
   employeeNumber: string
@@ -11,6 +27,7 @@ export interface Employee {
   hireDate: string
   status: 'active' | 'terminated'
   terminationDate: string | null
+  history: EmployeeHistory[]
 }
 
 export interface ImportRow {

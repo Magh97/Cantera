@@ -17,7 +17,8 @@ public sealed record EmployeeView(
     EmployeeStatus Status,
     DateOnly? TerminationDate,
     TerminationKind? TerminationKind,
-    string? TerminationReason)
+    string? TerminationReason,
+    IReadOnlyList<EmployeeHistoryView> History)
 {
     public static EmployeeView From(Employee employee) => new(
         employee.Id,
@@ -31,8 +32,25 @@ public sealed record EmployeeView(
         employee.Status,
         employee.TerminationDate,
         employee.TerminationKind,
-        employee.TerminationReason);
+        employee.TerminationReason,
+        []);
 }
+
+/// <summary>ORG-13. One position or unit change, with the values on both sides and who did it.</summary>
+public sealed record EmployeeHistoryView(
+    Guid Id,
+    DateTimeOffset OccurredAt,
+    Guid? ActorId,
+    string? ActorRole,
+    string? ActorName,
+    Guid? FromPositionId,
+    string? FromPosition,
+    Guid? FromUnitId,
+    string? FromUnit,
+    Guid? ToPositionId,
+    string? ToPosition,
+    Guid? ToUnitId,
+    string? ToUnit);
 
 /// <summary>
 /// The roster's persistence. Occupancy is a question to the store because the answer is a
@@ -53,6 +71,8 @@ public interface IEmployeeDirectory
     Task<Employee> AddAsync(Employee employee, CancellationToken cancellationToken);
 
     Task UpdateAsync(Employee employee, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<EmployeeHistoryView>> HistoryAsync(Guid employeeId, CancellationToken cancellationToken);
 
     /// <summary>
     /// ORG-08 and AUD-01. The change and its audit entry are one transaction, written here and not
@@ -259,7 +279,9 @@ public sealed class GetEmployeeHandler(IEmployeeDirectory employees)
         var employee = await employees.FindAsync(id, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "The employee does not exist.");
 
-        return EmployeeView.From(employee);
+        var history = await employees.HistoryAsync(id, cancellationToken);
+
+        return EmployeeView.From(employee) with { History = history };
     }
 }
 
