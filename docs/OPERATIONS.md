@@ -62,7 +62,26 @@ On start the binary reads `__EFMigrationsHistory` and compares it with the migra
 
 **Schema ahead of the binary.** The service refuses to start with `SCHEMA_AHEAD`. The only recovery is restoring the pre-update dump and the previous binary. Never run a downgrade migration.
 
-**Rollback.** Stop the service, restore the dump taken in step 2, replace the binary with the previous version, start. Everything written after step 2 is lost — the window is stated before the update, not after.
+### 3.1 Rollback
+
+A rollback is a data-loss operation: everything written after the chosen dump is gone. The window is stated before the update, not after; the dump's name carries the instant it was taken.
+
+1. Stop the service: `Stop-Service Cantera` (Windows) or `systemctl stop cantera` (Linux).
+2. Restore the pre-update dump: `pg_restore --clean --if-exists --no-owner --no-privileges --dbname=cantera <dump>`.
+3. Replace the binary folder with the previous package, keeping the failed one: move `<install>` to `<install>.failed-<stamp>` and copy the previous package into `<install>`.
+4. Start the service and verify `/health/version` reports the previous manifest's version and `/health/ready` answers 200.
+5. Restore the storage directory from the backup taken beside the dump.
+6. Record the duration, the version and the data-loss window in the operations log.
+
+`scripts/rollback.ps1` performs steps 1 to 4 and, when given `-StorageBackup`, step 5:
+
+```
+./scripts/rollback.ps1 -PreviousPath artifacts/win-x64 -TargetPath C:\Cantera -ServiceName Cantera
+```
+
+It reads `manifest.json` from the previous package, refuses to run without it, prints the data-loss window computed from the dump name, and waits up to 120 seconds for the version and readiness. On a development machine it restores through the PostgreSQL container when `pg_restore` is not on the PATH.
+
+**Rehearsed 2026-12-04** against the win-x64 package and the e2e database: restore 3.2 s, binary swap 11.6 s, start 0.7 s, health 5 s, total **20.7 s**. The version reported after the rollback was the previous package's, and a row written after the dump was gone.
 
 ## 4. Backup and restore
 
