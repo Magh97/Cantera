@@ -63,6 +63,9 @@ services:
       Storage__Root: '/app/storage'
     entrypoint: ['dotnet', '/app/worker/Cantera.Worker.dll']
     command: ['--worker', '--slug', 'acme']
+    # The image's probe asks the API's HTTP port; this process serves no port.
+    healthcheck:
+      disable: true
     volumes:
       - storage:/app/storage
 
