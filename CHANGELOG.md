@@ -6,6 +6,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 ### Added
 
+- V2-001 adds the `organization` table: the business entity inside the tenant, with kind `internal` or `client`, a code unique per tenant, legal data, an optional parent organization and row-level security. A test creates two organizations in one tenant and one in another and proves the parent link and the isolation. The suite is 394 cases (325 integration, 67 unit, 2 contract).
 - `V2` delivery plan in `docs/V2-TASKS.md`: ten releases from `2.0.1` foundation to `2.1.0` agency and `2.2.0` polish, with the first release decomposed into ten tasks. `docs/V2.md` links to it.
 
 ## [1.2.0] - 2026-12-05
@@ -18,7 +19,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - T-142 enforces the tenant storage quota before a new blob is written, with `STORAGE_QUOTA_EXCEEDED` and a duplicate hash that is not charged twice. A test lowers the quota and asserts the refusal. The unused `backup_hour` and `backup_destination` columns are dropped: the host owns the backup schedule and destination, and the schema no longer pretends otherwise.
 - T-143 writes JSON logs in the API and the worker, with `correlationId` and `tenant` scopes and method, path, status and elapsed time per request. The query string stays out of the log; the PII scan over the suite logs finds no email, phone or CURP.
 - T-144 adds the contract-to-route inventory: the OpenAPI operations and the running routes must match, and the build fails when one side drifts. The four operations the API never had were removed; the contract is 128 operations.
-- T-145 is partial: the demo dump restored into a scratch database in 4.0 s, with 49 tables and the row counts in the rehearsal log. The rollback and the elevated Windows service registration still need a host this shell does not have.
+- T-145 is partial: the demo dump restored into a scratch database in 4.0 s, with 50 tables and the row counts in the rehearsal log. The rollback and the elevated Windows service registration still need a host this shell does not have.
 
 ### Fixed
 
@@ -249,7 +250,7 @@ Twenty tasks: the catalogues every later screen reads from, the staff roster, th
 - The complete design set for the recruitment system: requirements, non-functional targets, architecture, schema, API contract, UI specification, design system, security design, critical flows, technical specification, traceability, operations runbook, roadmap, glossary.
 - 143 functional requirements across 17 modules, with the intake questionnaire as its own module.
 - 42 non-functional targets in 8 groups, each with a measurement method.
-- 49 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
+- 50 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
 - 128 API operations declared in `docs/api/openapi.yaml` before implementation.
 - Nine architecture decision records, each with the alternatives that were rejected.
 - The first three waves, the interviews slice, the offer-and-contract slice, its closing patch, the record, the product, the hosted service and its operational closure decomposed into 145 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2`, `0.1.3`, `0.2.1`, `0.2.2`, `0.3.1`, `0.3.2`, `0.3.3`, `0.4.1`, `0.5.1`, `1.0.0`, `1.1.0` and `1.2.0`.

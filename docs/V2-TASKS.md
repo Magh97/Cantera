@@ -2,6 +2,8 @@
 
 **Estado:** planificado. `1.2.0` cierra el endurecimiento; V2 empieza en `2.0.1`.
 
+**Progreso:** V2-001 cerrada (tabla `organization`, migración `V2Organization`, RLS y pruebas). Sigue V2-002, membresía y alcance.
+
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 
 ---

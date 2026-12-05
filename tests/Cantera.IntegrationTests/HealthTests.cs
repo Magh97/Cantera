@@ -44,7 +44,7 @@ public sealed class HealthTests : IClassFixture<PostgresFixture>
         // version bump into a failing test that says nothing about the endpoint.
         Assert.Equal(typeof(SystemProbe).Assembly.GetName().Version?.ToString(3), body.Version);
         // The applied migration, whatever its name is today: a 14-digit stamp and a name.
-        Assert.Matches(@"^\d{14}_[A-Za-z]+$", body.Migration);
+        Assert.Matches(@"^\d{14}_[A-Za-z0-9]+$", body.Migration);
     }
 
     [Fact]
