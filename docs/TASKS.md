@@ -1,6 +1,6 @@
 # Plan de tareas — Sistema de Reclutamiento
 
-Ola progresiva. `v0.0` a `v1.0` están desglosadas, verificadas y completas. El plan del producto termina aquí.
+Ola progresiva. `v0.0` a `v1.0` están desglosadas, verificadas y completas; `v1.1` cierra los huecos operativos de la release y está en curso.
 
 **Escala:** 1 h = 1 punto · 3 h = 2 puntos · 8 h = 3 puntos. **Techo:** 8 horas por tarea. Las horas incluyen lectura, pruebas, ejecución, corrección y auto-QA.
 
@@ -24,8 +24,9 @@ Ola progresiva. `v0.0` a `v1.0` están desglosadas, verificadas y completas. El 
 | 0.4.1 | 26 | 18 | 109 h | 53 | completa |
 | 0.5.1 | 6 | 8 | 50 h | 24 | completa |
 | 1.0.0 | 2 | 6 | 40 h | 18 | completa |
+| 1.1.0 | 4 | 4 | 26 h | 12 | desglosada |
 
-**Totales de la ola:** 135 tareas · 768 h · 392 puntos de techo. La ola cubre 143 IDs de los 143.
+**Totales de la ola:** 139 tareas · 794 h · 404 puntos de techo. La ola cubre 143 IDs de los 143.
 
 **Nota de calibración.** La primera medición real se toma al cerrar `0.1.3`. Si un cubo duplica su estimación dos veces seguidas, se anota aquí y se corrigen los anclajes del plan, no los puntos en silencio. Las tareas de UI incluyen la corrida de axe y la revisión de teclado, porque una pantalla sin accesibilidad no está terminada.
 
@@ -300,6 +301,21 @@ Ola progresiva. `v0.0` a `v1.0` están desglosadas, verificadas y completas. El 
 
 ---
 
+## 1.1.0 — El cierre de operación
+
+**Criterio de done:** un administrador con segundo factor que entra por el directorio también entrega el código; el worker espera a que el API haya migrado; el flujo OIDC se prueba contra un emisor real; y los servicios se instalan en un host limpio elevado, con duración anotada.
+
+**Requisitos:** IAM-08 · IAM-09 · SYS-06 · SYS-07
+
+| ID | Tarea | Descripción | Traza | Release | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T-136 | Exigir el segundo factor sobre el directorio | El intercambio OIDC, después de ligar la cuenta, devuelve un reto si la cuenta tiene TOTP en vez de una sesión; el acceso pide el código y lo verifica con el mismo endpoint MFA; una cuenta sin factor entra directo | IAM-09 | 1.1.0 | 8 h | 3 | T-124, T-134 | Un administrador con MFA que entra por el directorio recibe el paso del código y no obtiene sesión sin él; una cuenta sin factor entra directo |
+| T-137 | Coordinar el arranque del worker con el API | El compose arranca el worker solo con el API saludable; la unidad Linux espera `/health/ready` antes de ejecutar y el servicio de Windows ya depende del API; el worker conserva su reintento como red de seguridad | SYS-06 | 1.1.0 | 4 h | 3 | T-106, T-128 | El worker no consulta el esquema antes de que el API lo haya migrado; el arranque deja de registrar el error de columna |
+| T-138 | Probar el directorio contra un emisor real | Un perfil de compose levanta un emisor OIDC de verdad con su reino y cliente; el e2e configura el tenant, entra por el formulario del emisor y vuelve con la sesión; el perfil y los datos quedan documentados y limpios | IAM-08 | 1.1.0 | 8 h | 3 | T-134, T-135 | El e2e entra por un emisor real con discovery, JWKS y token; el tenant queda sin configuración al terminar |
+| T-139 | Instalar los servicios en un host limpio elevado | La instalación se ejecuta con permisos de administrador en un host o sandbox limpio: alta de los dos servicios, dependencia del worker, tarea de respaldo y salud; la duración se anota en la guía | SYS-06, SYS-07 | 1.1.0 | 6 h | 3 | T-128, T-137 | Los servicios quedan registrados y corriendo, el worker espera al API y el respaldo queda programado; la duración está en la guía |
+
+---
+
 ## Releases declaradas
 
-No queda ninguna: `1.0.0` era la última y ya está desglosada arriba. Al abrir un release posterior se declara aquí antes de descomponerlo.
+No queda ninguna del roadmap: `1.0.0` era la última y ya está desglosada. `1.1.0` no viene del roadmap: cierra los huecos operativos de 1.0.0 y está desglosada arriba.
