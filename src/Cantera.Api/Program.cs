@@ -24,6 +24,7 @@ using Cantera.Application.Questionnaires;
 using Cantera.Application.Tenancy;
 using Cantera.Application.Licensing;
 using Cantera.Application.Mfa;
+using Cantera.Application.Operations;
 using Cantera.Application.Iam.Users;
 using Cantera.Application.Org.Chart;
 using Cantera.Application.Org.Employees;
@@ -191,6 +192,8 @@ builder.WebHost.ConfigureKestrel(kestrel =>
 
 var app = builder.Build();
 
+await EnsureSchemaIsNotAheadAsync(app);
+
 if (app.Configuration.GetValue("Database:MigrateOnStart", false))
 {
     await using var scope = app.Services.CreateAsyncScope();
@@ -247,6 +250,50 @@ if (webRoot is not null && File.Exists(Path.Combine(webRoot, "index.html")))
 }
 
 await app.RunAsync();
+
+/// <summary>
+/// SYS-04. Refuses to start when the database carries a migration this binary does not know, before
+/// applying anything. A database that cannot be reached is not an ahead schema: readiness reports
+/// the outage, and failing here would turn a restart into a dead service nobody can diagnose.
+/// </summary>
+static async Task EnsureSchemaIsNotAheadAsync(WebApplication application)
+{
+    await using var scope = application.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<CanteraDbContext>();
+
+    var known = db.Database.GetMigrations().ToList();
+
+    List<string> applied;
+
+    try
+    {
+        applied = (await db.Database.GetAppliedMigrationsAsync()).ToList();
+    }
+    catch (Exception failure)
+    {
+        application.Logger.LogWarning(
+            failure,
+            "The schema check could not read the migration history; startup continues and readiness reports the database.");
+        return;
+    }
+
+    var ahead = SchemaGuard.Ahead(applied, known);
+
+    if (ahead.Count == 0)
+    {
+        return;
+    }
+
+    var message =
+        $"SCHEMA_AHEAD: the database has migrations this binary does not know: {string.Join(", ", ahead)}. "
+        + "Restore the previous binary or install the newer one; this build cannot model the schema.";
+
+#pragma warning disable CA1873 // The message is built once, for the log and the exception.
+    application.Logger.LogCritical("{Message}", message);
+#pragma warning restore CA1873
+
+    throw new InvalidOperationException(message);
+}
 
 /// <summary>Visible to the integration tests so they can host this application in memory.</summary>
 public partial class Program;

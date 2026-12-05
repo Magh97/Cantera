@@ -42,6 +42,12 @@ Without a file the installation is **unlicensed** and sign-in stays open, so the
 
 `POST /license/activate` verifies the document, writes it to `License:Path` and records the serial, the seats, the dates and the signature in the `license` table with an audit entry. An expired file is recovered by replacing it on disk or from an open administrator session; a fresh install activates through the screen with no file present.
 
+### 2.2 The package
+
+`scripts/publish.ps1` writes `artifacts/cantera-<version>-<runtime>.zip`. It carries the API as one self-contained binary, `wwwroot/`, `worker/Cantera.Worker` and `manifest.json`: the product version, the schema (the last migration the binary knows), the runtime, the build instant and a SHA-256 for every file. The development settings file is removed on purpose.
+
+On start the binary reads `__EFMigrationsHistory` and compares it with the migrations it carries. An applied id it does not know stops startup with **`SCHEMA_AHEAD`** before any migration runs; the update then restores the previous binary or installs the newer one. A database it cannot reach does not stop startup: readiness reports the outage.
+
 ## 3. Update
 
 | # | Step | Why |

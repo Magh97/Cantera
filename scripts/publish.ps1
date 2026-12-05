@@ -1,11 +1,14 @@
 <#
 .SYNOPSIS
-    Builds the client and publishes the API as one self-contained binary per runtime.
+    Builds the client, publishes the API and the worker as one self-contained package per runtime,
+    and writes the manifest the update procedure reads.
 
 .DESCRIPTION
-    The client is built first and copied next to the binary as wwwroot, because one
-    binary serves the SPA and the API (ARCHITECTURE.md section 2). The worker is
-    published from the same solution; T-002 unifies it behind the --worker flag.
+    The client is built first and copied next to the binary as wwwroot, because one binary serves
+    the SPA and the API (ARCHITECTURE.md section 2). The worker is published from its own project and
+    travels in the same package under worker/. Each artifact carries manifest.json with the product
+    version, the schema migration this binary knows (SYS-04), the runtime and a SHA-256 per file; the
+    same tree is zipped as artifacts/cantera-<version>-<rid>.zip.
 
 .EXAMPLE
     ./scripts/publish.ps1
@@ -20,10 +23,20 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 
-Write-Host 'Building the client...' -ForegroundColor Cyan
+[xml] $props = Get-Content (Join-Path $root 'Directory.Build.props')
+$version = ([string] $props.Project.PropertyGroup.Version).Trim()
+
+$schema = Get-ChildItem (Join-Path $root 'src/Cantera.Infrastructure/Persistence/Migrations') -Filter *.cs |
+    Where-Object { $_.Name -match '^\d{14}_' -and $_.Name -notlike '*.Designer.cs' } |
+    Sort-Object Name -Descending |
+    Select-Object -First 1 |
+    ForEach-Object { $_.BaseName }
+
+if (-not $schema) { throw 'No migration found; the package cannot declare its schema version.' }
+
+Write-Host "Building the client for $version..." -ForegroundColor Cyan
 Push-Location (Join-Path $root 'web')
 try {
-    npm ci
     npm run build
 }
 finally {
@@ -40,13 +53,52 @@ foreach ($rid in $Runtime) {
         --self-contained true `
         -p:PublishSingleFile=true `
         -p:IncludeNativeLibrariesForSelfExtract=true `
-        -p:RestorePackagesWithLockFile=false `
         --output $output
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for $rid" }
+
+    dotnet publish (Join-Path $root 'src/Cantera.Worker') `
+        --configuration $Configuration `
+        --runtime $rid `
+        --self-contained true `
+        -p:PublishSingleFile=true `
+        -p:IncludeNativeLibrariesForSelfExtract=true `
+        --output (Join-Path $output 'worker')
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish of the worker failed for $rid" }
 
     $wwwroot = Join-Path $output 'wwwroot'
     New-Item -ItemType Directory -Force -Path $wwwroot | Out-Null
     Copy-Item -Path (Join-Path $root 'web/dist/*') -Destination $wwwroot -Recurse -Force
 
+    # A development settings file carries a dev signing key; the package is for a host that sets
+    # its own configuration, so it never travels.
+    Remove-Item (Join-Path $output 'appsettings.Development.json') -Force -ErrorAction SilentlyContinue
+
+    $files = Get-ChildItem $output -Recurse -File |
+        Where-Object { $_.Name -ne 'manifest.json' } |
+        ForEach-Object {
+            [pscustomobject]@{
+                path   = $_.FullName.Substring($output.Length + 1).Replace('\', '/')
+                bytes  = $_.Length
+                sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            }
+        }
+
+    $manifest = [pscustomobject]@{
+        product  = 'cantera'
+        version  = $version
+        schema   = $schema
+        runtime  = $rid
+        builtAt  = (Get-Date).ToUniversalTime().ToString('o')
+        files    = $files
+    }
+
+    $manifestPath = Join-Path $output 'manifest.json'
+    $manifestText = $manifest | ConvertTo-Json -Depth 5
+    [System.IO.File]::WriteAllText($manifestPath, $manifestText, [System.Text.UTF8Encoding]::new($false))
+
+    $zip = Join-Path $root "artifacts/cantera-$version-$rid.zip"
+    Compress-Archive -Path (Join-Path $output '*') -DestinationPath $zip -Force
+
     Write-Host "Done: $output" -ForegroundColor Green
+    Write-Host "      $zip" -ForegroundColor Green
 }
