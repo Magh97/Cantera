@@ -55,7 +55,8 @@ $licensePath = Join-Path $licenseDir 'license.json'
 Remove-Item $licensePath -Force -ErrorAction SilentlyContinue
 $env:License__Path = $licensePath
 $env:License__PublicKey = (Get-Content (Join-Path $root 'scripts/license/dev-public.txt') -Raw).Trim()
-# IAM-09 is enforced in production; until T-125 lands the code step, the browser suite opts out.
+# IAM-09 is enforced in production; the browser suite runs with it off so the older specs keep
+# signing in with a password. mfa.spec.ts covers the flows of an account that already has a factor.
 $env:Auth__MfaRequiredForAdministrators = 'false'
 $api = Start-Process dotnet -ArgumentList "run --project src/Cantera.Api --no-build" `
     -WorkingDirectory $root -PassThru -WindowStyle Hidden `

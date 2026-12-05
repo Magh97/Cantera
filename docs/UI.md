@@ -22,7 +22,7 @@ Twenty-seven screens in five areas. Every screen has its loading, empty, error a
 
 | Screen | Purpose | States | Constraints |
 | :--- | :--- | :--- | :--- |
-| `Login` | Email and password | Idle · submitting · `INVALID_CREDENTIALS` · `ACCOUNT_LOCKED` with remaining minutes · `LICENSE_INVALID` | One field error at a time, attached to the field. The lockout message states the exact unlock minute |
+| `Login` | Email and password, a verification code, or enrollment | Idle · submitting · `INVALID_CREDENTIALS` · `MFA_CODE_INVALID` · `ACCOUNT_LOCKED` with remaining minutes · `LICENSE_INVALID` | One field error at a time, attached to the field. The lockout message states the exact unlock minute. A code is asked only when the account has a factor; an administrator without one sees the secret once |
 
 Password reset is administrator-issued. There is no self-service recovery in v1.0: the product runs inside a company, and the administrator is one message away.
 
@@ -108,6 +108,7 @@ The pipeline is the screen a recruiter lives in. It loads as a list on narrow sc
 | `Users and roles` | Accounts and role sets | Empty · `EMAIL_ALREADY_EXISTS` · error | Five roles as checkboxes with a one-line description each |
 | `Settings` | Tenant record, SLA, retention, SMTP, mailbox, backup | Saved · test send result · error | Secrets are write-only: the field never returns the stored value |
 | `License` | Status and activation | Active · expiring · `LICENSE_INVALID` | Shows seats, issue date and expiry with the exact day |
+| `Security` | Second factor of the account | Inactive · secret shown · active · `MFA_CODE_INVALID` | The secret is shown once; an account with a factor asks for its code at sign-in |
 | `Audit` | Query and inspect | Empty · filtered · error | Read-only. The before/after view is a two-column diff, not raw JSON |
 
 ## 11. Cross-screen rules

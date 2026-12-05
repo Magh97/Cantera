@@ -11,6 +11,7 @@ public sealed record SessionUser(
     string Email,
     string FullName,
     bool Active,
+    bool MfaEnabled,
     IReadOnlySet<string> Roles);
 
 public interface IIdentityDirectory

@@ -1,9 +1,10 @@
-import { apiRequest } from './client'
+import { apiRequest, ApiFailure } from './client'
 
 export interface Profile {
   id: string
   email: string
   fullName: string
+  mfaEnabled: boolean
   roles: string[]
 }
 
@@ -12,6 +13,23 @@ interface TokenPair {
   refreshToken: string
   expiresIn: number
 }
+
+interface LoginResponse {
+  accessToken: string | null
+  refreshToken: string | null
+  expiresIn: number | null
+  mfaRequired: boolean
+  mfaEnrollmentRequired: boolean
+  mfaChallenge: string | null
+  mfaEnrollmentToken: string | null
+  mfaExpiresIn: number | null
+}
+
+/** IAM-09: the password alone gives one of three answers, and only the first is a session. */
+export type SignInResult =
+  | { kind: 'session'; profile: Profile }
+  | { kind: 'challenge'; challenge: string }
+  | { kind: 'enrollment'; ticket: string }
 
 /**
  * The access token lives in memory, so a script that reads storage gets nothing. The
@@ -60,8 +78,44 @@ export function forget() {
   storeRefreshToken(null)
 }
 
-export async function signIn(email: string, password: string): Promise<Profile> {
-  const pair = await apiRequest<TokenPair>('/auth/login', { method: 'POST', body: { email, password } })
+export async function signIn(email: string, password: string, code?: string): Promise<SignInResult> {
+  const body = await apiRequest<LoginResponse>('/auth/login', {
+    method: 'POST',
+    body: { email, password, code },
+  })
+
+  if (body.accessToken && body.refreshToken) {
+    remember({
+      accessToken: body.accessToken,
+      refreshToken: body.refreshToken,
+      expiresIn: body.expiresIn ?? 0,
+    })
+
+    return { kind: 'session', profile: await loadProfile() }
+  }
+
+  if (body.mfaEnrollmentRequired && body.mfaEnrollmentToken) {
+    return { kind: 'enrollment', ticket: body.mfaEnrollmentToken }
+  }
+
+  if (body.mfaRequired && body.mfaChallenge) {
+    return { kind: 'challenge', challenge: body.mfaChallenge }
+  }
+
+  throw new ApiFailure({
+    code: 'UNEXPECTED_RESPONSE',
+    message: 'La respuesta de acceso no trae sesión, reto ni ticket.',
+    correlationId: '',
+  })
+}
+
+/** The second step: the code behind a challenge becomes the session. */
+export async function verifyMfa(challenge: string, code: string): Promise<Profile> {
+  const pair = await apiRequest<TokenPair>('/auth/mfa/verify', {
+    method: 'POST',
+    body: { challenge, code },
+  })
+
   remember(pair)
   return loadProfile()
 }

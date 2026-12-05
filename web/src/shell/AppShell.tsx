@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, Link } from 'react-router'
 import { apiRequest } from '../api/client'
 import { currentToken, type Profile } from '../api/session'
 import { Button } from '../components/Button'
@@ -103,6 +103,9 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
               {profile.roles.length > 0 ? ` · ${profile.roles.map(roleLabel).join(', ')}` : ' · sin rol asignado'}
             </p>
           </div>
+          <Link className="button button--quiet" to="/seguridad">
+            <span className="button__label">Seguridad</span>
+          </Link>
           <Button variant="quiet" onClick={onSignedOut}>
             Salir
           </Button>

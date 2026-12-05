@@ -31,6 +31,7 @@ import { SettingsScreen } from './screens/settings/SettingsScreen'
 import { AuditScreen } from './screens/audit/AuditScreen'
 import { AuditDetailScreen } from './screens/audit/AuditDetailScreen'
 import { LicenseScreen } from './screens/license/LicenseScreen'
+import { SecurityScreen } from './screens/security/SecurityScreen'
 import { IntakeQueue } from './screens/candidates/IntakeQueue'
 import { CandidateSearch } from './screens/candidates/CandidateSearch'
 import { CandidateDetailScreen } from './screens/candidates/CandidateDetailScreen'
@@ -108,6 +109,7 @@ export default function App() {
           <Route path="candidatos/buscar" element={<CandidateSearch />} />
           <Route path="candidatos/:id" element={<CandidateDetailScreen />} />
           <Route path="entrevistas" element={<InterviewAgenda />} />
+          <Route path="seguridad" element={<SecurityScreen />} />
           <Route path="reportes" element={<ReportScreen />} />
           <Route path="catalogos" element={<TemplateList />} />
           <Route path="catalogos/plantillas/nueva" element={<TemplateEditor />} />

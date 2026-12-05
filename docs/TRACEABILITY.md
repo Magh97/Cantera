@@ -32,7 +32,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | IAM-06 | `GET /users` `POST /users` `GET /users/{id}` `PATCH /users/{id}` `POST /users/{id}/reset-password` | user_account | integration: deactivate blocks sign-in |
 | IAM-07 | `POST /auth/refresh` `POST /auth/logout` | refresh_token | integration: replay revokes the family |
 | IAM-08 | `POST /auth/login` | user_account | integration: OIDC issuer stub |
-| IAM-09 | `POST /auth/mfa/enroll` `POST /auth/mfa/confirm` `POST /auth/mfa/verify` | user_account | integration: admin without MFA refused |
+| IAM-09 | `POST /auth/mfa/enroll` `POST /auth/mfa/confirm` `POST /auth/mfa/verify` | user_account | integration: admin without MFA refused; e2e: enrollment and code step |
 
 ### AUD — Audit trail
 

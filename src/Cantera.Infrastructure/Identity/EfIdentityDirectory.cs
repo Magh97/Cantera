@@ -40,6 +40,7 @@ public sealed class EfIdentityDirectory(CanteraDbContext db) : IIdentityDirector
             user.Email,
             user.FullName,
             user.Active,
+            user.MfaSecretEncrypted is { Length: > 0 },
             roles.ToHashSet(StringComparer.Ordinal));
     }
 

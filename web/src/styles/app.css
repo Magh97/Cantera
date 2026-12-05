@@ -34,6 +34,13 @@
   margin-top: var(--s1);
 }
 
+/* The enrollment secret is meant to be read and typed; it wraps instead of overflowing the sheet. */
+.login__secret {
+  word-break: break-all;
+  font-size: 13px;
+  line-height: 20px;
+}
+
 .login__form {
   display: grid;
   gap: var(--s4);

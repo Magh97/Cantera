@@ -5,4 +5,9 @@ namespace Cantera.Application.Iam.Profile;
 /// after sign-in to know what to draw, and a user with no role needs it to understand
 /// why every other operation answers FORBIDDEN (RN-04).
 /// </summary>
-public sealed record MeResult(Guid Id, string Email, string FullName, IReadOnlyList<string> Roles);
+public sealed record MeResult(
+    Guid Id,
+    string Email,
+    string FullName,
+    bool MfaEnabled,
+    IReadOnlyList<string> Roles);

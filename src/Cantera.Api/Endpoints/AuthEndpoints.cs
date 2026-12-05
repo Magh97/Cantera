@@ -62,6 +62,7 @@ public static class AuthEndpoints
                     user.Id,
                     user.Email,
                     user.FullName,
+                    user.MfaEnabled,
                     user.Roles.Order(StringComparer.Ordinal).ToArray()));
             })
             .WithName("auth.me")
