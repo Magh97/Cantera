@@ -22,7 +22,8 @@ public static class CandidateEndpoints
     private sealed record UpdateCandidateRequest(
         Patch<string> FullName,
         Patch<string?> Email,
-        Patch<string?> Phone);
+        Patch<string?> Phone,
+        Patch<bool> Blocked);
 
     private sealed record MergeCandidateRequest(Guid AbsorbedId);
 
@@ -78,7 +79,7 @@ public static class CandidateEndpoints
                 CancellationToken cancellationToken) =>
                 Results.Ok(await handler.HandleAsync(
                     id,
-                    new CandidateContactPatch(request.FullName, request.Email, request.Phone),
+                    new CandidateContactPatch(request.FullName, request.Email, request.Phone, request.Blocked),
                     cancellationToken)))
             .WithName("candidates.update")
             .WithSummary("Update the candidate's contact data")
@@ -92,6 +93,15 @@ public static class CandidateEndpoints
                 Results.Ok(await handler.HandleAsync(id, request.AbsorbedId, cancellationToken)))
             .WithName("candidates.merge")
             .WithSummary("Merge a duplicate into this candidate")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/erase", async (
+                Guid id,
+                EraseCandidateHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            .WithName("candidates.erase")
+            .WithSummary("Anonymize the candidate and delete the stored files")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         return endpoints;

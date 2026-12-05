@@ -56,6 +56,20 @@ public sealed class EfCandidateDirectory(
                 ErrorCodes.Conflict,
                 "The tenant has no pipeline stages. Run the catalogue seed.");
 
+        var email = (command.Email ?? intake.FromAddress).Trim().ToLowerInvariant();
+
+        var blocked = await db.Candidates.AnyAsync(
+            candidate => candidate.Blocked && candidate.AnonymizedAt == null && candidate.Email == email,
+            cancellationToken);
+
+        if (blocked)
+        {
+            throw new DomainException(
+                ErrorCodes.CandidateBlocked,
+                "The candidate is blocked from contact.",
+                field: "email");
+        }
+
         var candidate = new Candidate
         {
             TenantId = tenantId,
@@ -229,6 +243,7 @@ public sealed class EfCandidateDirectory(
         string fullName,
         string email,
         string? phone,
+        bool? blocked,
         DateTimeOffset at,
         CancellationToken cancellationToken)
     {
@@ -242,6 +257,12 @@ public sealed class EfCandidateDirectory(
             ?? throw new DomainException(ErrorCodes.NotFound, "The candidate does not exist.");
 
         candidate.Register(fullName, email, phone);
+
+        if (blocked is { } value)
+        {
+            candidate.Blocked = value;
+        }
+
         candidate.LastActivityAt = at;
 
         try

@@ -60,4 +60,5 @@ public sealed record MergeResult(
 public sealed record CandidateContactPatch(
     Patch<string> FullName,
     Patch<string?> Email,
-    Patch<string?> Phone);
+    Patch<string?> Phone,
+    Patch<bool> Blocked);

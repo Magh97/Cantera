@@ -43,6 +43,7 @@ public interface ICandidateDirectory
         string fullName,
         string email,
         string? phone,
+        bool? blocked,
         DateTimeOffset at,
         CancellationToken cancellationToken);
 
@@ -141,12 +142,14 @@ public sealed class UpdateCandidateHandler(ICandidateDirectory candidates, ICloc
         }
 
         var phone = patch.Phone.IsSet ? patch.Phone.Value : current.Phone;
+        var blocked = patch.Blocked.IsSet ? patch.Blocked.Value : (bool?)null;
 
         return await candidates.UpdateContactAsync(
             candidateId,
             fullName.Trim(),
             email.Trim(),
             phone?.Trim(),
+            blocked,
             clock.UtcNow,
             cancellationToken);
     }
@@ -174,4 +177,18 @@ public sealed class MergeCandidatesHandler(ICandidateDirectory candidates, IAudi
 
         return candidates.MergeAsync(survivorId, absorbedId, actorId, clock.UtcNow, cancellationToken);
     }
+}
+
+/// <summary>CAN-05. Anonymise the person, delete the stored files and keep the history.</summary>
+public sealed record CandidateEraseView(Guid Id, DateTimeOffset AnonymizedAt);
+
+public interface ICandidateEraser
+{
+    Task<CandidateEraseView> EraseAsync(Guid candidateId, CancellationToken cancellationToken);
+}
+
+public sealed class EraseCandidateHandler(ICandidateEraser eraser)
+{
+    public Task<CandidateEraseView> HandleAsync(Guid candidateId, CancellationToken cancellationToken) =>
+        eraser.EraseAsync(candidateId, cancellationToken);
 }

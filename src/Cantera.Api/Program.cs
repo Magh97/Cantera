@@ -93,6 +93,7 @@ builder.Services.AddScoped<CreateCandidateHandler>();
 builder.Services.AddScoped<CandidateQueries>();
 builder.Services.AddScoped<UpdateCandidateHandler>();
 builder.Services.AddScoped<MergeCandidatesHandler>();
+builder.Services.AddScoped<EraseCandidateHandler>();
 builder.Services.AddScoped<QuestionnaireHandlers>();
 builder.Services.AddScoped<VacancyQuestionnaireHandlers>();
 builder.Services.AddScoped<ScreenApplicationHandler>();

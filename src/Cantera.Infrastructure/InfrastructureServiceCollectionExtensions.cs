@@ -93,6 +93,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IPublicationLog, EfVacancyDirectory>();
         services.AddScoped<IIntakeDirectory, EfIntakeDirectory>();
         services.AddScoped<ICandidateDirectory, EfCandidateDirectory>();
+        services.AddScoped<ICandidateEraser, EfCandidateEraser>();
         services.AddScoped<IQuestionnaireDirectory, EfQuestionnaireDirectory>();
         services.AddScoped<IVacancyQuestionnaireDirectory, EfVacancyQuestionnaireDirectory>();
         services.AddScoped<IApplicationDecisionDirectory, EfApplicationDecisionDirectory>();
