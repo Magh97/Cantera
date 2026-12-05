@@ -42,8 +42,16 @@ if (options.Worker)
     return;
 }
 
+if (options.Platform is { } platform)
+{
+    await RunPlatformAsync(platform);
+    return;
+}
+
 Console.WriteLine("Cantera worker: no job is registered. Start the notification dispatcher with: --worker --slug <slug>");
 Console.WriteLine("Provision a tenant with: --provision --slug <slug> --email <email> --password <password> [--host <hostname>]");
+Console.WriteLine("Export a tenant with: --export-tenant <slug> [--output <zip>]");
+Console.WriteLine("Delete a tenant with: --delete-tenant <slug> --confirm <slug>");
 Console.WriteLine("Repair the catalogues of an existing tenant with: --seed-catalogues --slug <slug>");
 
 /// <summary>
@@ -259,6 +267,41 @@ static async Task ProvisionAsync(ProvisionOptions provision)
     Console.WriteLine($"Tenant id: {result.TenantId}");
 }
 
+static async Task RunPlatformAsync(PlatformOptions platform)
+{
+    var configuration = BuildConfiguration(platform.Slug);
+
+    if (string.IsNullOrWhiteSpace(configuration.GetConnectionString("Default")))
+    {
+        throw new InvalidOperationException(
+            "ConnectionStrings__Default is not set. Export and delete need the installation database.");
+    }
+
+    var services = new ServiceCollection();
+    services.AddInfrastructure(configuration);
+    await using var provider = services.BuildServiceProvider();
+
+    await using var scope = provider.CreateAsyncScope();
+    var lifecycle = scope.ServiceProvider.GetRequiredService<ITenantLifecycle>();
+
+    if (platform.Action == "export")
+    {
+        var file = await lifecycle.ExportAsync(platform.Slug, CancellationToken.None);
+        var output = string.IsNullOrWhiteSpace(platform.Output) ? file.FileName : platform.Output!;
+
+        await File.WriteAllBytesAsync(output, file.Content);
+        Console.WriteLine($"Exported {file.FileName} to {output} ({file.Content.Length} bytes).");
+        return;
+    }
+
+    var result = await lifecycle.DeleteAsync(
+        platform.Slug, platform.Confirm ?? string.Empty, CancellationToken.None);
+
+    Console.WriteLine(
+        $"Deleted tenant '{result.Slug}' ({result.TenantId}): {result.RowsDeleted} rows, storage {result.StoragePrefix}.");
+    Console.WriteLine($"Log: {result.LogPath}");
+}
+
 static IConfiguration BuildConfiguration(string? slug)
 {
     var baseConfiguration = new ConfigurationBuilder()
@@ -293,6 +336,20 @@ static WorkerOptions Parse(string[] arguments)
     var email = Value("--email");
     var password = Value("--password");
 
+    if (Value("--export-tenant") is { } export)
+    {
+        return new WorkerOptions(
+            null, null, false, export,
+            new PlatformOptions("export", export, null, Value("--output")));
+    }
+
+    if (Value("--delete-tenant") is { } delete)
+    {
+        return new WorkerOptions(
+            null, null, false, delete,
+            new PlatformOptions("delete", delete, Value("--confirm"), null));
+    }
+
     if (arguments.Contains("--seed-catalogues"))
     {
         return new WorkerOptions(null, slug ?? "acme", false, slug ?? "acme");
@@ -323,7 +380,13 @@ static WorkerOptions Parse(string[] arguments)
 }
 
 internal sealed record WorkerOptions(
-    ProvisionOptions? Provision, string? SeedCatalogues, bool Worker, string Slug);
+    ProvisionOptions? Provision,
+    string? SeedCatalogues,
+    bool Worker,
+    string Slug,
+    PlatformOptions? Platform = null);
+
+internal sealed record PlatformOptions(string Action, string Slug, string? Confirm, string? Output);
 
 internal sealed record ProvisionOptions(
     string Slug,

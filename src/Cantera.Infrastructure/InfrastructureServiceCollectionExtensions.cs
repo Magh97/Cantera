@@ -92,6 +92,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ITenantContext, HostlessTenantContext>();
         services.AddScoped<ITenantResolver, EfTenantResolver>();
         services.AddScoped<ITenantProvisioner, EfTenantProvisioner>();
+        services.AddScoped<ITenantLifecycle, EfTenantLifecycle>();
         services.AddSingleton<FileLicenseStatusReader>();
         services.AddSingleton<ILicenseStatusReader>(provider => provider.GetRequiredService<FileLicenseStatusReader>());
         services.AddScoped<ILicenseActivationStore, EfLicenseActivationStore>();

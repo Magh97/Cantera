@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Cantera.Application.Tenancy;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -9,14 +8,11 @@ namespace Cantera.Infrastructure.Tenancy;
 /// <summary>
 /// TEN-07. Resolution happens before a session, so it cannot trust a token and must open its own
 /// transaction: the host policy lets it read exactly the row whose host was set, and a subdomain is
-/// resolved through the same slug lookup sign-in already uses. A host that resolves is cached for
-/// five minutes; an unknown host is not, so a new tenant appears without waiting.
+/// resolved through the same slug lookup sign-in already uses. There is no cache: a deleted tenant
+/// must stop resolving on the next request, not five minutes later.
 /// </summary>
 public sealed class EfTenantResolver(CanteraDbContext db, IConfiguration configuration) : ITenantResolver
 {
-    private static readonly ConcurrentDictionary<string, (TenantIdentity Identity, DateTimeOffset Expires)> Cache = new();
-    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
-
     public async Task<TenantIdentity?> ResolveAsync(string? host, CancellationToken cancellationToken)
     {
         var baseDomain = configuration["Hosts:BaseDomain"]?.Trim().Trim('.').ToLowerInvariant();
@@ -25,11 +21,6 @@ public sealed class EfTenantResolver(CanteraDbContext db, IConfiguration configu
         if (string.IsNullOrEmpty(normalized))
         {
             return await FallbackAsync(baseDomain, cancellationToken);
-        }
-
-        if (Cache.TryGetValue(normalized, out var cached) && cached.Expires > DateTimeOffset.UtcNow)
-        {
-            return cached.Identity;
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
@@ -45,11 +36,6 @@ public sealed class EfTenantResolver(CanteraDbContext db, IConfiguration configu
         {
             var identity = await ReadTenantAsync(row.TenantId, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-
-            if (identity is not null)
-            {
-                Cache[normalized] = (identity, DateTimeOffset.UtcNow.Add(Lifetime));
-            }
 
             return identity;
         }
@@ -86,11 +72,6 @@ public sealed class EfTenantResolver(CanteraDbContext db, IConfiguration configu
 
                 var identity = await ReadTenantAsync(id, cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
-
-                if (identity is not null)
-                {
-                    Cache[normalized] = (identity, DateTimeOffset.UtcNow.Add(Lifetime));
-                }
 
                 return identity;
             }

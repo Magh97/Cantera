@@ -39,10 +39,10 @@ TENANT ── IAM ── AUD ── SYS
 | Time | `timestamptz`, always UTC. Presentation uses `tenant.timezone`. Business-day arithmetic uses a calendar per tenant |
 | Text | `text` with `check (length(...) <= n)`; no `varchar(n)` |
 | Soft delete | Only `active boolean` on catalogs and users. Business records are never deleted, they change state |
-| Audit | Trigger-based `audit_log` insert from the application layer, not a database trigger on every table: the entry needs the actor and the reason |
+| Audit | Trigger-based `audit_log` insert from the application layer, not a database trigger on every table: the entry needs the actor and the reason. The append-only triggers refuse update, delete and truncate; deleting a whole tenant is the one exception, scoped to its transaction by `app.allow_audit_delete` |
 | Isolation | `alter table ... enable row level security` plus one policy per table: `using (tenant_id = current_setting('app.tenant_id')::uuid)` |
 
-The isolation pattern, applied identically to all 39 tenant tables:
+The isolation pattern, applied identically to every tenant table:
 
 ```sql
 create policy tenant_isolation on candidate

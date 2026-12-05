@@ -130,6 +130,15 @@ The installer ran with `-NoServices` because the rehearsal shell was not elevate
 
 Set `Hosts:BaseDomain` (`cantera.example`) and the host decides the tenant: `acme.cantera.example` resolves the tenant with slug `acme`, and a row in `tenant_host` resolves a custom hostname. On every authenticated request the resolved tenant is compared with the token's tenant; a session from another tenant is refused. Without a base domain the on-premise `Tenant:Slug` answers, so an existing install needs no change. An unknown host answers `TENANT_NOT_FOUND` (404), and `/health/version` reports the slug the host resolved to. Provisioning writes the `tenant_host` row, the catalogues, the administrator and the `tenants/<id>/` storage prefix; uploads from that tenant land under it.
 
+### 2.6 Export and delete a tenant
+
+```
+worker\Cantera.Worker.exe --export-tenant acme --output acme.zip
+worker\Cantera.Worker.exe --delete-tenant acme --confirm acme
+```
+
+The export writes the same zip the administrator downloads: the three CSVs, the stored files and the manifest. The deletion requires the slug as its confirmation, removes the rows in reverse dependency order computed from the catalogue, the host row, the audit rows and the storage prefix, and appends a line to `platform.log` beside the worker. It refuses the on-premise tenant this installation serves. Host resolution is not cached, so the deleted host answers 404 on the next request; the other tenant keeps its rows and files.
+
 ## 4. Backup and restore
 
 ### 4.1 What is backed up
