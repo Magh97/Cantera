@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
   endOfDay,
@@ -48,8 +48,12 @@ export function AuditScreen() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [filtered, setFiltered] = useState(false)
+  // The initial read and a filter can overlap; only the newest answer may replace the table, or
+  // the unfiltered rows arrive last and the screen shows what the user just filtered out.
+  const sequence = useRef(0)
 
   function load(filter: { actorId: string; entity: string; entityId: string; from: string; to: string }) {
+    const current = ++sequence.current
     setState({ status: 'loading' })
 
     queryAudit(currentToken(), {
@@ -60,9 +64,11 @@ export function AuditScreen() {
       to: filter.to ? endOfDay(filter.to) : undefined,
       take: 200,
     })
-      .then((entries) => setState({ status: 'ready', entries }))
-      .catch((error) =>
-        setState({ status: 'error', failure: error instanceof ApiFailure ? error : unexpected() }),
+      .then((entries) => current === sequence.current && setState({ status: 'ready', entries }))
+      .catch(
+        (error) =>
+          current === sequence.current &&
+          setState({ status: 'error', failure: error instanceof ApiFailure ? error : unexpected() }),
       )
   }
 
@@ -72,16 +78,19 @@ export function AuditScreen() {
     }
 
     let alive = true
+    const current = ++sequence.current
 
     listAccounts(currentToken())
       .then((rows) => alive && setAccounts(rows))
       .catch(() => alive && setAccounts([]))
 
     queryAudit(currentToken(), { take: 200 })
-      .then((entries) => alive && setState({ status: 'ready', entries }))
-      .catch((error) =>
-        alive &&
-        setState({ status: 'error', failure: error instanceof ApiFailure ? error : unexpected() }),
+      .then((entries) => alive && current === sequence.current && setState({ status: 'ready', entries }))
+      .catch(
+        (error) =>
+          alive &&
+          current === sequence.current &&
+          setState({ status: 'error', failure: error instanceof ApiFailure ? error : unexpected() }),
       )
 
     return () => {

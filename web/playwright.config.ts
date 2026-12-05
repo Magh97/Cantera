@@ -11,7 +11,13 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
+  // The proxy occasionally answers a request after the default five seconds under load; ten
+  // keeps a slow login from failing a test that is otherwise correct.
+  expect: { timeout: 10_000 },
   fullyParallel: false,
+  // One worker: the specs share one API and one database, and cross-file parallelism made an
+  // occasional response sit long enough for the browser to give up on it.
+  workers: 1,
   retries: 0,
   reporter: [['list']],
   use: {
