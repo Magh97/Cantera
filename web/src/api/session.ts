@@ -121,14 +121,35 @@ export async function verifyMfa(challenge: string, code: string): Promise<Profil
 }
 
 /** IAM-08. The directory leaves a one-time ticket; this is the only place it becomes a session. */
-export async function exchangeOidc(ticket: string): Promise<Profile> {
-  const pair = await apiRequest<TokenPair>('/auth/oidc/exchange', {
+export type OidcExchangeResult =
+  | { kind: 'session'; profile: Profile }
+  | { kind: 'challenge'; challenge: string }
+
+export async function exchangeOidc(ticket: string): Promise<OidcExchangeResult> {
+  const body = await apiRequest<LoginResponse>('/auth/oidc/exchange', {
     method: 'POST',
     body: { ticket },
   })
 
-  remember(pair)
-  return loadProfile()
+  if (body.accessToken && body.refreshToken) {
+    remember({
+      accessToken: body.accessToken,
+      refreshToken: body.refreshToken,
+      expiresIn: body.expiresIn ?? 0,
+    })
+
+    return { kind: 'session', profile: await loadProfile() }
+  }
+
+  if (body.mfaRequired && body.mfaChallenge) {
+    return { kind: 'challenge', challenge: body.mfaChallenge }
+  }
+
+  throw new ApiFailure({
+    code: 'UNEXPECTED_RESPONSE',
+    message: 'La respuesta del directorio no trae sesión ni reto.',
+    correlationId: '',
+  })
 }
 
 export function oidcEnabled(): Promise<boolean> {

@@ -37,7 +37,7 @@ One contract, one version prefix, one error envelope. 118 operations, all declar
 | `GET /auth/oidc/status` | 1.0.0 | Whether the tenant has a directory |
 | `GET /auth/oidc/start` | 1.0.0 | Redirect to the directory with state and PKCE |
 | `GET /auth/oidc/callback` | 1.0.0 | Validate the response and leave a one-time ticket |
-| `POST /auth/oidc/exchange` | 1.0.0 | Consume the ticket and open the session |
+| `POST /auth/oidc/exchange` | 1.0.0 | Consume the ticket and open the session, or return the MFA challenge of an account with a local factor |
 | `POST /auth/refresh` | 0.1.1 | Rotate the refresh token |
 | `POST /auth/logout` | 0.1.1 | Revoke the session family |
 | `GET /auth/me` | 0.1.1 | Current user, roles and permissions |

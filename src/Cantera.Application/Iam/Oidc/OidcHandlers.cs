@@ -216,13 +216,18 @@ public sealed class CompleteOidcHandler(
 }
 
 /// <summary>IAM-08. The ticket is single-use: consuming it is the only way a session is issued.</summary>
+public sealed record OidcExchangeResult(
+    SessionPair? Session,
+    string? MfaChallenge,
+    int? MfaExpiresIn);
+
 public sealed class ExchangeOidcHandler(
     IOidcLoginStore store,
     IIdentityGateway identity,
     ISessionTokens sessions,
     IClock clock)
 {
-    public async Task<SessionPair> HandleAsync(string? ticket, CancellationToken cancellationToken)
+    public async Task<OidcExchangeResult> HandleAsync(string? ticket, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(ticket))
         {
@@ -243,9 +248,20 @@ public sealed class ExchangeOidcHandler(
             throw new DomainException(ErrorCodes.InvalidCredentials, "The account is not active.");
         }
 
+        // IAM-09 over the directory: a local factor still applies. The directory proves the first
+        // step; the TOTP proves the second on the same challenge flow as a password sign-in.
+        if (user.MfaSecretEncrypted is { Length: > 0 })
+        {
+            var ticketForCode = sessions.IssueMfaChallenge(user);
+            return new OidcExchangeResult(null, ticketForCode.Token, ticketForCode.ExpiresInSeconds);
+        }
+
         var issued = sessions.Issue(user);
         await identity.SaveAsync(user, issued.RefreshTokenRecord, cancellationToken);
 
-        return new SessionPair(issued.AccessToken, issued.RefreshToken, issued.ExpiresInSeconds);
+        return new OidcExchangeResult(
+            new SessionPair(issued.AccessToken, issued.RefreshToken, issued.ExpiresInSeconds),
+            null,
+            null);
     }
 }

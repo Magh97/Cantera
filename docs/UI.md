@@ -22,7 +22,7 @@ Twenty-seven screens in five areas. Every screen has its loading, empty, error a
 
 | Screen | Purpose | States | Constraints |
 | :--- | :--- | :--- | :--- |
-| `Login` | Email and password, a verification code, enrollment, or the directory | Idle · submitting · `INVALID_CREDENTIALS` · `MFA_CODE_INVALID` · `ACCOUNT_LOCKED` with remaining minutes · `LICENSE_INVALID` · `OIDC_*` | One field error at a time, attached to the field. The lockout message states the exact unlock minute. A code is asked only when the account has a factor; an administrator without one sees the secret once. The directory button appears only when the tenant has one configured |
+| `Login` | Email and password, a verification code, enrollment, or the directory | Idle · submitting · `INVALID_CREDENTIALS` · `MFA_CODE_INVALID` · `ACCOUNT_LOCKED` with remaining minutes · `LICENSE_INVALID` · `OIDC_*` | One field error at a time, attached to the field. The lockout message states the exact unlock minute. A code is asked only when the account has a factor, whether it signed in with a password or through the directory; an administrator without one sees the secret once. The directory button appears only when the tenant has one configured |
 
 Password reset is administrator-issued. There is no self-service recovery in v1.0: the product runs inside a company, and the administrator is one message away.
 

@@ -140,11 +140,83 @@ public sealed class OidcLoginTests : IClassFixture<PostgresFixture>
         Assert.Contains("oidc_error=OIDC_ACCOUNT_NOT_FOUND", callback.Headers.Location!.ToString(), StringComparison.Ordinal);
     }
 
-    private static async Task<string> SignInAsync(HttpClient client)
+    [Fact]
+    public async Task An_account_with_a_local_factor_gets_the_code_step_after_the_directory()
+    {
+        var email = $"oidc-mfa-{Guid.NewGuid():N}@login.test";
+        await _fixture.CreateUserAsync(email, Password, "administrator");
+
+        var provider = new StubOidcProvider
+        {
+            Identity = new OidcIdentity("sub-mfa", email, EmailVerified: true),
+        };
+
+        using var factory = new CanteraApiFactory(_fixture, configure: services =>
+        {
+            services.RemoveAll<IOidcProvider>();
+            services.AddSingleton<IOidcProvider>(provider);
+        });
+        using var client = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+        });
+
+        var token = await SignInAsync(client, email);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var enrolled = await client.PostAsync("/api/v1/auth/mfa/enroll", content: null, CancellationToken.None);
+        var enrollment = await enrolled.Content.ReadFromJsonAsync<EnrollmentBody>();
+        var code = TestTotp.Code(enrollment!.Secret, _fixture.Clock.UtcNow);
+
+        var confirmed = await client.PostAsJsonAsync(
+            "/api/v1/auth/mfa/confirm", new { secret = enrollment.Secret, code });
+        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+
+        await PatchAsync(client, new { oidcIssuer = "https://idp.test", oidcClientId = "cantera-login" });
+        client.DefaultRequestHeaders.Authorization = null;
+
+        try
+        {
+            var start = await client.GetAsync("/api/v1/auth/oidc/start");
+            var location = start.Headers.Location!.ToString();
+            var state = QueryHelpers.ParseQuery(location[(location.IndexOf('?', StringComparison.Ordinal) + 1)..])["state"].ToString();
+
+            var callback = await client.GetAsync(
+                $"/api/v1/auth/oidc/callback?code=the-code&state={Uri.EscapeDataString(state)}");
+            var ticket = Uri.UnescapeDataString(
+                callback.Headers.Location!.ToString()["/?oidc_ticket=".Length..]);
+
+            var exchange = await client.PostAsJsonAsync("/api/v1/auth/oidc/exchange", new { ticket });
+            Assert.Equal(HttpStatusCode.OK, exchange.StatusCode);
+
+            var challenged = await exchange.Content.ReadFromJsonAsync<ExchangeBody>();
+            Assert.True(challenged!.MfaRequired);
+            Assert.Null(challenged.AccessToken);
+            Assert.False(string.IsNullOrWhiteSpace(challenged.MfaChallenge));
+
+            var verify = await client.PostAsJsonAsync(
+                "/api/v1/auth/mfa/verify",
+                new { challenge = challenged.MfaChallenge, code = TestTotp.Code(enrollment.Secret, _fixture.Clock.UtcNow) });
+
+            Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
+            var pair = await verify.Content.ReadFromJsonAsync<TokenBody>();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", pair!.AccessToken);
+
+            var me = await client.GetFromJsonAsync<MeBody>("/api/v1/auth/me");
+            Assert.Equal(email, me!.Email);
+        }
+        finally
+        {
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            await PatchAsync(client, new { oidcIssuer = (string?)null });
+        }
+    }
+
+    private static async Task<string> SignInAsync(HttpClient client, string? email = null)
     {
         var response = await client.PostAsJsonAsync(
             "/api/v1/auth/login",
-            new { email = PostgresFixture.LoginEmail, password = Password });
+            new { email = email ?? PostgresFixture.LoginEmail, password = Password });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<TokenBody>();
@@ -189,6 +261,14 @@ public sealed class OidcLoginTests : IClassFixture<PostgresFixture>
     private sealed record SettingsBody(string? OidcIssuer, string? OidcClientId, bool OidcHasSecret);
 
     private sealed record TokenBody(string AccessToken);
+
+    private sealed record ExchangeBody(
+        string? AccessToken,
+        bool MfaRequired,
+        string? MfaChallenge,
+        int? MfaExpiresIn);
+
+    private sealed record EnrollmentBody(string Secret);
 
     private sealed record MeBody(string Email);
 

@@ -99,7 +99,17 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
 
     if (ticket) {
       exchangeOidc(ticket)
-        .then(onSignedIn)
+        .then((result) => {
+          if (result.kind === 'session') {
+            onSignedIn(result.profile)
+            return
+          }
+
+          setChallenge(result.challenge)
+          setCode('')
+          setPhase('code')
+          setSubmitting(false)
+        })
         .catch((reason) => {
           setFailure(describeFailure(reason))
           setSubmitting(false)

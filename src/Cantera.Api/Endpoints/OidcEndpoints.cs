@@ -77,13 +77,16 @@ public static class OidcEndpoints
                 CancellationToken cancellationToken) =>
             {
                 await tenant.RequireAsync(cancellationToken);
-                var pair = await handler.HandleAsync(request.Ticket, cancellationToken);
+                var result = await handler.HandleAsync(request.Ticket, cancellationToken);
 
                 return Results.Ok(new
                 {
-                    accessToken = pair.AccessToken,
-                    refreshToken = pair.RefreshToken,
-                    expiresIn = pair.ExpiresIn,
+                    accessToken = result.Session?.AccessToken,
+                    refreshToken = result.Session?.RefreshToken,
+                    expiresIn = result.Session?.ExpiresIn,
+                    mfaRequired = result.MfaChallenge is not null,
+                    mfaChallenge = result.MfaChallenge,
+                    mfaExpiresIn = result.MfaExpiresIn,
                 });
             })
             .WithName("auth.oidc.exchange")

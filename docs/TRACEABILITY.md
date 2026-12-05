@@ -262,7 +262,7 @@ Requirements with no endpoint, and why that is correct.
 | TEN-04 | Row-level security is enforced by the database, not by a route |
 | TEN-07 | Tenant provisioning is a command executed by the operator, not an operation of the tenant's API |
 | IAM-05 | Enforcement is cross-cutting; its test is an inventory over every route |
-| IAM-09 | The second factor is a step inside `POST /auth/login` |
+| IAM-09 | The second factor is a step inside `POST /auth/login` and, for the directory, the challenge that `POST /auth/oidc/exchange` returns before the session |
 | AUD-01 | Written inside the transaction that performs the action |
 | AUD-03 | A database trigger, not an endpoint |
 | CVS-05 | An adapter contract, verified by the two storage implementations |

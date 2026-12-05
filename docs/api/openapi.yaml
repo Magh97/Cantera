@@ -116,7 +116,7 @@ paths:
       security: []
       x-status: v1.0
       responses:
-        "200": { description: Access and refresh token }
+        "200": { description: Access and refresh token, or an MFA challenge when the account has a local factor }
         "401": { description: OIDC_TICKET_INVALID }
   /auth/refresh:
     post:
