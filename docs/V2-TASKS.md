@@ -25,7 +25,7 @@
 
 | Release | Tema | Alcance | Puntos | Depende de | Criterio de salida |
 | :--- | :--- | :--- | ---: | :--- | :--- |
-| **2.0.1** | Fundación | Organización, membresía, alcance por organización, import, encargados, rol Gerente de RH y asignación de reclutadores | 30 | 1.2.0 | Una empresa corporativa importa su estructura y accesos, asigna solicitudes y un usuario de otra organización no ve nada |
+| **2.0.1** | Fundación | Organización, membresía, alcance por organización, import, encargados, rol Gerente de RH y asignación de reclutadores | 29 | 1.2.0 | Una empresa corporativa importa su estructura y accesos, asigna solicitudes y un usuario de otra organización no ve nada |
 | **2.0.2** | Portal y expediente | Acceso GUID+CURP, datos personales, foto, documentos, revisión de RH, progreso | 50 | 2.0.1 | Un candidato completa su expediente y RH aprueba o rechaza cada documento |
 | **2.0.3** | Salud | Cuestionario de salud, reglas, procedimientos por atender, bitácora, tablero y exportación | 35 | 2.0.2 | RH ve respuestas, atiende procedimientos y el acceso queda registrado |
 | **2.0.4** | Solicitudes y aprobación | Tipos temporal, extensión y baja; envío programado; aprobadores fijos; autoaprobación; cadena multinivel | 40 | 2.0.1 | Una solicitud temporal y una baja recorren su cadena y se envían en la fecha elegida |
@@ -36,7 +36,7 @@
 | **2.1.0** | Agencia | Organizaciones cliente, usuarios cliente, envíos, feedback, colocaciones, honorarios y reportes por cliente | 65 | 2.0.1, 2.0.2, 2.0.8 | Dos clientes comparten bolsa sin verse entre sí y la agencia ve colocaciones y honorarios |
 | **2.2.0** | Pulido | Navegadores, accesibilidad y performance de los tableros nuevos | 15 | 2.0.8, 2.1.0 | Chromium, Chrome, Firefox y WebKit pasan; axe sin hallazgos graves |
 
-**Total indicativo:** ~390 puntos, ±15%. La suma es techo; el cierre de cada release corrige el siguiente.
+**Total indicativo:** ~389 puntos, ±15%. La suma es techo; el cierre de cada release corrige el siguiente.
 
 ## 3. Dependencias y orden
 
