@@ -51,7 +51,7 @@ solicitud ──▶ aprobación ──▶ vacante ──▶ publicación ──�
 
 ## Status
 
-Implementation through `0.5.1`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`), the offer-and-contract slice (`0.3.2`), the closing patch (`0.3.3`), the record slice (`0.4.1`) and the product slice (`0.5.1`) are complete and their tasks are closed; `1.0.0` — hosted multi-tenant, per-tenant directory sign-in, and tenant export and deletion — is decomposed and next.
+Implementation through `1.0.0`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`), the offer-and-contract slice (`0.3.2`), the closing patch (`0.3.3`), the record slice (`0.4.1`), the product slice (`0.5.1`) and the hosted service (`1.0.0`) are complete and their tasks are closed. All 143 requirement IDs are traced.
 
 Open with a date: the product name (P32), the e-signature provider if a client requires one, and the uptime target for hosted mode. See [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md).
 

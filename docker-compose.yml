@@ -46,6 +46,7 @@ services:
     volumes:
       - certs:/app/certs:ro
       - storage:/app/storage
+      - license:/app/license
     ports:
       - '443:8443'
 
@@ -109,4 +110,7 @@ volumes:
   # Uploaded CVs, hiring documents and contracts survive a rebuild like the database does.
   storage:
     name: cantera-storage
+  # The activated licence file survives a rebuild; the operator replaces it here.
+  license:
+    name: cantera-license
 
