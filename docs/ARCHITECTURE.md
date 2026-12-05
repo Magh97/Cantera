@@ -181,7 +181,7 @@ Every request resolves a tenant from the authenticated session, or from the host
 
 ### 6.2 Authentication and roles
 
-Bearer token, 8-hour lifetime, rotated refresh token, one role set per user from five fixed roles. Permission checks are endpoint metadata resolved against a matrix, not scattered `if` statements. A route without a declared role fails the inventory test (IAM-05).
+Bearer token, 8-hour lifetime, rotated refresh token, one role set per user from six fixed roles. Permission checks are endpoint metadata resolved against a matrix, not scattered `if` statements. A route without a declared role fails the inventory test (IAM-05).
 
 ### 6.3 Audit
 

@@ -77,7 +77,7 @@ worker\Cantera.Worker.exe --provision --slug acme --email admin@acme.test --pass
     --name Administrador --legal-name "Acme, S.A. de C.V." --host acme.cantera.example
 ```
 
-`--host` is optional for an on-premise install and required for a hosted tenant whose custom host is not a subdomain of `Hosts:BaseDomain`. Provisioning runs after the service has applied the migrations and creates the tenant, its catalogues, its five roles, the first administrator, the `tenant_host` row and `tenants/<id>/` under the storage root.
+`--host` is optional for an on-premise install and required for a hosted tenant whose custom host is not a subdomain of `Hosts:BaseDomain`. Provisioning runs after the service has applied the migrations and creates the tenant, its catalogues, its six roles, the first administrator, the `tenant_host` row and `tenants/<id>/` under the storage root.
 
 ## 3. Update
 

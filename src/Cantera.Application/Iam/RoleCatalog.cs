@@ -16,5 +16,6 @@ public static class RoleCatalog
         (RoleKeys.Approver, "Aprobador"),
         (RoleKeys.Direction, "Dirección"),
         (RoleKeys.Administrator, "Administrador"),
+        (RoleKeys.RhManager, "Gerente de RH"),
     ];
 }

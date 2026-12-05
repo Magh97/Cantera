@@ -1,7 +1,7 @@
 namespace Cantera.Domain.Iam;
 
 /// <summary>
-/// The five fixed roles of IAM-03. The key is the stored identifier and the code that
+/// The fixed roles of IAM-03 and V2-006. The key is the stored identifier and the code that
 /// guards an endpoint read; the name is what the interface shows, in Spanish.
 /// </summary>
 public static class RoleKeys
@@ -11,4 +11,5 @@ public static class RoleKeys
     public const string Approver = "approver";
     public const string Direction = "direction";
     public const string Administrator = "administrator";
+    public const string RhManager = "rh_manager";
 }

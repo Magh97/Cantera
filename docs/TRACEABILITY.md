@@ -26,7 +26,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | :--- | :--- | :--- | :--- |
 | IAM-01 | `POST /auth/login` | user_account | integration: valid and invalid credential |
 | IAM-02 | `POST /auth/login` | user_account | integration: clock advanced to the sixth attempt |
-| IAM-03 | `GET /roles` | role | integration: five roles seeded |
+| IAM-03 | `GET /roles` | role | integration: six roles seeded (the five of 1.x plus the Gerente de RH of V2) |
 | IAM-04 | `PUT /users/{id}/roles` `GET /auth/me` | user_role, role | integration: two roles pass both guards |
 | IAM-05 | internal — endpoint inventory test | role, user_role | architecture: route without a role fails |
 | IAM-06 | `GET /users` `POST /users` `GET /users/{id}` `PATCH /users/{id}` `POST /users/{id}/reset-password` `POST /auth/invitations/accept` | user_account, user_invitation | integration: deactivate blocks sign-in; invitation activates the account |

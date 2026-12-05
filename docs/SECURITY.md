@@ -90,7 +90,7 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Control | Implementation |
 | :--- | :--- |
 | Privacy notice | Versioned, accepted before a candidate exists, evidence stored |
-| Least privilege | Five roles; a Reclutador cannot approve, an Aprobador cannot edit a template |
+| Least privilege | Six roles; a Reclutador cannot approve, an Aprobador cannot edit a template, and the Gerente de RH assigns without administering accounts |
 | Offboarding | Deactivation revokes the session on the next request; authorship is preserved |
 | Support access | No remote session by default; a support session is a client-initiated screen share, and any impersonation is out of scope for v1.0 |
 

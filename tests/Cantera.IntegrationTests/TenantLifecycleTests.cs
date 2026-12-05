@@ -81,7 +81,7 @@ public sealed class TenantLifecycleTests : IClassFixture<PostgresFixture>
 
             await using (var transaction = await db.BeginTenantTransactionAsync(beta.TenantId))
             {
-                Assert.Equal(5, await db.Roles.CountAsync());
+                Assert.Equal(6, await db.Roles.CountAsync());
                 Assert.True(await db.UserAccounts.AnyAsync(account => account.Email == $"{second}@test.local"));
                 await transaction.CommitAsync();
             }

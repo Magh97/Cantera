@@ -72,7 +72,7 @@ public static class OrganizationEndpoints
             })
             .WithName("orgUnits.create")
             .WithSummary("Create a unit")
-            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+            .RequireRoles(RoleKeys.RhManager, RoleKeys.Recruiter, RoleKeys.Administrator);
 
         units.MapPatch("/{id:guid}", async (
                 Guid id,
@@ -96,7 +96,7 @@ public static class OrganizationEndpoints
             })
             .WithName("orgUnits.update")
             .WithSummary("Rename, reparent or deactivate a unit")
-            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+            .RequireRoles(RoleKeys.RhManager, RoleKeys.Recruiter, RoleKeys.Administrator);
 
         positions.MapGet("/", async (bool? active, ListPositionsHandler handler, CancellationToken cancellationToken) =>
                 Results.Ok(await handler.HandleAsync(active, cancellationToken)))

@@ -69,7 +69,7 @@ public sealed class AuthorizationTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
-    public async Task The_administrator_reads_the_five_seeded_roles()
+    public async Task The_administrator_reads_the_seeded_roles()
     {
         using var factory = new CanteraApiFactory(_fixture);
         using var client = factory.CreateClient();
@@ -81,7 +81,7 @@ public sealed class AuthorizationTests : IClassFixture<PostgresFixture>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var roles = await response.Content.ReadFromJsonAsync<List<RoleBody>>(CancellationToken.None);
-        Assert.Equal(5, roles!.Count);
+        Assert.Equal(6, roles!.Count);
     }
 
     [Fact]

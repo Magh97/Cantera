@@ -60,7 +60,7 @@ public static class OrganizationsEndpoints
             .WithName("organizations.import")
             .WithSummary("Import the units, positions and employees of one organization")
             .DisableAntiforgery()
-            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+            .RequireRoles(RoleKeys.RhManager, RoleKeys.Recruiter, RoleKeys.Administrator);
 
         return endpoints;
     }

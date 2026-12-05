@@ -4,6 +4,7 @@ const roles: Record<string, string> = {
   approver: 'Aprobador',
   direction: 'Dirección',
   administrator: 'Administrador',
+  rh_manager: 'Gerente de RH',
   manager: 'Jefatura directa',
 }
 

@@ -105,7 +105,7 @@ The pipeline is the screen a recruiter lives in. It loads as a list on narrow sc
 | Screen | Purpose | States | Constraints |
 | :--- | :--- | :--- | :--- |
 | `Reports` | Six standard reports plus terminations | Loading · empty period · error | Every report states its period and its definition in one line under the title |
-| `Users and roles` | Accounts and role sets | Empty · `EMAIL_ALREADY_EXISTS` · error | Five roles as checkboxes with a one-line description each |
+| `Users and roles` | Accounts and role sets | Empty · `EMAIL_ALREADY_EXISTS` · error | Six roles as checkboxes with a one-line description each |
 | `Settings` | Tenant record, SLA, retention, SMTP, mailbox, backup, directory | Saved · test send result · error | Secrets are write-only: the field never returns the stored value |
 | `License` | Status and activation | Active · expiring · `LICENSE_INVALID` | Shows seats, issue date and expiry with the exact day |
 | `Security` | Second factor of the account | Inactive · secret shown · active · `MFA_CODE_INVALID` | The secret is shown once; an account with a factor asks for its code at sign-in |
