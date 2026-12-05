@@ -18,6 +18,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - Erasing and blocking candidates (T-113): `POST /candidates/{id}/erase` anonymizes the identifying fields, deletes the bytes of the CV and the hiring documents, keeps the applications and the timeline, and writes the audit; the contract file stays because it is the company's signed record. `PATCH /candidates/{id}` accepts `blocked`, and creating a candidate from an intake whose email belongs to a blocked record returns `CANDIDATE_BLOCKED`.
 - The retention sweep (T-114): the worker anonymizes every candidate whose last activity is older than the tenant's retention months, through the same erasure path, and reports how many it processed; the next pass finds them stamped and does nothing.
 - The tenant export (T-115): `POST /exports` answers a zip with the candidates, applications and contracts as CSV, the stored files under their hash, and a manifest whose counts are the rows the CSVs carry. A file whose bytes were deleted with an erasure is left out of both the zip and the manifest.
+- The audit query (T-116): `GET /audit` filters by actor, entity, entity id and date range, newest first and capped at 500; `GET /audit/{id}` is the only view that carries the before and after snapshots, the reason and the correlation id.
 
 ## [0.3.3] - 2026-12-04
 

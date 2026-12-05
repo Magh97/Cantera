@@ -35,6 +35,7 @@ using Cantera.Infrastructure.Tenancy;
 using Cantera.Infrastructure.Identity;
 using Cantera.Application.Notifications;
 using Cantera.Application.Exports;
+using Cantera.Application.Audit;
 using Cantera.Application.Reports;
 using Cantera.Infrastructure.Notifications;
 using Cantera.Infrastructure.Org;
@@ -77,6 +78,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IChartDirectory, EfChartDirectory>();
         services.AddScoped<IUserDirectory, EfUserDirectory>();
         services.AddScoped<IAuditWriter, EfAuditWriter>();
+        services.AddScoped<IAuditDirectory, EfAuditDirectory>();
         services.AddScoped<ITemplateDirectory, EfTemplateDirectory>();
         services.AddScoped<IPublicationDirectory, EfPublicationDirectory>();
         services.AddScoped<IDocumentDirectory, EfDocumentDirectory>();
