@@ -137,6 +137,76 @@ public sealed class EfApplicationDecisionDirectory(
             cancellationToken);
     }
 
+    public async Task<ReopenApplicationResult> ReopenAsync(
+        Guid applicationId, string reason, Guid actorId, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("A reopen happens inside a tenant; none is bound.");
+
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var application = await db.Applications
+            .SingleOrDefaultAsync(candidate => candidate.Id == applicationId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The application does not exist.");
+
+        var current = await db.PipelineStages.AsNoTracking()
+            .SingleOrDefaultAsync(stage => stage.Id == application.CurrentStageId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.Conflict, "The current stage no longer exists.");
+
+        if (current.Kind != StageKind.Rejected)
+        {
+            throw new DomainException(
+                ErrorCodes.Conflict, "Only a rejected application can be reopened.", field: "status");
+        }
+
+        if (application.PreviousStageId is not { } previousId)
+        {
+            throw new DomainException(ErrorCodes.Conflict, "The application has no previous stage.");
+        }
+
+        var previous = await db.PipelineStages.AsNoTracking()
+            .SingleOrDefaultAsync(stage => stage.Id == previousId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.Conflict, "The previous stage no longer exists.");
+
+        if (previous.Kind != StageKind.Active)
+        {
+            throw new DomainException(
+                ErrorCodes.Conflict, "The application cannot return to a stage that is not active.");
+        }
+
+        var at = clock.UtcNow;
+        application.Reopen(previous.Id, at);
+
+        db.StageTransitions.Add(new StageTransition
+        {
+            TenantId = tenantId,
+            ApplicationId = application.Id,
+            FromStageId = current.Id,
+            ToStageId = previous.Id,
+            ActorId = actorId,
+            OccurredAt = at,
+        });
+
+        db.CandidateEvents.Add(new CandidateEvent
+        {
+            TenantId = tenantId,
+            CandidateId = application.CandidateId,
+            Kind = "reopened",
+            ActorId = actorId,
+            Payload = new JsonObject
+            {
+                ["reason"] = reason,
+                ["fromStageId"] = current.Id.ToString("D"),
+                ["toStageId"] = previous.Id.ToString("D"),
+            },
+        });
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new ReopenApplicationResult(application.Id, previous.Id, previous.Name, reason, at);
+    }
+
     public async Task<ApplicationDecisionView> RejectAsync(
         Guid applicationId, string reasonCode, Guid actorId, CancellationToken cancellationToken)
     {

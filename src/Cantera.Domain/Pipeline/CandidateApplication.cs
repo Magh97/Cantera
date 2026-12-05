@@ -73,4 +73,28 @@ public sealed class CandidateApplication
             Status = ApplicationStatus.Closed;
         }
     }
+
+    /// <summary>
+    /// SCR-13. A rejected application comes back to the stage it left and the rejection stays in the
+    /// history. Only a closed application is reopened, and never to the stage it is already in.
+    /// </summary>
+    public void Reopen(Guid stageId, DateTimeOffset at)
+    {
+        if (Status != ApplicationStatus.Closed)
+        {
+            throw new DomainException(
+                ErrorCodes.StageTransitionInvalid, "Only a closed application can be reopened.");
+        }
+
+        if (stageId == CurrentStageId)
+        {
+            throw new DomainException(
+                ErrorCodes.StageTransitionInvalid, "The application is already in that stage.");
+        }
+
+        PreviousStageId = CurrentStageId;
+        CurrentStageId = stageId;
+        CurrentSince = at;
+        Status = ApplicationStatus.Active;
+    }
 }

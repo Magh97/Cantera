@@ -11,6 +11,14 @@ public sealed record ApplicationDecisionView(
     string? ReasonCode,
     DateTimeOffset OccurredAt);
 
+/// <summary>SCR-13. The previous stage an application returned to and the reason it was reopened.</summary>
+public sealed record ReopenApplicationResult(
+    Guid ApplicationId,
+    Guid StageId,
+    string Stage,
+    string Reason,
+    DateTimeOffset OccurredAt);
+
 /// <summary>
 /// SCR-09 and PIP-07. A rejection requires a reason from the tenant's seeded list, writes the
 /// transition and the candidate event, and moves the application to the terminal stage.
@@ -22,6 +30,9 @@ public interface IApplicationDecisionDirectory
 
     Task<ApplicationDecisionView> MoveAsync(
         Guid applicationId, Guid toStageId, string? reasonCode, Guid actorId, CancellationToken cancellationToken);
+
+    Task<ReopenApplicationResult> ReopenAsync(
+        Guid applicationId, string reason, Guid actorId, CancellationToken cancellationToken);
 }
 
 public sealed class RejectApplicationHandler(
@@ -71,5 +82,30 @@ public sealed class MoveApplicationHandler(
             string.IsNullOrWhiteSpace(reasonCode) ? null : reasonCode.Trim(),
             actorId,
             cancellationToken);
+    }
+}
+
+/// <summary>SCR-13. Reopening is a decision, so it asks why and records who asked.</summary>
+public sealed class ReopenApplicationHandler(
+    IApplicationDecisionDirectory applications,
+    IAuditContext auditContext)
+{
+    public Task<ReopenApplicationResult> HandleAsync(
+        Guid applicationId, string? reason, CancellationToken cancellationToken)
+    {
+        var trimmed = (reason ?? string.Empty).Trim();
+
+        if (trimmed.Length == 0)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "Reopening an application needs a reason.",
+                field: "reason");
+        }
+
+        var actorId = auditContext.ActorId
+            ?? throw new InvalidOperationException("A reopen has an actor; the endpoint is not guarded.");
+
+        return applications.ReopenAsync(applicationId, trimmed, actorId, cancellationToken);
     }
 }

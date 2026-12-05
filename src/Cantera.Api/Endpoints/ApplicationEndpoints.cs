@@ -22,6 +22,8 @@ public static class ApplicationEndpoints
 
     private sealed record RespondOfferRequest(string? Response, string? Evidence);
 
+    private sealed record ReopenApplicationRequest(string? Reason);
+
     public static IEndpointRouteBuilder MapApplicationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/applications").WithTags("Applications");
@@ -63,6 +65,16 @@ public static class ApplicationEndpoints
                 Results.Ok(await handler.HandleAsync(id, request.ToStageId, request.ReasonCode, cancellationToken)))
             .WithName("applications.move")
             .WithSummary("Move the application to another allowed stage")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/reopen", async (
+                Guid id,
+                ReopenApplicationRequest request,
+                ReopenApplicationHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, request.Reason, cancellationToken)))
+            .WithName("applications.reopen")
+            .WithSummary("Reopen a rejected application at the stage it left")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         group.MapGet("/{id:guid}/interviews", async (

@@ -90,6 +90,48 @@ public sealed class ApplicationRejectionTests : IClassFixture<PostgresFixture>
         await transaction.CommitAsync();
     }
 
+    [Fact]
+    public async Task Reopening_returns_to_the_previous_stage_and_keeps_the_rejection()
+    {
+        var seed = await SeedAsync("reopen");
+        await using var db = _fixture.CreateContext();
+
+        await Handler(db, seed.ActorId).HandleAsync(seed.ApplicationId, "no_response", CancellationToken.None);
+
+        var tenant = new CurrentTenant();
+        tenant.Bind(_fixture.Acme.Id);
+        var directory = new EfApplicationDecisionDirectory(
+            db, tenant, _fixture.Clock, new EfNotifier(db, tenant));
+
+        var reopened = await new ReopenApplicationHandler(directory, new Actor(seed.ActorId))
+            .HandleAsync(seed.ApplicationId, "El candidato pidió reconsideración.", CancellationToken.None);
+
+        Assert.Equal(seed.ReceivedStageId, reopened.StageId);
+
+        await using var read = _fixture.CreateContext();
+        await using var transaction = await read.BeginTenantTransactionAsync(_fixture.Acme.Id);
+
+        var application = await read.Applications.AsNoTracking()
+            .SingleAsync(row => row.Id == seed.ApplicationId);
+        Assert.Equal(seed.ReceivedStageId, application.CurrentStageId);
+        Assert.Equal(seed.RejectedStageId, application.PreviousStageId);
+        Assert.Equal(ApplicationStatus.Active, application.Status);
+
+        var transitions = await read.StageTransitions.AsNoTracking()
+            .Where(row => row.ApplicationId == seed.ApplicationId)
+            .ToListAsync();
+        Assert.Equal(2, transitions.Count);
+        Assert.Contains(transitions, row => row.FromStageId == seed.RejectedStageId && row.ToStageId == seed.ReceivedStageId);
+
+        var reopenedEvent = await read.CandidateEvents.AsNoTracking()
+            .SingleAsync(row => row.CandidateId == seed.CandidateId && row.Kind == "reopened");
+        Assert.Equal(
+            "El candidato pidió reconsideración.",
+            reopenedEvent.Payload["reason"]!.GetValue<string>());
+
+        await transaction.CommitAsync();
+    }
+
     private RejectApplicationHandler Handler(CanteraDbContext db, Guid actorId)
     {
         var tenant = new CurrentTenant();

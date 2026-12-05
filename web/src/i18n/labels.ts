@@ -96,6 +96,7 @@ const candidateEvents: Record<string, string> = {
   screened: 'Filtro registrado',
   note: 'Nota',
   rejected: 'Postulación rechazada',
+  reopened: 'Postulación reabierta',
   stage_moved: 'Cambio de etapa',
 }
 
