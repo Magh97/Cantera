@@ -15,5 +15,11 @@ public interface IIdentityGateway
 {
     Task<UserAccount?> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken);
 
+    /// <summary>IAM-09. The second step of sign-in and enrollment name the account by id.</summary>
+    Task<UserAccount?> FindByIdAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>The role keys the account holds, read now instead of at issue time.</summary>
+    Task<IReadOnlySet<string>> RolesAsync(Guid userId, CancellationToken cancellationToken);
+
     Task SaveAsync(UserAccount user, RefreshToken? refreshToken, CancellationToken cancellationToken);
 }

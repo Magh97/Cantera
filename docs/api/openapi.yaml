@@ -50,8 +50,34 @@ paths:
       security: []
       x-status: v0.1
       responses:
+        "200": { description: Session, MFA challenge or enrollment ticket }
+        "401": { description: INVALID_CREDENTIALS, ACCOUNT_LOCKED or MFA_CODE_INVALID }
+  /auth/mfa/enroll:
+    post:
+      tags: [Auth]
+      summary: Start MFA enrollment
+      x-status: v0.5
+      responses:
+        "200": { description: Secret and otpauth URI }
+        "409": { description: MFA_ALREADY_ENABLED }
+  /auth/mfa/confirm:
+    post:
+      tags: [Auth]
+      summary: Confirm the factor with a code and store the secret
+      x-status: v0.5
+      responses:
+        "200": { description: Enabled }
+        "401": { description: MFA_CODE_INVALID }
+        "409": { description: MFA_ALREADY_ENABLED }
+  /auth/mfa/verify:
+    post:
+      tags: [Auth]
+      summary: Verify the code behind a challenge
+      security: []
+      x-status: v0.5
+      responses:
         "200": { description: Access and refresh token }
-        "401": { description: INVALID_CREDENTIALS or ACCOUNT_LOCKED }
+        "401": { description: MFA_CODE_INVALID }
   /auth/refresh:
     post:
       tags: [Auth]

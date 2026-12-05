@@ -73,7 +73,11 @@ public sealed class RefreshSessionTests : IClassFixture<PostgresFixture>
         await using var scope = provider.CreateAsyncScope();
 
         var handler = scope.ServiceProvider.GetRequiredService<LoginHandler>();
-        return await handler.HandleAsync(new LoginCommand(email, Password), CancellationToken.None);
+
+        var result = await handler.HandleAsync(new LoginCommand(email, Password), CancellationToken.None);
+
+        return result.Session
+            ?? throw new InvalidOperationException("The test account must sign in with a session, not a challenge.");
     }
 
     private async Task<SessionPair> RefreshAsync(string refreshToken)

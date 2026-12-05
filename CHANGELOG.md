@@ -12,6 +12,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 - The offline licence (T-122): `GET /license` reports the state, the seats and the exact issue and expiry dates; the file is a signed envelope with the serial, the tenant, the seats and the dates, verified locally against the vendor's embedded P-256 key. An expired, tampered or foreign licence refuses sign-in with `LICENSE_INVALID` before the credentials are read; an installation with no file is unlicensed and stays open so its administrator can activate one.
 - Activating the licence (T-123): `POST /license/activate` verifies the document with the reader that guards sign-in, writes it to `License:Path` and records the serial, seats, dates and signature in the `license` table with an audit entry. The `Licencia` screen, reached from the settings header, shows state, seats and exact dates and uploads a file; an altered one answers `LICENSE_INVALID` and leaves the licence in use untouched.
+- The administrator second factor (T-124): TOTP with SHA-1, six digits and a thirty-second step, stored encrypted with the tenant protector only after a code confirms it. `POST /auth/login` now answers a session, a five-minute challenge or a ten-minute enrollment ticket; `POST /auth/mfa/enroll`, `/confirm` and `/verify` complete the flow, and the ticket and the challenge are refused as sessions on every other route. Enforcement is on by default (`Auth:MfaRequiredForAdministrators`). Recovery codes are not part of 0.5.1: `user_account` carries only the encrypted secret, so a lost device is reset by an operator in a later slice.
 
 ## [0.4.1] - 2026-12-04
 
@@ -200,7 +201,7 @@ Twenty tasks: the catalogues every later screen reads from, the staff roster, th
 - 143 functional requirements across 17 modules, with the intake questionnaire as its own module.
 - 42 non-functional targets in 8 groups, each with a measurement method.
 - 47 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
-- 125 API operations declared in `docs/api/openapi.yaml` before implementation.
+- 128 API operations declared in `docs/api/openapi.yaml` before implementation.
 - Nine architecture decision records, each with the alternatives that were rejected.
 - The first three waves, the interviews slice, the offer-and-contract slice, its closing patch, the record and the product decomposed into 129 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2`, `0.1.3`, `0.2.1`, `0.2.2`, `0.3.1`, `0.3.2`, `0.3.3`, `0.4.1` and `0.5.1`.
 - The four documentation gates the set references, written as four Python scripts under `.agents/skills/docs-pipeline/` with no third-party dependency.

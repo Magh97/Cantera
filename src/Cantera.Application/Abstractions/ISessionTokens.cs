@@ -12,6 +12,12 @@ public sealed record IssuedSession(
     string RefreshToken,
     RefreshToken RefreshTokenRecord);
 
+/// <summary>IAM-09. A short-lived ticket for enrollment or for the second step of sign-in.</summary>
+public sealed record IssuedTicket(string Token, int ExpiresInSeconds);
+
+/// <summary>The account a valid MFA ticket names, never a session.</summary>
+public sealed record MfaTicketClaims(Guid UserId, Guid TenantId);
+
 public interface ISessionTokens
 {
     /// <summary>Issues a pair. A null family starts a new session; rotation passes the family it continues.</summary>
@@ -19,4 +25,13 @@ public interface ISessionTokens
 
     /// <summary>The hash that identifies a refresh token; the raw value exists only in the response.</summary>
     string Hash(string refreshToken);
+
+    /// <summary>A ticket that lets a user without a factor enroll one, ten minutes.</summary>
+    IssuedTicket IssueMfaEnrollment(UserAccount user);
+
+    /// <summary>A ticket that stands for a correct password until the code is verified.</summary>
+    IssuedTicket IssueMfaChallenge(UserAccount user);
+
+    /// <summary>Validates a ticket for its purpose; null when it is expired, altered or another scope.</summary>
+    Task<MfaTicketClaims?> ValidateMfaTicketAsync(string? token, string scope);
 }

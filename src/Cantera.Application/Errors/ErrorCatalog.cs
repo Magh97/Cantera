@@ -37,6 +37,7 @@ public static class ErrorCatalog
         ErrorCodes.Unauthorized,
         ErrorCodes.TokenExpired,
         ErrorCodes.TokenReused,
+        ErrorCodes.MfaCodeInvalid,
     };
 
     private static readonly HashSet<string> State = new(StringComparer.Ordinal)
@@ -57,6 +58,7 @@ public static class ErrorCatalog
         ErrorCodes.Conflict,
         ErrorCodes.EmailAlreadyExists,
         ErrorCodes.EmployeeNumberTaken,
+        ErrorCodes.MfaAlreadyEnabled,
     };
 
     public static int StatusFor(string code)
@@ -66,7 +68,7 @@ public static class ErrorCatalog
             return 401;
         }
 
-        if (code is ErrorCodes.Forbidden or ErrorCodes.NotInReportingChain)
+        if (code is ErrorCodes.Forbidden or ErrorCodes.NotInReportingChain or ErrorCodes.MfaEnrollmentRequired)
         {
             return 403;
         }

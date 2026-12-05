@@ -112,7 +112,10 @@ public sealed class LoginTests : IClassFixture<PostgresFixture>
 
         var handler = scope.ServiceProvider.GetRequiredService<LoginHandler>();
 
-        return await handler.HandleAsync(new LoginCommand(email, password), CancellationToken.None);
+        var result = await handler.HandleAsync(new LoginCommand(email, password), CancellationToken.None);
+
+        return result.Session
+            ?? throw new InvalidOperationException("The test account must sign in with a session, not a challenge.");
     }
 
     private static string JwtHash(string refreshToken) =>

@@ -15,9 +15,19 @@ namespace Cantera.Api.Endpoints;
 /// </summary>
 public static class AuthEndpoints
 {
-    private sealed record LoginRequest(string? Email, string? Password);
+    private sealed record LoginRequest(string? Email, string? Password, string? Code);
 
     private sealed record RefreshRequest(string? RefreshToken);
+
+    private sealed record LoginResponse(
+        string? AccessToken,
+        string? RefreshToken,
+        int? ExpiresIn,
+        bool MfaRequired,
+        bool MfaEnrollmentRequired,
+        string? MfaChallenge,
+        string? MfaEnrollmentToken,
+        int? MfaExpiresIn);
 
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -25,12 +35,13 @@ public static class AuthEndpoints
 
         group.MapPost("/login", async (LoginRequest request, LoginHandler handler, CancellationToken cancellationToken) =>
             {
-                var pair = await handler.HandleAsync(new LoginCommand(request.Email, request.Password), cancellationToken);
+                var result = await handler.HandleAsync(
+                    new LoginCommand(request.Email, request.Password, request.Code), cancellationToken);
 
-                return Results.Ok(Pair(pair));
+                return Results.Ok(Body(result));
             })
             .WithName("auth.login")
-            .WithSummary("Sign in with email and password")
+            .WithSummary("Sign in with email and password; answers a session, a code challenge or an enrollment ticket")
             .AllowAnonymous();
 
         group.MapPost("/refresh", async (RefreshRequest request, RefreshSessionHandler handler, CancellationToken cancellationToken) =>
@@ -74,6 +85,16 @@ public static class AuthEndpoints
 
         return endpoints;
     }
+
+    private static LoginResponse Body(LoginResult result) => new(
+        result.Session?.AccessToken,
+        result.Session?.RefreshToken,
+        result.Session?.ExpiresIn,
+        result.MfaChallenge is not null,
+        result.MfaEnrollmentToken is not null,
+        result.MfaChallenge,
+        result.MfaEnrollmentToken,
+        result.MfaExpiresIn);
 
     private static object Pair(SessionPair pair) => new
     {

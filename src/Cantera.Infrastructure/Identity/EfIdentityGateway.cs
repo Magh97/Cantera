@@ -26,6 +26,35 @@ public sealed class EfIdentityGateway(CanteraDbContext db, IConfiguration config
         return user;
     }
 
+    public async Task<UserAccount?> FindByIdAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.BindTenantBySlugAsync(TenantSlug(), cancellationToken);
+
+        var user = await db.UserAccounts
+            .AsNoTracking()
+            .SingleOrDefaultAsync(account => account.Id == userId, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return user;
+    }
+
+    public async Task<IReadOnlySet<string>> RolesAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.BindTenantBySlugAsync(TenantSlug(), cancellationToken);
+
+        var roles = await (
+                from assignment in db.UserRoles
+                join role in db.Roles on assignment.RoleId equals role.Id
+                where assignment.UserId == userId
+                select role.Key)
+            .ToListAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return roles.ToHashSet(StringComparer.Ordinal);
+    }
+
     public async Task SaveAsync(UserAccount user, RefreshToken? refreshToken, CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);

@@ -1,24 +1,30 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Errors;
 using Cantera.Application.Licensing;
+using Cantera.Application.Mfa;
 using Cantera.Domain.Common;
+using Cantera.Domain.Iam;
 
 namespace Cantera.Application.Iam.Login;
 
 /// <summary>
-/// IAM-01, IAM-02 and TEN-05. The order of the checks is the security design, not a detail:
-/// an invalid licence refuses before credentials are read, unknown account and wrong password
-/// answer with the same code and the same elapsed time, and a locked account answers before the
-/// password is even read.
+/// IAM-01, IAM-02, IAM-09 and TEN-05. The order of the checks is the security design, not a
+/// detail: an invalid licence refuses before credentials are read, unknown account and wrong
+/// password answer with the same code and the same elapsed time, a locked account answers before
+/// the password is even read, and a correct password only earns a session when the second factor,
+/// if enrolled, has been verified.
 /// </summary>
 public sealed class LoginHandler(
     IIdentityGateway identity,
     IPasswordHasher passwords,
     ISessionTokens sessions,
     ILicenseStatusReader license,
+    IMfaPolicy mfaPolicy,
+    ITotp totp,
+    ISecretProtector protector,
     IClock clock)
 {
-    public async Task<SessionPair> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
+    public async Task<LoginResult> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
     {
         var permission = license.Read();
 
@@ -74,11 +80,35 @@ public sealed class LoginHandler(
             throw new DomainException(ErrorCodes.InvalidCredentials, "The credentials are not valid.");
         }
 
+        if (user.MfaSecretEncrypted is { Length: > 0 } encrypted)
+        {
+            if (string.IsNullOrWhiteSpace(command.Code))
+            {
+                return LoginResult.Challenge(sessions.IssueMfaChallenge(user));
+            }
+
+            if (!totp.Verify(protector.Unprotect(encrypted), command.Code, now))
+            {
+                user.RegisterFailedAttempt(now);
+                await identity.SaveAsync(user, null, cancellationToken);
+
+                throw new DomainException(
+                    ErrorCodes.MfaCodeInvalid,
+                    "The verification code is not valid.",
+                    field: "code");
+            }
+        }
+        else if (mfaPolicy.RequiredForAdministrators
+            && (await identity.RolesAsync(user.Id, cancellationToken)).Contains(RoleKeys.Administrator))
+        {
+            return LoginResult.Enroll(sessions.IssueMfaEnrollment(user));
+        }
+
         user.RegisterSuccessfulSignIn();
         var issued = sessions.Issue(user);
         await identity.SaveAsync(user, issued.RefreshTokenRecord, cancellationToken);
 
-        return new SessionPair(issued.AccessToken, issued.RefreshToken, issued.ExpiresInSeconds);
+        return LoginResult.SignedIn(new SessionPair(issued.AccessToken, issued.RefreshToken, issued.ExpiresInSeconds));
     }
 
     /// <summary>The email is compared on the lowercase form, because two accounts differing only in case are one account.</summary>

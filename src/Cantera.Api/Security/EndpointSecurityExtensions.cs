@@ -29,4 +29,12 @@ public static class EndpointSecurityExtensions
         builder.WithMetadata(new SignedInOnly());
         return builder;
     }
+
+    /// <summary>IAM-09: the enrollment ticket is a session only here, never on another route.</summary>
+    public static TBuilder AllowMfaEnrollment<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        builder.WithMetadata(new AllowMfaEnrollmentAttribute());
+        return builder;
+    }
 }

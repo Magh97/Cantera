@@ -44,7 +44,7 @@ solicitud ──▶ aprobación ──▶ vacante ──▶ publicación ──�
 | Non-functional targets | 42 in 8 groups |
 | Releases | 7 themes, 11 slices |
 | Data model | 47 tables, every one with a row-level security policy |
-| API contract | 125 operations, specified before implementation |
+| API contract | 128 operations, specified before implementation |
 | Decision records | 9 |
 | Three waves, interviews, closing, the record and the product, task-ready | 129 tasks · 728 h · `0.0.1` to `0.5.1` |
 | Build estimate | 756 h, about 893 with integration |

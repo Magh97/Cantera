@@ -1,6 +1,7 @@
 using Cantera.Api.Errors;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Errors;
+using Cantera.Application.Mfa;
 using Cantera.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
 
@@ -61,6 +62,26 @@ public sealed class RoleGuardFilter(
 
         session.User = user;
         tenantBinder.Bind(user.TenantId);
+
+        // IAM-09. The enrollment and challenge tickets are signed by the same key as a session, so
+        // the scope claim is what keeps them from being one: an enrollment ticket may only reach
+        // the two enrollment actions, and a challenge is used in the verify body, never as a bearer.
+        if (http.User.FindFirst("scope")?.Value is { Length: > 0 } scope)
+        {
+            if (scope == MfaScopes.Enrollment
+                && endpoint?.Metadata.GetMetadata<AllowMfaEnrollmentAttribute>() is not null)
+            {
+                // The enrollment ticket may reach the two actions that give it a purpose.
+            }
+            else if (scope == MfaScopes.Enrollment)
+            {
+                return Refusal(http, ErrorCodes.MfaEnrollmentRequired, "Enroll a second factor before using the system.");
+            }
+            else
+            {
+                return Refusal(http, ErrorCodes.Unauthorized, "This ticket is not a session.");
+            }
+        }
 
         if (requirement is not null && !requirement.Roles.Any(user.Roles.Contains))
         {

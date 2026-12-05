@@ -67,5 +67,10 @@ public static class ErrorCodes
     // Licensing and operation
     public const string LicenseInvalid = "LICENSE_INVALID";
     public const string SchemaAhead = "SCHEMA_AHEAD";
+
+    // Second factor
+    public const string MfaCodeInvalid = "MFA_CODE_INVALID";
+    public const string MfaAlreadyEnabled = "MFA_ALREADY_ENABLED";
+    public const string MfaEnrollmentRequired = "MFA_ENROLLMENT_REQUIRED";
 }
 

@@ -1,4 +1,5 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Mfa;
 using Cantera.Domain.Iam;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -20,12 +21,7 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
 
     public IssuedSession Issue(UserAccount user, Guid? familyId = null)
     {
-        var key = configuration["Auth:SigningKey"];
-        if (string.IsNullOrWhiteSpace(key) || key.Length < 32)
-        {
-            throw new InvalidOperationException(
-                "Auth:SigningKey is missing or shorter than 32 characters. Set Auth__SigningKey on the host.");
-        }
+        var key = SigningKey();
 
         var minutes = ReadInt(configuration["Auth:AccessTokenMinutes"], 480);
         var days = ReadInt(configuration["Auth:RefreshTokenDays"], 30);
@@ -74,6 +70,84 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
     /// <summary>The hash is what identifies a refresh token; the raw value is never stored.</summary>
     public string Hash(string refreshToken) =>
         Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));
+
+    public IssuedTicket IssueMfaEnrollment(UserAccount user) => Ticket(user, MfaScopes.Enrollment, 10);
+
+    public IssuedTicket IssueMfaChallenge(UserAccount user) => Ticket(user, MfaScopes.Challenge, 5);
+
+    public async Task<MfaTicketClaims?> ValidateMfaTicketAsync(string? token, string scope)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return null;
+        }
+
+        var parameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = configuration["Auth:Issuer"] ?? "cantera",
+            ValidateAudience = true,
+            ValidAudience = configuration["Auth:Audience"] ?? "cantera-api",
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKey())),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+        };
+
+        var result = await new JsonWebTokenHandler().ValidateTokenAsync(token, parameters);
+
+        if (!result.IsValid
+            || !result.Claims.TryGetValue("scope", out var actual)
+            || !string.Equals(actual?.ToString(), scope, StringComparison.Ordinal)
+            || !Guid.TryParse(result.Claims["sub"]?.ToString(), out var userId)
+            || !Guid.TryParse(result.Claims["tenant_id"]?.ToString(), out var tenantId))
+        {
+            return null;
+        }
+
+        return new MfaTicketClaims(userId, tenantId);
+    }
+
+    private IssuedTicket Ticket(UserAccount user, string scope, int minutes)
+    {
+        var now = clock.UtcNow;
+
+        var descriptor = new SecurityTokenDescriptor
+        {
+            Issuer = configuration["Auth:Issuer"] ?? "cantera",
+            Audience = configuration["Auth:Audience"] ?? "cantera-api",
+            IssuedAt = now.UtcDateTime,
+            NotBefore = now.UtcDateTime,
+            Expires = now.AddMinutes(minutes).UtcDateTime,
+            Subject = new ClaimsIdentity(
+            [
+                new Claim("sub", user.Id.ToString("D")),
+                new Claim("tenant_id", user.TenantId.ToString("D")),
+                // The scope is what makes this ticket useless as a session: the guard refuses it
+                // everywhere except the two enrollment endpoints.
+                new Claim("scope", scope),
+                new Claim("jti", Guid.CreateVersion7().ToString("D")),
+            ]),
+            SigningCredentials = new SigningCredentials(
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKey())),
+                SecurityAlgorithms.HmacSha256),
+        };
+
+        return new IssuedTicket(new JsonWebTokenHandler().CreateToken(descriptor), minutes * 60);
+    }
+
+    private string SigningKey()
+    {
+        var key = configuration["Auth:SigningKey"];
+
+        if (string.IsNullOrWhiteSpace(key) || key.Length < 32)
+        {
+            throw new InvalidOperationException(
+                "Auth:SigningKey is missing or shorter than 32 characters. Set Auth__SigningKey on the host.");
+        }
+
+        return key;
+    }
 
     private static int ReadInt(string? value, int fallback) =>
         int.TryParse(value, out var parsed) && parsed > 0 ? parsed : fallback;

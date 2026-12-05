@@ -55,6 +55,8 @@ $licensePath = Join-Path $licenseDir 'license.json'
 Remove-Item $licensePath -Force -ErrorAction SilentlyContinue
 $env:License__Path = $licensePath
 $env:License__PublicKey = (Get-Content (Join-Path $root 'scripts/license/dev-public.txt') -Raw).Trim()
+# IAM-09 is enforced in production; until T-125 lands the code step, the browser suite opts out.
+$env:Auth__MfaRequiredForAdministrators = 'false'
 $api = Start-Process dotnet -ArgumentList "run --project src/Cantera.Api --no-build" `
     -WorkingDirectory $root -PassThru -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $env:TEMP 'cantera-e2e-api.log') `

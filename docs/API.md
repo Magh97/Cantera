@@ -30,7 +30,10 @@ One contract, one version prefix, one error envelope. 118 operations, all declar
 
 | Operation | Release | Purpose |
 | :--- | :--- | :--- |
-| `POST /auth/login` | 0.1.1 | Credential exchange |
+| `POST /auth/login` | 0.1.1 | Credential exchange; session, MFA challenge or enrollment ticket |
+| `POST /auth/mfa/enroll` | 0.5.1 | Start second-factor enrollment |
+| `POST /auth/mfa/confirm` | 0.5.1 | Confirm the factor with a code |
+| `POST /auth/mfa/verify` | 0.5.1 | Verify the code and open the session |
 | `POST /auth/refresh` | 0.1.1 | Rotate the refresh token |
 | `POST /auth/logout` | 0.1.1 | Revoke the session family |
 | `GET /auth/me` | 0.1.1 | Current user, roles and permissions |
