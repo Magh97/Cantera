@@ -150,6 +150,10 @@ public sealed partial class EfTenantLifecycle(
                   from pg_constraint
                  where contype = 'f'
                    and connamespace = 'public'::regnamespace
+                   -- Cascade and set-null edges do not constrain the delete order: the parent
+                   -- removal either takes the child row or clears the reference. Only no-action
+                   -- and restrict edges force the child to go first.
+                   and confdeltype in ('a', 'r')
                 """)
             .ToListAsync(cancellationToken);
 

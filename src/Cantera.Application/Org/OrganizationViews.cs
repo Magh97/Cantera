@@ -3,9 +3,25 @@ using Cantera.Domain.Org;
 
 namespace Cantera.Application.Org;
 
-public sealed record UnitView(Guid Id, string Code, string Name, Guid? ParentId, bool Active)
+public sealed record UnitView(
+    Guid Id,
+    string Code,
+    string Name,
+    Guid? ParentId,
+    bool Active,
+    Guid? OrganizationId,
+    string Kind,
+    Guid? ManagerEmployeeId)
 {
-    public static UnitView From(OrgUnit unit) => new(unit.Id, unit.Code, unit.Name, unit.ParentId, unit.Active);
+    public static UnitView From(OrgUnit unit) => new(
+        unit.Id,
+        unit.Code,
+        unit.Name,
+        unit.ParentId,
+        unit.Active,
+        unit.OrganizationId,
+        unit.Kind,
+        unit.ManagerEmployeeId);
 }
 
 public sealed record PositionView(
@@ -51,7 +67,7 @@ public interface IUnitDirectory
 
     Task<OrgUnit> AddAsync(OrgUnit unit, CancellationToken cancellationToken);
 
-    Task UpdateAsync(OrgUnit unit, CancellationToken cancellationToken);
+    Task UpdateAsync(OrgUnit unit, string? reason, CancellationToken cancellationToken);
 }
 
 public interface IPositionDirectory

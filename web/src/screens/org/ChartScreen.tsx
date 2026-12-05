@@ -349,6 +349,9 @@ function TreeMode({
           <span className="meta">
             {unit.positions.length} {unit.positions.length === 1 ? 'cargo' : 'cargos'}
           </span>
+          {unit.manager ? (
+            <span className="meta">Encargado: {unit.manager.fullName}</span>
+          ) : null}
         </div>
 
         {unit.positions.length > 0 ? (

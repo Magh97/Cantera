@@ -13,13 +13,22 @@ namespace Cantera.Api.Endpoints;
 /// </summary>
 public static class OrganizationEndpoints
 {
-    private sealed record CreateUnitRequest(string? Code, string? Name, Guid? ParentId);
+    private sealed record CreateUnitRequest(
+        string? Code,
+        string? Name,
+        Guid? ParentId,
+        Guid? OrganizationId,
+        string? Kind,
+        Guid? ManagerEmployeeId);
 
     private sealed record UpdateUnitRequest(
         Patch<string> Code,
         Patch<string> Name,
         Patch<Guid?> ParentId,
-        Patch<bool> Active);
+        Patch<bool> Active,
+        Patch<Guid?> OrganizationId,
+        Patch<string> Kind,
+        Patch<Guid?> ManagerEmployeeId);
 
     private sealed record CreatePositionRequest(
         string? Code,
@@ -50,7 +59,14 @@ public static class OrganizationEndpoints
         units.MapPost("/", async (CreateUnitRequest request, CreateUnitHandler handler, CancellationToken cancellationToken) =>
             {
                 var unit = await handler.HandleAsync(
-                    new CreateUnitCommand(request.Code, request.Name, request.ParentId), cancellationToken);
+                    new CreateUnitCommand(
+                        request.Code,
+                        request.Name,
+                        request.ParentId,
+                        request.OrganizationId,
+                        request.Kind,
+                        request.ManagerEmployeeId),
+                    cancellationToken);
 
                 return Results.Created($"/api/v1/org-units/{unit.Id}", unit);
             })
@@ -65,7 +81,15 @@ public static class OrganizationEndpoints
                 CancellationToken cancellationToken) =>
             {
                 var unit = await handler.HandleAsync(
-                    new UpdateUnitCommand(id, request.Code, request.Name, request.ParentId, request.Active),
+                    new UpdateUnitCommand(
+                        id,
+                        request.Code,
+                        request.Name,
+                        request.ParentId,
+                        request.Active,
+                        request.OrganizationId,
+                        request.Kind,
+                        request.ManagerEmployeeId),
                     cancellationToken);
 
                 return Results.Ok(unit);

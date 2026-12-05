@@ -1556,10 +1556,25 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("code");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("department")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("ManagerEmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("manager_employee_id");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("name");
+
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
 
                     b.Property<Guid?>("ParentId")
                         .HasColumnType("uuid")
@@ -1571,6 +1586,10 @@ namespace Cantera.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ManagerEmployeeId");
+
+                    b.HasIndex("OrganizationId");
+
                     b.HasIndex("ParentId");
 
                     b.HasIndex("TenantId", "Code")
@@ -1578,7 +1597,10 @@ namespace Cantera.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "ParentId");
 
-                    b.ToTable("org_unit", (string)null);
+                    b.ToTable("org_unit", null, t =>
+                        {
+                            t.HasCheckConstraint("org_unit_kind_check", "kind in ('direction', 'management', 'department', 'area')");
+                        });
                 });
 
             modelBuilder.Entity("Cantera.Domain.Org.Organization", b =>
@@ -3220,6 +3242,16 @@ namespace Cantera.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Cantera.Domain.Org.OrgUnit", b =>
                 {
+                    b.HasOne("Cantera.Domain.Org.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("ManagerEmployeeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Cantera.Domain.Org.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Cantera.Domain.Org.OrgUnit", null)
                         .WithMany()
                         .HasForeignKey("ParentId")

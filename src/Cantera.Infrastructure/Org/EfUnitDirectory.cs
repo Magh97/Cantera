@@ -15,7 +15,10 @@ namespace Cantera.Infrastructure.Org;
 /// node" is the same as asking "does this node appear among the new parent's ancestors", and
 /// the second one is one query instead of loading the subtree into memory.
 /// </summary>
-public sealed class EfUnitDirectory(CanteraDbContext db, ICurrentTenant currentTenant) : IUnitDirectory
+public sealed class EfUnitDirectory(
+    CanteraDbContext db,
+    ICurrentTenant currentTenant,
+    IAuditWriter audit) : IUnitDirectory
 {
     private const string AncestorProbe = """
         with recursive ancestors as (
@@ -84,12 +87,45 @@ public sealed class EfUnitDirectory(CanteraDbContext db, ICurrentTenant currentT
         return unit;
     }
 
-    public async Task UpdateAsync(OrgUnit unit, CancellationToken cancellationToken)
+    public async Task UpdateAsync(OrgUnit unit, string? reason, CancellationToken cancellationToken)
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
+        var before = await db.OrgUnits
+            .AsNoTracking()
+            .Where(candidate => candidate.Id == unit.Id)
+            .Select(candidate => new
+            {
+                organizationId = candidate.OrganizationId,
+                code = candidate.Code,
+                name = candidate.Name,
+                kind = candidate.Kind,
+                managerEmployeeId = candidate.ManagerEmployeeId,
+                parentId = candidate.ParentId,
+                active = candidate.Active,
+            })
+            .SingleAsync(cancellationToken);
+
         db.OrgUnits.Update(unit);
         await db.SaveChangesAsync(cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "org_unit",
+            entityId: unit.Id,
+            action: "update",
+            before,
+            after: new
+            {
+                organizationId = unit.OrganizationId,
+                code = unit.Code,
+                name = unit.Name,
+                kind = unit.Kind,
+                managerEmployeeId = unit.ManagerEmployeeId,
+                parentId = unit.ParentId,
+                active = unit.Active,
+            },
+            reason,
+            cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
     }

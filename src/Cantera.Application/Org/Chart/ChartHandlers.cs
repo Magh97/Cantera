@@ -20,6 +20,9 @@ public sealed record ChartUnit(
     string Code,
     string Name,
     Guid? ParentId,
+    Guid? OrganizationId,
+    string Kind,
+    ChartHolder? Manager,
     IReadOnlyList<ChartPosition> Positions,
     IReadOnlyList<ChartUnit> Children);
 

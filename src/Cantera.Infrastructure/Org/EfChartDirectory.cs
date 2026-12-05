@@ -59,6 +59,22 @@ public sealed class EfChartDirectory(CanteraDbContext db, ICurrentTenant current
 
         var positionIds = positions.Select(position => position.Id).ToList();
 
+        var managerIds = units
+            .Where(unit => unit.ManagerEmployeeId is not null)
+            .Select(unit => unit.ManagerEmployeeId!.Value)
+            .Distinct()
+            .ToList();
+
+        var managers = await db.Employees
+            .AsNoTracking()
+            .Where(employee => managerIds.Contains(employee.Id))
+            .ToListAsync(cancellationToken);
+
+        var managersById = managers.ToDictionary(
+            employee => employee.Id,
+            employee => new ChartHolder(
+                employee.Id, employee.EmployeeNumber, employee.FullName, employee.Status));
+
         var holders = await db.Employees
             .AsNoTracking()
             .Where(employee => positionIds.Contains(employee.PositionId)
@@ -93,7 +109,12 @@ public sealed class EfChartDirectory(CanteraDbContext db, ICurrentTenant current
             .Where(unit => scope.Contains(unit.Id))
             .ToDictionary(
                 unit => unit.Id,
-                unit => new MutableUnit(unit, positionsByUnit.GetValueOrDefault(unit.Id) ?? []));
+                unit => new MutableUnit(
+                    unit,
+                    positionsByUnit.GetValueOrDefault(unit.Id) ?? [],
+                    unit.ManagerEmployeeId is { } managerId
+                        ? managersById.GetValueOrDefault(managerId)
+                        : null));
 
 
         // Two passes on purpose: every child is attached before any node becomes a view, because a
@@ -165,7 +186,10 @@ public sealed class EfChartDirectory(CanteraDbContext db, ICurrentTenant current
         return transaction;
     }
 
-    private sealed class MutableUnit(OrgUnit unit, IReadOnlyList<ChartPosition> positions)
+    private sealed class MutableUnit(
+        OrgUnit unit,
+        IReadOnlyList<ChartPosition> positions,
+        ChartHolder? manager)
     {
         public OrgUnit Unit { get; } = unit;
 
@@ -176,6 +200,9 @@ public sealed class EfChartDirectory(CanteraDbContext db, ICurrentTenant current
             Unit.Code,
             Unit.Name,
             Unit.ParentId,
+            Unit.OrganizationId,
+            Unit.Kind,
+            manager,
             positions,
             Children
                 .OrderBy(child => child.Unit.Code, StringComparer.Ordinal)

@@ -1,18 +1,33 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Org;
+using Cantera.Application.Org.Employees;
+using Cantera.Application.Org.Organizations;
 using Cantera.Application.Primitives;
 using Cantera.Domain.Common;
+using Cantera.Domain.Iam;
 using Cantera.Domain.Org;
 
 namespace Cantera.Application.Org.Units;
 
-public sealed record CreateUnitCommand(string? Code, string? Name, Guid? ParentId);
+public sealed record CreateUnitCommand(
+    string? Code,
+    string? Name,
+    Guid? ParentId,
+    Guid? OrganizationId,
+    string? Kind,
+    Guid? ManagerEmployeeId);
 
 /// <summary>
-/// ORG-01. A unit is created under an existing parent or at the root; the parent has to
-/// exist in this tenant, which row-level security already guarantees by returning nothing.
+/// ORG-01 and V2-003. A unit is created under an existing parent or at the root; the parent has to
+/// exist in this tenant, which row-level security already guarantees by returning nothing. The
+/// organization and the lead are optional on legacy rows and validated when they are present.
 /// </summary>
-public sealed class CreateUnitHandler(IUnitDirectory units, ICurrentTenant currentTenant)
+public sealed class CreateUnitHandler(
+    IUnitDirectory units,
+    ICurrentTenant currentTenant,
+    IOrganizationScope organizations,
+    IEmployeeDirectory employees,
+    IAuditContext audit)
 {
     public async Task<UnitView> HandleAsync(CreateUnitCommand command, CancellationToken cancellationToken)
     {
@@ -33,6 +48,15 @@ public sealed class CreateUnitHandler(IUnitDirectory units, ICurrentTenant curre
             }
         }
 
+        await UnitLeadRules.EnsureOrganizationAsync(
+            organizations, audit, command.OrganizationId, cancellationToken);
+        await UnitLeadRules.EnsureManagerAsync(
+            employees, command.ManagerEmployeeId, cancellationToken);
+
+        unit.AssignOrganization(command.OrganizationId);
+        unit.SetKind(command.Kind);
+        unit.DesignateManager(command.ManagerEmployeeId);
+
         var saved = await units.AddAsync(unit, cancellationToken);
 
         return UnitView.From(saved);
@@ -44,14 +68,21 @@ public sealed record UpdateUnitCommand(
     Patch<string> Code,
     Patch<string> Name,
     Patch<Guid?> ParentId,
-    Patch<bool> Active);
+    Patch<bool> Active,
+    Patch<Guid?> OrganizationId,
+    Patch<string> Kind,
+    Patch<Guid?> ManagerEmployeeId);
 
 /// <summary>
-/// ORG-01 and ORG-05. Rename, reparent or retire a unit. Reparenting asks the store whether
-/// the new parent is a descendant first, because the answer is a walk over rows and a walk is
-/// what a cycle is.
+/// ORG-01, ORG-05 and V2-003. Rename, reparent, retire or lead a unit. Reparenting asks the store
+/// whether the new parent is a descendant first, because the answer is a walk over rows and a walk
+/// is what a cycle is.
 /// </summary>
-public sealed class UpdateUnitHandler(IUnitDirectory units)
+public sealed class UpdateUnitHandler(
+    IUnitDirectory units,
+    IOrganizationScope organizations,
+    IEmployeeDirectory employees,
+    IAuditContext audit)
 {
     public async Task<UnitView> HandleAsync(UpdateUnitCommand command, CancellationToken cancellationToken)
     {
@@ -83,6 +114,25 @@ public sealed class UpdateUnitHandler(IUnitDirectory units)
             unit.MoveTo(newParent);
         }
 
+        if (command.OrganizationId.IsSet)
+        {
+            await UnitLeadRules.EnsureOrganizationAsync(
+                organizations, audit, command.OrganizationId.Value, cancellationToken);
+            unit.AssignOrganization(command.OrganizationId.Value);
+        }
+
+        if (command.Kind.IsSet)
+        {
+            unit.SetKind(command.Kind.Value);
+        }
+
+        if (command.ManagerEmployeeId.IsSet)
+        {
+            await UnitLeadRules.EnsureManagerAsync(
+                employees, command.ManagerEmployeeId.Value, cancellationToken);
+            unit.DesignateManager(command.ManagerEmployeeId.Value);
+        }
+
         if (command.Active.IsSet)
         {
             if (command.Active.Value)
@@ -95,7 +145,10 @@ public sealed class UpdateUnitHandler(IUnitDirectory units)
             }
         }
 
-        await units.UpdateAsync(unit, cancellationToken);
+        await units.UpdateAsync(
+            unit,
+            command.ManagerEmployeeId.IsSet ? "unit lead changed" : null,
+            cancellationToken);
 
         return UnitView.From(unit);
     }
@@ -108,6 +161,62 @@ public sealed class ListUnitsHandler(IUnitDirectory units)
         var all = await units.ListAsync(active, cancellationToken);
 
         return all.Select(UnitView.From).ToList();
+    }
+}
+
+/// <summary>V2-003. The two references a unit carries are checked before the row is written.</summary>
+internal static class UnitLeadRules
+{
+    public static async Task EnsureOrganizationAsync(
+        IOrganizationScope organizations,
+        IAuditContext audit,
+        Guid? organizationId,
+        CancellationToken cancellationToken)
+    {
+        if (organizationId is not { } id)
+        {
+            return;
+        }
+
+        var actorId = audit.ActorId
+            ?? throw new DomainException(ErrorCodes.Forbidden, "A unit belongs to an account with a session.");
+
+        var isAdministrator = audit.ActorRole?
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Contains(RoleKeys.Administrator, StringComparer.Ordinal) == true;
+
+        if (!await organizations.CanAccessAsync(actorId, id, isAdministrator, cancellationToken))
+        {
+            throw new DomainException(
+                ErrorCodes.Forbidden,
+                "The organization is outside your scope.",
+                field: "organizationId");
+        }
+    }
+
+    public static async Task EnsureManagerAsync(
+        IEmployeeDirectory employees,
+        Guid? managerEmployeeId,
+        CancellationToken cancellationToken)
+    {
+        if (managerEmployeeId is not { } id)
+        {
+            return;
+        }
+
+        var manager = await employees.FindAsync(id, cancellationToken)
+            ?? throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The unit lead does not exist in this tenant.",
+                field: "managerEmployeeId");
+
+        if (manager.Status != EmployeeStatus.Active)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The unit lead is not active.",
+                field: "managerEmployeeId");
+        }
     }
 }
 

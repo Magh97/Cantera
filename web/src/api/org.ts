@@ -6,6 +6,9 @@ export interface OrgUnit {
   name: string
   parentId: string | null
   active: boolean
+  organizationId: string | null
+  kind: string
+  managerEmployeeId: string | null
 }
 
 export interface OrgPosition {
@@ -40,6 +43,9 @@ export interface ChartUnit {
   code: string
   name: string
   parentId: string | null
+  organizationId: string | null
+  kind: string
+  manager: ChartHolder | null
   positions: ChartPosition[]
   children: ChartUnit[]
 }
@@ -63,8 +69,26 @@ export function listUnits(token: string): Promise<OrgUnit[]> {
   return apiRequest<OrgUnit[]>('/org-units', { token })
 }
 
-export function createUnit(token: string, code: string, name: string, parentId: string | null): Promise<OrgUnit> {
-  return apiRequest<OrgUnit>('/org-units', { method: 'POST', body: { code, name, parentId }, token })
+export function createUnit(
+  token: string,
+  code: string,
+  name: string,
+  parentId: string | null,
+  kind = 'department',
+): Promise<OrgUnit> {
+  return apiRequest<OrgUnit>('/org-units', { method: 'POST', body: { code, name, parentId, kind }, token })
+}
+
+export function updateUnit(
+  token: string,
+  id: string,
+  patch: {
+    kind?: string
+    managerEmployeeId?: string | null
+    organizationId?: string | null
+  },
+): Promise<OrgUnit> {
+  return apiRequest<OrgUnit>(`/org-units/${id}`, { method: 'PATCH', body: patch, token })
 }
 
 export function moveUnit(token: string, id: string, parentId: string | null): Promise<OrgUnit> {

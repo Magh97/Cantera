@@ -28,4 +28,23 @@ public sealed partial class OrgUnit
     public void Deactivate() => Active = false;
 
     public void Activate() => Active = true;
+
+    public void AssignOrganization(Guid? organizationId) => OrganizationId = organizationId;
+
+    public void SetKind(string? kind)
+    {
+        var value = string.IsNullOrWhiteSpace(kind) ? OrgUnitKinds.Department : kind.Trim();
+
+        if (!OrgUnitKinds.All.Contains(value))
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The unit kind is direction, management, department or area.",
+                field: "kind");
+        }
+
+        Kind = value;
+    }
+
+    public void DesignateManager(Guid? employeeId) => ManagerEmployeeId = employeeId;
 }

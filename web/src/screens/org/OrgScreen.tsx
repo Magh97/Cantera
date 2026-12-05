@@ -6,6 +6,7 @@ import {
   listUnits,
   moveUnit,
   setUnitActive,
+  updateUnit,
   withDescendants,
   type OrgPosition,
   type OrgUnit,
@@ -57,6 +58,7 @@ export function OrgScreen() {
   const [failure, setFailure] = useState<ApiFailure | null>(null)
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
+  const [kind, setKind] = useState('department')
   const [newParent, setNewParent] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -118,13 +120,24 @@ export function OrgScreen() {
     }
   }
 
+  async function assignManager(unit: OrgUnit, managerEmployeeId: string) {
+    setFailure(null)
+
+    try {
+      await updateUnit(currentToken(), unit.id, { managerEmployeeId: managerEmployeeId || null })
+      load()
+    } catch (error) {
+      setFailure(error instanceof ApiFailure ? error : null)
+    }
+  }
+
   async function addUnit(event: React.FormEvent) {
     event.preventDefault()
     setBusy(true)
     setFailure(null)
 
     try {
-      await createUnit(currentToken(), code, name, newParent || null)
+      await createUnit(currentToken(), code, name, newParent || null, kind)
       setCode('')
       setName('')
       load()
@@ -141,7 +154,23 @@ export function OrgScreen() {
         <div className={node.unit.active ? 'tree__row' : 'tree__row tree__row--retired'}>
           <span className="mono tree__code">{node.unit.code}</span>
           <span>{node.unit.name}</span>
+          <span className="tag">{node.unit.kind}</span>
           {!node.unit.active ? <span className="tag">retirada</span> : null}
+          <select
+            className="field__input tree__lead"
+            aria-label={`Encargado de ${node.unit.name}`}
+            value={node.unit.managerEmployeeId ?? ''}
+            onChange={(event) => void assignManager(node.unit, event.target.value)}
+          >
+            <option value="">Sin encargado</option>
+            {employees
+              .filter((employee) => employee.status === 'active')
+              .map((employee) => (
+                <option key={employee.id} value={employee.id}>
+                  {employee.fullName}
+                </option>
+              ))}
+          </select>
           <span className="tree__actions">
             <Button
               variant="quiet"
@@ -235,6 +264,23 @@ export function OrgScreen() {
         <div className="form__row">
           <Field label="Clave" type="text" value={code} onChange={setCode} autoComplete="off" />
           <Field label="Nombre" type="text" value={name} onChange={setName} autoComplete="off" />
+        </div>
+
+        <div className="field">
+          <label className="field__label" htmlFor="unidad-tipo">
+            Tipo
+          </label>
+          <select
+            id="unidad-tipo"
+            className="field__input"
+            value={kind}
+            onChange={(event) => setKind(event.target.value)}
+          >
+            <option value="direction">Dirección</option>
+            <option value="management">Gerencia</option>
+            <option value="department">Departamento</option>
+            <option value="area">Área</option>
+          </select>
         </div>
 
         <div className="field">

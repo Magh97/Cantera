@@ -227,12 +227,15 @@ create table audit_log (
 
 -- ============================================================ Organization
 create table org_unit (
-  id          uuid primary key,
-  tenant_id   uuid not null references tenant(id),
-  code        text not null,
-  name        text not null,
-  parent_id   uuid references org_unit(id),
-  active      boolean not null default true,
+  id                  uuid primary key,
+  tenant_id           uuid not null references tenant(id),
+  organization_id     uuid references organization(id),
+  code                text not null,
+  name                text not null,
+  kind                text not null default 'department' check (kind in ('direction', 'management', 'department', 'area')),
+  manager_employee_id uuid references employee(id),
+  parent_id           uuid references org_unit(id),
+  active              boolean not null default true,
   unique (tenant_id, code)
 );
 
