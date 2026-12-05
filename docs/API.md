@@ -48,6 +48,7 @@ One contract, one version prefix, one error envelope. 118 operations, all declar
 | `POST /users/{id}/reset-password` | 0.1.1 | Issue a temporary credential |
 | `PUT /users/{id}/roles` | 0.1.1 | Replace the role set |
 | `GET /roles` | 0.1.1 | The five seeded roles |
+| `GET /organizations` | 2.0.1 | Organizations the signed-in account can see |
 | `GET /settings` | 0.1.1 | Tenant settings |
 | `PATCH /settings` | 0.1.1 | Update settings |
 | `POST /settings/smtp/test` | 0.4.1 | Test the SMTP settings |

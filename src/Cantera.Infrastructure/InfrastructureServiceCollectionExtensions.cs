@@ -3,6 +3,7 @@ using Cantera.Application.Org;
 using Cantera.Application.Iam.Users;
 using Cantera.Application.Org.Chart;
 using Cantera.Application.Org.Employees;
+using Cantera.Application.Org.Organizations;
 using Cantera.Application.Requests;
 using Cantera.Application.Storage;
 using Cantera.Application.Intakes;
@@ -84,6 +85,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IPositionDirectory, EfPositionDirectory>();
         services.AddScoped<IEmployeeDirectory, EfEmployeeDirectory>();
         services.AddScoped<IChartDirectory, EfChartDirectory>();
+        services.AddScoped<IOrganizationScope, EfOrganizationScope>();
         services.AddScoped<IUserDirectory, EfUserDirectory>();
         services.AddScoped<IAuditContext, SystemAuditContext>();
         services.AddScoped<IAuditWriter, EfAuditWriter>();

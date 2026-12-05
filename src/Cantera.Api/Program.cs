@@ -352,6 +352,7 @@ api.MapAuthEndpoints();
 api.MapMfaEndpoints();
 api.MapOidcEndpoints();
 api.MapRoleEndpoints();
+api.MapOrganizationsEndpoints();
 api.MapOrganizationEndpoints();
 api.MapEmployeeEndpoints();
 api.MapUserEndpoints();

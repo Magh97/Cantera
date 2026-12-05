@@ -43,8 +43,8 @@ solicitud ──▶ aprobación ──▶ vacante ──▶ publicación ──�
 | Functional requirements | 143 across 17 modules |
 | Non-functional targets | 42 in 8 groups |
 | Releases | 7 themes, 11 slices |
-| Data model | 50 tables, every one with a row-level security policy |
-| API contract | 128 operations, specified before implementation |
+| Data model | 51 tables, every one with a row-level security policy |
+| API contract | 129 operations, specified before implementation |
 | Decision records | 9 |
 | Three waves, interviews, closing, the record, the product, the hosted service and its hardening, task-ready | 145 tasks · 836 h · `0.0.1` to `1.2.0` |
 | Build estimate | 756 h, about 893 with integration |

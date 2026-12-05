@@ -191,6 +191,13 @@ paths:
       x-status: v0.1
       responses:
         "200": { description: Five roles }
+  /organizations:
+    get:
+      tags: [Tenant]
+      summary: Organizations the signed-in account can see
+      x-status: v2.0
+      responses:
+        "200": { description: Organizations in scope, empty when the account has no membership }
 
   # -------------------------------------------------------------- Settings
   /settings:
