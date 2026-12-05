@@ -2515,6 +2515,61 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Cantera.Domain.Requests.RequestAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("active");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<Guid>("AssignedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_by");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("RecruiterUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recruiter_user_id");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("request_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedBy");
+
+                    b.HasIndex("RecruiterUserId");
+
+                    b.HasIndex("RequestId")
+                        .IsUnique()
+                        .HasFilter("active");
+
+                    b.HasIndex("TenantId", "RecruiterUserId");
+
+                    b.ToTable("request_assignment", (string)null);
+                });
+
             modelBuilder.Entity("Cantera.Domain.Tenancy.License", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3567,6 +3622,33 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.HasOne("Cantera.Domain.Requests.HeadcountRequest", null)
                         .WithMany("Approvals")
                         .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Requests.RequestAssignment", b =>
+                {
+                    b.HasOne("Cantera.Domain.Iam.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Iam.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RecruiterUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Requests.HeadcountRequest", null)
+                        .WithMany()
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -2,7 +2,7 @@
 
 **Estado:** planificado. `1.2.0` cierra el endurecimiento; V2 empieza en `2.0.1`.
 
-**Progreso:** V2-001 a V2-006 cerradas (organización, membresía/alcance, unidad con tipo y encargado, import de estructura, accesos e invitaciones, rol Gerente de RH). Sigue V2-007, asignación de solicitudes a reclutadores.
+**Progreso:** V2-001 a V2-007 cerradas (organización, membresía/alcance, unidad con tipo y encargado, import de estructura, accesos e invitaciones, Gerente de RH, asignación de solicitudes). Sigue V2-008, cola y carga del equipo.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 

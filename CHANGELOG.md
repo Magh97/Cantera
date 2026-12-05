@@ -12,6 +12,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - V2-004 adds the per-organization Excel import: `Unidades`, `Puestos` and `Empleados`, with a dry run, per-row refusal, parent and manager resolution, cycle checks and one transaction. A file with one bad row leaves the organization untouched; the admin screen previews and applies it. The contract grows to 130 operations and the suite is 398 cases (329 integration, 67 unit, 2 contract). `Auth:RateLimit:PermitLimit` makes the auth window configurable; the browser suite raises it so forty sign-ins do not trip the production 120/min.
 - V2-005 adds the `Accesos` sheet and the invitation table: an existing email gets its membership and role, a new one gets an account without a password plus a hashed one-time invitation. The link opens the acceptance screen, the password is chosen by the person, and the token stops working once accepted. The contract grows to 131 operations and the suite is 399 cases (330 integration, 67 unit, 2 contract).
 - V2-006 adds the sixth fixed role, `rh_manager` (Gerente de RH): the migration seeds it for existing tenants, provisioning seeds it for new ones, the users screen offers it, and it can manage the organization tree and the per-organization import without administering accounts. The assignment endpoints and the workload screen are V2-007.
+- V2-007 adds `request_assignment`: only an approved request is assigned, only to an active account with the Recruiter role, and only by the Gerente de RH, Dirección or an administrator. Reassignment closes the previous row, notifies the recruiter through the outbox and writes the audit entry in the same transaction. The recruiter receives 403. The contract grows to 133 operations and the suite is 400 cases (331 integration, 67 unit, 2 contract); schema 53 tables.
 - `V2` delivery plan in `docs/V2-TASKS.md`: ten releases from `2.0.1` foundation to `2.1.0` agency and `2.2.0` polish, with the first release decomposed into ten tasks. `docs/V2.md` links to it.
 
 ## [1.2.0] - 2026-12-05
@@ -23,12 +24,12 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - T-141 adds the security headers (CSP, HSTS, `nosniff`, `frame-ancestors`, `referrer-policy`, permissions policy), a per-address rate limit on the anonymous auth endpoints, and an explicit TLS 1.2/1.3 floor in Kestrel. A test asserts the headers and the 429; the TLS floor is configuration, not a probe.
 - T-142 enforces the tenant storage quota before a new blob is written, with `STORAGE_QUOTA_EXCEEDED` and a duplicate hash that is not charged twice. A test lowers the quota and asserts the refusal. The unused `backup_hour` and `backup_destination` columns are dropped: the host owns the backup schedule and destination, and the schema no longer pretends otherwise.
 - T-143 writes JSON logs in the API and the worker, with `correlationId` and `tenant` scopes and method, path, status and elapsed time per request. The query string stays out of the log; the PII scan over the suite logs finds no email, phone or CURP.
-- T-144 adds the contract-to-route inventory: the OpenAPI operations and the running routes must match, and the build fails when one side drifts. The four operations the API never had were removed; the contract is 131 operations.
-- T-145 is partial: the demo dump restored into a scratch database in 4.0 s, with 52 tables and the row counts in the rehearsal log. The rollback and the elevated Windows service registration still need a host this shell does not have.
+- T-144 adds the contract-to-route inventory: the OpenAPI operations and the running routes must match, and the build fails when one side drifts. The four operations the API never had were removed; the contract is 133 operations.
+- T-145 is partial: the demo dump restored into a scratch database in 4.0 s, with 53 tables and the row counts in the rehearsal log. The rollback and the elevated Windows service registration still need a host this shell does not have.
 
 ### Fixed
 
-- The contract declared `/questions/{id}` twice, so the YAML parser kept one block and the document actually carried 131 operations while `API.md` listed 132. Both methods now live under one path, and the contract test rejects a repeated path or a repeated method. The contract also carried four operations the API never had (`GET /applications/{id}`, `POST /questionnaires/{id}/questions`, `PATCH` and `DELETE /questions/{id}`); the whole-tree editor is the implemented shape, so they are gone. The contract is 131 operations, the runtime routes match it, and a new integration test fails the build when the two lists drift. The backend suite is 399 cases (330 integration, 67 unit, 2 contract).
+- The contract declared `/questions/{id}` twice, so the YAML parser kept one block and the document actually carried 131 operations while `API.md` listed 132. Both methods now live under one path, and the contract test rejects a repeated path or a repeated method. The contract also carried four operations the API never had (`GET /applications/{id}`, `POST /questionnaires/{id}/questions`, `PATCH` and `DELETE /questions/{id}`); the whole-tree editor is the implemented shape, so they are gone. The contract is 133 operations, the runtime routes match it, and a new integration test fails the build when the two lists drift. The backend suite is 400 cases (331 integration, 67 unit, 2 contract).
 
 ## [1.1.0] - 2026-12-05
 
@@ -255,8 +256,8 @@ Twenty tasks: the catalogues every later screen reads from, the staff roster, th
 - The complete design set for the recruitment system: requirements, non-functional targets, architecture, schema, API contract, UI specification, design system, security design, critical flows, technical specification, traceability, operations runbook, roadmap, glossary.
 - 143 functional requirements across 17 modules, with the intake questionnaire as its own module.
 - 42 non-functional targets in 8 groups, each with a measurement method.
-- 52 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
-- 131 API operations declared in `docs/api/openapi.yaml` before implementation.
+- 53 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
+- 133 API operations declared in `docs/api/openapi.yaml` before implementation.
 - Nine architecture decision records, each with the alternatives that were rejected.
 - The first three waves, the interviews slice, the offer-and-contract slice, its closing patch, the record, the product, the hosted service and its operational closure decomposed into 145 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2`, `0.1.3`, `0.2.1`, `0.2.2`, `0.3.1`, `0.3.2`, `0.3.3`, `0.4.1`, `0.5.1`, `1.0.0`, `1.1.0` and `1.2.0`.
 - The four documentation gates the set references, written as four Python scripts under `.agents/skills/docs-pipeline/` with no third-party dependency.

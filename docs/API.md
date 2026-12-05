@@ -89,6 +89,8 @@ One contract, one version prefix, one error envelope. 118 operations, all declar
 | `POST /requests` | 0.1.2 | Create new or replacement |
 | `GET /requests/{id}` | 0.1.2 | Request with approval trail |
 | `POST /requests/{id}/submit` | 0.1.2 | Submit for approval |
+| `GET /requests/{id}/assignment` | 2.0.1 | Active recruiter assignment |
+| `POST /requests/{id}/assignment` | 2.0.1 | Assign or reassign an approved request |
 | `POST /requests/{id}/decision` | 0.1.2 | Approve or reject at the current level |
 | `POST /requests/{id}/cancel` | 0.1.2 | Cancel with a reason |
 | `POST /requests/{id}/vacancy` | 0.1.3 | Convert into a vacancy |

@@ -93,7 +93,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | REQ-06 | `POST /requests/{id}/decision` | request_approval | integration: new round on resubmit |
 | REQ-07 | `POST /requests/{id}/cancel` | headcount_request | integration: a request that became a vacancy cannot be cancelled, and only the requester or an administrator may withdraw it |
 | REQ-08 | `GET /requests/{id}` | request_approval | integration: ordered trail |
-| REQ-09 | `POST /requests/{id}/vacancy` | vacancy | integration: single conversion |
+| REQ-09 | `POST /requests/{id}/vacancy` `GET /requests/{id}/assignment` `POST /requests/{id}/assignment` | vacancy, request_assignment | integration: single conversion; V2-007 assignment |
 
 ### JOB — Vacancy and publication
 

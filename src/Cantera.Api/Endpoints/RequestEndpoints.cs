@@ -29,6 +29,8 @@ public static class RequestEndpoints
 
     private sealed record CancelRequest(string? Reason);
 
+    private sealed record AssignRequest(Guid? RecruiterUserId, string? Reason);
+
     public static IEndpointRouteBuilder MapRequestEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/requests").WithTags("Requests");
@@ -130,6 +132,35 @@ public static class RequestEndpoints
             .WithName("requests.convert")
             .WithSummary("Convert an approved request into one vacancy, freezing its template")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/assignment", async (
+                Guid id,
+                AssignRequest request,
+                AssignRequestHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                if (request.RecruiterUserId is not { } recruiterId || recruiterId == Guid.Empty)
+                {
+                    throw new Cantera.Domain.Common.DomainException(
+                        Cantera.Domain.Common.ErrorCodes.ValidationFailed,
+                        "The assignment names the recruiter.",
+                        field: "recruiterUserId");
+                }
+
+                return Results.Ok(await handler.HandleAsync(id, recruiterId, request.Reason, cancellationToken));
+            })
+            .WithName("requests.assign")
+            .WithSummary("Assign an approved request to a recruiter")
+            .RequireRoles(RoleKeys.RhManager, RoleKeys.Direction, RoleKeys.Administrator);
+
+        group.MapGet("/{id:guid}/assignment", async (
+                Guid id,
+                ReadAssignmentHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            .WithName("requests.assignment")
+            .WithSummary("The active recruiter assignment of a request")
+            .RequireSignedIn();
 
         return endpoints;
     }

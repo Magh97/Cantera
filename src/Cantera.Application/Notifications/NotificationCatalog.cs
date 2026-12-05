@@ -9,6 +9,7 @@ public static class NotificationKeys
     public const string RequestSubmitted = "request.submitted";
     public const string RequestApproved = "request.approved";
     public const string RequestRejected = "request.rejected";
+    public const string RequestAssigned = "request.assigned";
     public const string IntakeReceived = "intake.received";
     public const string ApplicationRejected = "application.rejected";
     public const string InterviewScheduled = "interview.scheduled";
@@ -43,6 +44,10 @@ public static class NotificationCatalog
             NotificationKeys.RequestRejected,
             "Solicitud {folio} rechazada",
             "La solicitud {folio} fue rechazada: {motivo}.\n\nCantera"),
+        (
+            NotificationKeys.RequestAssigned,
+            "Solicitud {folio} asignada",
+            "La solicitud {folio} para {puesto} fue asignada a un reclutador.\n\nCantera"),
         (
             NotificationKeys.IntakeReceived,
             "Recibimos tu CV",

@@ -1,6 +1,6 @@
 # Data model
 
-Fifty-two tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
+Fifty-three tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
 
 **Related:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`API.md`](API.md) · [`SPEC.md`](SPEC.md) · ADR [`0002`](adr/0002-tenancy-single-schema-rls.md), [`0007`](adr/0007-uuidv7-money-and-time.md)
 
@@ -22,7 +22,7 @@ TENANT ── IAM ── AUD ── SYS
 | :--- | :--- | :--- |
 | Tenant and identity | 13 | `tenant`, `tenant_setting`, `tenant_host`, `oidc_login`, `organization`, `organization_membership`, `user_invitation`, `license`, `user_account`, `role`, `user_role`, `refresh_token`, `audit_log` |
 | Organization and catalogs | 10 | `org_unit`, `position`, `employee`, `job_template`, `job_template_responsibility`, `job_template_skill`, `publication_channel`, `publication_template`, `document_type`, `job_template_document` |
-| Request and vacancy | 5 | `headcount_request`, `request_approval`, `vacancy`, `vacancy_channel`, `publication_record` |
+| Request and vacancy | 6 | `headcount_request`, `request_approval`, `request_assignment`, `vacancy`, `vacancy_channel`, `publication_record` |
 | Intake and candidate | 5 | `intake`, `stored_file`, `candidate`, `candidate_consent`, `candidate_event` |
 | Questionnaire and pipeline | 11 | `questionnaire`, `questionnaire_question`, `questionnaire_condition`, `vacancy_questionnaire`, `screening_decision`, `pipeline_stage`, `application`, `stage_transition`, `interview`, `interview_panel`, `interview_feedback` |
 | Closing and messaging | 5 | `offer`, `contract`, `hiring_document`, `notification_template`, `notification_log` |
@@ -440,6 +440,24 @@ create table headcount_request (
          or replaces_employee_id is null
          or on_behalf_of_employee_id <> replaces_employee_id)
 );
+
+-- V2-007. One active assignment per request; a reassignment closes the previous row and the
+-- filtered unique index keeps only one active recruiter at a time.
+create table request_assignment (
+  id                uuid primary key,
+  tenant_id         uuid not null references tenant(id),
+  request_id        uuid not null references headcount_request(id),
+  recruiter_user_id uuid not null references user_account(id),
+  assigned_by       uuid not null references user_account(id),
+  assigned_at       timestamptz not null,
+  ended_at          timestamptz,
+  reason            text,
+  active            boolean not null default true
+);
+
+create unique index request_assignment_active_uq
+on request_assignment (request_id)
+where active;
 
 -- A replacement names the person who left. The column check above proves somebody was named;
 -- this trigger proves the named person is a terminated employee of the same tenant, which a
