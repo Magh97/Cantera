@@ -18,6 +18,8 @@ using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 
 // The worker is the same binary started with --worker (ARCHITECTURE.md section 2). Until
 // T-010 schedules a job, the only thing it runs is the provisioning seed, which T-005
@@ -65,6 +67,13 @@ static async Task RunWorkerAsync(string slug)
 
     var services = new ServiceCollection();
     services.AddInfrastructure(configuration);
+    // NFR-6.3: the same JSON console as the API, with the tenant in the scope.
+    services.AddLogging(logging => logging.AddJsonConsole(options =>
+    {
+        options.IncludeScopes = true;
+        options.UseUtcTimestamp = true;
+        options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+    }));
     await using var provider = services.BuildServiceProvider();
 
     using var stopping = new CancellationTokenSource();
@@ -74,7 +83,13 @@ static async Task RunWorkerAsync(string slug)
         stopping.Cancel();
     };
 
-    Console.WriteLine($"Cantera worker: dispatching notifications for tenant '{slug}'.");
+    var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("Cantera.Worker");
+    using var tenantScope = logger.BeginScope(new Dictionary<string, object?> { ["tenant"] = slug });
+
+    if (logger.IsEnabled(LogLevel.Information))
+    {
+        logger.LogInformation("Dispatching notifications for tenant {Tenant}.", slug);
+    }
 
     while (!stopping.IsCancellationRequested)
     {
@@ -103,19 +118,19 @@ static async Task RunWorkerAsync(string slug)
                 .RunAsync(stopping.Token);
             var processed = await outbox.DispatchAsync(stopping.Token);
 
-            if (expired > 0)
+            if (expired > 0 && logger.IsEnabled(LogLevel.Information))
             {
-                Console.WriteLine($"{DateTimeOffset.UtcNow:O} expired {expired} offer(s).");
+                logger.LogInformation("Expired {Count} offer(s).", expired);
             }
 
-            if (swept > 0)
+            if (swept > 0 && logger.IsEnabled(LogLevel.Information))
             {
-                Console.WriteLine($"{DateTimeOffset.UtcNow:O} anonymized {swept} candidate(s) past retention.");
+                logger.LogInformation("Anonymized {Count} candidate(s) past retention.", swept);
             }
 
-            if (processed > 0)
+            if (processed > 0 && logger.IsEnabled(LogLevel.Information))
             {
-                Console.WriteLine($"{DateTimeOffset.UtcNow:O} dispatched {processed} notification(s).");
+                logger.LogInformation("Dispatched {Count} notification(s).", processed);
             }
         }
         catch (OperationCanceledException)
@@ -124,7 +139,10 @@ static async Task RunWorkerAsync(string slug)
         }
         catch (Exception failure)
         {
-            Console.Error.WriteLine($"{DateTimeOffset.UtcNow:O} worker error: {failure.Message}");
+            if (logger.IsEnabled(LogLevel.Error))
+            {
+                logger.LogError(failure, "Worker pass failed.");
+            }
         }
 
         try

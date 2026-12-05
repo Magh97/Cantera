@@ -27,6 +27,7 @@ public static class OidcEndpoints
             })
             .WithName("auth.oidc.status")
             .WithSummary("Whether this tenant has a directory configured")
+            .RequireRateLimiting("auth")
             .AllowAnonymous();
 
         group.MapGet("/start", async (
@@ -43,6 +44,7 @@ public static class OidcEndpoints
             })
             .WithName("auth.oidc.start")
             .WithSummary("Redirect to the tenant's directory with state, nonce and PKCE")
+            .RequireRateLimiting("auth")
             .AllowAnonymous();
 
         group.MapGet("/callback", async (
@@ -68,6 +70,7 @@ public static class OidcEndpoints
             })
             .WithName("auth.oidc.callback")
             .WithSummary("Validate the directory response and leave a one-time ticket")
+            .RequireRateLimiting("auth")
             .AllowAnonymous();
 
         group.MapPost("/exchange", async (
@@ -91,6 +94,7 @@ public static class OidcEndpoints
             })
             .WithName("auth.oidc.exchange")
             .WithSummary("Consume the one-time ticket and issue the session")
+            .RequireRateLimiting("auth")
             .AllowAnonymous();
 
         return endpoints;

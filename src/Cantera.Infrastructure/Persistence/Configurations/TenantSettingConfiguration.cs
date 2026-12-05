@@ -27,8 +27,6 @@ internal sealed class TenantSettingConfiguration : IEntityTypeConfiguration<Tena
         builder.Property(setting => setting.SmtpSender).HasColumnName("smtp_sender");
         builder.Property(setting => setting.SmtpReplyTo).HasColumnName("smtp_reply_to");
         builder.Property(setting => setting.StorageQuotaBytes).HasColumnName("storage_quota_bytes").HasDefaultValue(10_737_418_240L);
-        builder.Property(setting => setting.BackupHour).HasColumnName("backup_hour").HasDefaultValue((short)2);
-        builder.Property(setting => setting.BackupDestination).HasColumnName("backup_destination");
         builder.Property(setting => setting.OfferLetterTemplate).HasColumnName("offer_letter_template");
         builder.Property(setting => setting.OidcIssuer).HasColumnName("oidc_issuer");
         builder.Property(setting => setting.OidcClientId).HasColumnName("oidc_client_id");

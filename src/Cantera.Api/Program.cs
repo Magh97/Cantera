@@ -37,17 +37,63 @@ using Cantera.Infrastructure;
 using Cantera.Infrastructure.Persistence;
 using Cantera.Infrastructure.System;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 using Microsoft.IdentityModel.Tokens;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// NFR-6.3: one JSON object per line, with the scope that carries the correlation id.
+builder.Logging.AddJsonConsole(options =>
+{
+    options.IncludeScopes = true;
+    options.UseUtcTimestamp = true;
+    options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+});
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
+
+// NFR-4.1 and the login surface: one window per address for the anonymous auth endpoints.
+// The account lockout still protects one account; this protects the endpoint from a script
+// trying many accounts from one place. The limit is generous because a browser retries a
+// failed session and the suite signs in often.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth", context =>
+    {
+        var address = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition.GetFixedWindowLimiter(address, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 120,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true,
+        });
+    });
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.Headers.RetryAfter = "60";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new
+            {
+                code = "RATE_LIMITED",
+                message = "Too many attempts. Try again in a minute.",
+                correlationId = context.HttpContext.TraceIdentifier,
+            },
+            cancellationToken);
+    };
+});
 builder.Services.AddScoped<LoginHandler>();
 builder.Services.AddScoped<RefreshSessionHandler>();
 builder.Services.AddScoped<LogoutHandler>();
@@ -184,7 +230,15 @@ builder.WebHost.ConfigureKestrel(kestrel =>
     if (certificatePath is not null && File.Exists(certificatePath))
     {
         kestrel.ListenAnyIP(tls.GetValue("Port", 443), listen =>
-            listen.UseHttps(certificatePath, tls["CertificatePassword"]));
+        {
+            listen.UseHttps(certificatePath, tls["CertificatePassword"], options =>
+            {
+                // NFR-4.1: the binary refuses TLS 1.0 and 1.1 even if the host's policy
+                // would still allow them.
+                options.SslProtocols = System.Security.Authentication.SslProtocols.Tls12
+                    | System.Security.Authentication.SslProtocols.Tls13;
+            });
+        });
         return;
     }
 
@@ -218,6 +272,74 @@ else
 }
 
 app.UseExceptionHandler();
+
+// NFR-4.1 and the browser surface: the binary answers with the headers a reverse proxy used
+// to add. The CSP is the strict one the SPA needs: its own bundle, its own fonts, inline
+// styles from the design system, and no framing. HSTS only over TLS outside development,
+// because pinning localhost would poison the developer's browser.
+app.Use(async (context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["X-Frame-Options"] = "DENY";
+    headers["Referrer-Policy"] = "no-referrer";
+    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    headers["X-Correlation-ID"] = context.TraceIdentifier;
+    headers["Content-Security-Policy"] =
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+        + "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
+        + "form-action 'self'";
+
+    if (context.Request.IsHttps && !app.Environment.IsDevelopment())
+    {
+        headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
+    }
+
+    await next();
+});
+
+app.UseRateLimiter();
+
+// NFR-6.3 and NFR-5.5: every request logs method, path and duration with the correlation id
+// in a scope. The query string is deliberately absent: the directory callback carries a code
+// and a state, and a token in a log is a token leaked.
+app.Use(async (context, next) =>
+{
+    var logger = context.RequestServices
+        .GetRequiredService<ILoggerFactory>()
+        .CreateLogger("Cantera.Request");
+    var started = Stopwatch.GetTimestamp();
+
+    using (logger.BeginScope(new Dictionary<string, object?>
+    {
+        ["correlationId"] = context.TraceIdentifier,
+        ["tenant"] = context.Request.Host.Host,
+    }))
+    {
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation("HTTP {Method} {Path} started", context.Request.Method, context.Request.Path);
+        }
+
+        try
+        {
+            await next();
+        }
+        finally
+        {
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation(
+                    "HTTP {Method} {Path} finished {Status} in {ElapsedMs} ms",
+                    context.Request.Method,
+                    context.Request.Path,
+                    context.Response.StatusCode,
+                    (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            }
+        }
+    }
+});
+
 app.UseAuthentication();
 app.UseDefaultFiles();
 app.UseStaticFiles();

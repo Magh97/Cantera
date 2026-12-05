@@ -57,6 +57,7 @@ public static class MfaEndpoints
             })
             .WithName("auth.mfa.verify")
             .WithSummary("Verify the code behind a challenge and issue the session")
+            .RequireRateLimiting("auth")
             .AllowAnonymous();
 
         return endpoints;

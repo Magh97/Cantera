@@ -130,9 +130,11 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IContractDirectory, EfContractDirectory>();
         services.AddSingleton<IMailbox, ImapMailbox>();
         services.AddSingleton<IMailboxAccountProvider, ConfiguredMailboxAccount>();
-        services.AddScoped<IStorage>(provider => new LocalFileStorage(
+        services.AddScoped<IStorageQuota, EfStorageQuota>();
+    services.AddScoped<IStorage>(provider => new LocalFileStorage(
         configuration["Storage:Root"],
-        provider.GetRequiredService<ICurrentTenant>()));
+        provider.GetRequiredService<ICurrentTenant>(),
+        provider.GetRequiredService<IStorageQuota>()));
         services.AddScoped<SystemProbe>();
 
         return services;

@@ -707,36 +707,8 @@ paths:
       x-status: v0.4
       responses:
         "200": { description: Updated or versioned }
-  /questionnaires/{id}/questions:
-    post:
-      tags: [Questionnaires]
-      summary: Add a question with type, flags, options and optional condition
-      x-status: v0.4
-      responses:
-        "201": { description: Question }
-        "422": { description: QUESTION_CONDITION_INVALID }
-  /questions/{id}:
-    patch:
-      tags: [Questionnaires]
-      summary: Edit a question, its order or its condition
-      x-status: v0.4
-      responses:
-        "200": { description: Updated }
-    delete:
-      tags: [Questionnaires]
-      summary: Remove a question and its dependants
-      x-status: v0.4
-      responses:
-        "204": { description: Removed }
 
   # ---------------------------------------------------------- Applications
-  /applications/{id}:
-    get:
-      tags: [Applications]
-      summary: Application with screening, interviews, offer and contract
-      x-status: v0.3
-      responses:
-        "200": { description: Application }
   /applications/{id}/screen:
     post:
       tags: [Applications]

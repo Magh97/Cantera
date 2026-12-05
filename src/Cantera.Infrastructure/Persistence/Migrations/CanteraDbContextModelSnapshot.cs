@@ -2536,16 +2536,6 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasDefaultValue((short)2)
                         .HasColumnName("approval_levels");
 
-                    b.Property<string>("BackupDestination")
-                        .HasColumnType("text")
-                        .HasColumnName("backup_destination");
-
-                    b.Property<short>("BackupHour")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("smallint")
-                        .HasDefaultValue((short)2)
-                        .HasColumnName("backup_hour");
-
                     b.Property<string>("MailboxHost")
                         .HasColumnType("text")
                         .HasColumnName("mailbox_host");

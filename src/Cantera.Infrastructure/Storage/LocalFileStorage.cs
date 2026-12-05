@@ -16,10 +16,12 @@ public sealed class LocalFileStorage : IStorage
 
     private readonly string _root;
     private readonly ICurrentTenant? _tenant;
+    private readonly IStorageQuota? _quota;
 
-    public LocalFileStorage(string? root, ICurrentTenant? tenant = null)
+    public LocalFileStorage(string? root, ICurrentTenant? tenant = null, IStorageQuota? quota = null)
     {
         _tenant = tenant;
+        _quota = quota;
         _root = Path.GetFullPath(
             string.IsNullOrWhiteSpace(root)
                 ? Path.Combine(AppContext.BaseDirectory, "storage")
@@ -40,6 +42,12 @@ public sealed class LocalFileStorage : IStorage
         FileRules.Validate(originalName, bytes);
 
         var sha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+
+        if (_quota is not null)
+        {
+            await _quota.EnsureCanStoreAsync(bytes.LongLength, sha256, cancellationToken);
+        }
+
         var key = $"{Prefix()}sha256/{sha256[..2]}/{sha256}";
         var path = Resolve(key);
 

@@ -207,7 +207,7 @@ The product has no monitoring server. It exposes three probes and writes structu
 | Backup | No dump file for 26 hours | Run it manually and find out why |
 | Certificate expiry | 30 days | Renew |
 
-Logs are JSON with `correlationId`, `tenant`, `route`, `status` and `durationMs`. A user report with a correlation ID becomes one query, not a session.
+Logs are JSON with `correlationId`, `tenant`, `path`, `status` and `elapsedMs`. A user report with a correlation ID becomes one query, not a session.
 
 ## 6. Incident playbooks
 

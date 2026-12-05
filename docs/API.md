@@ -22,7 +22,7 @@ One contract, one version prefix, one error envelope. 118 operations, all declar
 | Dates | ISO 8601. Instants in UTC with `Z`; business dates as `YYYY-MM-DD` |
 | Money | Decimal as a string, four decimals, tenant currency implied |
 | File uploads | `multipart/form-data`, one file per request, 15 MB cap |
-| Deletion | No `DELETE` on business records. `DELETE /questions/{id}` removes a draft question; everything else changes state |
+| Deletion | No `DELETE` on business records. Removing a question is part of the questionnaire edit; everything else changes state |
 
 **No realtime channel.** The product has no websocket and no server-sent events in v1.0. A recruiter sees another's change on the next request. This is a decision, not an omission: the process is measured in days, and a push channel would add a second transport to operate for no user (ADR-0006).
 
@@ -118,10 +118,6 @@ One contract, one version prefix, one error envelope. 118 operations, all declar
 | `POST /questionnaires` | 0.2.2 | Create general or job questionnaire |
 | `GET /questionnaires/{id}` | 0.2.2 | Questionnaire with questions and conditions |
 | `PATCH /questionnaires/{id}` | 0.2.2 | Edit, versioning when used |
-| `POST /questionnaires/{id}/questions` | 0.2.2 | Add a question |
-| `PATCH /questions/{id}` | 0.2.2 | Edit a question or its condition |
-| `DELETE /questions/{id}` | 0.2.2 | Remove a question |
-| `GET /applications/{id}` | 0.2.2 | Application with everything |
 | `POST /applications/{id}/screen` | 0.2.2 | Capture answers and derive the result |
 | `POST /applications/{id}/move` | 0.2.2 | Move stage |
 | `POST /applications/{id}/reject` | 0.2.2 | Reject with a reason |

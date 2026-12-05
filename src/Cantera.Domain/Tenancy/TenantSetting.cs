@@ -38,10 +38,6 @@ public sealed class TenantSetting
 
     public long StorageQuotaBytes { get; set; } = 10_737_418_240;
 
-    public short BackupHour { get; set; } = 2;
-
-    public string? BackupDestination { get; set; }
-
     /// <summary>OFF-05. The tenant's letter template; null falls back to the built-in layout.</summary>
     public string? OfferLetterTemplate { get; set; }
 

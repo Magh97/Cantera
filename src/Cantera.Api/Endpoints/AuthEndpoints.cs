@@ -42,6 +42,7 @@ public static class AuthEndpoints
             })
             .WithName("auth.login")
             .WithSummary("Sign in with email and password; answers a session, a code challenge or an enrollment ticket")
+            .RequireRateLimiting("auth")
             .AllowAnonymous();
 
         group.MapPost("/refresh", async (RefreshRequest request, RefreshSessionHandler handler, CancellationToken cancellationToken) =>
@@ -52,6 +53,7 @@ public static class AuthEndpoints
             })
             .WithName("auth.refresh")
             .WithSummary("Rotate the refresh token")
+            .RequireRateLimiting("auth")
             .AllowAnonymous();
 
         group.MapGet("/me", (CurrentSession session) =>
