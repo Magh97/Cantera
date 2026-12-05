@@ -27,6 +27,7 @@ import { FinalistComparisonScreen } from './screens/vacancies/FinalistComparison
 import { OfferScreen } from './screens/vacancies/OfferScreen'
 import { ContractScreen } from './screens/vacancies/ContractScreen'
 import { ReportScreen } from './screens/reports/ReportScreen'
+import { SettingsScreen } from './screens/settings/SettingsScreen'
 import { IntakeQueue } from './screens/candidates/IntakeQueue'
 import { CandidateSearch } from './screens/candidates/CandidateSearch'
 import { CandidateDetailScreen } from './screens/candidates/CandidateDetailScreen'
@@ -120,14 +121,7 @@ export default function App() {
           <Route path="catalogos/organizacion" element={<OrgScreen />} />
           <Route path="catalogos/organigrama" element={<ChartScreen />} />
           {profile.roles.includes('administrator') ? (
-            <Route
-              path="administracion"
-              element={
-                <AreaPending title="Administración" release="0.1.1">
-                  Usuarios, roles, configuración de la instalación y auditoría.
-                </AreaPending>
-              }
-            />
+            <Route path="administracion" element={<SettingsScreen />} />
           ) : null}
           <Route
             path="*"
