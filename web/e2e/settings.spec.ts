@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
 /**
@@ -79,4 +80,54 @@ test('the test send reports the code the SMTP server answered', async ({ page, r
     })
     expect(restore.ok()).toBeTruthy()
   }
+})
+
+test('the logo saved in the settings reaches the rail after a reload', async ({ page, request }) => {
+  const authorization = { Authorization: `Bearer ${await token(request)}` }
+  const before = await request.get('/api/v1/settings', { headers: authorization })
+  expect(before.ok()).toBeTruthy()
+  const snapshot = (await before.json()) as { logoKey: string | null }
+
+  const logo =
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect width='24' height='24' fill='%23b3402a'/%3E%3C/svg%3E"
+
+  try {
+    await signIn(page)
+    await page.getByRole('link', { name: 'Administración' }).click()
+    await page.getByRole('tab', { name: 'Organización' }).click()
+    await page.getByLabel('Logo (URL)').fill(logo)
+    await page.getByRole('button', { name: 'Guardar los cambios' }).click()
+    await expect(page.getByText('Configuración guardada.')).toBeVisible()
+
+    await page.reload()
+    await expect(page.locator('.rail__logo')).toHaveAttribute('src', logo)
+  } finally {
+    const restore = await request.patch('/api/v1/settings', {
+      headers: authorization,
+      data: { logoKey: snapshot.logoKey },
+    })
+    expect(restore.ok()).toBeTruthy()
+  }
+})
+
+test('the export tab downloads the tenant zip', async ({ page }) => {
+  await signIn(page)
+  await page.getByRole('link', { name: 'Administración' }).click()
+  await page.getByRole('tab', { name: 'Exportación' }).click()
+  await expect(page.getByRole('heading', { name: 'Exportación' })).toBeVisible()
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Descargar la exportación' }).click(),
+  ])
+
+  expect(download.suggestedFilename()).toBe('cantera-export.zip')
+  await expect(page.getByText('El zip se descargó con el manifiesto.')).toBeVisible()
+
+  const path = await download.path()
+  expect(path).not.toBeNull()
+
+  const bytes = readFileSync(path!)
+  expect(bytes.length).toBeGreaterThan(1_000)
+  expect(bytes.subarray(0, 2).toString('latin1')).toBe('PK')
 })

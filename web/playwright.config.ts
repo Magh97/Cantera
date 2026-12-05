@@ -31,6 +31,9 @@ export default defineConfig({
     // (`--project=chromium`) because downloading three browsers for every build is not
     // worth it; the other two are one flag away when a rendering bug needs them.
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // The installed Google Chrome, for a check against the browser the client actually uses:
+    // `npx playwright test --project=chrome`.
+    { name: 'chrome', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],

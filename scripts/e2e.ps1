@@ -16,7 +16,8 @@
 param(
     [string] $Email = 'admin@acme.test',
     [string] $Password = 'Cantera.2026!',
-    [string] $Slug = 'acme'
+    [string] $Slug = 'acme',
+    [string] $Project = 'chromium'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -72,7 +73,7 @@ try {
 
     Push-Location (Join-Path $root 'web')
     try {
-        npx playwright test --project=chromium
+        npx playwright test --project=$Project
         $exit = $LASTEXITCODE
     }
     finally {
