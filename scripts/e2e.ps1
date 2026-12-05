@@ -47,6 +47,14 @@ if ($LASTEXITCODE -ne 0) { throw 'The catalogue seed failed.' }
 
 Write-Host 'Starting the API on https://cantera.local:7080...' -ForegroundColor Cyan
 $env:ConnectionStrings__Default = $connection
+# TEN-05: the browser suite runs against a fresh, unlicensed install whose vendor key is the
+# development key committed beside it. The activation test writes the file to this path.
+$licenseDir = Join-Path $env:TEMP 'cantera-e2e-license'
+New-Item -ItemType Directory -Force -Path $licenseDir | Out-Null
+$licensePath = Join-Path $licenseDir 'license.json'
+Remove-Item $licensePath -Force -ErrorAction SilentlyContinue
+$env:License__Path = $licensePath
+$env:License__PublicKey = (Get-Content (Join-Path $root 'scripts/license/dev-public.txt') -Raw).Trim()
 $api = Start-Process dotnet -ArgumentList "run --project src/Cantera.Api --no-build" `
     -WorkingDirectory $root -PassThru -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $env:TEMP 'cantera-e2e-api.log') `

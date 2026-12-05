@@ -30,6 +30,7 @@ import { ReportScreen } from './screens/reports/ReportScreen'
 import { SettingsScreen } from './screens/settings/SettingsScreen'
 import { AuditScreen } from './screens/audit/AuditScreen'
 import { AuditDetailScreen } from './screens/audit/AuditDetailScreen'
+import { LicenseScreen } from './screens/license/LicenseScreen'
 import { IntakeQueue } from './screens/candidates/IntakeQueue'
 import { CandidateSearch } from './screens/candidates/CandidateSearch'
 import { CandidateDetailScreen } from './screens/candidates/CandidateDetailScreen'
@@ -125,6 +126,7 @@ export default function App() {
           {profile.roles.includes('administrator') ? (
             <>
               <Route path="administracion" element={<SettingsScreen />} />
+              <Route path="administracion/licencia" element={<LicenseScreen />} />
               <Route path="administracion/auditoria" element={<AuditScreen />} />
               <Route path="administracion/auditoria/:id" element={<AuditDetailScreen />} />
             </>

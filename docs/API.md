@@ -45,7 +45,7 @@ One contract, one version prefix, one error envelope. 118 operations, all declar
 | `PATCH /settings` | 0.1.1 | Update settings |
 | `POST /settings/smtp/test` | 0.4.1 | Test the SMTP settings |
 | `GET /license` | 0.5.1 | License state, seats and exact dates |
-| `POST /license/activate` | 0.5.1 | Activate offline |
+| `POST /license/activate` | 0.5.1 | Activate a signed licence file |
 | `GET /audit` | 0.4.1 | Query the audit log |
 | `GET /audit/{id}` | 0.4.1 | One entry with snapshots |
 | `GET /org-units` | 0.1.1 | Unit tree |

@@ -20,8 +20,7 @@ public sealed class FileLicenseStatusReader(IConfiguration configuration, IClock
 {
     public LicenseStatus Read()
     {
-        var path = configuration["License:Path"]
-            ?? Path.Combine(AppContext.BaseDirectory, "license", "license.json");
+        var path = LicensePath();
 
         if (!File.Exists(path))
         {
@@ -30,14 +29,26 @@ public sealed class FileLicenseStatusReader(IConfiguration configuration, IClock
 
         try
         {
-            using var envelope = JsonDocument.Parse(File.ReadAllText(path));
+            return Verify(File.ReadAllText(path)).Status;
+        }
+        catch (Exception)
+        {
+            return Invalid("The license file could not be read.");
+        }
+    }
+
+    public LicenseVerification Verify(string document)
+    {
+        try
+        {
+            using var envelope = JsonDocument.Parse(document);
 
             if (!envelope.RootElement.TryGetProperty("payload", out var payloadNode)
                 || !envelope.RootElement.TryGetProperty("signature", out var signatureNode)
                 || payloadNode.GetString() is not { Length: > 0 } encodedPayload
                 || signatureNode.GetString() is not { Length: > 0 } encodedSignature)
             {
-                return Invalid("The license file is not a signed license.");
+                return Refused("The license file is not a signed license.");
             }
 
             var payloadBytes = Convert.FromBase64String(encodedPayload);
@@ -51,12 +62,13 @@ public sealed class FileLicenseStatusReader(IConfiguration configuration, IClock
                     HashAlgorithmName.SHA256,
                     DSASignatureFormat.Rfc3279DerSequence))
             {
-                return Invalid("The license signature is not valid.");
+                return Refused("The license signature is not valid.", signature);
             }
 
             using var payload = JsonDocument.Parse(payloadBytes);
             var root = payload.RootElement;
 
+            var licenseKey = root.TryGetProperty("key", out var keyNode) ? keyNode.GetString() : null;
             var tenant = root.TryGetProperty("tenant", out var tenantNode) ? tenantNode.GetString() : null;
             var seats = root.TryGetProperty("seats", out var seatsNode) && seatsNode.TryGetInt32(out var parsedSeats)
                 ? parsedSeats
@@ -64,50 +76,66 @@ public sealed class FileLicenseStatusReader(IConfiguration configuration, IClock
             var issued = ReadDate(root, "issuedOn");
             var expires = ReadDate(root, "expiresOn");
 
-            if (string.IsNullOrWhiteSpace(tenant) || seats < 1 || issued is null || expires is null || expires < issued)
+            if (string.IsNullOrWhiteSpace(licenseKey)
+                || string.IsNullOrWhiteSpace(tenant)
+                || seats < 1
+                || issued is null
+                || expires is null
+                || expires < issued)
             {
-                return Invalid("The license payload is incomplete.");
+                return Refused("The license payload is incomplete.", signature);
             }
 
             if (configuration["Tenant:Slug"] is { Length: > 0 } slug
                 && !string.Equals(tenant, slug, StringComparison.Ordinal))
             {
-                return Invalid("The license was issued for another installation.");
+                return Refused("The license was issued for another installation.", signature);
             }
 
             var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
 
             if (expires < today)
             {
-                return new LicenseStatus(
-                    LicenseState.Expired,
-                    seats,
-                    issued,
-                    expires,
-                    tenant,
-                    $"The license expired on {expires:yyyy-MM-dd}.");
+                return new LicenseVerification(
+                    new LicenseStatus(
+                        LicenseState.Expired,
+                        licenseKey,
+                        seats,
+                        issued,
+                        expires,
+                        tenant,
+                        $"The license expired on {expires:yyyy-MM-dd}."),
+                    signature);
             }
 
             if (issued > today)
             {
-                return new LicenseStatus(
-                    LicenseState.NotYetValid,
-                    seats,
-                    issued,
-                    expires,
-                    tenant,
-                    $"The license starts on {issued:yyyy-MM-dd}.");
+                return new LicenseVerification(
+                    new LicenseStatus(
+                        LicenseState.NotYetValid,
+                        licenseKey,
+                        seats,
+                        issued,
+                        expires,
+                        tenant,
+                        $"The license starts on {issued:yyyy-MM-dd}."),
+                    signature);
             }
 
-            return new LicenseStatus(LicenseState.Valid, seats, issued, expires, tenant, null);
+            return new LicenseVerification(
+                new LicenseStatus(LicenseState.Valid, licenseKey, seats, issued, expires, tenant, null),
+                signature);
         }
         catch (Exception)
         {
             // A malformed base64, a missing key, a truncated JSON: all of them are invalid and
             // none of them should surface a stack trace to the person at the login screen.
-            return Invalid("The license file could not be verified.");
+            return Refused("The license file could not be verified.");
         }
     }
+
+    public string LicensePath() => configuration["License:Path"]
+        ?? Path.Combine(AppContext.BaseDirectory, "license", "license.json");
 
     private ECDsa PublicKey()
     {
@@ -126,6 +154,9 @@ public sealed class FileLicenseStatusReader(IConfiguration configuration, IClock
             ? date
             : null;
 
+    private static LicenseVerification Refused(string detail, byte[]? signature = null) =>
+        new(new LicenseStatus(LicenseState.Invalid, null, null, null, null, null, detail), signature);
+
     private static LicenseStatus Invalid(string detail) =>
-        new(LicenseState.Invalid, null, null, null, null, detail);
+        new(LicenseState.Invalid, null, null, null, null, null, detail);
 }

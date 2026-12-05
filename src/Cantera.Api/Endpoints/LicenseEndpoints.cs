@@ -10,12 +10,23 @@ namespace Cantera.Api.Endpoints;
 /// </summary>
 public static class LicenseEndpoints
 {
+    private sealed record ActivateLicenseRequest(string? Document);
+
     public static IEndpointRouteBuilder MapLicenseEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/license", (ILicenseStatusReader reader) =>
                 Results.Ok(LicenseView.From(reader.Read())))
             .WithName("license.read")
             .WithSummary("Current license status: state, seats, issue and expiry")
+            .RequireRoles(RoleKeys.Administrator);
+
+        endpoints.MapPost("/license/activate", async (
+                ActivateLicenseRequest request,
+                ActivateLicenseHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(request.Document, cancellationToken)))
+            .WithName("license.activate")
+            .WithSummary("Activate an offline license file and store it on disk")
             .RequireRoles(RoleKeys.Administrator);
 
         return endpoints;

@@ -160,8 +160,9 @@ paths:
       summary: Activate an offline license file
       x-status: v0.5
       responses:
-        "200": { description: Activated }
+        "200": { description: Activated, with state, seats and dates }
         "400": { description: LICENSE_INVALID }
+        "422": { description: VALIDATION_FAILED }
 
   # ----------------------------------------------------------------- Audit
   /audit:

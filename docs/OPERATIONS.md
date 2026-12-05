@@ -40,6 +40,8 @@ Target: under 60 minutes, excluding the PostgreSQL install (NFR-6.1).
 
 Without a file the installation is **unlicensed** and sign-in stays open, so the first administrator can activate one. With a file that is expired, tampered, unsigned or issued for another tenant, **sign-in is refused with `LICENSE_INVALID`** before the credentials are read, while an already signed-in session keeps working.
 
+`POST /license/activate` verifies the document, writes it to `License:Path` and records the serial, the seats, the dates and the signature in the `license` table with an audit entry. An expired file is recovered by replacing it on disk or from an open administrator session; a fresh install activates through the screen with no file present.
+
 ## 3. Update
 
 | # | Step | Why |

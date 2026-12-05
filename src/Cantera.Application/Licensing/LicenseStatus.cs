@@ -21,6 +21,7 @@ public enum LicenseState
 /// </summary>
 public sealed record LicenseStatus(
     LicenseState State,
+    string? Key,
     int? Seats,
     DateOnly? IssuedOn,
     DateOnly? ExpiresOn,
@@ -33,6 +34,7 @@ public sealed record LicenseStatus(
         null,
         null,
         null,
+        null,
         "No license file is present; the installation serves unlicensed until one is activated.");
 
     public bool BlocksSignIn => State is LicenseState.Invalid or LicenseState.Expired or LicenseState.NotYetValid;
@@ -41,9 +43,16 @@ public sealed record LicenseStatus(
     public string? Code => BlocksSignIn ? ErrorCodes.LicenseInvalid : null;
 }
 
+/// <summary>
+/// The verification of one document, before it is written. The signature travels back so the
+/// activation can store exactly what it verified instead of parsing the file a second time.
+/// </summary>
+public sealed record LicenseVerification(LicenseStatus Status, byte[]? Signature);
+
 /// <summary>The licence as the API returns it: schema words, exact dates and the refusal code.</summary>
 public sealed record LicenseView(
     string State,
+    string? Key,
     bool BlocksSignIn,
     int? Seats,
     DateOnly? IssuedOn,
@@ -54,6 +63,7 @@ public sealed record LicenseView(
 {
     public static LicenseView From(LicenseStatus status) => new(
         Word(status.State),
+        status.Key,
         status.BlocksSignIn,
         status.Seats,
         status.IssuedOn,
@@ -79,4 +89,7 @@ public sealed record LicenseView(
 public interface ILicenseStatusReader
 {
     LicenseStatus Read();
+
+    /// <summary>Verifies a document without storing it; activation writes only what passes.</summary>
+    LicenseVerification Verify(string document);
 }

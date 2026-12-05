@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Cantera.Application.Licensing;
 using Cantera.Infrastructure.Licensing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
 namespace Cantera.IntegrationTests;
@@ -125,9 +126,111 @@ public sealed class LicenseTests : IClassFixture<PostgresFixture>
         Assert.Equal("valid", body.State);
         Assert.False(body.BlocksSignIn);
         Assert.Equal(25, body.Seats);
+        Assert.False(string.IsNullOrWhiteSpace(body.Key));
         Assert.NotNull(body.IssuedOn);
         Assert.NotNull(body.ExpiresOn);
         Assert.Null(body.Code);
+    }
+
+    [Fact]
+    public async Task Activation_stores_the_file_and_the_record()
+    {
+        var path = TestLicense.MissingPath();
+        var documentPath = TestLicense.Create("login", TestLicense.Today.AddDays(-1), TestLicense.Today.AddDays(365), seats: 30);
+        var document = await File.ReadAllTextAsync(documentPath);
+
+        using var factory = new CanteraApiFactory(_fixture, licensePath: path);
+        using var client = factory.CreateClient();
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await SignInAsync(client));
+
+        var before = await client.GetFromJsonAsync<LicenseBody>("/api/v1/license", CancellationToken.None);
+        Assert.Equal("unlicensed", before!.State);
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/license/activate", new { document }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var activated = await response.Content.ReadFromJsonAsync<LicenseBody>(CancellationToken.None);
+        Assert.NotNull(activated);
+        Assert.Equal("valid", activated.State);
+        Assert.Equal(30, activated.Seats);
+
+        Assert.True(File.Exists(path));
+
+        await using var db = _fixture.CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+
+        var row = await db.Licenses.SingleAsync(candidate => candidate.TenantId == _fixture.Login.Id);
+        Assert.Equal(activated.Key, row.LicenseKey);
+        Assert.Equal(30, row.Seats);
+        Assert.NotNull(row.ActivatedAt);
+        Assert.NotEmpty(row.Signature);
+
+        await transaction.CommitAsync();
+
+        var after = await client.GetFromJsonAsync<LicenseBody>("/api/v1/license", CancellationToken.None);
+        Assert.Equal("valid", after!.State);
+    }
+
+    [Fact]
+    public async Task A_tampered_document_is_refused_and_the_stored_file_does_not_change()
+    {
+        var path = TestLicense.Create("login", TestLicense.Today.AddDays(-1), TestLicense.Today.AddDays(30));
+        var original = await File.ReadAllTextAsync(path);
+
+        using var factory = new CanteraApiFactory(_fixture, licensePath: path);
+        using var client = factory.CreateClient();
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await SignInAsync(client));
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/license/activate",
+            new { document = TestLicense.TamperText(original) },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var error = await response.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
+        Assert.NotNull(error);
+        Assert.Equal("LICENSE_INVALID", error.Code);
+
+        Assert.Equal(original, await File.ReadAllTextAsync(path));
+    }
+
+    [Fact]
+    public async Task Activation_without_a_document_is_a_field_error()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = factory.CreateClient();
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await SignInAsync(client));
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/license/activate", new { document = "" }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+
+        var error = await response.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
+        Assert.NotNull(error);
+        Assert.Equal("VALIDATION_FAILED", error.Code);
+        Assert.Equal("document", error.Field);
+    }
+
+    [Fact]
+    public async Task Activation_requires_a_session()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/license/activate", new { document = "{}" }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
@@ -204,6 +307,7 @@ public sealed class LicenseTests : IClassFixture<PostgresFixture>
 
     private sealed record LicenseBody(
         string State,
+        string? Key,
         bool BlocksSignIn,
         int? Seats,
         DateOnly? IssuedOn,

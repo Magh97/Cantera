@@ -86,7 +86,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IPublicationDirectory, EfPublicationDirectory>();
         services.AddScoped<IDocumentDirectory, EfDocumentDirectory>();
         services.AddScoped<ITenantSettings, EfTenantSettings>();
-        services.AddSingleton<ILicenseStatusReader, FileLicenseStatusReader>();
+        services.AddSingleton<FileLicenseStatusReader>();
+        services.AddSingleton<ILicenseStatusReader>(provider => provider.GetRequiredService<FileLicenseStatusReader>());
+        services.AddScoped<ILicenseActivationStore, EfLicenseActivationStore>();
         services.AddScoped<IRequestDirectory, EfRequestDirectory>();
         services.AddScoped<INotifier, EfNotifier>();
         services.AddScoped<INotificationTemplateDirectory, EfNotificationTemplateDirectory>();

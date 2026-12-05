@@ -10,7 +10,8 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 ### Added
 
-- The offline licence (T-122): `GET /license` reports the state, the seats and the exact issue and expiry dates; the file is a signed envelope with the tenant, the seats and the dates, verified locally against the vendor's embedded P-256 key. An expired, tampered or foreign licence refuses sign-in with `LICENSE_INVALID` before the credentials are read; an installation with no file is unlicensed and stays open so its administrator can activate one.
+- The offline licence (T-122): `GET /license` reports the state, the seats and the exact issue and expiry dates; the file is a signed envelope with the serial, the tenant, the seats and the dates, verified locally against the vendor's embedded P-256 key. An expired, tampered or foreign licence refuses sign-in with `LICENSE_INVALID` before the credentials are read; an installation with no file is unlicensed and stays open so its administrator can activate one.
+- Activating the licence (T-123): `POST /license/activate` verifies the document with the reader that guards sign-in, writes it to `License:Path` and records the serial, seats, dates and signature in the `license` table with an audit entry. The `Licencia` screen, reached from the settings header, shows state, seats and exact dates and uploads a file; an altered one answers `LICENSE_INVALID` and leaves the licence in use untouched.
 
 ## [0.4.1] - 2026-12-04
 

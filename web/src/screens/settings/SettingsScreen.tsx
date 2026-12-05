@@ -306,6 +306,9 @@ export function SettingsScreen() {
           </p>
         </div>
         <div className="row-actions">
+          <Link className="button button--quiet" to="/administracion/licencia">
+            <span className="button__label">Licencia</span>
+          </Link>
           <Link className="button button--quiet" to="/administracion/auditoria">
             <span className="button__label">Auditoría</span>
           </Link>

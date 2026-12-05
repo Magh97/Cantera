@@ -21,6 +21,7 @@ internal sealed class LicenseSigner : IDisposable
     {
         var payload = JsonSerializer.SerializeToUtf8Bytes(new
         {
+            key = Guid.NewGuid().ToString("N"),
             tenant,
             seats,
             issuedOn = issued.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -60,16 +61,18 @@ internal static class TestLicense
     public static string MissingPath() => NewPath();
 
     /// <summary>Re-encodes the payload with another seat count and keeps the old signature.</summary>
-    public static void Tamper(string path)
+    public static void Tamper(string path) => File.WriteAllText(path, TamperText(File.ReadAllText(path)));
+
+    public static string TamperText(string document)
     {
-        var envelope = JsonNode.Parse(File.ReadAllText(path))!;
+        var envelope = JsonNode.Parse(document)!;
         var payloadText = Encoding.UTF8.GetString(
             Convert.FromBase64String(envelope["payload"]!.GetValue<string>()));
         var payload = JsonNode.Parse(payloadText)!;
         payload["seats"] = 9_999;
 
         envelope["payload"] = Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(payload));
-        File.WriteAllText(path, envelope.ToJsonString());
+        return envelope.ToJsonString();
     }
 
     private static string NewPath()
