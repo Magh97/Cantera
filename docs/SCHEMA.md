@@ -127,6 +127,7 @@ create table oidc_login (
   tenant_id       uuid not null references tenant(id),
   code_verifier   text not null,
   nonce           text not null,
+  redirect_uri    text not null,
   created_at      timestamptz not null,
   expires_at      timestamptz not null,
   callback_at     timestamptz,

@@ -93,6 +93,7 @@ public sealed class StartOidcHandler(
                 Id = state,
                 CodeVerifier = verifier,
                 Nonce = nonce,
+                RedirectUri = redirectUri,
                 CreatedAt = now,
                 ExpiresAt = now.AddMinutes(10),
             },
@@ -134,7 +135,7 @@ public sealed class CompleteOidcHandler(
     IClock clock)
 {
     public async Task<string> HandleAsync(
-        string? code, string? state, string redirectUri, CancellationToken cancellationToken)
+        string? code, string? state, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(code)
             || !Guid.TryParse(state, out var stateId))
@@ -157,7 +158,7 @@ public sealed class CompleteOidcHandler(
 
         var identityFromProvider = await provider.ExchangeAsync(
             configuration,
-            redirectUri,
+            login.RedirectUri,
             code,
             login.CodeVerifier,
             login.Nonce,

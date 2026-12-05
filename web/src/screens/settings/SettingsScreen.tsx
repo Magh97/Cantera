@@ -21,12 +21,13 @@ import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 
-type Tab = 'organization' | 'operation' | 'smtp' | 'stages' | 'templates' | 'export'
+type Tab = 'organization' | 'operation' | 'smtp' | 'oidc' | 'stages' | 'templates' | 'export'
 
 const tabs: { key: Tab; label: string }[] = [
   { key: 'organization', label: 'Organización' },
   { key: 'operation', label: 'Operación' },
   { key: 'smtp', label: 'Correo' },
+  { key: 'oidc', label: 'Directorio' },
   { key: 'stages', label: 'Etapas y SLA' },
   { key: 'templates', label: 'Plantillas' },
   { key: 'export', label: 'Exportación' },
@@ -69,6 +70,9 @@ export function SettingsScreen() {
   const [smtpReplyTo, setSmtpReplyTo] = useState('')
   const [smtpSecret, setSmtpSecret] = useState('')
   const [logoKey, setLogoKey] = useState('')
+  const [oidcIssuer, setOidcIssuer] = useState('')
+  const [oidcClientId, setOidcClientId] = useState('')
+  const [oidcSecret, setOidcSecret] = useState('')
   const [smtpResult, setSmtpResult] = useState<SmtpTestResult | null>(null)
 
   const [stages, setStages] = useState<PipelineStage[]>([])
@@ -130,6 +134,8 @@ export function SettingsScreen() {
     setSmtpSender(loaded.smtpSender ?? '')
     setSmtpReplyTo(loaded.smtpReplyTo ?? '')
     setLogoKey(loaded.logoKey ?? '')
+    setOidcIssuer(loaded.oidcIssuer ?? '')
+    setOidcClientId(loaded.oidcClientId ?? '')
   }
 
   function patch(): SettingsPatch {
@@ -148,10 +154,16 @@ export function SettingsScreen() {
       smtpSender: smtpSender.trim() === '' ? null : smtpSender.trim(),
       smtpReplyTo: smtpReplyTo.trim() === '' ? null : smtpReplyTo.trim(),
       logoKey: logoKey.trim() === '' ? null : logoKey.trim(),
+      oidcIssuer: oidcIssuer.trim() === '' ? null : oidcIssuer.trim(),
+      oidcClientId: oidcClientId.trim() === '' ? null : oidcClientId.trim(),
     }
 
     if (smtpSecret.trim() !== '') {
       body.smtpSecret = smtpSecret.trim()
+    }
+
+    if (oidcSecret.trim() !== '') {
+      body.oidcSecret = oidcSecret.trim()
     }
 
     return body
@@ -166,6 +178,7 @@ export function SettingsScreen() {
       const updated = await updateSettings(currentToken(), patch())
       apply(updated)
       setSmtpSecret('')
+      setOidcSecret('')
       setSaved(true)
     } catch (error) {
       if (error instanceof ApiFailure) {
@@ -185,6 +198,7 @@ export function SettingsScreen() {
       await updateSettings(currentToken(), patch())
       setSmtpResult(await testSmtp(currentToken()))
       setSmtpSecret('')
+      setOidcSecret('')
     } catch (error) {
       if (error instanceof ApiFailure) {
         setFailure(error)
@@ -586,6 +600,64 @@ export function SettingsScreen() {
                     : `El servidor rechazó la prueba: ${smtpResult.errorCode ?? 'error'} · ${smtpResult.detail ?? ''}`}
                 </p>
               ) : null}
+            </section>
+          ) : null}
+
+          {tab === 'oidc' ? (
+            <section className="panel" aria-labelledby="oidc-title">
+              <h2 id="oidc-title">Directorio</h2>
+              <p className="meta">
+                Si el tenant tiene un proveedor OIDC, el acceso ofrece “Entrar con el directorio”. El
+                secreto se escribe y no se vuelve a leer.
+              </p>
+
+              <div className="inline-fields">
+                <div className="field">
+                  <label className="field__label" htmlFor="settings-oidc-issuer">
+                    Emisor
+                  </label>
+                  <input
+                    id="settings-oidc-issuer"
+                    className="field__input"
+                    type="url"
+                    placeholder="https://directorio.example.com"
+                    value={oidcIssuer}
+                    onChange={(event) => setOidcIssuer(event.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label className="field__label" htmlFor="settings-oidc-client">
+                    Cliente
+                  </label>
+                  <input
+                    id="settings-oidc-client"
+                    className="field__input"
+                    type="text"
+                    value={oidcClientId}
+                    onChange={(event) => setOidcClientId(event.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="field">
+                <label className="field__label" htmlFor="settings-oidc-secret">
+                  Secreto
+                </label>
+                <input
+                  id="settings-oidc-secret"
+                  className="field__input"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder={settings.oidcHasSecret ? 'Hay uno guardado; escribe para reemplazarlo' : ''}
+                  value={oidcSecret}
+                  onChange={(event) => setOidcSecret(event.target.value)}
+                />
+              </div>
+
+              <p className="meta">
+                El botón del directorio aparece en el acceso solo cuando el emisor y el cliente están
+                guardados. Vaciar el emisor apaga el directorio.
+              </p>
             </section>
           ) : null}
 

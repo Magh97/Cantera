@@ -15,6 +15,7 @@ internal sealed class OidcLoginConfiguration : IEntityTypeConfiguration<OidcLogi
         builder.Property(login => login.TenantId).HasColumnName("tenant_id");
         builder.Property(login => login.CodeVerifier).HasColumnName("code_verifier");
         builder.Property(login => login.Nonce).HasColumnName("nonce");
+        builder.Property(login => login.RedirectUri).HasColumnName("redirect_uri");
         builder.Property(login => login.CreatedAt).HasColumnName("created_at");
         builder.Property(login => login.ExpiresAt).HasColumnName("expires_at");
         builder.Property(login => login.CallbackAt).HasColumnName("callback_at");

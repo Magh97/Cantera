@@ -92,6 +92,12 @@ paths:
       summary: Redirect to the tenant's directory with state, nonce and PKCE
       security: []
       x-status: v1.0
+      parameters:
+        - name: origin
+          in: query
+          required: false
+          description: The origin the SPA is on; only the same host is accepted
+          schema: { type: string }
       responses:
         "302": { description: Authorization endpoint }
         "404": { description: OIDC_NOT_CONFIGURED }

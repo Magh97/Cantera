@@ -31,19 +31,21 @@ public static class OidcEndpoints
 
         group.MapGet("/start", async (
                 HttpContext http,
+                IConfiguration configuration,
+                string? origin,
                 AnonymousTenant tenant,
                 StartOidcHandler handler,
                 CancellationToken cancellationToken) =>
             {
                 await tenant.RequireAsync(cancellationToken);
-                return Results.Redirect(await handler.HandleAsync(RedirectUri(http), cancellationToken));
+                return Results.Redirect(await handler.HandleAsync(
+                    RedirectUri(http, configuration, origin), cancellationToken));
             })
             .WithName("auth.oidc.start")
             .WithSummary("Redirect to the tenant's directory with state, nonce and PKCE")
             .AllowAnonymous();
 
         group.MapGet("/callback", async (
-                HttpContext http,
                 string? code,
                 string? state,
                 AnonymousTenant tenant,
@@ -54,7 +56,7 @@ public static class OidcEndpoints
 
                 try
                 {
-                    var ticket = await handler.HandleAsync(code, state, RedirectUri(http), cancellationToken);
+                    var ticket = await handler.HandleAsync(code, state, cancellationToken);
                     return Results.Redirect($"/?oidc_ticket={Uri.EscapeDataString(ticket)}");
                 }
                 catch (DomainException failure)
@@ -91,6 +93,22 @@ public static class OidcEndpoints
         return endpoints;
     }
 
-    private static string RedirectUri(HttpContext http) =>
-        $"{http.Request.Scheme}://{http.Request.Host}/api/v1/auth/oidc/callback";
+    private static string RedirectUri(HttpContext http, IConfiguration configuration, string? origin)
+    {
+        if (configuration["Auth:Oidc:RedirectBase"] is { Length: > 0 } configured)
+        {
+            return $"{configured.TrimEnd('/')}/api/v1/auth/oidc/callback";
+        }
+
+        // The preview proxy speaks TLS to the API while the browser is on HTTP; the SPA sends the
+        // origin it is actually on, and only the same host is accepted.
+        if (Uri.TryCreate(origin, UriKind.Absolute, out var requested)
+            && (requested.Scheme == Uri.UriSchemeHttp || requested.Scheme == Uri.UriSchemeHttps)
+            && string.Equals(requested.Host, http.Request.Host.Host, StringComparison.OrdinalIgnoreCase))
+        {
+            return $"{requested.Scheme}://{requested.Authority}/api/v1/auth/oidc/callback";
+        }
+
+        return $"{http.Request.Scheme}://{http.Request.Host}/api/v1/auth/oidc/callback";
+    }
 }

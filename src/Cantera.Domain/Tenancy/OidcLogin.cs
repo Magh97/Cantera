@@ -15,6 +15,9 @@ public sealed class OidcLogin
 
     public string Nonce { get; set; } = string.Empty;
 
+    /// <summary>The callback URL the provider must return to; the exchange reuses it exactly.</summary>
+    public string RedirectUri { get; set; } = string.Empty;
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset ExpiresAt { get; set; }

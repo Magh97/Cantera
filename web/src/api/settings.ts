@@ -17,6 +17,9 @@ export interface SettingsView {
   smtpReplyTo: string | null
   smtpHasSecret: boolean
   logoKey: string | null
+  oidcIssuer: string | null
+  oidcClientId: string | null
+  oidcHasSecret: boolean
 }
 
 export interface SettingsPatch {
@@ -35,6 +38,9 @@ export interface SettingsPatch {
   smtpReplyTo: string | null
   smtpSecret?: string
   logoKey: string | null
+  oidcIssuer: string | null
+  oidcClientId: string | null
+  oidcSecret?: string
 }
 
 export interface SmtpTestResult {

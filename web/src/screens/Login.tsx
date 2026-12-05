@@ -1,7 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ApiFailure } from '../api/client'
 import { confirmMfa, enrollMfa, type MfaEnrollment } from '../api/mfa'
-import { signIn, verifyMfa, type Profile } from '../api/session'
+import {
+  exchangeOidc,
+  oidcEnabled,
+  signIn,
+  verifyMfa,
+  type Profile,
+} from '../api/session'
 import { Button } from '../components/Button'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { Field } from '../components/Field'
@@ -19,6 +25,16 @@ function describe(failure: ApiFailure): string {
       return 'El correo o la contraseña no coinciden.'
     case 'MFA_CODE_INVALID':
       return 'El código no es válido o ya venció. Vuelve a leerlo en tu aplicación.'
+    case 'OIDC_ACCOUNT_NOT_FOUND':
+      return 'El directorio no corresponde a una cuenta de esta instalación.'
+    case 'OIDC_STATE_INVALID':
+      return 'El intento del directorio venció. Vuelve a intentarlo.'
+    case 'OIDC_TICKET_INVALID':
+      return 'El acceso del directorio venció. Vuelve a entrar.'
+    case 'OIDC_NOT_CONFIGURED':
+      return 'Esta instalación no tiene directorio configurado.'
+    case 'OIDC_PROVIDER_ERROR':
+      return 'El directorio no respondió. Intenta más tarde.'
     case 'ACCOUNT_LOCKED':
       return failure.retryAfterSeconds
         ? `La cuenta está bloqueada. Se desbloquea a las ${unlockAt(failure.retryAfterSeconds)}.`
@@ -44,8 +60,52 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
   const [ticket, setTicket] = useState('')
   const [enrollment, setEnrollment] = useState<MfaEnrollment | null>(null)
   const [code, setCode] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  const [failure, setFailure] = useState<ApiFailure | null>(null)
+  const [submitting, setSubmitting] = useState(
+    () => new URLSearchParams(window.location.search).has('oidc_ticket'),
+  )
+  const [failure, setFailure] = useState<ApiFailure | null>(() => {
+    const error = new URLSearchParams(window.location.search).get('oidc_error')
+
+    return error
+      ? new ApiFailure({ code: error, message: '', correlationId: '' })
+      : null
+  })
+  const [directory, setDirectory] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+
+    oidcEnabled()
+      .then((enabled) => alive && setDirectory(enabled))
+      .catch(() => alive && setDirectory(false))
+
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  // The directory returns with a one-time ticket (or an error code) in the URL. The ticket is
+  // exchanged here and removed from the address bar before anything else can read it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const ticket = params.get('oidc_ticket')
+    const error = params.get('oidc_error')
+
+    if (!ticket && !error) {
+      return
+    }
+
+    window.history.replaceState({}, '', window.location.pathname)
+
+    if (ticket) {
+      exchangeOidc(ticket)
+        .then(onSignedIn)
+        .catch((reason) => {
+          setFailure(describeFailure(reason))
+          setSubmitting(false)
+        })
+    }
+  }, [onSignedIn])
 
   async function submitCredentials(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -177,6 +237,19 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
               Entrar
             </Button>
           </form>
+        ) : null}
+
+        {phase === 'credentials' && directory ? (
+          <Button
+            variant="quiet"
+            onClick={() =>
+              window.location.assign(
+                `/api/v1/auth/oidc/start?origin=${encodeURIComponent(window.location.origin)}`,
+              )
+            }
+          >
+            Acceso con el directorio
+          </Button>
         ) : null}
 
         {phase === 'code' ? (

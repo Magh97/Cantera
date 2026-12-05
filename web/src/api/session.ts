@@ -120,6 +120,21 @@ export async function verifyMfa(challenge: string, code: string): Promise<Profil
   return loadProfile()
 }
 
+/** IAM-08. The directory leaves a one-time ticket; this is the only place it becomes a session. */
+export async function exchangeOidc(ticket: string): Promise<Profile> {
+  const pair = await apiRequest<TokenPair>('/auth/oidc/exchange', {
+    method: 'POST',
+    body: { ticket },
+  })
+
+  remember(pair)
+  return loadProfile()
+}
+
+export function oidcEnabled(): Promise<boolean> {
+  return apiRequest<{ enabled: boolean }>('/auth/oidc/status').then((status) => status.enabled)
+}
+
 /** Returns the profile when a stored refresh token still rotates, null when it does not. */
 export async function resume(): Promise<Profile | null> {
   const stored = localStorage.getItem(REFRESH_KEY)

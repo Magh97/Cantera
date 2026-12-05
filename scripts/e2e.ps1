@@ -61,6 +61,9 @@ $env:License__PublicKey = (Get-Content (Join-Path $root 'scripts/license/dev-pub
 # IAM-09 is enforced in production; the browser suite runs with it off so the older specs keep
 # signing in with a password. mfa.spec.ts covers the flows of an account that already has a factor.
 $env:Auth__MfaRequiredForAdministrators = 'false'
+# The directory callback must return to the preview the browser is on, not to the TLS port the proxy
+# targets; the provider redirect and the exchange use the same value.
+$env:Auth__Oidc__RedirectBase = 'http://localhost:4173'
 $api = Start-Process dotnet -ArgumentList "run --project src/Cantera.Api --no-build" `
     -WorkingDirectory $root -PassThru -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $env:TEMP 'cantera-e2e-api.log') `
@@ -104,4 +107,5 @@ finally {
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     Write-Host 'Stopped the API.' -ForegroundColor Green
 }
+
 
