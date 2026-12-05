@@ -1,6 +1,6 @@
 # Plan de tareas — Sistema de Reclutamiento
 
-Ola progresiva. `v0.0` a `v0.4` están desglosadas, verificadas y completas; `v0.5` a `v1.0` se declaran por release y se re-descomponen al abrirse.
+Ola progresiva. `v0.0` a `v0.4` están desglosadas, verificadas y completas; `v0.5` está desglosada y en curso; `v1.0` se declara por release y se re-descompone al abrirse.
 
 **Escala:** 1 h = 1 punto · 3 h = 2 puntos · 8 h = 3 puntos. **Techo:** 8 horas por tarea. Las horas incluyen lectura, pruebas, ejecución, corrección y auto-QA.
 
@@ -22,10 +22,10 @@ Ola progresiva. `v0.0` a `v0.4` están desglosadas, verificadas y completas; `v0
 | 0.3.2 | 13 | 12 | 70 h | 35 | completa |
 | 0.3.3 | 11 | 6 | 30 h | 16 | completa |
 | 0.4.1 | 26 | 18 | 109 h | 53 | completa |
-| 0.5.1 | 6 | — | — | — | sin plan |
+| 0.5.1 | 6 | 8 | 50 h | 24 | desglosada |
 | 1.0.0 | 2 | — | — | — | sin plan |
 
-**Totales de la ola:** 121 tareas · 678 h · 350 puntos de techo. La ola cubre 135 IDs de los 143.
+**Totales de la ola:** 129 tareas · 728 h · 374 puntos de techo. La ola cubre 141 IDs de los 143.
 
 **Nota de calibración.** La primera medición real se toma al cerrar `0.1.3`. Si un cubo duplica su estimación dos veces seguidas, se anota aquí y se corrigen los anclajes del plan, no los puntos en silencio. Las tareas de UI incluyen la corrida de axe y la revisión de teclado, porque una pantalla sin accesibilidad no está terminada.
 
@@ -264,9 +264,27 @@ Ola progresiva. `v0.0` a `v0.4` están desglosadas, verificadas y completas; `v0
 
 ---
 
+## 0.5.1 — El producto
+
+**Criterio de done:** un host limpio instala el servicio y lo deja respondiendo por HTTPS sin Docker ni internet; una licencia firmada activa la instalación y una vencida la bloquea con `LICENSE_INVALID`; la actualización aplica migraciones y el rollback vuelve con el respaldo; y un administrador sin segundo factor no entra.
+
+**Requisitos:** TEN-05 · IAM-09 · SYS-04 · SYS-05 · SYS-06 · SYS-07
+
+| ID | Tarea | Descripción | Traza | Release | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T-122 | Validar una licencia firmada y bloquear el acceso | La licencia es un archivo JSON firmado con la clave pública de la instalación: tenant, asientos, emisión y vencimiento; la validación ocurre al leer y al entrar, sin abrir conexiones; una firma o fecha inválida responde `LICENSE_INVALID` y el ingreso se niega | TEN-05 | 0.5.1 | 8 h | 3 | T-021 | Una licencia vencida o alterada bloquea el acceso con `LICENSE_INVALID`; una válida deja entrar; la prueba corre con la red bloqueada |
+| T-123 | Activar la licencia desde disco y mostrar su estado | `POST /license/activate` copia el archivo a la ruta configurada, lo valida y devuelve el estado; la pantalla `License` muestra asientos, emisión y vencimiento exactos, y el código cuando la licencia no sirve | TEN-05, SYS-07 | 0.5.1 | 6 h | 3 | T-122 | Activar un archivo válido cambia el estado sin reiniciar; uno alterado no se guarda; la pantalla enseña asientos y fecha exacta |
+| T-124 | Inscribir y exigir el segundo factor de los administradores | TOTP con secreto cifrado, códigos de recuperación de un solo uso y reto en `POST /auth/login`; los endpoints de inscripción, confirmación y verificación se agregan al contrato con su conteo; un administrador sin factor confirmado no entra y el resto puede activarlo | IAM-09 | 0.5.1 | 8 h | 3 | T-005, T-015 | Un administrador sin factor recibe el reto y no obtiene sesión; con el código entra; un código de recuperación se consume una vez |
+| T-125 | Construir el acceso con segundo factor y su inscripción | La pantalla de acceso pide el código después de la contraseña y muestra el estado del reto; la inscripción enseña el secreto y el URI `otpauth`, confirma con un código y entrega los de recuperación | IAM-09 | 0.5.1 | 6 h | 3 | T-009, T-124 | La contraseña sola no abre la sesión de un administrador; la inscripción confirma y los códigos se muestran una única vez |
+| T-126 | Publicar un paquete versionado y guardar el esquema | El script de publicación produce el paquete autocontenido con versión, binario, worker y sumas; al arrancar aplica migraciones pendientes y se niega con `SCHEMA_AHEAD` cuando la base va adelante del binario | SYS-04 | 0.5.1 | 6 h | 3 | T-002, T-008 | El paquete declara su versión y migración; una base adelantada no arranca y registra `SCHEMA_AHEAD` |
+| T-127 | Escribir y probar el rollback | El procedimiento restaura el respaldo previo, arranca el binario anterior y verifica salud y versión; los comandos quedan en `OPERATIONS.md` con la ventana de pérdida de datos declarada | SYS-05 | 0.5.1 | 4 h | 3 | T-010, T-126 | Un ensayo vuelve a la versión anterior con el respaldo y la salud responde; la guía lleva los comandos y la duración medida |
+| T-128 | Instalar como servicio en Windows y Linux | Publicación autocontenida por sistema, unidad de systemd y servicio de Windows, certificado y carpetas de datos; la guía cubre un host limpio sin Docker ni internet | SYS-06 | 0.5.1 | 8 h | 3 | T-002 | El servicio arranca en un host limpio, responde por HTTPS y la guía se sigue de principio a fin en menos de 60 minutos |
+| T-129 | Ensayar la instalación, la actualización y el rollback | Una corrida cronometrada en host limpio: instalar, activar la licencia sin red, actualizar con migraciones, revertir con el respaldo y anotar cada duración; los huecos vuelven a las guías | SYS-05, SYS-06, SYS-07 | 0.5.1 | 4 h | 3 | T-123, T-127, T-128 | Las tres etapas se completan en el host limpio, con duración anotada y sin conexiones salientes |
+
+---
+
 ## Releases declaradas
 
 | Release | Alcance | Por qué no se desglosa hoy |
 | :--- | :--- | :--- |
-| `0.5.1` | Instalador, actualización y licencia | Se descompone al tener una instalación que actualizar |
 | `1.0.0` | Multi-tenant hospedado | Se descompone cuando existan dos clientes on-premise |
