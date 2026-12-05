@@ -80,6 +80,7 @@ export interface OrganizationImportResult {
   applied: boolean
   created: number
   updated: number
+  invited: number
   rejected: number
   rows: OrganizationImportRow[]
 }

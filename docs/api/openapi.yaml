@@ -127,6 +127,16 @@ paths:
       responses:
         "200": { description: New token pair }
         "401": { description: TOKEN_REUSED or TOKEN_EXPIRED }
+  /auth/invitations/accept:
+    post:
+      tags: [Auth]
+      summary: Accept an invitation and choose the password
+      security: []
+      x-status: v2.0
+      responses:
+        "200": { description: Access and refresh token }
+        "401": { description: INVITATION_INVALID }
+        "422": { description: VALIDATION_FAILED, password shorter than 12 characters }
   /auth/logout:
     post:
       tags: [Auth]

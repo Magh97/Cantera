@@ -1,28 +1,43 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Notifications;
 using Cantera.Application.Org.Import;
+using Cantera.Application.Tenancy;
 using Cantera.Domain.Common;
+using Cantera.Domain.Iam;
 using Cantera.Domain.Org;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Cantera.Infrastructure.Org;
 
 /// <summary>
-/// V2-004. One organization per workbook. Every row is validated before the first write, and the
-/// writes share one transaction: a file with one bad row leaves the tree exactly as it was. The
-/// preview runs the same validation and counts, and stops before the write block.
+/// V2-004 and V2-005. One organization per workbook. Every row is validated before the first write,
+/// and the writes share one transaction: a file with one bad row leaves the tree exactly as it was.
+/// The preview runs the same validation and counts, and stops before the write block. The access
+/// sheet creates a membership for an existing account or a user without a password plus a one-time
+/// invitation for a new one.
 /// </summary>
 public sealed class EfOrganizationImporter(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
-    IAuditWriter audit) : IOrganizationImporter
+    IAuditWriter audit,
+    IClock clock,
+    ITenantSettings settings,
+    ISmtpMailer mailer,
+    IConfiguration configuration) : IOrganizationImporter
 {
+    private const int InvitationDays = 7;
+
     public async Task<OrganizationImportResult> ImportAsync(
         Guid organizationId,
         OrganizationImportPlan plan,
         bool preview,
         CancellationToken cancellationToken)
     {
+        var now = clock.UtcNow;
         var tenantId = currentTenant.TenantId
             ?? throw new InvalidOperationException("An import runs inside a tenant; none is bound.");
 
@@ -31,10 +46,26 @@ public sealed class EfOrganizationImporter(
         var units = await db.OrgUnits.ToListAsync(cancellationToken);
         var positions = await db.Positions.ToListAsync(cancellationToken);
         var employees = await db.Employees.ToListAsync(cancellationToken);
+        var roles = await db.Roles.ToListAsync(cancellationToken);
+        var users = await db.UserAccounts.ToListAsync(cancellationToken);
+        var memberships = await db.OrganizationMemberships.ToListAsync(cancellationToken);
+        var invitations = await db.UserInvitations
+            .Where(invitation => invitation.AcceptedAt == null && invitation.ExpiresAt > now)
+            .ToListAsync(cancellationToken);
+        var organization = await db.Organizations
+            .SingleAsync(candidate => candidate.Id == organizationId, cancellationToken);
 
         var unitsByCode = units.ToDictionary(unit => unit.Code, StringComparer.OrdinalIgnoreCase);
         var positionsByCode = positions.ToDictionary(position => position.Code, StringComparer.OrdinalIgnoreCase);
         var employeesByNumber = employees.ToDictionary(employee => employee.EmployeeNumber, StringComparer.OrdinalIgnoreCase);
+        var rolesByKey = roles.ToDictionary(role => role.Key, StringComparer.OrdinalIgnoreCase);
+        var usersByEmail = users.ToDictionary(user => user.Email, StringComparer.OrdinalIgnoreCase);
+        var userRoleKeys = (await db.UserRoles.ToListAsync(cancellationToken))
+            .Select(assignment => (assignment.UserId, assignment.RoleId))
+            .ToHashSet();
+        var pendingInvitations = invitations
+            .Select(invitation => (invitation.OrganizationId, invitation.Email, invitation.RoleId))
+            .ToHashSet();
         var emails = employees
             .Where(employee => employee.WorkEmail is { Length: > 0 })
             .Select(employee => employee.WorkEmail!)
@@ -44,6 +75,8 @@ public sealed class EfOrganizationImporter(
         var errors = 0;
         var created = 0;
         var updated = 0;
+        var invited = 0;
+        var pendingMails = new List<(string Email, string Link, string Organization, string Role)>();
 
         var unitObjects = new Dictionary<string, OrgUnit>(StringComparer.OrdinalIgnoreCase);
         var unitParents = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
@@ -324,11 +357,155 @@ public sealed class EfOrganizationImporter(
             }
         }
 
+        var seenAccess = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var row in plan.Accesses)
+        {
+            try
+            {
+                var probe = new UserAccount { TenantId = tenantId };
+                probe.Register(row.Email, row.Email);
+                var email = probe.Email;
+
+                if (!seenAccess.Add(email))
+                {
+                    throw new DomainException(ErrorCodes.ValidationFailed, "The email appears twice in the file.", field: "correo");
+                }
+
+                if (!rolesByKey.TryGetValue(row.RoleKey.Trim(), out var role))
+                {
+                    throw new DomainException(ErrorCodes.ValidationFailed, "The role is not one of the seeded roles.", field: "rol");
+                }
+
+                OrgUnit? unit = null;
+
+                if (row.UnitCode is { Length: > 0 } unitCode)
+                {
+                    if (!unitsByCode.TryGetValue(unitCode, out unit) && !unitObjects.TryGetValue(unitCode, out unit))
+                    {
+                        throw new DomainException(ErrorCodes.NotFound, "The unit is not in the file or the organization.", field: "unidad_codigo");
+                    }
+
+                    if (unit.OrganizationId is { } owner && owner != organizationId)
+                    {
+                        throw new DomainException(ErrorCodes.Forbidden, "The unit belongs to another organization.", field: "unidad_codigo");
+                    }
+                }
+
+                if (!usersByEmail.TryGetValue(email, out var existing))
+                {
+                    if (!row.Active)
+                    {
+                        results.Add(new OrganizationImportRowResult(
+                            row.Line, "Accesos", email, "skipped", null, "There is no account to deactivate."));
+                        continue;
+                    }
+
+                    if (pendingInvitations.Contains((organizationId, email, role.Id)))
+                    {
+                        results.Add(new OrganizationImportRowResult(
+                            row.Line, "Accesos", email, "skipped", null, "An invitation is already pending."));
+                        continue;
+                    }
+
+                    var user = new UserAccount { TenantId = tenantId };
+                    user.Register(email, email);
+                    db.UserAccounts.Add(user);
+                    db.UserRoles.Add(new UserRole { TenantId = tenantId, UserId = user.Id, RoleId = role.Id });
+                    db.OrganizationMemberships.Add(new OrganizationMembership
+                    {
+                        TenantId = tenantId,
+                        OrganizationId = organizationId,
+                        UserId = user.Id,
+                        RoleId = role.Id,
+                        CreatedAt = now,
+                    });
+
+                    var token = Token();
+                    var link = Link(token);
+                    db.UserInvitations.Add(new UserInvitation
+                    {
+                        TenantId = tenantId,
+                        OrganizationId = organizationId,
+                        RoleId = role.Id,
+                        UnitId = unit?.Id,
+                        Email = email,
+                        TokenHash = Hash(token),
+                        ExpiresAt = now.AddDays(InvitationDays),
+                        CreatedAt = now,
+                    });
+
+                    usersByEmail[email] = user;
+                    pendingMails.Add((email, link, organization.Name, role.Key));
+                    invited++;
+                    results.Add(new OrganizationImportRowResult(
+                        row.Line, "Accesos", email, "invited", null, null,
+                        preview ? "The invitation is created when the file is applied." : link));
+                    continue;
+                }
+
+                var membership = memberships.FirstOrDefault(candidate =>
+                    candidate.OrganizationId == organizationId
+                    && candidate.UserId == existing.Id
+                    && candidate.RoleId == role.Id);
+
+                if (!row.Active)
+                {
+                    if (membership is null)
+                    {
+                        results.Add(new OrganizationImportRowResult(
+                            row.Line, "Accesos", email, "skipped", null, "There is no membership to deactivate."));
+                    }
+                    else
+                    {
+                        membership.Active = false;
+                        updated++;
+                        results.Add(Ok(row.Line, "Accesos", email, "updated"));
+                    }
+
+                    continue;
+                }
+
+                existing.Activate();
+
+                if (userRoleKeys.Add((existing.Id, role.Id)))
+                {
+                    db.UserRoles.Add(new UserRole { TenantId = tenantId, UserId = existing.Id, RoleId = role.Id });
+                }
+
+                if (membership is null)
+                {
+                    var added = new OrganizationMembership
+                    {
+                        TenantId = tenantId,
+                        OrganizationId = organizationId,
+                        UserId = existing.Id,
+                        RoleId = role.Id,
+                        CreatedAt = now,
+                    };
+                    db.OrganizationMemberships.Add(added);
+                    memberships.Add(added);
+                }
+                else
+                {
+                    membership.Active = true;
+                }
+
+                updated++;
+                results.Add(Ok(row.Line, "Accesos", email, "updated"));
+            }
+            catch (DomainException refusal)
+            {
+                errors++;
+                results.Add(Rejected(row.Line, "Accesos", row.Email, refusal.Code, refusal.Message));
+            }
+        }
+
         if (errors > 0 || preview)
         {
             await transaction.RollbackAsync(cancellationToken);
 
-            return new OrganizationImportResult(preview, false, created, updated, errors, results);
+            return new OrganizationImportResult(preview, false, created, updated, invited, errors, results);
         }
 
         foreach (var (number, managerNumber) in employeeManagers)
@@ -357,7 +534,7 @@ public sealed class EfOrganizationImporter(
         {
             await transaction.RollbackAsync(cancellationToken);
 
-            return new OrganizationImportResult(false, false, created, updated, errors, results);
+            return new OrganizationImportResult(false, false, created, updated, invited, errors, results);
         }
 
         foreach (var unit in unitObjects.Values)
@@ -418,13 +595,45 @@ public sealed class EfOrganizationImporter(
             entityId: organizationId,
             action: "import",
             before: null,
-            after: new { units = plan.Units.Count, positions = plan.Positions.Count, employees = plan.Employees.Count },
+            after: new
+            {
+                units = plan.Units.Count,
+                positions = plan.Positions.Count,
+                employees = plan.Employees.Count,
+                accesses = plan.Accesses.Count,
+            },
             reason: null,
             cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
 
-        return new OrganizationImportResult(false, true, created, updated, 0, results);
+        if (pendingMails.Count > 0)
+        {
+            var smtp = await settings.ReadSmtpAsync(cancellationToken);
+
+            if (smtp is not null)
+            {
+                foreach (var (email, link, organizationName, roleKey) in pendingMails)
+                {
+                    try
+                    {
+                        await mailer.SendAsync(
+                            smtp,
+                            email,
+                            "Invitación a Cantera",
+                            $"Te invitaron a {organizationName} como {roleKey}. Abre {link} para elegir tu contraseña.",
+                            cancellationToken);
+                    }
+                    catch (Exception)
+                    {
+                        // The invitation is already stored; the administrator still has the link
+                        // in the result and can share it if SMTP is down.
+                    }
+                }
+            }
+        }
+
+        return new OrganizationImportResult(false, true, created, updated, invited, 0, results);
     }
 
     private static bool HasCycle(IReadOnlyDictionary<string, string?> parents)
@@ -447,6 +656,22 @@ public sealed class EfOrganizationImporter(
 
         return false;
     }
+
+    private string Link(string token)
+    {
+        var root = configuration["App:PublicUrl"];
+        var baseUrl = string.IsNullOrWhiteSpace(root) ? "https://localhost" : root.TrimEnd('/');
+        return $"{baseUrl}/invitacion?token={Uri.EscapeDataString(token)}";
+    }
+
+    private static string Token() =>
+        Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
+
+    private static string Hash(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token))).ToLowerInvariant();
 
     private static OrganizationImportRowResult Ok(int line, string sheet, string key, string status) =>
         new(line, sheet, key, status, null, null);

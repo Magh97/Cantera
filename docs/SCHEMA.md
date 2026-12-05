@@ -1,6 +1,6 @@
 # Data model
 
-Fifty-one tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
+Fifty-two tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
 
 **Related:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`API.md`](API.md) · [`SPEC.md`](SPEC.md) · ADR [`0002`](adr/0002-tenancy-single-schema-rls.md), [`0007`](adr/0007-uuidv7-money-and-time.md)
 
@@ -20,7 +20,7 @@ TENANT ── IAM ── AUD ── SYS
 
 | Cluster | Tables | Notes |
 | :--- | :--- | :--- |
-| Tenant and identity | 12 | `tenant`, `tenant_setting`, `tenant_host`, `oidc_login`, `organization`, `organization_membership`, `license`, `user_account`, `role`, `user_role`, `refresh_token`, `audit_log` |
+| Tenant and identity | 13 | `tenant`, `tenant_setting`, `tenant_host`, `oidc_login`, `organization`, `organization_membership`, `user_invitation`, `license`, `user_account`, `role`, `user_role`, `refresh_token`, `audit_log` |
 | Organization and catalogs | 10 | `org_unit`, `position`, `employee`, `job_template`, `job_template_responsibility`, `job_template_skill`, `publication_channel`, `publication_template`, `document_type`, `job_template_document` |
 | Request and vacancy | 5 | `headcount_request`, `request_approval`, `vacancy`, `vacancy_channel`, `publication_record` |
 | Intake and candidate | 5 | `intake`, `stored_file`, `candidate`, `candidate_consent`, `candidate_event` |
@@ -123,6 +123,21 @@ create table organization_membership (
   active          boolean not null default true,
   created_at      timestamptz not null default now(),
   unique (organization_id, user_id, role_id)
+);
+
+-- V2. A pending invitation: the email, the organization, the role and the unit it grants, and
+-- a hashed one-time token. The account exists without a password until the invitation is accepted.
+create table user_invitation (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  organization_id uuid not null references organization(id),
+  role_id         uuid not null references role(id),
+  unit_id         uuid references org_unit(id),
+  email           text not null,
+  token_hash      text not null unique,
+  expires_at      timestamptz not null,
+  accepted_at     timestamptz,
+  created_at      timestamptz not null default now()
 );
 
 create table license (

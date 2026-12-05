@@ -70,6 +70,7 @@ public static class ErrorCodes
 
     // Second factor
     public const string MfaCodeInvalid = "MFA_CODE_INVALID";
+    public const string InvitationInvalid = "INVITATION_INVALID";
     public const string MfaAlreadyEnabled = "MFA_ALREADY_ENABLED";
     public const string MfaEnrollmentRequired = "MFA_ENROLLMENT_REQUIRED";
 

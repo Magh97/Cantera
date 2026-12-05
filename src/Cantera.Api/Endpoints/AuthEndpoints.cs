@@ -1,5 +1,6 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Iam;
+using Cantera.Application.Iam.Invitations;
 using Cantera.Application.Iam.Login;
 using Cantera.Application.Iam.Logout;
 using Cantera.Application.Iam.Profile;
@@ -18,6 +19,8 @@ public static class AuthEndpoints
     private sealed record LoginRequest(string? Email, string? Password, string? Code);
 
     private sealed record RefreshRequest(string? RefreshToken);
+
+    private sealed record AcceptInvitationRequest(string? Token, string? Password);
 
     private sealed record LoginResponse(
         string? AccessToken,
@@ -53,6 +56,27 @@ public static class AuthEndpoints
             })
             .WithName("auth.refresh")
             .WithSummary("Rotate the refresh token")
+            .RequireRateLimiting("auth")
+            .AllowAnonymous();
+
+        group.MapPost("/invitations/accept", async (
+                AcceptInvitationRequest request,
+                AnonymousTenant tenant,
+                AcceptInvitationHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                await tenant.RequireAsync(cancellationToken);
+                var pair = await handler.HandleAsync(request.Token, request.Password, cancellationToken);
+
+                return Results.Ok(new
+                {
+                    accessToken = pair.AccessToken,
+                    refreshToken = pair.RefreshToken,
+                    expiresIn = pair.ExpiresIn,
+                });
+            })
+            .WithName("auth.invitations.accept")
+            .WithSummary("Accept an invitation and choose the password")
             .RequireRateLimiting("auth")
             .AllowAnonymous();
 

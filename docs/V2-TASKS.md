@@ -2,7 +2,7 @@
 
 **Estado:** planificado. `1.2.0` cierra el endurecimiento; V2 empieza en `2.0.1`.
 
-**Progreso:** V2-001 a V2-004 cerradas (organización, membresía/alcance, unidad con tipo y encargado, import de estructura). Sigue V2-005, import de accesos e invitaciones.
+**Progreso:** V2-001 a V2-005 cerradas (organización, membresía/alcance, unidad con tipo y encargado, import de estructura, accesos e invitaciones). Sigue V2-006, contrato y ciclo (plantillas, cita, temporales y bajas).
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 

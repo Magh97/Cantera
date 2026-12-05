@@ -312,7 +312,7 @@ export function OrgScreen() {
             <p className="meta">
               {importResult.preview ? 'Previsualización' : importResult.applied ? 'Aplicado' : 'No aplicado'} ·{' '}
               {importResult.created} creados · {importResult.updated} actualizados ·{' '}
-              {importResult.rejected} rechazados
+              {importResult.invited} invitados · {importResult.rejected} rechazados
             </p>
             {importResult.rows.some((row) => row.status === 'rejected') ? (
               <table className="table">

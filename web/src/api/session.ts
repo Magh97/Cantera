@@ -120,6 +120,17 @@ export async function verifyMfa(challenge: string, code: string): Promise<Profil
   return loadProfile()
 }
 
+/** V2-005. The invitation link is the credential until the password is chosen. */
+export async function acceptInvitation(token: string, password: string): Promise<Profile> {
+  const pair = await apiRequest<TokenPair>('/auth/invitations/accept', {
+    method: 'POST',
+    body: { token, password },
+  })
+
+  remember(pair)
+  return loadProfile()
+}
+
 /** IAM-08. The directory leaves a one-time ticket; this is the only place it becomes a session. */
 export type OidcExchangeResult =
   | { kind: 'session'; profile: Profile }

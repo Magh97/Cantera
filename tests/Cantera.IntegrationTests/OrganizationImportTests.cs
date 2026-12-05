@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Cantera.Domain.Org;
 using ClosedXML.Excel;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.IntegrationTests;
@@ -95,6 +96,48 @@ public sealed class OrganizationImportTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public async Task An_access_row_invites_a_new_account_and_the_link_sets_its_password()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = await SignedInAsync(factory, PostgresFixture.LoginEmail);
+
+        var suffix = Guid.NewGuid().ToString("N")[..6];
+        var organization = await CreateOrganizationAsync($"import-access-{suffix}");
+        var email = $"invite-{suffix}@login.test";
+
+        var workbook = WorkbookWithAccess(
+            [
+                ($"dir-{suffix}", "Dirección", "direction", null, null),
+                ($"ops-{suffix}", "Operaciones", "management", $"dir-{suffix}", null),
+                ($"tech-{suffix}", "Tecnología", "department", $"ops-{suffix}", null),
+            ],
+            email);
+
+        var result = await ImportAsync(client, organization.Id, workbook, preview: false);
+
+        Assert.True(result.Applied);
+        Assert.Equal(1, result.Invited);
+
+        var invitation = result.Rows.Single(row => row.Status == "invited");
+        var token = QueryHelpers.ParseQuery(new Uri(invitation.Detail!).Query)["token"].ToString();
+        Assert.False(string.IsNullOrWhiteSpace(token));
+
+        var accepted = await client.PostAsJsonAsync(
+            "/api/v1/auth/invitations/accept",
+            new { token, password = "Cantera.2026!" },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+
+        var login = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new { email, password = "Cantera.2026!" },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+    }
+
+    [Fact]
     public async Task One_bad_row_leaves_the_whole_import_unapplied()
     {
         using var factory = new CanteraApiFactory(_fixture);
@@ -139,7 +182,17 @@ public sealed class OrganizationImportTests : IClassFixture<PostgresFixture>
         return organization;
     }
 
-    private static byte[] Workbook(params (string Code, string Name, string Kind, string? Parent, string? Manager)[] units)
+    private static byte[] Workbook(params (string Code, string Name, string Kind, string? Parent, string? Manager)[] units) =>
+        BuildWorkbook(units, accessEmail: null);
+
+    private static byte[] WorkbookWithAccess(
+        (string Code, string Name, string Kind, string? Parent, string? Manager)[] units,
+        string accessEmail) =>
+        BuildWorkbook(units, accessEmail);
+
+    private static byte[] BuildWorkbook(
+        (string Code, string Name, string Kind, string? Parent, string? Manager)[] units,
+        string? accessEmail)
     {
         using var workbook = new XLWorkbook();
         var unitSheet = workbook.AddWorksheet("Unidades");
@@ -214,6 +267,21 @@ public sealed class OrganizationImportTests : IClassFixture<PostgresFixture>
         employeeSheet.Cell(4, 6).Value = "2024-03-01";
         employeeSheet.Cell(4, 7).Value = true;
 
+        if (accessEmail is not null)
+        {
+            var accessSheet = workbook.AddWorksheet("Accesos");
+            var accessHeaders = new[] { "correo", "rol", "unidad_codigo", "activo" };
+            for (var column = 0; column < accessHeaders.Length; column++)
+            {
+                accessSheet.Cell(1, column + 1).Value = accessHeaders[column];
+            }
+
+            accessSheet.Cell(2, 1).Value = accessEmail;
+            accessSheet.Cell(2, 2).Value = "requester";
+            accessSheet.Cell(2, 3).Value = directionCode;
+            accessSheet.Cell(2, 4).Value = true;
+        }
+
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
         return stream.ToArray();
@@ -249,7 +317,23 @@ public sealed class OrganizationImportTests : IClassFixture<PostgresFixture>
         return client;
     }
 
-    private sealed record ImportBody(bool Preview, bool Applied, int Created, int Updated, int Rejected);
+    private sealed record ImportBody(
+        bool Preview,
+        bool Applied,
+        int Created,
+        int Updated,
+        int Invited,
+        int Rejected,
+        IReadOnlyList<ImportRowBody> Rows);
+
+    private sealed record ImportRowBody(
+        int Line,
+        string Sheet,
+        string Key,
+        string Status,
+        string? Code,
+        string? Message,
+        string? Detail);
 
     private sealed record TokenBody(string AccessToken);
 }

@@ -30,10 +30,18 @@ public sealed record EmployeeImportRow(
     DateOnly HireDate,
     bool Active);
 
+public sealed record AccessImportRow(
+    int Line,
+    string Email,
+    string RoleKey,
+    string? UnitCode,
+    bool Active);
+
 public sealed record OrganizationImportPlan(
     IReadOnlyList<UnitImportRow> Units,
     IReadOnlyList<PositionImportRow> Positions,
-    IReadOnlyList<EmployeeImportRow> Employees);
+    IReadOnlyList<EmployeeImportRow> Employees,
+    IReadOnlyList<AccessImportRow> Accesses);
 
 /// <summary>
 /// V2-004. The workbook is one organization: Unidades, Puestos and Empleados. The parser validates
@@ -49,7 +57,8 @@ public static class OrganizationImportWorkbook
         return new OrganizationImportPlan(
             Units(Sheet(workbook, "Unidades", ["codigo", "nombre", "tipo", "codigo_padre", "encargado_num_empleado", "activo"])),
             Positions(Sheet(workbook, "Puestos", ["codigo", "titulo", "unidad_codigo", "puesto_padre_codigo", "headcount"])),
-            Employees(Sheet(workbook, "Empleados", ["num_empleado", "nombre", "correo", "puesto_codigo", "jefe_num_empleado", "fecha_alta", "activo"])));
+            Employees(Sheet(workbook, "Empleados", ["num_empleado", "nombre", "correo", "puesto_codigo", "jefe_num_empleado", "fecha_alta", "activo"])),
+            Accesses(Sheet(workbook, "Accesos", ["correo", "rol", "unidad_codigo", "activo"])));
     }
 
     private static List<UnitImportRow> Units(IXLWorksheet? sheet)
@@ -142,6 +151,36 @@ public static class OrganizationImportWorkbook
                 Text(row, "puesto_codigo"),
                 Optional(row, "jefe_num_empleado"),
                 Date(row, "fecha_alta", line),
+                Flag(row, "activo", line)));
+        }
+
+        return rows;
+    }
+
+    private static List<AccessImportRow> Accesses(IXLWorksheet? sheet)
+    {
+        if (sheet is null)
+        {
+            return [];
+        }
+
+        var rows = new List<AccessImportRow>();
+
+        foreach (var (line, row) in DataRows(sheet))
+        {
+            var email = Text(row, "correo");
+            var role = Text(row, "rol");
+
+            if (email.Length == 0 && role.Length == 0)
+            {
+                continue;
+            }
+
+            rows.Add(new AccessImportRow(
+                line,
+                email,
+                role,
+                Optional(row, "unidad_codigo"),
                 Flag(row, "activo", line)));
         }
 

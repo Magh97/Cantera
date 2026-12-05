@@ -25,6 +25,7 @@ using Cantera.Application.Tenancy;
 using Cantera.Application.Licensing;
 using Cantera.Application.Mfa;
 using Cantera.Application.Iam.Oidc;
+using Cantera.Application.Iam.Invitations;
 using Cantera.Application.Operations;
 using Cantera.Application.Iam.Users;
 using Cantera.Application.Org.Chart;
@@ -100,6 +101,7 @@ builder.Services.AddRateLimiter(options =>
 });
 builder.Services.AddScoped<LoginHandler>();
 builder.Services.AddScoped<RefreshSessionHandler>();
+builder.Services.AddScoped<AcceptInvitationHandler>();
 builder.Services.AddScoped<LogoutHandler>();
 builder.Services.AddScoped<CurrentSession>();
 builder.Services.AddHttpContextAccessor();

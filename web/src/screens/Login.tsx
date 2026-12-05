@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ApiFailure } from '../api/client'
 import { confirmMfa, enrollMfa, type MfaEnrollment } from '../api/mfa'
 import {
+  acceptInvitation,
   exchangeOidc,
   oidcEnabled,
   signIn,
@@ -25,6 +26,8 @@ function describe(failure: ApiFailure): string {
       return 'El correo o la contraseña no coinciden.'
     case 'MFA_CODE_INVALID':
       return 'El código no es válido o ya venció. Vuelve a leerlo en tu aplicación.'
+    case 'INVITATION_INVALID':
+      return 'La invitación no es válida o ya venció. Pide una nueva.'
     case 'OIDC_ACCOUNT_NOT_FOUND':
       return 'El directorio no corresponde a una cuenta de esta instalación.'
     case 'OIDC_STATE_INVALID':
@@ -50,12 +53,15 @@ function describe(failure: ApiFailure): string {
   }
 }
 
-type Phase = 'credentials' | 'code' | 'enroll'
+type Phase = 'credentials' | 'code' | 'enroll' | 'invitation'
 
 export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [phase, setPhase] = useState<Phase>('credentials')
+  const [initialInvitation] = useState(() => new URLSearchParams(window.location.search).get('invitacion'))
+  const [phase, setPhase] = useState<Phase>(() => (initialInvitation ? 'invitation' : 'credentials'))
+  const [invitationPassword, setInvitationPassword] = useState('')
+  const [invitationConfirm, setInvitationConfirm] = useState('')
   const [challenge, setChallenge] = useState('')
   const [ticket, setTicket] = useState('')
   const [enrollment, setEnrollment] = useState<MfaEnrollment | null>(null)
@@ -71,6 +77,12 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
       : null
   })
   const [directory, setDirectory] = useState(false)
+
+  useEffect(() => {
+    if (initialInvitation) {
+      window.history.replaceState({}, '', window.location.pathname)
+    }
+  }, [initialInvitation])
 
   useEffect(() => {
     let alive = true
@@ -146,6 +158,33 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
     }
   }
 
+  async function submitInvitation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    if (invitationPassword.length < 12 || invitationPassword !== invitationConfirm) {
+      setFailure(
+        new ApiFailure({
+          code: 'VALIDATION_FAILED',
+          message: 'The password is at least 12 characters and both fields must match.',
+          correlationId: '',
+        }),
+      )
+      return
+    }
+
+    setSubmitting(true)
+    setFailure(null)
+
+    try {
+      const profile = await acceptInvitation(initialInvitation!, invitationPassword)
+      onSignedIn(profile)
+    } catch (error) {
+      setFailure(describeFailure(error))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   async function submitCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitting(true)
@@ -212,18 +251,48 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
         <header className="login__header">
           <p className="mono login__folio">CANTERA</p>
           <h1 id="login-title">
-            {phase === 'enroll' ? 'Inscribe tu segundo factor' : 'Acceso al sistema'}
+            {phase === 'invitation'
+              ? 'Acepta la invitación'
+              : phase === 'enroll'
+                ? 'Inscribe tu segundo factor'
+                : 'Acceso al sistema'}
           </h1>
           <p className="meta login__note">
-            {phase === 'credentials'
-              ? 'Usa la cuenta que te entregó el administrador.'
-              : phase === 'code'
-                ? 'Escribe el código de seis dígitos de tu aplicación de autenticación.'
-                : 'Agrega esta cuenta a tu aplicación de autenticación con el secreto de abajo; se muestra una sola vez.'}
+            {phase === 'invitation'
+              ? 'Elige una contraseña de al menos 12 caracteres para activar tu cuenta.'
+              : phase === 'credentials'
+                ? 'Usa la cuenta que te entregó el administrador.'
+                : phase === 'code'
+                  ? 'Escribe el código de seis dígitos de tu aplicación de autenticación.'
+                  : 'Agrega esta cuenta a tu aplicación de autenticación con el secreto de abajo; se muestra una sola vez.'}
           </p>
         </header>
 
         {failure ? <ErrorNotice failure={failure} message={describe(failure)} /> : null}
+
+        {phase === 'invitation' ? (
+          <form className="login__form" onSubmit={submitInvitation} noValidate>
+            <Field
+              label="Contraseña"
+              type="password"
+              value={invitationPassword}
+              onChange={setInvitationPassword}
+              autoComplete="new-password"
+              disabled={submitting}
+            />
+            <Field
+              label="Repite la contraseña"
+              type="password"
+              value={invitationConfirm}
+              onChange={setInvitationConfirm}
+              autoComplete="new-password"
+              disabled={submitting}
+            />
+            <Button type="submit" loading={submitting}>
+              Activar la cuenta
+            </Button>
+          </form>
+        ) : null}
 
         {phase === 'credentials' ? (
           <form className="login__form" onSubmit={submitCredentials} noValidate>

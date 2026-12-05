@@ -19,6 +19,7 @@ public sealed record OrganizationImportResult(
     bool Applied,
     int Created,
     int Updated,
+    int Invited,
     int Rejected,
     IReadOnlyList<OrganizationImportRowResult> Rows);
 

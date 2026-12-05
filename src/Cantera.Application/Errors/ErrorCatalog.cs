@@ -38,6 +38,7 @@ public static class ErrorCatalog
         ErrorCodes.TokenExpired,
         ErrorCodes.TokenReused,
         ErrorCodes.MfaCodeInvalid,
+        ErrorCodes.InvitationInvalid,
     };
 
     private static readonly HashSet<string> State = new(StringComparer.Ordinal)

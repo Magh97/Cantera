@@ -1,6 +1,7 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Org;
 using Cantera.Application.Iam.Users;
+using Cantera.Application.Iam.Invitations;
 using Cantera.Application.Org.Chart;
 using Cantera.Application.Org.Employees;
 using Cantera.Application.Org.Organizations;
@@ -80,6 +81,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IMfaPolicy, ConfigurationMfaPolicy>();
         services.AddSingleton<ITotp, Totp>();
         services.AddScoped<IIdentityGateway, EfIdentityGateway>();
+        services.AddScoped<IInvitationStore, EfInvitationStore>();
         services.AddScoped<ISessionStore, EfSessionStore>();
         services.AddScoped<IIdentityDirectory, EfIdentityDirectory>();
         services.AddScoped<IUnitDirectory, EfUnitDirectory>();
