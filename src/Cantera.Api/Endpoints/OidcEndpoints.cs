@@ -1,0 +1,96 @@
+using Cantera.Api.Security;
+using Cantera.Application.Iam.Oidc;
+using Cantera.Domain.Common;
+using Microsoft.AspNetCore.Http;
+
+namespace Cantera.Api.Endpoints;
+
+/// <summary>
+/// IAM-08. The directory flow: status for the login button, start for the redirect, callback for the
+/// code and exchange for the one-time ticket. None of the four keeps a session token in a URL.
+/// </summary>
+public static class OidcEndpoints
+{
+    private sealed record ExchangeRequest(string? Ticket);
+
+    public static IEndpointRouteBuilder MapOidcEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/auth/oidc").WithTags("Auth");
+
+        group.MapGet("/status", async (
+                AnonymousTenant tenant,
+                OidcStatusHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                await tenant.RequireAsync(cancellationToken);
+                return Results.Ok(new { enabled = await handler.HandleAsync(cancellationToken) });
+            })
+            .WithName("auth.oidc.status")
+            .WithSummary("Whether this tenant has a directory configured")
+            .AllowAnonymous();
+
+        group.MapGet("/start", async (
+                HttpContext http,
+                AnonymousTenant tenant,
+                StartOidcHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                await tenant.RequireAsync(cancellationToken);
+                return Results.Redirect(await handler.HandleAsync(RedirectUri(http), cancellationToken));
+            })
+            .WithName("auth.oidc.start")
+            .WithSummary("Redirect to the tenant's directory with state, nonce and PKCE")
+            .AllowAnonymous();
+
+        group.MapGet("/callback", async (
+                HttpContext http,
+                string? code,
+                string? state,
+                AnonymousTenant tenant,
+                CompleteOidcHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                await tenant.RequireAsync(cancellationToken);
+
+                try
+                {
+                    var ticket = await handler.HandleAsync(code, state, RedirectUri(http), cancellationToken);
+                    return Results.Redirect($"/?oidc_ticket={Uri.EscapeDataString(ticket)}");
+                }
+                catch (DomainException failure)
+                {
+                    // The browser is the client: an error code in the URL is what the login screen
+                    // can show, and no provider detail travels in it.
+                    return Results.Redirect($"/?oidc_error={Uri.EscapeDataString(failure.Code)}");
+                }
+            })
+            .WithName("auth.oidc.callback")
+            .WithSummary("Validate the directory response and leave a one-time ticket")
+            .AllowAnonymous();
+
+        group.MapPost("/exchange", async (
+                ExchangeRequest request,
+                AnonymousTenant tenant,
+                ExchangeOidcHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                await tenant.RequireAsync(cancellationToken);
+                var pair = await handler.HandleAsync(request.Ticket, cancellationToken);
+
+                return Results.Ok(new
+                {
+                    accessToken = pair.AccessToken,
+                    refreshToken = pair.RefreshToken,
+                    expiresIn = pair.ExpiresIn,
+                });
+            })
+            .WithName("auth.oidc.exchange")
+            .WithSummary("Consume the one-time ticket and issue the session")
+            .AllowAnonymous();
+
+        return endpoints;
+    }
+
+    private static string RedirectUri(HttpContext http) =>
+        $"{http.Request.Scheme}://{http.Request.Host}/api/v1/auth/oidc/callback";
+}

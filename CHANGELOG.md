@@ -28,6 +28,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - Hosted provisioning (T-131): `--provision` gains `--host` and creates the tenant, its catalogues, its five roles, the first administrator, the `tenant_host` row and the `tenants/<id>/` storage prefix in one transaction. The slug and the host are checked first, so a repeated provisioning is a conflict and never rewrites the tenant; the new administrator signs in on its host immediately. Storage keys now carry the tenant prefix, so the same bytes in two tenants are two files.
 - Exporting and deleting a tenant (T-132): `--export-tenant` writes the administrator's zip; `--delete-tenant` requires the slug as confirmation, removes the rows in reverse dependency order computed from the catalogue, the host row, the audit rows and `tenants/<id>/`, and appends a line to `platform.log`. It refuses the on-premise tenant. The audit trigger allows deletion only inside the transaction that sets `app.allow_audit_delete`, and host resolution is no longer cached, so a deleted host answers 404 on the next request while the other tenant keeps its rows and files.
 - Two-tenant isolation (T-133): an integration case provisions two tenants on one deployment with the same email, signs in on each host, creates a unit in each and alternates requests on the same client. The email resolves to two accounts, each host lists only its unit, the connection pool does not carry the previous tenant's binding, and a token from one host is refused on the other.
+- Directory sign-in (T-134): `tenant_setting` gains the issuer, the client id and the encrypted secret, all written through `PATCH /settings` and never read back. `GET /auth/oidc/status` tells the login screen whether the tenant has a directory; `/start` redirects with state, nonce and PKCE; the callback validates the identity token against the provider's keys, links the account by subject or a verified email and leaves a one-time ticket; `/exchange` consumes it into a session. A replayed state or ticket, an unknown email and a provider that cannot be reached answer with their own codes.
 
 ## [0.4.1] - 2026-12-04
 
@@ -215,8 +216,8 @@ Twenty tasks: the catalogues every later screen reads from, the staff roster, th
 - The complete design set for the recruitment system: requirements, non-functional targets, architecture, schema, API contract, UI specification, design system, security design, critical flows, technical specification, traceability, operations runbook, roadmap, glossary.
 - 143 functional requirements across 17 modules, with the intake questionnaire as its own module.
 - 42 non-functional targets in 8 groups, each with a measurement method.
-- 48 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
-- 128 API operations declared in `docs/api/openapi.yaml` before implementation.
+- 49 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
+- 132 API operations declared in `docs/api/openapi.yaml` before implementation.
 - Nine architecture decision records, each with the alternatives that were rejected.
 - The first three waves, the interviews slice, the offer-and-contract slice, its closing patch, the record, the product and the hosted service decomposed into 135 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2`, `0.1.3`, `0.2.1`, `0.2.2`, `0.3.1`, `0.3.2`, `0.3.3`, `0.4.1`, `0.5.1` and `1.0.0`.
 - The four documentation gates the set references, written as four Python scripts under `.agents/skills/docs-pipeline/` with no third-party dependency.

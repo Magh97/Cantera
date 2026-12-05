@@ -33,6 +33,8 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
 
     public DbSet<TenantHost> TenantHosts => Set<TenantHost>();
 
+    public DbSet<OidcLogin> OidcLogins => Set<OidcLogin>();
+
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
 
     public DbSet<Role> Roles => Set<Role>();

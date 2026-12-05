@@ -15,15 +15,18 @@ namespace Cantera.IntegrationTests;
 public sealed class CanteraApiFactory : WebApplicationFactory<Program>
 {
     private readonly PostgresFixture _fixture;
+    private readonly Action<IServiceCollection>? _configure;
 
     public CanteraApiFactory(
         PostgresFixture fixture,
         string? connectionString = null,
         string? licensePath = null,
         bool mfaRequired = false,
-        string? baseDomain = null)
+        string? baseDomain = null,
+        Action<IServiceCollection>? configure = null)
     {
         _fixture = fixture;
+        _configure = configure;
 
         Environment.SetEnvironmentVariable(
             "ConnectionStrings__Default",
@@ -43,6 +46,10 @@ public sealed class CanteraApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
-        builder.ConfigureTestServices(services => services.AddSingleton<IClock>(_fixture.Clock));
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IClock>(_fixture.Clock);
+            _configure?.Invoke(services);
+        });
     }
 }

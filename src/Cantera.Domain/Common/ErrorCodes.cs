@@ -75,5 +75,12 @@ public static class ErrorCodes
 
     // Hosted operation
     public const string TenantNotFound = "TENANT_NOT_FOUND";
+
+    // Directory sign-in
+    public const string OidcNotConfigured = "OIDC_NOT_CONFIGURED";
+    public const string OidcStateInvalid = "OIDC_STATE_INVALID";
+    public const string OidcTicketInvalid = "OIDC_TICKET_INVALID";
+    public const string OidcAccountNotFound = "OIDC_ACCOUNT_NOT_FOUND";
+    public const string OidcProviderError = "OIDC_PROVIDER_ERROR";
 }
 

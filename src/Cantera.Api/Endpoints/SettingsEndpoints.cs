@@ -27,7 +27,10 @@ public static class SettingsEndpoints
         Patch<string?> SmtpSender,
         Patch<string?> SmtpReplyTo,
         Patch<string?> SmtpSecret,
-        Patch<string?> LogoKey);
+        Patch<string?> LogoKey,
+        Patch<string?> OidcIssuer,
+        Patch<string?> OidcClientId,
+        Patch<string?> OidcSecret);
 
     public static IEndpointRouteBuilder MapSettingsEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -56,7 +59,10 @@ public static class SettingsEndpoints
                         request.SmtpSender,
                         request.SmtpReplyTo,
                         request.SmtpSecret,
-                        request.LogoKey),
+                        request.LogoKey,
+                        request.OidcIssuer,
+                        request.OidcClientId,
+                        request.OidcSecret),
                     cancellationToken)))
             .WithName("settings.update")
             .WithSummary("Update settings")

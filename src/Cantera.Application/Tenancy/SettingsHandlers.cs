@@ -20,7 +20,10 @@ public sealed record SettingsView(
     string? SmtpSender,
     string? SmtpReplyTo,
     bool SmtpHasSecret,
-    string? LogoKey);
+    string? LogoKey,
+    string? OidcIssuer,
+    string? OidcClientId,
+    bool OidcHasSecret);
 
 /// <summary>The three states of a field, straight from the request.</summary>
 public sealed record SettingsPatch(
@@ -38,7 +41,10 @@ public sealed record SettingsPatch(
     Patch<string?> SmtpSender,
     Patch<string?> SmtpReplyTo,
     Patch<string?> SmtpSecret,
-    Patch<string?> LogoKey);
+    Patch<string?> LogoKey,
+    Patch<string?> OidcIssuer,
+    Patch<string?> OidcClientId,
+    Patch<string?> OidcSecret);
 
 /// <summary>Every field resolved. The store never sees a patch: it sees the values to write.</summary>
 public sealed record SettingsUpdate(
@@ -57,7 +63,11 @@ public sealed record SettingsUpdate(
     string? SmtpReplyTo,
     byte[]? SmtpSecretEncrypted,
     bool SmtpSecretSet,
-    string? LogoKey);
+    string? LogoKey,
+    string? OidcIssuer,
+    string? OidcClientId,
+    byte[]? OidcSecretEncrypted,
+    bool OidcSecretSet);
 
 /// <summary>NOT-03. What a sender needs, with the secret already decrypted for the adapter only.</summary>
 public sealed record SmtpConfiguration(
@@ -68,6 +78,12 @@ public sealed record SmtpConfiguration(
     string Sender,
     string? ReplyTo,
     string? LogoKey);
+
+/// <summary>IAM-08. The tenant's directory: issuer, client and the secret only the provider reads.</summary>
+public sealed record OidcConfiguration(
+    string Issuer,
+    string ClientId,
+    string? Secret);
 
 /// <summary>
 /// The tenant's operational settings. They are read on every use instead of cached at startup:
@@ -80,6 +96,8 @@ public interface ITenantSettings
     Task<SettingsView> UpdateAsync(SettingsUpdate update, CancellationToken cancellationToken);
 
     Task<SmtpConfiguration?> ReadSmtpAsync(CancellationToken cancellationToken);
+
+    Task<OidcConfiguration?> ReadOidcAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -171,6 +189,51 @@ public sealed class SettingsHandlers(ITenantSettings settings, ISecretProtector 
             throw new DomainException(ErrorCodes.ValidationFailed, "The reply-to is not an email address.", field: "smtpReplyTo");
         }
 
+        var oidcIssuer = patch.OidcIssuer.IsSet ? Normalize(patch.OidcIssuer.Value) : current.OidcIssuer;
+        var oidcClientId = patch.OidcClientId.IsSet ? Normalize(patch.OidcClientId.Value) : current.OidcClientId;
+
+        if (oidcIssuer is not null)
+        {
+            if (!Uri.TryCreate(oidcIssuer, UriKind.Absolute, out var issuer)
+                || (issuer.Scheme != Uri.UriSchemeHttps && !(issuer.Scheme == Uri.UriSchemeHttp && issuer.IsLoopback)))
+            {
+                throw new DomainException(
+                    ErrorCodes.ValidationFailed,
+                    "The issuer is an absolute https URL (http is accepted only for localhost).",
+                    field: "oidcIssuer");
+            }
+
+            if (string.IsNullOrWhiteSpace(oidcClientId))
+            {
+                throw new DomainException(
+                    ErrorCodes.ValidationFailed,
+                    "A client id is required when the directory is configured.",
+                    field: "oidcClientId");
+            }
+        }
+        else
+        {
+            oidcClientId = null;
+        }
+
+        byte[]? oidcSecret = null;
+        var oidcSecretSet = false;
+
+        if (patch.OidcSecret.IsSet)
+        {
+            oidcSecretSet = true;
+            oidcSecret = string.IsNullOrWhiteSpace(patch.OidcSecret.Value)
+                ? null
+                : protector.Protect(patch.OidcSecret.Value.Trim());
+        }
+
+        if (oidcIssuer is null)
+        {
+            // Turning the directory off clears its secret; a client id without an issuer is noise.
+            oidcSecret = null;
+            oidcSecretSet = true;
+        }
+
         byte[]? secret = null;
         var secretSet = false;
 
@@ -199,7 +262,11 @@ public sealed class SettingsHandlers(ITenantSettings settings, ISecretProtector 
                 smtpReplyTo,
                 secret,
                 secretSet,
-                logoKey),
+                logoKey,
+                oidcIssuer,
+                oidcClientId,
+                oidcSecret,
+                oidcSecretSet),
             cancellationToken);
     }
 

@@ -30,6 +30,9 @@ internal sealed class TenantSettingConfiguration : IEntityTypeConfiguration<Tena
         builder.Property(setting => setting.BackupHour).HasColumnName("backup_hour").HasDefaultValue((short)2);
         builder.Property(setting => setting.BackupDestination).HasColumnName("backup_destination");
         builder.Property(setting => setting.OfferLetterTemplate).HasColumnName("offer_letter_template");
+        builder.Property(setting => setting.OidcIssuer).HasColumnName("oidc_issuer");
+        builder.Property(setting => setting.OidcClientId).HasColumnName("oidc_client_id");
+        builder.Property(setting => setting.OidcSecretEncrypted).HasColumnName("oidc_secret_enc");
 
         builder.ToTable(table => table.HasCheckConstraint(
             "tenant_setting_approval_levels_check",

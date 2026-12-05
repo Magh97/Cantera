@@ -139,6 +139,10 @@ worker\Cantera.Worker.exe --delete-tenant acme --confirm acme
 
 The export writes the same zip the administrator downloads: the three CSVs, the stored files and the manifest. The deletion requires the slug as its confirmation, removes the rows in reverse dependency order computed from the catalogue, the host row, the audit rows and the storage prefix, and appends a line to `platform.log` beside the worker. It refuses the on-premise tenant this installation serves. Host resolution is not cached, so the deleted host answers 404 on the next request; the other tenant keeps its rows and files.
 
+### 2.7 Directory sign-in
+
+The administrator sets the issuer, the client id and the secret in Configuración (the secret is write-only). The login screen asks `/auth/oidc/status`, and when it is enabled offers the directory: `/auth/oidc/start` redirects with state, nonce and PKCE, the provider returns to `/auth/oidc/callback`, and the callback leaves a one-time ticket that `/auth/oidc/exchange` turns into a session. The account is linked by the directory subject; a verified email links an existing account the first time. An unknown email is not provisioned. State and ticket are single-use and expire; a provider that cannot be reached answers `OIDC_PROVIDER_ERROR`.
+
 ## 4. Backup and restore
 
 ### 4.1 What is backed up

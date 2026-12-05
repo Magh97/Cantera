@@ -35,6 +35,7 @@ using Cantera.Infrastructure.Audit;
 using Cantera.Infrastructure.Catalogs;
 using Cantera.Infrastructure.Tenancy;
 using Cantera.Application.Mfa;
+using Cantera.Application.Iam.Oidc;
 using Cantera.Infrastructure.Identity;
 using Cantera.Application.Notifications;
 using Cantera.Application.Exports;
@@ -72,6 +73,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
         services.AddSingleton<ISessionTokens, JwtSessionTokens>();
+        services.AddSingleton<IOidcProvider, OidcProvider>();
+        services.AddScoped<IOidcLoginStore, EfOidcLoginStore>();
         services.AddSingleton<IMfaPolicy, ConfigurationMfaPolicy>();
         services.AddSingleton<ITotp, Totp>();
         services.AddScoped<IIdentityGateway, EfIdentityGateway>();

@@ -63,6 +63,14 @@ public sealed class EfTenantSettings(
             settings.SmtpSecretEncrypted = update.SmtpSecretEncrypted;
         }
 
+        settings.OidcIssuer = update.OidcIssuer;
+        settings.OidcClientId = update.OidcClientId;
+
+        if (update.OidcSecretSet)
+        {
+            settings.OidcSecretEncrypted = update.OidcSecretEncrypted;
+        }
+
         tenant.LogoKey = update.LogoKey;
 
         await db.SaveChangesAsync(cancellationToken);
@@ -111,6 +119,28 @@ public sealed class EfTenantSettings(
             tenant.LogoKey);
     }
 
+    public async Task<OidcConfiguration?> ReadOidcAsync(CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var settings = await db.TenantSettings.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.TenantId == TenantId(), cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        if (settings?.OidcIssuer is not { Length: > 0 } issuer
+            || settings.OidcClientId is not { Length: > 0 } clientId)
+        {
+            return null;
+        }
+
+        var secret = settings.OidcSecretEncrypted is { Length: > 0 } encrypted
+            ? protector.Unprotect(encrypted)
+            : null;
+
+        return new OidcConfiguration(issuer, clientId, secret);
+    }
+
     private static SettingsView View(Tenant tenant, TenantSetting? settings) => new(
         tenant.LegalName,
         tenant.Rfc,
@@ -126,7 +156,10 @@ public sealed class EfTenantSettings(
         settings?.SmtpSender,
         settings?.SmtpReplyTo,
         settings?.SmtpSecretEncrypted is { Length: > 0 },
-        tenant.LogoKey);
+        tenant.LogoKey,
+        settings?.OidcIssuer,
+        settings?.OidcClientId,
+        settings?.OidcSecretEncrypted is { Length: > 0 });
 
     // The same numbers the table declares as defaults, named once so a missing row reads the same
     // as a row nobody edited.

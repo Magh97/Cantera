@@ -2366,6 +2366,62 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.ToTable("license", (string)null);
                 });
 
+            modelBuilder.Entity("Cantera.Domain.Tenancy.OidcLogin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CallbackAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("callback_at");
+
+                    b.Property<string>("CodeVerifier")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code_verifier");
+
+                    b.Property<DateTimeOffset?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Nonce")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("nonce");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Ticket")
+                        .HasColumnType("text")
+                        .HasColumnName("ticket");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("Ticket")
+                        .IsUnique();
+
+                    b.ToTable("oidc_login", (string)null);
+                });
+
             modelBuilder.Entity("Cantera.Domain.Tenancy.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2510,6 +2566,18 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnType("smallint")
                         .HasDefaultValue((short)5)
                         .HasColumnName("offer_validity_days");
+
+                    b.Property<string>("OidcClientId")
+                        .HasColumnType("text")
+                        .HasColumnName("oidc_client_id");
+
+                    b.Property<string>("OidcIssuer")
+                        .HasColumnType("text")
+                        .HasColumnName("oidc_issuer");
+
+                    b.Property<byte[]>("OidcSecretEncrypted")
+                        .HasColumnType("bytea")
+                        .HasColumnName("oidc_secret_enc");
 
                     b.Property<short>("RetentionMonths")
                         .ValueGeneratedOnAdd()
@@ -3244,6 +3312,15 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Tenancy.OidcLogin", b =>
+                {
+                    b.HasOne("Cantera.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

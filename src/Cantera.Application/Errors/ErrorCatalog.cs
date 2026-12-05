@@ -87,6 +87,11 @@ public static class ErrorCatalog
         {
             ErrorCodes.NotFound => 404,
             ErrorCodes.TenantNotFound => 404,
+            ErrorCodes.OidcNotConfigured => 404,
+            ErrorCodes.OidcStateInvalid => 400,
+            ErrorCodes.OidcTicketInvalid => 401,
+            ErrorCodes.OidcAccountNotFound => 403,
+            ErrorCodes.OidcProviderError => 502,
             ErrorCodes.LicenseInvalid => 400,
             ErrorCodes.SchemaAhead => 503,
             _ => 500,

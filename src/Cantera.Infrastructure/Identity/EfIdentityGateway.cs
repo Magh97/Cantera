@@ -45,6 +45,20 @@ public sealed class EfIdentityGateway(
         return user;
     }
 
+    public async Task<UserAccount?> FindByExternalSubjectAsync(string subject, CancellationToken cancellationToken)
+    {
+        var tenant = await TenantAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.BindTenantAsync(tenant.Id, cancellationToken);
+
+        var user = await db.UserAccounts
+            .AsNoTracking()
+            .SingleOrDefaultAsync(account => account.ExternalSubject == subject, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return user;
+    }
+
     public async Task<IReadOnlySet<string>> RolesAsync(Guid userId, CancellationToken cancellationToken)
     {
         var tenant = await TenantAsync(cancellationToken);

@@ -34,6 +34,10 @@ One contract, one version prefix, one error envelope. 118 operations, all declar
 | `POST /auth/mfa/enroll` | 0.5.1 | Start second-factor enrollment |
 | `POST /auth/mfa/confirm` | 0.5.1 | Confirm the factor with a code |
 | `POST /auth/mfa/verify` | 0.5.1 | Verify the code and open the session |
+| `GET /auth/oidc/status` | 1.0.0 | Whether the tenant has a directory |
+| `GET /auth/oidc/start` | 1.0.0 | Redirect to the directory with state and PKCE |
+| `GET /auth/oidc/callback` | 1.0.0 | Validate the response and leave a one-time ticket |
+| `POST /auth/oidc/exchange` | 1.0.0 | Consume the ticket and open the session |
 | `POST /auth/refresh` | 0.1.1 | Rotate the refresh token |
 | `POST /auth/logout` | 0.1.1 | Revoke the session family |
 | `GET /auth/me` | 0.1.1 | Current user, roles and permissions |

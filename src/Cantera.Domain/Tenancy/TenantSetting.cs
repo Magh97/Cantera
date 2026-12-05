@@ -44,4 +44,11 @@ public sealed class TenantSetting
 
     /// <summary>OFF-05. The tenant's letter template; null falls back to the built-in layout.</summary>
     public string? OfferLetterTemplate { get; set; }
+
+    /// <summary>IAM-08. The tenant's directory; all three null means local sign-in only.</summary>
+    public string? OidcIssuer { get; set; }
+
+    public string? OidcClientId { get; set; }
+
+    public byte[]? OidcSecretEncrypted { get; set; }
 }

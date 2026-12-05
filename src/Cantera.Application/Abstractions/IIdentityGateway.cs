@@ -18,6 +18,9 @@ public interface IIdentityGateway
     /// <summary>IAM-09. The second step of sign-in and enrollment name the account by id.</summary>
     Task<UserAccount?> FindByIdAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>IAM-08. The directory subject is the account's durable link to the provider.</summary>
+    Task<UserAccount?> FindByExternalSubjectAsync(string subject, CancellationToken cancellationToken);
+
     /// <summary>The role keys the account holds, read now instead of at issue time.</summary>
     Task<IReadOnlySet<string>> RolesAsync(Guid userId, CancellationToken cancellationToken);
 

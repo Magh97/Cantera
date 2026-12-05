@@ -244,6 +244,9 @@ public sealed class NotificationOutboxTests : IClassFixture<PostgresFixture>
         public Task<SmtpConfiguration?> ReadSmtpAsync(CancellationToken cancellationToken) =>
             Task.FromResult<SmtpConfiguration?>(new SmtpConfiguration(
                 "127.0.0.1", 25, null, null, "cantera@example.test", null, null));
+
+        public Task<OidcConfiguration?> ReadOidcAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<OidcConfiguration?>(null);
     }
 
     private sealed class FakeValues : INotificationValues

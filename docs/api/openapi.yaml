@@ -78,6 +78,40 @@ paths:
       responses:
         "200": { description: Access and refresh token }
         "401": { description: MFA_CODE_INVALID }
+  /auth/oidc/status:
+    get:
+      tags: [Auth]
+      summary: Whether the tenant has a directory configured
+      security: []
+      x-status: v1.0
+      responses:
+        "200": { description: Enabled flag }
+  /auth/oidc/start:
+    get:
+      tags: [Auth]
+      summary: Redirect to the tenant's directory with state, nonce and PKCE
+      security: []
+      x-status: v1.0
+      responses:
+        "302": { description: Authorization endpoint }
+        "404": { description: OIDC_NOT_CONFIGURED }
+  /auth/oidc/callback:
+    get:
+      tags: [Auth]
+      summary: Validate the directory response and leave a one-time ticket
+      security: []
+      x-status: v1.0
+      responses:
+        "302": { description: Redirect to the SPA with a ticket or an error code }
+  /auth/oidc/exchange:
+    post:
+      tags: [Auth]
+      summary: Consume the one-time ticket and issue the session
+      security: []
+      x-status: v1.0
+      responses:
+        "200": { description: Access and refresh token }
+        "401": { description: OIDC_TICKET_INVALID }
   /auth/refresh:
     post:
       tags: [Auth]
