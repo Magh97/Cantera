@@ -1,6 +1,6 @@
 # Plan de tareas — Sistema de Reclutamiento
 
-Ola progresiva. `v0.0` a `v1.1` están desglosadas, verificadas y completas. El plan del producto termina aquí.
+Ola progresiva. `v0.0` a `v1.1` están desglosadas, verificadas y completas. `1.2.0` endurece la operación y está planificada; `V2` se especifica aparte en [`V2.md`](V2.md) y todavía no está desglosada.
 
 **Escala:** 1 h = 1 punto · 3 h = 2 puntos · 8 h = 3 puntos. **Techo:** 8 horas por tarea. Las horas incluyen lectura, pruebas, ejecución, corrección y auto-QA.
 
@@ -25,8 +25,9 @@ Ola progresiva. `v0.0` a `v1.1` están desglosadas, verificadas y completas. El 
 | 0.5.1 | 6 | 8 | 50 h | 24 | completa |
 | 1.0.0 | 2 | 6 | 40 h | 18 | completa |
 | 1.1.0 | 4 | 4 | 26 h | 12 | completa |
+| 1.2.0 | 3 | 6 | 42 h | 18 | en curso |
 
-**Totales de la ola:** 139 tareas · 794 h · 404 puntos de techo. La ola cubre 143 IDs de los 143.
+**Totales de la ola:** 145 tareas · 836 h · 422 puntos de techo. La ola cubre 143 IDs de los 143; `1.2.0` no agrega IDs, endurece los existentes.
 
 **Nota de calibración.** La primera medición real se toma al cerrar `0.1.3`. Si un cubo duplica su estimación dos veces seguidas, se anota aquí y se corrigen los anclajes del plan, no los puntos en silencio. Las tareas de UI incluyen la corrida de axe y la revisión de teclado, porque una pantalla sin accesibilidad no está terminada.
 
@@ -316,6 +317,23 @@ Ola progresiva. `v0.0` a `v1.1` están desglosadas, verificadas y completas. El 
 
 ---
 
+## 1.2.0 — Endurecimiento
+
+**Criterio de done:** el e2e de Linux y CI corre los 40 casos; las cabeceras y los límites están activos; la cuota rechaza el exceso; los logs son JSON con correlación; el contrato se compara con las rutas; y el restore/rollback de 1.1.0 y la instalación Windows elevada quedan cronometrados.
+
+**Requisitos:** NFR-2.4 · NFR-4.1 · NFR-5.5 · NFR-6.3 · NFR-6.5 · NFR-8.1 · NFR-8.2 · SYS-03 · SYS-05 · SYS-06
+
+| ID | Tarea | Descripción | Traza | Release | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T-140 | Alinear el e2e de Linux y CI | `scripts/e2e.sh` iguala a `e2e.ps1`: desactiva MFA para el suite, apunta la licencia de desarrollo, reinicia filas, siembra catálogos, levanta el emisor real y corre los 40 casos; el job de GitHub deja de depender de supuestos locales | NFR-8.4, SYS-06 | 1.2.0 | 4 h | 3 | T-138 | El script corre 40/40 en un runner limpio; el emisor real se levanta o el spec se omite con aviso |
+| T-141 | Cabeceras de seguridad y límites | CSP, HSTS, `nosniff`, `frame-ancestors` y `referrer-policy` en todas las respuestas; rate limit en login, refresh y portal; escaneo TLS 1.2+; el proxy deja de ser el único que los aporta | NFR-4.1 | 1.2.0 | 8 h | 3 | T-128 | Una respuesta del API trae las cabeceras; el sexto intento de login queda limitado; TLS 1.0 se rechaza |
+| T-142 | Cobrar la cuota de almacenamiento | La escritura suma el tamaño por tenant y rechaza el exceso con `STORAGE_QUOTA_EXCEEDED`; prueba de 10 GB y de archivo de 15 MB; `backup_hour` y `backup_destination` se conectan o se retiran | NFR-2.4, NFR-6.5 | 1.2.0 | 8 h | 3 | T-115 | Pasar la cuota devuelve el código y no escribe; no quedan ajustes muertos |
+| T-143 | Logs estructurados y correlación | Consola JSON en API y worker, correlación por petición en cada línea, sin PII; escaneo de email, teléfono y nombre sobre un flujo completo | NFR-6.3, NFR-5.5 | 1.2.0 | 6 h | 3 | T-106 | Una línea de log es JSON con `correlationId`; el escaneo de PII da cero |
+| T-144 | Contrato contra rutas y cobertura | Inventario de `EndpointDataSource` comparado con OpenAPI: una operación sin ruta o una ruta sin operación falla; cobertura mínima de caminos críticos con umbral | NFR-8.1, NFR-8.2 | 1.2.0 | 8 h | 3 | T-001 | El build falla si el contrato y las rutas se separan; el reporte de cobertura cumple el umbral |
+| T-145 | Ensayar restore/rollback 1.1.0 y Windows elevado | Restore y rollback cronometrados sobre 1.1.0 en host limpio; instalación Windows con servicios reales; duración y conteos anotados en la guía | SYS-03, SYS-05, SYS-06 | 1.2.0 | 8 h | 3 | T-139 | El log trae duración y filas recuperadas; los dos servicios de Windows quedan registrados y corriendo |
+
+---
+
 ## Releases declaradas
 
-No queda ninguna del roadmap: `1.0.0` era la última y ya está completa. `1.1.0` no viene del roadmap: cerró los huecos operativos de 1.0.0 y también está completa.
+No queda ninguna del roadmap: `1.0.0` era la última y ya está completa. `1.1.0` no viene del roadmap: cerró los huecos operativos de 1.0.0 y también está completa. `1.2.0` es endurecimiento planificado; `V2` se especifica en [`V2.md`](V2.md) y todavía no está desglosada.

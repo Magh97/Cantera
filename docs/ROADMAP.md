@@ -127,6 +127,10 @@ The job-specific questionnaire is the reason this release exists: a Driver vacan
 
 A v1.0 that only adds two requirements is not a small release: those two requirements are the shape of a business model, and every operational assumption changes with them.
 
+## V2 — Functional parity
+
+The next cycle closes the functional gap with the client's production recruiting system: corporate and agency modes, organization as a business entity, candidate portal, health questionnaire, department leads, recruiter assignment, in-app notifications, finalist validation and process timing. It is specified in [`V2.md`](V2.md) and is not decomposed yet.
+
 ---
 
 ## Risks that move this roadmap

@@ -46,12 +46,12 @@ solicitud ──▶ aprobación ──▶ vacante ──▶ publicación ──�
 | Data model | 49 tables, every one with a row-level security policy |
 | API contract | 132 operations, specified before implementation |
 | Decision records | 9 |
-| Three waves, interviews, closing, the record, the product and the hosted service, task-ready | 139 tasks · 794 h · `0.0.1` to `1.1.0` |
+| Three waves, interviews, closing, the record, the product, the hosted service and its hardening, task-ready | 145 tasks · 836 h · `0.0.1` to `1.2.0` |
 | Build estimate | 756 h, about 893 with integration |
 
 ## Status
 
-Implementation through `1.1.0`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`), the offer-and-contract slice (`0.3.2`), the closing patch (`0.3.3`), the record slice (`0.4.1`), the product slice (`0.5.1`), the hosted service (`1.0.0`) and its operational closure (`1.1.0`) are complete and their tasks are closed. All 143 requirement IDs are traced.
+Implementation through `1.1.0`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`), the offer-and-contract slice (`0.3.2`), the closing patch (`0.3.3`), the record slice (`0.4.1`), the product slice (`0.5.1`), the hosted service (`1.0.0`) and its operational closure (`1.1.0`) are complete and their tasks are closed. All 143 requirement IDs are traced. `1.2.0` is the hardening release (CI parity, headers, quota, logs, contract inventory and rehearsals). `V2` is the functional-parity cycle and is specified in [`docs/V2.md`](docs/V2.md); it is not decomposed yet.
 
 Open with a date: the product name (P32), the e-signature provider if a client requires one, and the uptime target for hosted mode. See [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md).
 

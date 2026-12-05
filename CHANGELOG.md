@@ -4,6 +4,12 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 ## [Unreleased]
 
+### Changed
+
+- `V2` is specified in `docs/V2.md`: corporate and agency modes, organization as a business entity, per-organization import, candidate portal with GUID and CURP, health questionnaire, department leads, recruiter assignment, in-app and email notifications, finalist proposal/confirmation/validation, and process timing. It is not decomposed yet.
+- `1.2.0` is planned in `TASKS.md` with six hardening tasks (42 h, 18 points): Linux/CI browser parity, security headers and rate limits, storage quota, structured logs, contract-to-route inventory, and the 1.1.0 restore/rollback and Windows install rehearsals. The task wave counts 145 tasks, 836 h and 422 points.
+- T-140 aligns `scripts/e2e.sh` with `e2e.ps1`: it resets the suite's rows, seeds the catalogues, turns the MFA policy off, points the licence at a temporary path, and raises the real issuer when Compose is available. The Linux script ran 40/40 locally against the real issuer; CI will exercise the same path on the next push.
+
 ### Fixed
 
 - The contract declared `/questions/{id}` twice, so the YAML parser kept one block and the document actually carried 131 operations while `API.md` listed 132. Both methods now live under one path, and the contract test rejects a repeated path or a repeated method. The backend suite is 388 cases (319 integration, 67 unit, 2 contract).
@@ -236,7 +242,7 @@ Twenty tasks: the catalogues every later screen reads from, the staff roster, th
 - 49 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
 - 132 API operations declared in `docs/api/openapi.yaml` before implementation.
 - Nine architecture decision records, each with the alternatives that were rejected.
-- The first three waves, the interviews slice, the offer-and-contract slice, its closing patch, the record, the product, the hosted service and its operational closure decomposed into 139 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2`, `0.1.3`, `0.2.1`, `0.2.2`, `0.3.1`, `0.3.2`, `0.3.3`, `0.4.1`, `0.5.1`, `1.0.0` and `1.1.0`.
+- The first three waves, the interviews slice, the offer-and-contract slice, its closing patch, the record, the product, the hosted service and its operational closure decomposed into 145 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2`, `0.1.3`, `0.2.1`, `0.2.2`, `0.3.1`, `0.3.2`, `0.3.3`, `0.4.1`, `0.5.1`, `1.0.0`, `1.1.0` and `1.2.0`.
 - The four documentation gates the set references, written as four Python scripts under `.agents/skills/docs-pipeline/` with no third-party dependency.
 - The solution scaffold (T-001): five .NET projects, four test projects, React 19 with Vite 7 and TypeScript strict, one publication script and two CI workflows.
 - The host with TLS (T-002): Kestrel terminates TLS for `cantera.local`, the static client is served by the same binary, and the Windows and systemd install scripts are written.
