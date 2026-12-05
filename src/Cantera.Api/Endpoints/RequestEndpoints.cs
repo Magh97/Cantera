@@ -162,6 +162,34 @@ public static class RequestEndpoints
             .WithSummary("The active recruiter assignment of a request")
             .RequireSignedIn();
 
+        var assignments = endpoints.MapGroup("/assignments").WithTags("Requests");
+
+        assignments.MapGet("/queue", async (
+                Guid? organizationId,
+                AssignmentQueueHandlers handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.QueueAsync(organizationId, cancellationToken)))
+            .WithName("assignments.queue")
+            .WithSummary("Approved requests without an active recruiter")
+            .RequireRoles(RoleKeys.RhManager, RoleKeys.Direction, RoleKeys.Administrator);
+
+        assignments.MapGet("/load", async (
+                Guid? organizationId,
+                AssignmentQueueHandlers handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.LoadAsync(organizationId, cancellationToken)))
+            .WithName("assignments.load")
+            .WithSummary("Active assignments grouped by recruiter")
+            .RequireRoles(RoleKeys.RhManager, RoleKeys.Direction, RoleKeys.Administrator);
+
+        assignments.MapGet("/recruiters", async (
+                AssignmentQueueHandlers handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.RecruitersAsync(cancellationToken)))
+            .WithName("assignments.recruiters")
+            .WithSummary("Active accounts holding the Recruiter role")
+            .RequireRoles(RoleKeys.RhManager, RoleKeys.Direction, RoleKeys.Administrator);
+
         return endpoints;
     }
 }

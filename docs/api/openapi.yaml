@@ -557,6 +557,37 @@ paths:
         "200": { description: Assignment }
         "403": { description: FORBIDDEN }
         "422": { description: VALIDATION_FAILED, the request is not approved or the recruiter is not eligible }
+  /assignments/queue:
+    get:
+      tags: [Requests]
+      summary: Approved requests without an active recruiter
+      x-status: v2.0
+      parameters:
+        - name: organizationId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Unassigned requests, oldest target first }
+  /assignments/load:
+    get:
+      tags: [Requests]
+      summary: Active assignments grouped by recruiter
+      x-status: v2.0
+      parameters:
+        - name: organizationId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Recruiter workload }
+  /assignments/recruiters:
+    get:
+      tags: [Requests]
+      summary: Active accounts holding the Recruiter role
+      x-status: v2.0
+      responses:
+        "200": { description: Recruiter options }
 
   # ------------------------------------------------------------- Vacancies
   /vacancies:

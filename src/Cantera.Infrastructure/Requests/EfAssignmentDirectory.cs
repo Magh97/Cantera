@@ -110,6 +110,120 @@ public sealed class EfAssignmentDirectory(
         return assignment;
     }
 
+    public async Task<IReadOnlyList<UnassignedRequestView>> QueueAsync(
+        Guid? organizationId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+
+        var query =
+            from request in db.HeadcountRequests.AsNoTracking()
+            join unit in db.OrgUnits.AsNoTracking() on request.UnitId equals unit.Id
+            join position in db.Positions.AsNoTracking() on request.PositionId equals position.Id
+            where request.Status == RequestStatus.Approved
+                && !db.RequestAssignments.Any(assignment => assignment.RequestId == request.Id && assignment.Active)
+            select new
+            {
+                request.Id,
+                request.UnitId,
+                unit.OrganizationId,
+                unit.Name,
+                position.Title,
+                request.TargetStartDate,
+                request.CreatedAt,
+            };
+
+        if (organizationId is { } organization)
+        {
+            query = query.Where(row => row.OrganizationId == organization);
+        }
+
+        var rows = await query
+            .OrderBy(row => row.TargetStartDate == null)
+            .ThenBy(row => row.TargetStartDate)
+            .ThenBy(row => row.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return rows
+            .Select(row => new UnassignedRequestView(
+                row.Id,
+                row.UnitId,
+                row.OrganizationId,
+                row.Name,
+                row.Title,
+                row.TargetStartDate,
+                row.CreatedAt,
+                row.TargetStartDate is { } target && target < today))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<RecruiterLoadView>> LoadAsync(
+        Guid? organizationId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+
+        var query =
+            from assignment in db.RequestAssignments.AsNoTracking()
+            join request in db.HeadcountRequests.AsNoTracking() on assignment.RequestId equals request.Id
+            join unit in db.OrgUnits.AsNoTracking() on request.UnitId equals unit.Id
+            join user in db.UserAccounts.AsNoTracking() on assignment.RecruiterUserId equals user.Id
+            where assignment.Active && request.Status == RequestStatus.Approved
+            select new
+            {
+                assignment.RecruiterUserId,
+                user.Email,
+                user.FullName,
+                request.TargetStartDate,
+                assignment.AssignedAt,
+                unit.OrganizationId,
+            };
+
+        if (organizationId is { } organization)
+        {
+            query = query.Where(row => row.OrganizationId == organization);
+        }
+
+        var rows = await query.ToListAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return rows
+            .GroupBy(row => (row.RecruiterUserId, row.Email, row.FullName))
+            .Select(group => new RecruiterLoadView(
+                group.Key.RecruiterUserId,
+                group.Key.Email,
+                group.Key.FullName,
+                group.Count(),
+                group.Count(row => row.TargetStartDate is { } target && target < today),
+                Math.Round(group.Average(row => (now - row.AssignedAt).TotalDays), 1)))
+            .OrderByDescending(row => row.Assigned)
+            .ThenBy(row => row.FullName, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<RecruiterOption>> RecruitersAsync(CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var recruiters = await (
+                from assignment in db.UserRoles.AsNoTracking()
+                join role in db.Roles.AsNoTracking() on assignment.RoleId equals role.Id
+                join user in db.UserAccounts.AsNoTracking() on assignment.UserId equals user.Id
+                where role.Key == "recruiter" && user.Active
+                orderby user.FullName
+                select new RecruiterOption(user.Id, user.Email, user.FullName))
+            .ToListAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return recruiters;
+    }
+
     private Guid TenantId() =>
         currentTenant.TenantId
         ?? throw new InvalidOperationException("An assignment is read inside a tenant; none is bound.");

@@ -16,6 +16,26 @@ public sealed record AssignmentView(
     DateTimeOffset AssignedAt,
     string? Reason);
 
+public sealed record UnassignedRequestView(
+    Guid RequestId,
+    Guid UnitId,
+    Guid? OrganizationId,
+    string UnitName,
+    string PositionTitle,
+    DateOnly? TargetStartDate,
+    DateTimeOffset CreatedAt,
+    bool Overdue);
+
+public sealed record RecruiterLoadView(
+    Guid UserId,
+    string Email,
+    string FullName,
+    int Assigned,
+    int Overdue,
+    double AverageDays);
+
+public sealed record RecruiterOption(Guid Id, string Email, string FullName);
+
 /// <summary>V2-007. The active assignment of a request and its history in the row.</summary>
 public interface IAssignmentDirectory
 {
@@ -28,6 +48,18 @@ public interface IAssignmentDirectory
         CancellationToken cancellationToken);
 
     Task<AssignmentView?> FindActiveAsync(Guid requestId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<UnassignedRequestView>> QueueAsync(
+        Guid? organizationId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<RecruiterLoadView>> LoadAsync(
+        Guid? organizationId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<RecruiterOption>> RecruitersAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -82,4 +114,21 @@ public sealed class ReadAssignmentHandler(IAssignmentDirectory assignments)
 {
     public Task<AssignmentView?> HandleAsync(Guid requestId, CancellationToken cancellationToken) =>
         assignments.FindActiveAsync(requestId, cancellationToken);
+}
+
+/// <summary>V2-008. The unassigned queue, the load per recruiter and the eligible recruiters.</summary>
+public sealed class AssignmentQueueHandlers(IAssignmentDirectory assignments, IClock clock)
+{
+    public Task<IReadOnlyList<UnassignedRequestView>> QueueAsync(
+        Guid? organizationId,
+        CancellationToken cancellationToken) =>
+        assignments.QueueAsync(organizationId, clock.UtcNow, cancellationToken);
+
+    public Task<IReadOnlyList<RecruiterLoadView>> LoadAsync(
+        Guid? organizationId,
+        CancellationToken cancellationToken) =>
+        assignments.LoadAsync(organizationId, clock.UtcNow, cancellationToken);
+
+    public Task<IReadOnlyList<RecruiterOption>> RecruitersAsync(CancellationToken cancellationToken) =>
+        assignments.RecruitersAsync(cancellationToken);
 }

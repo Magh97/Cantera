@@ -18,6 +18,7 @@ import { ChartScreen } from './screens/org/ChartScreen'
 import { RequestWizard } from './screens/requests/RequestWizard'
 import { RequestInbox } from './screens/requests/RequestInbox'
 import { RequestDetailScreen } from './screens/requests/RequestDetailScreen'
+import { AssignmentScreen } from './screens/assignments/AssignmentScreen'
 import { VacancyList } from './screens/vacancies/VacancyList'
 import { VacancyDetailScreen } from './screens/vacancies/VacancyDetailScreen'
 import { VacancyPipelineScreen } from './screens/vacancies/VacancyPipelineScreen'
@@ -98,6 +99,7 @@ export default function App() {
           <Route path="solicitudes" element={<RequestInbox />} />
           <Route path="solicitudes/nueva" element={<RequestWizard />} />
           <Route path="solicitudes/:id" element={<RequestDetailScreen />} />
+          <Route path="asignacion" element={<AssignmentScreen />} />
           <Route path="vacantes" element={<VacancyList />} />
           <Route path="vacantes/:id" element={<VacancyDetailScreen />} />
           <Route path="vacantes/:id/embudo" element={<VacancyPipelineScreen />} />

@@ -47,6 +47,9 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
   }, [])
 
   const isAdministrator = profile.roles.includes('administrator')
+  const canAssign = profile.roles.some((role) =>
+    role === 'rh_manager' || role === 'direction' || role === 'administrator',
+  )
 
   return (
     <div className="shell">
@@ -76,6 +79,20 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
             </li>
           ))}
 
+          {canAssign ? (
+            <li>
+              <NavLink
+                to="/asignacion"
+                className={({ isActive }) => (isActive ? 'rail__item rail__item--active' : 'rail__item')}
+              >
+                <span className="rail__folio mono" aria-hidden="true">
+                  08
+                </span>
+                <span>Asignación</span>
+              </NavLink>
+            </li>
+          ) : null}
+
           {isAdministrator ? (
             <li>
               <NavLink
@@ -83,7 +100,7 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
                 className={({ isActive }) => (isActive ? 'rail__item rail__item--active' : 'rail__item')}
               >
                 <span className="rail__folio mono" aria-hidden="true">
-                  08
+                  09
                 </span>
                 <span>Administración</span>
               </NavLink>

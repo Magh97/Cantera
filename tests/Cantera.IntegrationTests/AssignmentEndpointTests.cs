@@ -53,6 +53,14 @@ public sealed class AssignmentEndpointTests : IClassFixture<PostgresFixture>
         await _fixture.CreateUserAsync($"asg-manager-{suffix}@login.test", Password, RoleKeys.RhManager);
 
         using var manager = await SignedInAsync(factory, $"asg-manager-{suffix}@login.test");
+
+        var queue = await manager.GetFromJsonAsync<List<QueueBody>>("/api/v1/assignments/queue", CancellationToken.None);
+        Assert.Contains(queue!, row => row.RequestId == request.Id);
+
+        var recruiters = await manager.GetFromJsonAsync<List<RecruiterBody>>(
+            "/api/v1/assignments/recruiters", CancellationToken.None);
+        Assert.Contains(recruiters!, row => row.Id == first.Id);
+
         var assigned = await manager.PostAsJsonAsync(
             $"/api/v1/requests/{request.Id}/assignment",
             new { recruiterUserId = first.Id, reason = "Carga del equipo" },
@@ -70,6 +78,13 @@ public sealed class AssignmentEndpointTests : IClassFixture<PostgresFixture>
         Assert.Equal(HttpStatusCode.OK, reassigned.StatusCode);
         var secondView = await reassigned.Content.ReadFromJsonAsync<AssignmentBody>(CancellationToken.None);
         Assert.Equal(second.Id, secondView!.RecruiterUserId);
+
+        var load = await manager.GetFromJsonAsync<List<LoadBody>>("/api/v1/assignments/load", CancellationToken.None);
+        var secondLoad = load!.Single(row => row.UserId == second.Id);
+        Assert.Equal(1, secondLoad.Assigned);
+
+        var emptyQueue = await manager.GetFromJsonAsync<List<QueueBody>>("/api/v1/assignments/queue", CancellationToken.None);
+        Assert.DoesNotContain(emptyQueue!, row => row.RequestId == request.Id);
 
         await using (var db = _fixture.CreateContext())
         {
@@ -156,6 +171,12 @@ public sealed class AssignmentEndpointTests : IClassFixture<PostgresFixture>
     private sealed record IdBody(Guid Id);
 
     private sealed record AssignmentBody(Guid Id, Guid RequestId, Guid RecruiterUserId);
+
+    private sealed record QueueBody(Guid RequestId, Guid UnitId, string UnitName, string PositionTitle);
+
+    private sealed record RecruiterBody(Guid Id, string Email, string FullName);
+
+    private sealed record LoadBody(Guid UserId, string Email, string FullName, int Assigned, int Overdue);
 
     private sealed record TokenBody(string AccessToken);
 }
