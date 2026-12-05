@@ -10,6 +10,8 @@ export interface PipelineCard {
   needsReview: boolean
   sourceChannelId: string
   sourceChannelName: string
+  overdue: boolean
+  overdueDays: number
 }
 
 export interface PipelineColumn {
@@ -25,6 +27,7 @@ export interface VacancyPipeline {
   vacancyId: string
   vacancyTitle: string
   activeCount: number
+  overdueCount: number
   stages: PipelineColumn[]
 }
 

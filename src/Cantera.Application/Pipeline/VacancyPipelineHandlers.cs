@@ -12,7 +12,9 @@ public sealed record PipelineCard(
     string? ScreeningResult,
     bool NeedsReview,
     Guid SourceChannelId,
-    string SourceChannelName);
+    string SourceChannelName,
+    bool Overdue,
+    int OverdueDays);
 
 /// <summary>PIP-06. One stage column of the pipeline.</summary>
 public sealed record PipelineColumn(
@@ -28,6 +30,7 @@ public sealed record VacancyPipeline(
     Guid VacancyId,
     string VacancyTitle,
     int ActiveCount,
+    int OverdueCount,
     IReadOnlyList<PipelineColumn> Stages);
 
 public interface IVacancyPipelineDirectory

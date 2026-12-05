@@ -141,7 +141,11 @@ export function VacancyPipelineScreen() {
         <div>
           <h1>{pipeline ? `Embudo · ${pipeline.vacancyTitle}` : 'Embudo de la vacante'}</h1>
           <p className="meta">
-            {pipeline ? `${pipeline.activeCount} postulaciones activas` : 'Leyendo la vacante…'}
+            {pipeline
+              ? `${pipeline.activeCount} postulaciones activas${
+                  pipeline.overdueCount > 0 ? ` · ${pipeline.overdueCount} vencidas` : ''
+                }`
+              : 'Leyendo la vacante…'}
           </p>
         </div>
         <div className="row-actions">
@@ -363,6 +367,7 @@ function PipelineColumnView({
                 </span>
               ) : null}
               {card.needsReview ? <span className="chip chip--paused">Revisión</span> : null}
+              {card.overdue ? <span className="chip chip--paused">Vencida +{card.overdueDays} d</span> : null}
             </div>
 
             {destinations.length > 0 ? (

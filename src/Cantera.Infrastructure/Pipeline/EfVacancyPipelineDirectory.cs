@@ -1,4 +1,5 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Offers;
 using Cantera.Application.Pipeline;
 using Cantera.Domain.Common;
 using Cantera.Domain.Pipeline;
@@ -143,6 +144,7 @@ public sealed class EfVacancyPipelineDirectory(
             }).ToListAsync(cancellationToken);
 
         var now = clock.UtcNow;
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
 
         var columns = stages
             .Select(stage => new PipelineColumn(
@@ -153,21 +155,32 @@ public sealed class EfVacancyPipelineDirectory(
                 stage.Position,
                 rows
                     .Where(row => row.CurrentStageId == stage.Id)
-                    .Select(row => new PipelineCard(
-                        row.Id,
-                        row.CandidateId,
-                        row.FullName,
-                        row.Email,
-                        Math.Max(0, (int)Math.Floor((now - row.CurrentSince).TotalDays)),
-                        row.ScreeningResult is { } screening ? PipelineWords.ScreeningToDatabase(screening) : null,
-                        row.NeedsReview,
-                        row.SourceChannelId,
-                        row.Channel))
+                    .Select(row =>
+                    {
+                        var businessDays = BusinessDays.Between(
+                            DateOnly.FromDateTime(row.CurrentSince.UtcDateTime), today);
+                        var overdueDays = Math.Max(0, businessDays - stage.SlaDays);
+
+                        return new PipelineCard(
+                            row.Id,
+                            row.CandidateId,
+                            row.FullName,
+                            row.Email,
+                            Math.Max(0, (int)Math.Floor((now - row.CurrentSince).TotalDays)),
+                            row.ScreeningResult is { } screening ? PipelineWords.ScreeningToDatabase(screening) : null,
+                            row.NeedsReview,
+                            row.SourceChannelId,
+                            row.Channel,
+                            overdueDays > 0,
+                            overdueDays);
+                    })
                     .ToList()))
             .ToList();
 
+        var overdue = columns.Sum(column => column.Cards.Count(card => card.Overdue));
+
         await transaction.CommitAsync(cancellationToken);
 
-        return new VacancyPipeline(vacancy.Id, vacancy.TemplateSnapshot.Name, rows.Count, columns);
+        return new VacancyPipeline(vacancy.Id, vacancy.TemplateSnapshot.Name, rows.Count, overdue, columns);
     }
 }
