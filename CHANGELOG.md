@@ -4,10 +4,15 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 ## [Unreleased]
 
+### Added
+
+- `V2` delivery plan in `docs/V2-TASKS.md`: ten releases from `2.0.1` foundation to `2.1.0` agency and `2.2.0` polish, with the first release decomposed into ten tasks. `docs/V2.md` links to it.
+
+## [1.2.0] - 2026-12-05
+
 ### Changed
 
-- `V2` is specified in `docs/V2.md`: corporate and agency modes, organization as a business entity, per-organization import, candidate portal with GUID and CURP, health questionnaire, department leads, recruiter assignment, in-app and email notifications, finalist proposal/confirmation/validation, and process timing. It is not decomposed yet.
-- `1.2.0` is planned in `TASKS.md` with six hardening tasks (42 h, 18 points): Linux/CI browser parity, security headers and rate limits, storage quota, structured logs, contract-to-route inventory, and the 1.1.0 restore/rollback and Windows install rehearsals. The task wave counts 145 tasks, 836 h and 422 points.
+- `1.2.0` closes the hardening with six tasks (42 h, 18 points). Five are closed; T-144's coverage threshold and T-145's rollback and Windows service registration remain annotated as pending.
 - T-140 aligns `scripts/e2e.sh` with `e2e.ps1`: it resets the suite's rows, seeds the catalogues, turns the MFA policy off, points the licence at a temporary path, and raises the real issuer when Compose is available. The Linux script ran 40/40 locally against the real issuer; CI will exercise the same path on the next push.
 - T-141 adds the security headers (CSP, HSTS, `nosniff`, `frame-ancestors`, `referrer-policy`, permissions policy), a per-address rate limit on the anonymous auth endpoints, and an explicit TLS 1.2/1.3 floor in Kestrel. A test asserts the headers and the 429; the TLS floor is configuration, not a probe.
 - T-142 enforces the tenant storage quota before a new blob is written, with `STORAGE_QUOTA_EXCEEDED` and a duplicate hash that is not charged twice. A test lowers the quota and asserts the refusal. The unused `backup_hour` and `backup_destination` columns are dropped: the host owns the backup schedule and destination, and the schema no longer pretends otherwise.

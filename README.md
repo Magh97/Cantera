@@ -51,7 +51,7 @@ solicitud ──▶ aprobación ──▶ vacante ──▶ publicación ──�
 
 ## Status
 
-Implementation through `1.1.0`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`), the offer-and-contract slice (`0.3.2`), the closing patch (`0.3.3`), the record slice (`0.4.1`), the product slice (`0.5.1`), the hosted service (`1.0.0`) and its operational closure (`1.1.0`) are complete and their tasks are closed. All 143 requirement IDs are traced. `1.2.0` is the hardening release (CI parity, headers, quota, logs, contract inventory and rehearsals). `V2` is the functional-parity cycle and is specified in [`docs/V2.md`](docs/V2.md); it is not decomposed yet.
+Implementation through `1.2.0`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`), the offer-and-contract slice (`0.3.2`), the closing patch (`0.3.3`), the record slice (`0.4.1`), the product slice (`0.5.1`), the hosted service (`1.0.0`), its operational closure (`1.1.0`) and the hardening release (`1.2.0`) are complete. All 143 requirement IDs are traced. `1.2.0` leaves two annotated pendings: the coverage threshold and the rollback/Windows service rehearsal. `V2` is the functional-parity cycle; its scope is in [`docs/V2.md`](docs/V2.md) and its delivery plan in [`docs/V2-TASKS.md`](docs/V2-TASKS.md).
 
 Open with a date: the product name (P32), the e-signature provider if a client requires one, and the uptime target for hosted mode. See [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md).
 

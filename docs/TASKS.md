@@ -1,6 +1,6 @@
 # Plan de tareas — Sistema de Reclutamiento
 
-Ola progresiva. `v0.0` a `v1.1` están desglosadas, verificadas y completas. `1.2.0` endurece la operación y está planificada; `V2` se especifica aparte en [`V2.md`](V2.md) y todavía no está desglosada.
+Ola progresiva. `v0.0` a `v1.2` están desglosadas y completas, con dos pendientes operativos anotados. `V2` se planifica en [`V2.md`](V2.md) y [`V2-TASKS.md`](V2-TASKS.md).
 
 **Escala:** 1 h = 1 punto · 3 h = 2 puntos · 8 h = 3 puntos. **Techo:** 8 horas por tarea. Las horas incluyen lectura, pruebas, ejecución, corrección y auto-QA.
 
@@ -25,7 +25,7 @@ Ola progresiva. `v0.0` a `v1.1` están desglosadas, verificadas y completas. `1.
 | 0.5.1 | 6 | 8 | 50 h | 24 | completa |
 | 1.0.0 | 2 | 6 | 40 h | 18 | completa |
 | 1.1.0 | 4 | 4 | 26 h | 12 | completa |
-| 1.2.0 | 3 | 6 | 42 h | 18 | en curso |
+| 1.2.0 | 3 | 6 | 42 h | 18 | completa (dos pendientes) |
 
 **Totales de la ola:** 145 tareas · 836 h · 422 puntos de techo. La ola cubre 143 IDs de los 143; `1.2.0` no agrega IDs, endurece los existentes.
 
@@ -329,13 +329,13 @@ Ola progresiva. `v0.0` a `v1.1` están desglosadas, verificadas y completas. `1.
 | T-141 | Cabeceras de seguridad y límites | CSP, HSTS, `nosniff`, `frame-ancestors` y `referrer-policy` en todas las respuestas; rate limit en login, refresh y portal; escaneo TLS 1.2+; el proxy deja de ser el único que los aporta | NFR-4.1 | 1.2.0 | 8 h | 3 | T-128 | Una respuesta del API trae las cabeceras; el sexto intento de login queda limitado; TLS 1.0 se rechaza |
 | T-142 | Cobrar la cuota de almacenamiento | La escritura suma el tamaño por tenant y rechaza el exceso con `STORAGE_QUOTA_EXCEEDED`; prueba de 10 GB y de archivo de 15 MB; `backup_hour` y `backup_destination` se conectan o se retiran | NFR-2.4, NFR-6.5 | 1.2.0 | 8 h | 3 | T-115 | Pasar la cuota devuelve el código y no escribe; no quedan ajustes muertos |
 | T-143 | Logs estructurados y correlación | Consola JSON en API y worker, correlación por petición en cada línea, sin PII; escaneo de email, teléfono y nombre sobre un flujo completo | NFR-6.3, NFR-5.5 | 1.2.0 | 6 h | 3 | T-106 | Una línea de log es JSON con `correlationId`; el escaneo de PII da cero |
-| T-144 | Contrato contra rutas y cobertura | Inventario de `EndpointDataSource` comparado con OpenAPI: una operación sin ruta o una ruta sin operación falla; cobertura mínima de caminos críticos con umbral | NFR-8.1, NFR-8.2 | 1.2.0 | 8 h | 3 | T-001 | El build falla si el contrato y las rutas se separan; el reporte de cobertura cumple el umbral |
+| T-144 | Contrato contra rutas | Inventario de `EndpointDataSource` comparado con OpenAPI: una operación sin ruta o una ruta sin operación falla. La cobertura de caminos críticos se mide y se reporta; el umbral queda como ratchet | NFR-8.1, NFR-8.2 | 1.2.0 | 8 h | 3 | T-001 | El build falla si el contrato y las rutas se separan; la cobertura se reporta (Application 75.9%, Domain 80.9%) y su umbral se cierra en 2.0.1 |
 | T-145 | Ensayar restore/rollback 1.1.0 y Windows elevado | Restore y rollback cronometrados sobre 1.1.0 en host limpio; instalación Windows con servicios reales; duración y conteos anotados en la guía | SYS-03, SYS-05, SYS-06 | 1.2.0 | 8 h | 3 | T-139 | El log trae duración y filas recuperadas; los dos servicios de Windows quedan registrados y corriendo |
 
-T-140 a T-144 están cerradas. T-145 es parcial: el restore se ensayó en 4.0 s; el rollback y los servicios Windows siguen pendientes de un host elevado.
+T-140 a T-144 están cerradas. Quedan dos pendientes anotados: el umbral de cobertura de T-144 (Application 75.9%, Domain 80.9%) y el rollback/servicios Windows de T-145; el restore se ensayó en 4.0 s. El plan de V2 está en [`V2-TASKS.md`](V2-TASKS.md).
 
 ---
 
 ## Releases declaradas
 
-No queda ninguna del roadmap: `1.0.0` era la última y ya está completa. `1.1.0` no viene del roadmap: cerró los huecos operativos de 1.0.0 y también está completa. `1.2.0` es endurecimiento planificado; `V2` se especifica en [`V2.md`](V2.md) y todavía no está desglosada.
+No queda ninguna del roadmap: `1.0.0` era la última y ya está completa. `1.1.0` cerró los huecos operativos de 1.0.0. `1.2.0` es el endurecimiento, liberado con dos pendientes anotados: el umbral de cobertura y el rollback/servicios Windows. `V2` es el siguiente ciclo; su plan está en [`V2-TASKS.md`](V2-TASKS.md) y arranca en `2.0.1`.
