@@ -97,6 +97,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IVacancyPipelineDirectory, EfVacancyPipelineDirectory>();
         services.AddScoped<IInterviewDirectory, EfInterviewDirectory>();
         services.AddScoped<IOfferDirectory, EfOfferDirectory>();
+        services.AddScoped<IExpireOffersJob, EfExpireOffersJob>();
         services.AddScoped<IDocumentChecklistDirectory, EfDocumentChecklistDirectory>();
         services.AddScoped<IHiringDocumentDirectory, EfDocumentChecklistDirectory>();
         services.AddScoped<IContractDirectory, EfContractDirectory>();

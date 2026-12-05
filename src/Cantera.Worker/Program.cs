@@ -5,6 +5,7 @@ using Cantera.Application.Catalogs.Rejections;
 using Cantera.Application.Interviews;
 using Cantera.Application.Iam;
 using Cantera.Application.Notifications;
+using Cantera.Application.Offers;
 using Cantera.Application.Pipeline;
 using Cantera.Domain.Catalogs;
 using Cantera.Domain.Iam;
@@ -84,7 +85,14 @@ static async Task RunWorkerAsync(string slug)
             scope.ServiceProvider.GetRequiredService<ITenantBinder>().Bind(tenantId);
 
             var outbox = scope.ServiceProvider.GetRequiredService<INotificationOutbox>();
+            var expired = await scope.ServiceProvider.GetRequiredService<IExpireOffersJob>()
+                .RunAsync(stopping.Token);
             var processed = await outbox.DispatchAsync(stopping.Token);
+
+            if (expired > 0)
+            {
+                Console.WriteLine($"{DateTimeOffset.UtcNow:O} expired {expired} offer(s).");
+            }
 
             if (processed > 0)
             {

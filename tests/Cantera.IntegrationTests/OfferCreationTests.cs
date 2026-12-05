@@ -262,6 +262,59 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public async Task A_past_expiry_closes_the_offer_and_queues_one_notice()
+    {
+        var seed = await SeedAsync("expirejob");
+        await using var db = _fixture.CreateContext();
+
+        var created = await Handler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            new CreateOfferCommand(null, new DateOnly(2027, 11, 1), null, null),
+            CancellationToken.None);
+
+        await ExtendHandler(db, seed.ActorId).HandleAsync(created.Id, null, CancellationToken.None);
+
+        await using (var edit = _fixture.CreateContext())
+        {
+            await using var transaction = await edit.BeginTenantTransactionAsync(_fixture.Acme.Id);
+            var offer = await edit.Offers.SingleAsync(row => row.Id == created.Id);
+            offer.ExpiresOn = DateOnly.FromDateTime(_fixture.Clock.UtcNow.UtcDateTime).AddDays(-1);
+            await edit.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+
+        var tenant = new CurrentTenant();
+        tenant.Bind(_fixture.Acme.Id);
+
+        await using (var jobDb = _fixture.CreateContext())
+        {
+            var job = new EfExpireOffersJob(jobDb, tenant, new EfNotifier(jobDb, tenant), _fixture.Clock);
+            Assert.Equal(1, await job.RunAsync(CancellationToken.None));
+        }
+
+        await using (var read = _fixture.CreateContext())
+        {
+            await using var transaction = await read.BeginTenantTransactionAsync(_fixture.Acme.Id);
+
+            var offer = await read.Offers.AsNoTracking().SingleAsync(row => row.Id == created.Id);
+            Assert.Equal(Cantera.Domain.Offers.OfferStatus.Expired, offer.Status);
+
+            var queued = await read.NotificationLog.AsNoTracking()
+                .Where(row => row.SubjectRef == created.Id && row.TemplateKey == "offer.expired")
+                .ToListAsync();
+            Assert.Single(queued);
+
+            await transaction.CommitAsync();
+        }
+
+        await using (var jobDb = _fixture.CreateContext())
+        {
+            var job = new EfExpireOffersJob(jobDb, tenant, new EfNotifier(jobDb, tenant), _fixture.Clock);
+            Assert.Equal(0, await job.RunAsync(CancellationToken.None));
+        }
+    }
+
+    [Fact]
     public async Task A_response_without_evidence_is_refused()
     {
         var seed = await SeedAsync("evidence");
