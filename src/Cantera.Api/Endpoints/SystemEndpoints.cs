@@ -1,3 +1,5 @@
+using Cantera.Api.Errors;
+using Cantera.Domain.Common;
 using Cantera.Infrastructure.System;
 
 namespace Cantera.Api.Endpoints;
@@ -28,10 +30,21 @@ public static class SystemEndpoints
             .WithSummary("Readiness probe, checks the database")
             .AllowAnonymous();
 
-        group.MapGet("/version", async (SystemProbe probe, CancellationToken cancellationToken) =>
-                Results.Ok(await probe.ReadVersionAsync(cancellationToken)))
+        group.MapGet("/version", async (
+                HttpContext http,
+                SystemProbe probe,
+                CancellationToken cancellationToken) =>
+            {
+                var version = await probe.ReadVersionAsync(cancellationToken);
+
+                return version is null
+                    ? Results.Json(
+                        ApiError.Of(http, ErrorCodes.TenantNotFound, "This host is not configured for a tenant."),
+                        statusCode: StatusCodes.Status404NotFound)
+                    : Results.Ok(version);
+            })
             .WithName("health.version")
-            .WithSummary("Tenant slug, application version and schema version")
+            .WithSummary("Tenant slug, application version and schema version for the resolved host")
             .AllowAnonymous();
 
         return endpoints;

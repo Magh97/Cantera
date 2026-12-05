@@ -86,6 +86,7 @@ public static class ErrorCatalog
         return code switch
         {
             ErrorCodes.NotFound => 404,
+            ErrorCodes.TenantNotFound => 404,
             ErrorCodes.LicenseInvalid => 400,
             ErrorCodes.SchemaAhead => 503,
             _ => 500,

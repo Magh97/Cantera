@@ -52,6 +52,7 @@ builder.Services.AddScoped<RefreshSessionHandler>();
 builder.Services.AddScoped<LogoutHandler>();
 builder.Services.AddScoped<CurrentSession>();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
 builder.Services.AddScoped<IAuditContext, HttpAuditContext>();
 builder.Services.AddScoped<ListUnitsHandler>();
 builder.Services.AddScoped<CreateUnitHandler>();

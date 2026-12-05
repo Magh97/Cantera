@@ -1,6 +1,6 @@
 # Data model
 
-Forty-four tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
+Forty-eight tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
 
 **Related:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`API.md`](API.md) · [`SPEC.md`](SPEC.md) · ADR [`0002`](adr/0002-tenancy-single-schema-rls.md), [`0007`](adr/0007-uuidv7-money-and-time.md)
 
@@ -20,7 +20,7 @@ TENANT ── IAM ── AUD ── SYS
 
 | Cluster | Tables | Notes |
 | :--- | :--- | :--- |
-| Tenant and identity | 8 | `tenant`, `tenant_setting`, `license`, `user_account`, `role`, `user_role`, `refresh_token`, `audit_log` |
+| Tenant and identity | 9 | `tenant`, `tenant_setting`, `tenant_host`, `license`, `user_account`, `role`, `user_role`, `refresh_token`, `audit_log` |
 | Organization and catalogs | 10 | `org_unit`, `position`, `employee`, `job_template`, `job_template_responsibility`, `job_template_skill`, `publication_channel`, `publication_template`, `document_type`, `job_template_document` |
 | Request and vacancy | 5 | `headcount_request`, `request_approval`, `vacancy`, `vacancy_channel`, `publication_record` |
 | Intake and candidate | 5 | `intake`, `stored_file`, `candidate`, `candidate_consent`, `candidate_event` |
@@ -104,6 +104,17 @@ create table license (
   signature     bytea not null,
   activated_at  timestamptz,
   unique (tenant_id)
+);
+
+-- TEN-07. One hostname per row; the resolver reads it before a session exists, through the
+-- host_lookup policy that matches only the host set for that transaction.
+create table tenant_host (
+  id          uuid primary key,
+  tenant_id   uuid not null references tenant(id),
+  host        text not null,
+  created_at  timestamptz not null default now(),
+  unique (host),
+  check (host = lower(host) and host <> '')
 );
 
 -- ============================================================ Identity

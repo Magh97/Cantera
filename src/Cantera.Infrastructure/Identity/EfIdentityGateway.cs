@@ -1,22 +1,27 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Tenancy;
+using Cantera.Domain.Common;
 using Cantera.Domain.Iam;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 
 namespace Cantera.Infrastructure.Identity;
 
 /// <summary>
-/// The persistence side of sign-in. Every operation opens its own transaction and binds
-/// the installation tenant first, because row-level security has nothing to filter by
+/// The persistence side of sign-in. Every operation resolves the tenant from the host, opens its
+/// own transaction and binds that tenant first, because row-level security has nothing to filter by
 /// until a tenant is bound and would answer with zero rows.
 /// </summary>
-public sealed class EfIdentityGateway(CanteraDbContext db, IConfiguration configuration) : IIdentityGateway
+public sealed class EfIdentityGateway(
+    CanteraDbContext db,
+    ITenantResolver resolver,
+    ITenantContext context) : IIdentityGateway
 {
     public async Task<UserAccount?> FindByEmailAsync(string normalizedEmail, CancellationToken cancellationToken)
     {
+        var tenant = await TenantAsync(cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.BindTenantBySlugAsync(TenantSlug(), cancellationToken);
+        await db.BindTenantAsync(tenant.Id, cancellationToken);
 
         var user = await db.UserAccounts
             .AsNoTracking()
@@ -28,8 +33,9 @@ public sealed class EfIdentityGateway(CanteraDbContext db, IConfiguration config
 
     public async Task<UserAccount?> FindByIdAsync(Guid userId, CancellationToken cancellationToken)
     {
+        var tenant = await TenantAsync(cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.BindTenantBySlugAsync(TenantSlug(), cancellationToken);
+        await db.BindTenantAsync(tenant.Id, cancellationToken);
 
         var user = await db.UserAccounts
             .AsNoTracking()
@@ -41,8 +47,9 @@ public sealed class EfIdentityGateway(CanteraDbContext db, IConfiguration config
 
     public async Task<IReadOnlySet<string>> RolesAsync(Guid userId, CancellationToken cancellationToken)
     {
+        var tenant = await TenantAsync(cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.BindTenantBySlugAsync(TenantSlug(), cancellationToken);
+        await db.BindTenantAsync(tenant.Id, cancellationToken);
 
         var roles = await (
                 from assignment in db.UserRoles
@@ -57,8 +64,9 @@ public sealed class EfIdentityGateway(CanteraDbContext db, IConfiguration config
 
     public async Task SaveAsync(UserAccount user, RefreshToken? refreshToken, CancellationToken cancellationToken)
     {
+        var tenant = await TenantAsync(cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.BindTenantBySlugAsync(TenantSlug(), cancellationToken);
+        await db.BindTenantAsync(tenant.Id, cancellationToken);
 
         db.UserAccounts.Update(user);
 
@@ -71,7 +79,7 @@ public sealed class EfIdentityGateway(CanteraDbContext db, IConfiguration config
         await transaction.CommitAsync(cancellationToken);
     }
 
-    private string TenantSlug() =>
-        configuration["Tenant:Slug"]
-        ?? throw new InvalidOperationException("Tenant:Slug is not configured. An on-premise install serves exactly one tenant.");
+    private async Task<TenantIdentity> TenantAsync(CancellationToken cancellationToken) =>
+        await resolver.ResolveAsync(context.Host, cancellationToken)
+        ?? throw new DomainException(ErrorCodes.TenantNotFound, "This host is not configured for a tenant.");
 }

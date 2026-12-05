@@ -47,6 +47,9 @@ if ($LASTEXITCODE -ne 0) { throw 'The catalogue seed failed.' }
 
 Write-Host 'Starting the API on https://cantera.local:7080...' -ForegroundColor Cyan
 $env:ConnectionStrings__Default = $connection
+# The suite owns this database; applying the migrations keeps a new schema (tenant_host) present
+# without a separate step before the browser starts.
+$env:Database__MigrateOnStart = 'true'
 # TEN-05: the browser suite runs against a fresh, unlicensed install whose vendor key is the
 # development key committed beside it. The activation test writes the file to this path.
 $licenseDir = Join-Path $env:TEMP 'cantera-e2e-license'

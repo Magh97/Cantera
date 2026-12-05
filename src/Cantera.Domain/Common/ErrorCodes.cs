@@ -72,5 +72,8 @@ public static class ErrorCodes
     public const string MfaCodeInvalid = "MFA_CODE_INVALID";
     public const string MfaAlreadyEnabled = "MFA_ALREADY_ENABLED";
     public const string MfaEnrollmentRequired = "MFA_ENROLLMENT_REQUIRED";
+
+    // Hosted operation
+    public const string TenantNotFound = "TENANT_NOT_FOUND";
 }
 

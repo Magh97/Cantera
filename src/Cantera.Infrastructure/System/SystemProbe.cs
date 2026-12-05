@@ -1,3 +1,4 @@
+using Cantera.Application.Tenancy;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -7,11 +8,16 @@ using Npgsql;
 namespace Cantera.Infrastructure.System;
 
 /// <summary>
-/// SYS-01 and TEN-06. Liveness answers without touching the database; readiness opens a
+/// SYS-01, TEN-06 and TEN-07. Liveness answers without touching the database; readiness opens a
 /// connection and runs <c>select 1</c> under a two-second ceiling, so a sick database is
-/// distinguishable from a dead process. A probe that hangs is not a probe.
+/// distinguishable from a dead process. A probe that hangs is not a probe. The version probe
+/// resolves the host, so a hosted deployment reports which tenant the URL serves.
 /// </summary>
-public sealed class SystemProbe(CanteraDbContext db, IConfiguration configuration, ILogger<SystemProbe> logger)
+public sealed class SystemProbe(
+    CanteraDbContext db,
+    ITenantResolver resolver,
+    ITenantContext context,
+    ILogger<SystemProbe> logger)
 {
     public async Task<bool> CanReachDatabaseAsync(TimeSpan timeout, CancellationToken cancellationToken)
     {
@@ -30,9 +36,15 @@ public sealed class SystemProbe(CanteraDbContext db, IConfiguration configuratio
         }
     }
 
-    public async Task<SystemVersion> ReadVersionAsync(CancellationToken cancellationToken)
+    public async Task<SystemVersion?> ReadVersionAsync(CancellationToken cancellationToken)
     {
-        var tenant = configuration["Tenant:Slug"] ?? "unknown";
+        var tenant = await resolver.ResolveAsync(context.Host, cancellationToken);
+
+        if (tenant is null)
+        {
+            return null;
+        }
+
         var version = typeof(SystemProbe).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
         string migration;
@@ -52,7 +64,7 @@ public sealed class SystemProbe(CanteraDbContext db, IConfiguration configuratio
             migration = "unavailable";
         }
 
-        return new SystemVersion(tenant, version, migration);
+        return new SystemVersion(tenant.Slug, version, migration);
     }
 }
 

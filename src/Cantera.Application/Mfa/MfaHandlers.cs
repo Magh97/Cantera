@@ -1,5 +1,6 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Iam;
+using Cantera.Application.Tenancy;
 using Cantera.Domain.Common;
 
 namespace Cantera.Application.Mfa;
@@ -81,13 +82,23 @@ public sealed class VerifyMfaHandler(
     ISessionTokens sessions,
     ITotp totp,
     ISecretProtector protector,
-    IClock clock)
+    IClock clock,
+    ITenantResolver resolver,
+    ITenantContext context)
 {
     public async Task<SessionPair> HandleAsync(
         string? challenge, string? code, CancellationToken cancellationToken)
     {
         var ticket = await sessions.ValidateMfaTicketAsync(challenge, MfaScopes.Challenge)
             ?? throw new DomainException(ErrorCodes.InvalidCredentials, "The challenge is not valid.");
+
+        // TEN-07: the challenge was issued on a host; it is only useful on that tenant's host.
+        var hostTenant = await resolver.ResolveAsync(context.Host, cancellationToken);
+
+        if (hostTenant is null || hostTenant.Id != ticket.TenantId)
+        {
+            throw new DomainException(ErrorCodes.InvalidCredentials, "The challenge is not valid on this host.");
+        }
 
         var user = await identity.FindByIdAsync(ticket.UserId, cancellationToken);
 

@@ -18,7 +18,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | TEN-04 | internal — row-level security | every tenant table | integration: two tenants, unfiltered query |
 | TEN-05 | `GET /license` `POST /license/activate` | license | integration: expired and tampered licence |
 | TEN-06 | `GET /health/version` | tenant | e2e: version endpoint |
-| TEN-07 | internal — provisioning command | tenant, tenant_setting, role, pipeline_stage | integration: provision then sign in |
+| TEN-07 | `GET /health/version` | tenant, tenant_setting, tenant_host, role, pipeline_stage | integration: host resolves tenant; provision then sign in |
 
 ### IAM — Users, roles and session
 

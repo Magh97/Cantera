@@ -124,6 +124,10 @@ A fresh Windows folder and a new database, the win-x64 package:
 
 The installer ran with `-NoServices` because the rehearsal shell was not elevated; it writes the same configuration and follows the same health path, and the service registration was validated with `-ValidateOnly`. PostgreSQL and the certificate are prerequisites outside the 60-minute target. Everything after them is under 30 seconds of hands-on work.
 
+### 2.5 Hosted mode
+
+Set `Hosts:BaseDomain` (`cantera.example`) and the host decides the tenant: `acme.cantera.example` resolves the tenant with slug `acme`, and a row in `tenant_host` resolves a custom hostname. On every authenticated request the resolved tenant is compared with the token's tenant; a session from another tenant is refused. Without a base domain the on-premise `Tenant:Slug` answers, so an existing install needs no change. An unknown host answers `TENANT_NOT_FOUND` (404), and `/health/version` reports the slug the host resolved to. Hosted provisioning writes the `tenant_host` rows.
+
 ## 4. Backup and restore
 
 ### 4.1 What is backed up

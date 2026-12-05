@@ -157,7 +157,7 @@ One contract, one version prefix, one error envelope. 118 operations, all declar
 | `GET /reports/terminations` | 0.4.1 | Terminations by type and unit |
 | `GET /health/live` | 0.1.1 | Liveness |
 | `GET /health/ready` | 0.1.1 | Readiness with database check |
-| `GET /health/version` | 0.1.1 | Tenant, application and schema version |
+| `GET /health/version` | 0.1.1 | Host-resolved tenant, application and schema version |
 
 ## 3. Error codes
 
@@ -194,4 +194,4 @@ The version policy is enforced by the contract test suite (NFR-8.2): the previou
 
 ## 5. Operational endpoints
 
-`/health/live` answers without touching the database. `/health/ready` opens a connection and runs `select 1` with a two-second timeout. `/health/version` is unauthenticated and returns the tenant slug, the application version and the applied migration name — it exists so a support call can start with one URL instead of a remote session.
+`/health/live` answers without touching the database. `/health/ready` opens a connection and runs `select 1` with a two-second timeout. `/health/version` is unauthenticated and returns the tenant the host resolves to, the application version and the applied migration name - it exists so a support call can start with one URL instead of a remote session. An unknown host answers `TENANT_NOT_FOUND`.

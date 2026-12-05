@@ -2,6 +2,7 @@ using Cantera.Api.Errors;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Errors;
 using Cantera.Application.Mfa;
+using Cantera.Application.Tenancy;
 using Cantera.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
 
@@ -16,6 +17,8 @@ namespace Cantera.Api.Security;
 public sealed class RoleGuardFilter(
     CurrentSession session,
     IIdentityDirectory directory,
+    ITenantResolver tenantResolver,
+    ITenantContext tenantContext,
     ITenantBinder tenantBinder,
     ILogger<RoleGuardFilter> logger) : IEndpointFilter
 {
@@ -58,6 +61,20 @@ public sealed class RoleGuardFilter(
         if (user is null || !user.Active)
         {
             return Refusal(http, ErrorCodes.Unauthorized, "The account is not active.");
+        }
+
+        // TEN-07. A token is for a tenant, and the host says which tenant this request serves:
+        // a session from another tenant is not a session here.
+        var hostTenant = await tenantResolver.ResolveAsync(tenantContext.Host, http.RequestAborted);
+
+        if (hostTenant is null)
+        {
+            return Refusal(http, ErrorCodes.TenantNotFound, "This host is not configured for a tenant.");
+        }
+
+        if (hostTenant.Id != user.TenantId)
+        {
+            return Refusal(http, ErrorCodes.Unauthorized, "This session belongs to another tenant.");
         }
 
         session.User = user;

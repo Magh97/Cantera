@@ -996,7 +996,7 @@ paths:
   /health/version:
     get:
       tags: [Health]
-      summary: Tenant slug, application version and schema version
+      summary: Host-resolved tenant slug, application version and schema version
       security: []
       x-status: v0.1
       responses:
