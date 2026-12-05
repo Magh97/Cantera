@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { apiRequest } from '../api/client'
-import type { Profile } from '../api/session'
+import { currentToken, type Profile } from '../api/session'
 import { Button } from '../components/Button'
 import { roleLabel } from '../i18n/labels'
 
@@ -40,7 +40,8 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
       .catch(() => setVersion(null))
 
     // TEN-02: the tenant's legal name and logo are read settings, not a build-time asset.
-    apiRequest<Branding>('/settings')
+    // The read is authenticated: the settings endpoint is not public just because the rail is.
+    apiRequest<Branding>('/settings', { token: currentToken() })
       .then((settings) => setBranding({ legalName: settings.legalName, logoKey: settings.logoKey }))
       .catch(() => setBranding(null))
   }, [])

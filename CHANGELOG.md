@@ -28,6 +28,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 ### Fixed
 
 - The worker's pass: the loop resolves the tenant by slug inside its own transaction and closes it before the scheduled jobs and the outbox open theirs, and the worker registers a system audit context so the retention sweep and the eraser can write their entry. Without both, the container's worker logged one error per pass and sent nothing. The compose also stops applying the image's HTTP probe to the worker, which serves no port.
+- The rail's branding: the shell read `/settings` without the session token, so the tenant's legal name and logo never reached the header; the read is authenticated now and the logo saved in the configuration appears after a reload.
 
 ## [0.3.3] - 2026-12-04
 
