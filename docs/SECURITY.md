@@ -46,7 +46,7 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Control | Implementation |
 | :--- | :--- |
 | TLS | Terminated by Kestrel in the binary, TLS 1.2 and 1.3 only, HSTS on HTTPS outside development |
-| Headers and limits | CSP, HSTS, `nosniff`, `frame-ancestors`, `referrer-policy`; rate limit per address on anonymous auth; account lockout per account |
+| Headers and limits | CSP, HSTS, `nosniff`, `frame-ancestors`, `referrer-policy`; rate limit per address on anonymous auth (120/min by default, `Auth:RateLimit:PermitLimit`); account lockout per account |
 | Exposure | Single-tenant install listens on the LAN only; no port forward is documented and none is supported |
 | Hosted mode | Reverse proxy with per-tenant host, no shared cookie domain, rate limit per IP at the proxy; the application also limits anonymous auth |
 | Outbound | The application needs no outbound connection; SMTP and IMAP are explicit exceptions configured by the client |

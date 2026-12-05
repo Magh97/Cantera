@@ -29,6 +29,7 @@ using Cantera.Application.Operations;
 using Cantera.Application.Iam.Users;
 using Cantera.Application.Org.Chart;
 using Cantera.Application.Org.Employees;
+using Cantera.Application.Org.Import;
 using Cantera.Application.Org.Positions;
 using Cantera.Application.Org.Units;
 using Cantera.Application.Requests;
@@ -69,14 +70,17 @@ builder.Services.AddProblemDetails();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    var permitLimit = builder.Configuration.GetValue("Auth:RateLimit:PermitLimit", 120);
+    var window = TimeSpan.FromSeconds(builder.Configuration.GetValue("Auth:RateLimit:WindowSeconds", 60));
+
     options.AddPolicy("auth", context =>
     {
         var address = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
         return RateLimitPartition.GetFixedWindowLimiter(address, _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = 120,
-            Window = TimeSpan.FromMinutes(1),
+            PermitLimit = permitLimit,
+            Window = window,
             QueueLimit = 0,
             AutoReplenishment = true,
         });
@@ -135,6 +139,7 @@ builder.Services.AddScoped<StartOidcHandler>();
 builder.Services.AddScoped<CompleteOidcHandler>();
 builder.Services.AddScoped<ExchangeOidcHandler>();
 builder.Services.AddScoped<ChartHandlers>();
+builder.Services.AddScoped<OrganizationImportHandler>();
 builder.Services.AddScoped<CreateRequestHandler>();
 builder.Services.AddScoped<SubmitRequestHandler>();
 builder.Services.AddScoped<DecideRequestHandler>();

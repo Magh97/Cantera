@@ -93,6 +93,9 @@ export License__PublicKey="$(cat "$ROOT/scripts/license/dev-public.txt")"
 # IAM-09 is enforced in production; the suite runs with it off so the older specs keep
 # signing in with a password. mfa.spec.ts covers the flows of an account with a factor.
 export Auth__MfaRequiredForAdministrators=false
+# The browser suite signs in from one address hundreds of times in a minute; the production
+# default stays at 120/min and the suite raises it so a test is not a rate-limit test.
+export Auth__RateLimit__PermitLimit=2000
 # The callback returns to the preview the browser is on, not to the API port the proxy
 # targets; the start and the exchange use the same stored value.
 export Auth__Oidc__RedirectBase="http://localhost:4173"

@@ -2,12 +2,16 @@ import { useEffect, useMemo, useState } from 'react'
 import { ApiFailure } from '../../api/client'
 import {
   createUnit,
+  importOrganization,
+  listOrganizations,
   listPositions,
   listUnits,
   moveUnit,
   setUnitActive,
   updateUnit,
   withDescendants,
+  type OrganizationImportResult,
+  type OrganizationSummary,
   type OrgPosition,
   type OrgUnit,
 } from '../../api/org'
@@ -53,6 +57,11 @@ export function OrgScreen() {
   const [units, setUnits] = useState<OrgUnit[]>([])
   const [positions, setPositions] = useState<OrgPosition[]>([])
   const [employees, setEmployees] = useState<Employee[]>([])
+  const [organizations, setOrganizations] = useState<OrganizationSummary[]>([])
+  const [organizationId, setOrganizationId] = useState('')
+  const [workbook, setWorkbook] = useState<File | null>(null)
+  const [importResult, setImportResult] = useState<OrganizationImportResult | null>(null)
+  const [importBusy, setImportBusy] = useState(false)
   const [moving, setMoving] = useState<OrgUnit | null>(null)
   const [target, setTarget] = useState<string>('')
   const [failure, setFailure] = useState<ApiFailure | null>(null)
@@ -63,11 +72,18 @@ export function OrgScreen() {
   const [busy, setBusy] = useState(false)
 
   function load() {
-    Promise.all([listUnits(currentToken()), listPositions(currentToken()), listEmployees(currentToken(), 'active')])
-      .then(([unitList, positionList, roster]) => {
+    Promise.all([
+      listUnits(currentToken()),
+      listPositions(currentToken()),
+      listEmployees(currentToken(), 'active'),
+      listOrganizations(currentToken()),
+    ])
+      .then(([unitList, positionList, roster, organizationList]) => {
         setUnits(unitList)
         setPositions(positionList)
         setEmployees(roster)
+        setOrganizations(organizationList)
+        setOrganizationId((current) => current || organizationList[0]?.id || '')
       })
       .catch((error) => setFailure(error instanceof ApiFailure ? error : null))
   }
@@ -148,6 +164,28 @@ export function OrgScreen() {
     }
   }
 
+  async function runImport(preview: boolean) {
+    if (!organizationId || !workbook) {
+      return
+    }
+
+    setImportBusy(true)
+    setFailure(null)
+
+    try {
+      const result = await importOrganization(currentToken(), organizationId, workbook, preview)
+      setImportResult(result)
+
+      if (!preview && result.applied) {
+        load()
+      }
+    } catch (error) {
+      setFailure(error instanceof ApiFailure ? error : null)
+    } finally {
+      setImportBusy(false)
+    }
+  }
+
   function renderNode(node: Node) {
     return (
       <li key={node.unit.id} className="tree__node">
@@ -206,6 +244,103 @@ export function OrgScreen() {
       <CatalogsNav />
 
       {failure ? <ErrorNotice failure={failure} message="No se pudo completar la operación de organización." /> : null}
+
+      <section className="panel" aria-labelledby="importar-titulo">
+        <h2 id="importar-titulo">Importar estructura</h2>
+        <p className="meta">
+          Un libro Excel con las hojas Unidades, Puestos y Empleados para una organización. La
+          previsualización valida sin escribir; si una fila falla, no se aplica ninguna.
+        </p>
+
+        <div className="form__row">
+          <div className="field">
+            <label className="field__label" htmlFor="importar-organizacion">
+              Organización
+            </label>
+            <select
+              id="importar-organizacion"
+              className="field__input"
+              value={organizationId}
+              onChange={(event) => setOrganizationId(event.target.value)}
+            >
+              {organizations.map((organization) => (
+                <option key={organization.id} value={organization.id}>
+                  {organization.code} · {organization.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field">
+            <label className="field__label" htmlFor="importar-archivo">
+              Libro
+            </label>
+            <input
+              id="importar-archivo"
+              className="field__input"
+              type="file"
+              accept=".xlsx"
+              onChange={(event) => setWorkbook(event.target.files?.[0] ?? null)}
+            />
+          </div>
+        </div>
+
+        {organizations.length === 0 ? (
+          <p className="note">No hay organizaciones en tu alcance; pide una membresía antes de importar.</p>
+        ) : null}
+
+        <div className="form__actions">
+          <Button
+            variant="quiet"
+            loading={importBusy}
+            disabled={!organizationId || !workbook}
+            onClick={() => void runImport(true)}
+          >
+            Previsualizar
+          </Button>
+          <Button
+            loading={importBusy}
+            disabled={!organizationId || !workbook}
+            onClick={() => void runImport(false)}
+          >
+            Aplicar
+          </Button>
+        </div>
+
+        {importResult ? (
+          <div className="import-result">
+            <p className="meta">
+              {importResult.preview ? 'Previsualización' : importResult.applied ? 'Aplicado' : 'No aplicado'} ·{' '}
+              {importResult.created} creados · {importResult.updated} actualizados ·{' '}
+              {importResult.rejected} rechazados
+            </p>
+            {importResult.rows.some((row) => row.status === 'rejected') ? (
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Hoja</th>
+                    <th>Fila</th>
+                    <th>Clave</th>
+                    <th>Motivo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {importResult.rows
+                    .filter((row) => row.status === 'rejected')
+                    .map((row) => (
+                      <tr key={`${row.sheet}-${row.line}-${row.key}`}>
+                        <td>{row.sheet}</td>
+                        <td>{row.line}</td>
+                        <td className="mono">{row.key}</td>
+                        <td>{row.message ?? row.code}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            ) : null}
+          </div>
+        ) : null}
+      </section>
 
       {moving ? (
         <section className="panel" role="dialog" aria-labelledby="mover-titulo">

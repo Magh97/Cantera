@@ -1,4 +1,4 @@
-import { apiRequest } from './client'
+import { ApiFailure, apiRequest } from './client'
 
 export interface OrgUnit {
   id: string
@@ -56,6 +56,38 @@ export interface Chart {
   includeTerminated: boolean
 }
 
+export interface OrganizationSummary {
+  id: string
+  code: string
+  name: string
+  kind: string
+  parentOrganizationId: string | null
+  active: boolean
+}
+
+export interface OrganizationImportRow {
+  line: number
+  sheet: string
+  key: string
+  status: 'created' | 'updated' | 'rejected'
+  code: string | null
+  message: string | null
+  detail: string | null
+}
+
+export interface OrganizationImportResult {
+  preview: boolean
+  applied: boolean
+  created: number
+  updated: number
+  rejected: number
+  rows: OrganizationImportRow[]
+}
+
+export function listOrganizations(token: string): Promise<OrganizationSummary[]> {
+  return apiRequest<OrganizationSummary[]>('/organizations', { token })
+}
+
 /**
  * One call feeds the three modes. Asking per mode would be three chances to disagree about the
  * same company, and the count in the header has to be the count the table draws.
@@ -101,6 +133,41 @@ export function setUnitActive(token: string, id: string, active: boolean): Promi
 
 export function listPositions(token: string): Promise<OrgPosition[]> {
   return apiRequest<OrgPosition[]>('/positions', { token })
+}
+
+/**
+ * V2-004. The workbook is one organization. The preview and the apply are the same call with a
+ * different query flag; the server validates every row before writing, so a rejected file changes
+ * nothing.
+ */
+export async function importOrganization(
+  token: string,
+  organizationId: string,
+  file: File,
+  preview: boolean,
+): Promise<OrganizationImportResult> {
+  const body = new FormData()
+  body.append('file', file)
+
+  const response = await fetch(
+    `/api/v1/organizations/${organizationId}/import?preview=${preview}`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body,
+    },
+  )
+
+  const payload = await response.json().catch(() => null)
+
+  if (!response.ok) {
+    const envelope = payload as { code: string; message: string; field?: string; correlationId: string } | null
+    throw new ApiFailure(
+      envelope ?? { code: 'UNEXPECTED_RESPONSE', message: response.statusText, correlationId: '' },
+    )
+  }
+
+  return payload as OrganizationImportResult
 }
 
 /**

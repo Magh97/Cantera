@@ -83,6 +83,9 @@ $env:License__PublicKey = (Get-Content (Join-Path $root 'scripts/license/dev-pub
 # IAM-09 is enforced in production; the browser suite runs with it off so the older specs keep
 # signing in with a password. mfa.spec.ts covers the flows of an account that already has a factor.
 $env:Auth__MfaRequiredForAdministrators = 'false'
+# The browser suite signs in from one address hundreds of times in a minute; the production
+# default stays at 120/min and the suite raises it so a test is not a rate-limit test.
+$env:Auth__RateLimit__PermitLimit = '2000'
 # The directory callback must return to the preview the browser is on, not to the TLS port the proxy
 # targets; the provider redirect and the exchange use the same value.
 $env:Auth__Oidc__RedirectBase = 'http://localhost:4173'

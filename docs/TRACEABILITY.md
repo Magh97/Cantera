@@ -12,7 +12,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 
 | Requirement | Endpoints | Tables | Test |
 | :--- | :--- | :--- | :--- |
-| TEN-01 | `GET /settings` `PATCH /settings` `GET /organizations` | tenant, organization | integration: settings round trip; organization scope |
+| TEN-01 | `GET /settings` `PATCH /settings` `GET /organizations` `POST /organizations/{id}/import` | tenant, organization, organization_membership | integration: settings round trip; organization scope; structure import |
 | TEN-02 | `PATCH /settings` | tenant | integration: branding in the rendered mail |
 | TEN-03 | `GET /settings` `PATCH /settings` | tenant_setting | integration: validity and retention applied |
 | TEN-04 | internal — row-level security | every tenant table | integration: two tenants, unfiltered query |

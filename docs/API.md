@@ -49,6 +49,7 @@ One contract, one version prefix, one error envelope. 118 operations, all declar
 | `PUT /users/{id}/roles` | 0.1.1 | Replace the role set |
 | `GET /roles` | 0.1.1 | The five seeded roles |
 | `GET /organizations` | 2.0.1 | Organizations the signed-in account can see |
+| `POST /organizations/{id}/import` | 2.0.1 | Import units, positions and employees of one organization |
 | `GET /settings` | 0.1.1 | Tenant settings |
 | `PATCH /settings` | 0.1.1 | Update settings |
 | `POST /settings/smtp/test` | 0.4.1 | Test the SMTP settings |
