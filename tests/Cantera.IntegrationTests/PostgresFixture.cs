@@ -50,6 +50,9 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public Tenant Login { get; private set; } = null!;
 
+    /// <summary>A fourth tenant with no business rows, so the report tests can count exactly.</summary>
+    public Tenant Reports { get; private set; } = null!;
+
     /// <summary>Movable clock: the fifteen-minute window is proved by moving time, not by waiting.</summary>
     public TestClock Clock { get; } = new();
 
@@ -115,6 +118,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         Acme = await SeedTenantAsync("acme", "Acme, S.A. de C.V.", "ana@acme.test", "Ana Ruiz");
         Globex = await SeedTenantAsync("globex", "Globex, S.A. de C.V.", "beto@globex.test", "Beto Lara");
         Login = await SeedTenantAsync(LoginSlug, "Login, S.A. de C.V.", LoginEmail, "Administrador", LoginPassword);
+        Reports = await SeedTenantAsync("reports", "Reports, S.A. de C.V.", "reports@reports.test", "Reports");
     }
 
     public async Task DisposeAsync() => await _container.DisposeAsync();

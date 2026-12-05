@@ -53,6 +53,36 @@ public static class ReportEndpoints
             .WithSummary("Effectiveness per source channel")
             .RequireSignedIn();
 
+        group.MapGet("/sla", async (
+                DateOnly? from,
+                DateOnly? to,
+                ReportHandlers handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.SlaAsync(from, to, cancellationToken)))
+            .WithName("reports.sla")
+            .WithSummary("Stage compliance with the business-day target")
+            .RequireSignedIn();
+
+        group.MapGet("/rejections", async (
+                DateOnly? from,
+                DateOnly? to,
+                ReportHandlers handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.RejectionsAsync(from, to, cancellationToken)))
+            .WithName("reports.rejections")
+            .WithSummary("Rejections by reason and stage")
+            .RequireSignedIn();
+
+        group.MapGet("/terminations", async (
+                DateOnly? from,
+                DateOnly? to,
+                ReportHandlers handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.TerminationsAsync(from, to, cancellationToken)))
+            .WithName("reports.terminations")
+            .WithSummary("Terminations by kind, unit and month")
+            .RequireSignedIn();
+
         return endpoints;
     }
 }

@@ -30,6 +30,37 @@ public sealed record SourceRow(
 public sealed record SourceReport(
     DateOnly From, DateOnly To, int Applications, IReadOnlyList<SourceRow> Sources);
 
+public sealed record SlaRow(
+    string StageKey,
+    string StageName,
+    short TargetDays,
+    int Applications,
+    double MedianActualDays,
+    int WithinTarget,
+    double WithinRate,
+    int Overdue);
+
+public sealed record SlaReport(DateOnly From, DateOnly To, int Overdue, IReadOnlyList<SlaRow> Stages);
+
+public sealed record RejectionRow(
+    string ReasonCode, string ReasonName, string StageKey, string StageName, int Count);
+
+public sealed record RejectionReport(DateOnly From, DateOnly To, int Total, IReadOnlyList<RejectionRow> Rejections);
+
+public sealed record TerminationUnitRow(
+    Guid UnitId, string UnitName, int Voluntary, int Involuntary, int Total);
+
+public sealed record TerminationMonthRow(string Month, int Voluntary, int Involuntary, int Total);
+
+public sealed record TerminationReport(
+    DateOnly From,
+    DateOnly To,
+    int Voluntary,
+    int Involuntary,
+    int Total,
+    IReadOnlyList<TerminationUnitRow> Units,
+    IReadOnlyList<TerminationMonthRow> Months);
+
 public interface IReportDirectory
 {
     Task<FunnelReport> FunnelAsync(ReportRange range, CancellationToken cancellationToken);
@@ -39,6 +70,12 @@ public interface IReportDirectory
     Task<CostPerHireReport> CostPerHireAsync(ReportRange range, CancellationToken cancellationToken);
 
     Task<SourceReport> SourcesAsync(ReportRange range, CancellationToken cancellationToken);
+
+    Task<SlaReport> SlaAsync(ReportRange range, CancellationToken cancellationToken);
+
+    Task<RejectionReport> RejectionsAsync(ReportRange range, CancellationToken cancellationToken);
+
+    Task<TerminationReport> TerminationsAsync(ReportRange range, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -59,6 +96,15 @@ public sealed class ReportHandlers(IReportDirectory reports, IClock clock)
 
     public Task<SourceReport> SourcesAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
         reports.SourcesAsync(Range(from, to), cancellationToken);
+
+    public Task<SlaReport> SlaAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        reports.SlaAsync(Range(from, to), cancellationToken);
+
+    public Task<RejectionReport> RejectionsAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        reports.RejectionsAsync(Range(from, to), cancellationToken);
+
+    public Task<TerminationReport> TerminationsAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        reports.TerminationsAsync(Range(from, to), cancellationToken);
 
     private ReportRange Range(DateOnly? from, DateOnly? to)
     {

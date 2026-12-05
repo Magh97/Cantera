@@ -15,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Cantera.IntegrationTests;
 
 /// <summary>
-/// T-109, RPT-01 to RPT-04. One tenant of its own (Globex) so the cohort is exact: two applications
+/// T-109, RPT-01 to RPT-04. One tenant of its own (Reports) so the cohort is exact: two applications
 /// in the range, one reaches the interview and the contract, the publication costs 100 and the
 /// approval and registration happen the same day.
 /// </summary>
@@ -47,8 +47,8 @@ public sealed class ReportTests : IClassFixture<PostgresFixture>
 
         await using var db = _fixture.CreateContext();
         var tenant = new CurrentTenant();
-        tenant.Bind(_fixture.Globex.Id);
-        var reports = new EfReportDirectory(db, tenant);
+        tenant.Bind(_fixture.Reports.Id);
+        var reports = new EfReportDirectory(db, tenant, _fixture.Clock);
 
         var funnel = await reports.FunnelAsync(range, CancellationToken.None);
         Assert.Equal(2, funnel.Total);
@@ -81,14 +81,110 @@ public sealed class ReportTests : IClassFixture<PostgresFixture>
         var costRow = Assert.Single(cost.Vacancies);
         Assert.Equal(100m, costRow.Cost);
         Assert.Equal(100m, costRow.CostPerHire);
+
+        await AddDetailAsync();
+
+        var sla = await reports.SlaAsync(range, CancellationToken.None);
+        var screening = sla.Stages.Single(stage => stage.StageKey == "screening");
+        Assert.Equal(1, screening.Applications);
+        Assert.Equal(1, screening.WithinTarget);
+        Assert.Equal(0, screening.MedianActualDays);
+
+        var rejections = await reports.RejectionsAsync(range, CancellationToken.None);
+        Assert.Equal(1, rejections.Total);
+        var rejection = Assert.Single(rejections.Rejections);
+        Assert.Equal("no_response", rejection.ReasonCode);
+        Assert.Equal("received", rejection.StageKey);
+
+        var terminations = await reports.TerminationsAsync(range, CancellationToken.None);
+        Assert.Equal(1, terminations.Total);
+        Assert.Equal(1, terminations.Voluntary);
+        Assert.Equal(0, terminations.Involuntary);
+        Assert.Single(terminations.Units);
+        Assert.Single(terminations.Months);
+    }
+
+    private async Task AddDetailAsync()
+    {
+        await using var db = _fixture.CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Reports.Id);
+
+        var tenantId = _fixture.Reports.Id;
+        var actor = await db.UserAccounts.FirstAsync(row => row.TenantId == tenantId);
+        var received = await db.PipelineStages.SingleAsync(row => row.Key == "received");
+        var rejected = await db.PipelineStages.SingleAsync(row => row.Kind == StageKind.Rejected);
+        var channel = await db.PublicationChannels.FirstAsync(row => row.TenantId == tenantId);
+        var vacancy = await db.Vacancies.FirstAsync(row => row.TenantId == tenantId);
+
+        var candidate = new Candidate { TenantId = tenantId, LastActivityAt = _fixture.Clock.UtcNow };
+        candidate.Register("Persona Rechazada", $"rejected-{Guid.NewGuid():N}@example.test", phone: null);
+        db.Candidates.Add(candidate);
+        await db.SaveChangesAsync();
+
+        var application = new CandidateApplication
+        {
+            TenantId = tenantId,
+            VacancyId = vacancy.Id,
+            CandidateId = candidate.Id,
+            CurrentStageId = received.Id,
+            SourceChannelId = channel.Id,
+        };
+        db.Applications.Add(application);
+        await db.SaveChangesAsync();
+
+        db.StageTransitions.Add(new StageTransition
+        {
+            TenantId = tenantId,
+            ApplicationId = application.Id,
+            FromStageId = received.Id,
+            ToStageId = rejected.Id,
+            ActorId = actor.Id,
+            ReasonCode = "no_response",
+            OccurredAt = _fixture.Clock.UtcNow,
+        });
+
+        application.MoveTo(rejected.Id, _fixture.Clock.UtcNow, close: true);
+
+        var unit = new OrgUnit { TenantId = tenantId, Code = $"RT-{Guid.NewGuid():N}"[..12], Name = "Unidad de bajas" };
+        db.OrgUnits.Add(unit);
+        await db.SaveChangesAsync();
+
+        var position = new Position
+        {
+            TenantId = tenantId,
+            UnitId = unit.Id,
+            Code = $"RT-{Guid.NewGuid():N}"[..16],
+            Title = "Puesto de bajas",
+            SingleHeadcount = false,
+        };
+        db.Positions.Add(position);
+        await db.SaveChangesAsync();
+
+        var today = DateOnly.FromDateTime(_fixture.Clock.UtcNow.UtcDateTime);
+
+        db.Employees.Add(new Employee
+        {
+            TenantId = tenantId,
+            EmployeeNumber = $"RT-{Guid.NewGuid():N}"[..12],
+            FullName = "Persona que se fue",
+            PositionId = position.Id,
+            UnitId = unit.Id,
+            HireDate = today.AddYears(-1),
+            Status = EmployeeStatus.Terminated,
+            TerminationKind = TerminationKind.Voluntary,
+            TerminationDate = today,
+        });
+
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     private async Task<(Guid ChannelId, string ChannelName)> SeedAsync()
     {
         await using var db = _fixture.CreateContext();
-        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Globex.Id);
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Reports.Id);
 
-        var tenantId = _fixture.Globex.Id;
+        var tenantId = _fixture.Reports.Id;
         var actor = await db.UserAccounts.FirstAsync(row => row.TenantId == tenantId);
         var received = await db.PipelineStages.SingleAsync(row => row.Key == "received");
         var screening = await db.PipelineStages.SingleAsync(row => row.Key == "screening");

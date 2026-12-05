@@ -1,7 +1,9 @@
+using System.Globalization;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Offers;
 using Cantera.Application.Reports;
 using Cantera.Domain.Contracts;
+using Cantera.Domain.Org;
 using Cantera.Domain.Pipeline;
 using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
@@ -17,7 +19,8 @@ namespace Cantera.Infrastructure.Reports;
 /// </summary>
 public sealed class EfReportDirectory(
     CanteraDbContext db,
-    ICurrentTenant currentTenant) : IReportDirectory
+    ICurrentTenant currentTenant,
+    IClock clock) : IReportDirectory
 {
     public async Task<FunnelReport> FunnelAsync(ReportRange range, CancellationToken cancellationToken)
     {
@@ -216,6 +219,191 @@ public sealed class EfReportDirectory(
 
         await transaction.CommitAsync(cancellationToken);
         return new SourceReport(range.From, range.To, cohort.Count, rows);
+    }
+
+    public async Task<SlaReport> SlaAsync(ReportRange range, CancellationToken cancellationToken)
+    {
+        var (from, to) = Bounds(range);
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var stages = await db.PipelineStages.AsNoTracking()
+            .Where(stage => stage.Kind == StageKind.Active)
+            .OrderBy(stage => stage.Position)
+            .ToListAsync(cancellationToken);
+
+        var exits = await db.StageTransitions.AsNoTracking()
+            .Where(transition => transition.OccurredAt >= from
+                && transition.OccurredAt < to
+                && transition.FromStageId != null)
+            .Select(transition => new { transition.ApplicationId, transition.FromStageId, transition.OccurredAt })
+            .ToListAsync(cancellationToken);
+
+        var applicationIds = exits.Select(exit => exit.ApplicationId).Distinct().ToList();
+
+        var history = await db.StageTransitions.AsNoTracking()
+            .Where(transition => applicationIds.Contains(transition.ApplicationId))
+            .Select(transition => new { transition.ApplicationId, transition.ToStageId, transition.OccurredAt })
+            .ToListAsync(cancellationToken);
+
+        var created = await (
+            from application in db.Applications.AsNoTracking()
+            join candidate in db.Candidates.AsNoTracking() on application.CandidateId equals candidate.Id
+            where applicationIds.Contains(application.Id)
+            select new { application.Id, candidate.CreatedAt })
+            .ToDictionaryAsync(row => row.Id, row => row.CreatedAt, cancellationToken);
+
+        var active = await db.Applications.AsNoTracking()
+            .Where(application => application.Status == ApplicationStatus.Active)
+            .Select(application => new { application.CurrentStageId, application.CurrentSince })
+            .ToListAsync(cancellationToken);
+
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+        var rows = new List<SlaRow>(stages.Count);
+
+        foreach (var stage in stages)
+        {
+            var durations = new List<int>();
+
+            foreach (var exit in exits.Where(exit => exit.FromStageId == stage.Id))
+            {
+                var entry = history
+                    .Where(row => row.ApplicationId == exit.ApplicationId
+                        && row.ToStageId == stage.Id
+                        && row.OccurredAt < exit.OccurredAt)
+                    .OrderByDescending(row => row.OccurredAt)
+                    .Select(row => (DateTimeOffset?)row.OccurredAt)
+                    .FirstOrDefault();
+
+                var entryAt = entry
+                    ?? (created.TryGetValue(exit.ApplicationId, out var at) ? at : exit.OccurredAt);
+
+                durations.Add(BusinessDays.Between(
+                    DateOnly.FromDateTime(entryAt.UtcDateTime),
+                    DateOnly.FromDateTime(exit.OccurredAt.UtcDateTime)));
+            }
+
+            var within = durations.Count(days => days <= stage.SlaDays);
+            var overdue = active.Count(application => application.CurrentStageId == stage.Id
+                && BusinessDays.Between(DateOnly.FromDateTime(application.CurrentSince.UtcDateTime), today) > stage.SlaDays);
+
+            rows.Add(new SlaRow(
+                stage.Key,
+                stage.Name,
+                stage.SlaDays,
+                durations.Count,
+                Median(durations),
+                within,
+                durations.Count == 0 ? 0 : (double)within / durations.Count,
+                overdue));
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return new SlaReport(range.From, range.To, rows.Sum(row => row.Overdue), rows);
+    }
+
+    public async Task<RejectionReport> RejectionsAsync(ReportRange range, CancellationToken cancellationToken)
+    {
+        var (from, to) = Bounds(range);
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var rejected = await db.PipelineStages.AsNoTracking()
+            .Where(stage => stage.Kind == StageKind.Rejected)
+            .Select(stage => stage.Id)
+            .ToListAsync(cancellationToken);
+
+        var transitions = await db.StageTransitions.AsNoTracking()
+            .Where(transition => rejected.Contains(transition.ToStageId)
+                && transition.OccurredAt >= from
+                && transition.OccurredAt < to)
+            .Select(transition => new { transition.FromStageId, transition.ReasonCode })
+            .ToListAsync(cancellationToken);
+
+        var reasons = await db.RejectionReasons.AsNoTracking()
+            .ToDictionaryAsync(reason => reason.Key, reason => reason.Name, cancellationToken);
+
+        var stages = await db.PipelineStages.AsNoTracking()
+            .Select(stage => new { stage.Id, stage.Key, stage.Name })
+            .ToListAsync(cancellationToken);
+
+        var byId = stages.ToDictionary(stage => stage.Id);
+
+        var rows = transitions
+            .GroupBy(transition => new { transition.ReasonCode, transition.FromStageId })
+            .Select(group =>
+            {
+                var code = group.Key.ReasonCode ?? "—";
+                var stage = group.Key.FromStageId is { } id && byId.TryGetValue(id, out var row) ? row : null;
+
+                return new RejectionRow(
+                    code,
+                    reasons.GetValueOrDefault(code, code),
+                    stage?.Key ?? "—",
+                    stage?.Name ?? "—",
+                    group.Count());
+            })
+            .OrderByDescending(row => row.Count)
+            .ToList();
+
+        await transaction.CommitAsync(cancellationToken);
+        return new RejectionReport(range.From, range.To, transitions.Count, rows);
+    }
+
+    public async Task<TerminationReport> TerminationsAsync(ReportRange range, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var employees = await db.Employees.AsNoTracking()
+            .Where(employee => employee.Status == EmployeeStatus.Terminated
+                && employee.TerminationDate != null
+                && employee.TerminationDate >= range.From
+                && employee.TerminationDate <= range.To)
+            .ToListAsync(cancellationToken);
+
+        var units = await db.OrgUnits.AsNoTracking()
+            .ToDictionaryAsync(unit => unit.Id, unit => unit.Name, cancellationToken);
+
+        var unitRows = employees
+            .GroupBy(employee => employee.UnitId)
+            .Select(group => new TerminationUnitRow(
+                group.Key,
+                units.GetValueOrDefault(group.Key, "—"),
+                group.Count(employee => employee.TerminationKind == TerminationKind.Voluntary),
+                group.Count(employee => employee.TerminationKind == TerminationKind.Involuntary),
+                group.Count()))
+            .OrderByDescending(row => row.Total)
+            .ToList();
+
+        var monthRows = employees
+            .GroupBy(employee => employee.TerminationDate!.Value.ToString("yyyy-MM", CultureInfo.InvariantCulture))
+            .Select(group => new TerminationMonthRow(
+                group.Key,
+                group.Count(employee => employee.TerminationKind == TerminationKind.Voluntary),
+                group.Count(employee => employee.TerminationKind == TerminationKind.Involuntary),
+                group.Count()))
+            .OrderBy(row => row.Month)
+            .ToList();
+
+        var voluntary = employees.Count(employee => employee.TerminationKind == TerminationKind.Voluntary);
+        var involuntary = employees.Count(employee => employee.TerminationKind == TerminationKind.Involuntary);
+
+        await transaction.CommitAsync(cancellationToken);
+        return new TerminationReport(
+            range.From, range.To, voluntary, involuntary, employees.Count, unitRows, monthRows);
+    }
+
+    private static double Median(List<int> values)
+    {
+        if (values.Count == 0)
+        {
+            return 0;
+        }
+
+        var sorted = values.OrderBy(value => value).ToList();
+        var middle = sorted.Count / 2;
+
+        return sorted.Count % 2 == 1
+            ? sorted[middle]
+            : (sorted[middle - 1] + sorted[middle]) / 2.0;
     }
 
     private async Task<List<CohortRow>> CohortAsync(ReportRange range, CancellationToken cancellationToken)
