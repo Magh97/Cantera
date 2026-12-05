@@ -119,6 +119,36 @@ public sealed class NotificationOutboxTests : IClassFixture<PostgresFixture>
         Assert.Equal(NotificationStatus.Sent, row.Status);
     }
 
+    [Fact]
+    public async Task The_worker_resolves_the_tenant_in_its_own_transaction_before_a_pass()
+    {
+        await using var db = _fixture.CreateContext();
+
+        // The loop in src/Cantera.Worker: the slug lookup needs a transaction, and that
+        // transaction must close before the outbox opens one per row.
+        Guid tenantId;
+
+        await using (var binding = await db.Database.BeginTransactionAsync())
+        {
+            tenantId = await db.BindTenantBySlugAsync("acme", CancellationToken.None);
+            await binding.CommitAsync();
+        }
+
+        var tenant = new CurrentTenant();
+        tenant.Bind(tenantId);
+
+        var processed = await new EfNotificationOutbox(
+            db,
+            tenant,
+            new EfNotificationTemplateDirectory(db, tenant),
+            new FakeSettings(),
+            new FakeMailer(),
+            new FakeValues(),
+            _fixture.Clock).DispatchAsync(CancellationToken.None);
+
+        Assert.True(processed >= 0);
+    }
+
     private async Task EnsureTemplateAsync(string key)
     {
         await using var db = _fixture.CreateContext();

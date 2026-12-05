@@ -77,6 +77,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IEmployeeDirectory, EfEmployeeDirectory>();
         services.AddScoped<IChartDirectory, EfChartDirectory>();
         services.AddScoped<IUserDirectory, EfUserDirectory>();
+        services.AddScoped<IAuditContext, SystemAuditContext>();
         services.AddScoped<IAuditWriter, EfAuditWriter>();
         services.AddScoped<IAuditDirectory, EfAuditDirectory>();
         services.AddScoped<ITemplateDirectory, EfTemplateDirectory>();

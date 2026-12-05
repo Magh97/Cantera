@@ -82,7 +82,18 @@ static async Task RunWorkerAsync(string slug)
         {
             await using var scope = provider.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<CanteraDbContext>();
-            var tenantId = await db.BindTenantBySlugAsync(slug, stopping.Token);
+
+            // Resolving the tenant needs a transaction because the policy that allows the slug
+            // lookup is bound to one. It closes before the passes open their own, since the
+            // outbox sends each row in a separate transaction.
+            Guid tenantId;
+
+            await using (var binding = await db.Database.BeginTransactionAsync(stopping.Token))
+            {
+                tenantId = await db.BindTenantBySlugAsync(slug, stopping.Token);
+                await binding.CommitAsync(stopping.Token);
+            }
+
             scope.ServiceProvider.GetRequiredService<ITenantBinder>().Bind(tenantId);
 
             var outbox = scope.ServiceProvider.GetRequiredService<INotificationOutbox>();
