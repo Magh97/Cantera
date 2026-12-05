@@ -24,6 +24,45 @@ public sealed class ContractDocumentTests
         Assert.True(operations > 0, "the contract declares no operation");
     }
 
+    [Fact]
+    public void The_contract_declares_every_path_and_operation_once()
+    {
+        var contract = new FileInfo(Path.Combine(RepositoryRoot().FullName, "docs", "api", "openapi.yaml"));
+        var lines = File.ReadAllLines(contract.FullName);
+
+        // A duplicated path or method is a YAML duplicate key: the parser keeps one and the
+        // contract silently loses an operation, which is how 132 lines became 131 operations.
+        var paths = new List<string>();
+        var operations = new HashSet<string>(StringComparer.Ordinal);
+        string? current = null;
+
+        foreach (var line in lines)
+        {
+            if (line.StartsWith("  /", StringComparison.Ordinal) && line.EndsWith(':'))
+            {
+                current = line.Trim();
+                Assert.False(paths.Contains(current), $"the contract repeats {current}");
+                paths.Add(current);
+                continue;
+            }
+
+            var method = line.Trim();
+
+            if (current is not null
+                && line.StartsWith("    ", StringComparison.Ordinal)
+                && !line.StartsWith("      ", StringComparison.Ordinal)
+                && Methods.Contains(method, StringComparer.Ordinal))
+            {
+                Assert.True(
+                    operations.Add($"{current} {method}"),
+                    $"the contract repeats {method} under {current}");
+            }
+        }
+
+        Assert.Equal(paths.Count, lines.Count(line => line.StartsWith("  /", StringComparison.Ordinal)));
+        Assert.True(operations.Count > 0, "the contract declares no operation");
+    }
+
     private static DirectoryInfo RepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

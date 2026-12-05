@@ -2,6 +2,12 @@
 
 All notable changes to this documentation set. Format follows Keep a Changelog; versioning follows the release slices.
 
+## [Unreleased]
+
+### Fixed
+
+- The contract declared `/questions/{id}` twice, so the YAML parser kept one block and the document actually carried 131 operations while `API.md` listed 132. Both methods now live under one path, and the contract test rejects a repeated path or a repeated method. The backend suite is 388 cases (319 integration, 67 unit, 2 contract).
+
 ## [1.1.0] - 2026-12-05
 
 ### Changed

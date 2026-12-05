@@ -722,7 +722,6 @@ paths:
       x-status: v0.4
       responses:
         "200": { description: Updated }
-  /questions/{id}:
     delete:
       tags: [Questionnaires]
       summary: Remove a question and its dependants
