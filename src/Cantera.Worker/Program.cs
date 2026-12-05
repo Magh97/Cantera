@@ -1,4 +1,5 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Candidates;
 using Cantera.Application.Catalogs.Documents;
 using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Catalogs.Rejections;
@@ -87,11 +88,18 @@ static async Task RunWorkerAsync(string slug)
             var outbox = scope.ServiceProvider.GetRequiredService<INotificationOutbox>();
             var expired = await scope.ServiceProvider.GetRequiredService<IExpireOffersJob>()
                 .RunAsync(stopping.Token);
+            var swept = await scope.ServiceProvider.GetRequiredService<IRetentionSweepJob>()
+                .RunAsync(stopping.Token);
             var processed = await outbox.DispatchAsync(stopping.Token);
 
             if (expired > 0)
             {
                 Console.WriteLine($"{DateTimeOffset.UtcNow:O} expired {expired} offer(s).");
+            }
+
+            if (swept > 0)
+            {
+                Console.WriteLine($"{DateTimeOffset.UtcNow:O} anonymized {swept} candidate(s) past retention.");
             }
 
             if (processed > 0)

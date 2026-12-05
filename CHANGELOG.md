@@ -16,6 +16,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The last three reports (T-111): `GET /reports/sla` shows each stage's target, the median business days of the stays that ended in the range, the share within target and the active applications already past it; `/reports/rejections` groups the rejected transitions by reason and the stage they left, and the counts sum to the range's total; `/reports/terminations` counts the roster transitions by voluntary and involuntary, by unit and by month, and both groupings sum to the same total.
 - The reports screen (T-112): seven tabs over one visible date range, each report stating its period and definition in one line, the table it renders and a CSV export of what is on screen. The rail gains a Reportes area and the reports share the same handler and range validation.
 - Erasing and blocking candidates (T-113): `POST /candidates/{id}/erase` anonymizes the identifying fields, deletes the bytes of the CV and the hiring documents, keeps the applications and the timeline, and writes the audit; the contract file stays because it is the company's signed record. `PATCH /candidates/{id}` accepts `blocked`, and creating a candidate from an intake whose email belongs to a blocked record returns `CANDIDATE_BLOCKED`.
+- The retention sweep (T-114): the worker anonymizes every candidate whose last activity is older than the tenant's retention months, through the same erasure path, and reports how many it processed; the next pass finds them stamped and does nothing.
 
 ## [0.3.3] - 2026-12-04
 
