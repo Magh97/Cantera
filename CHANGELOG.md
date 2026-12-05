@@ -8,6 +8,10 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 - The `0.5.1` slice is decomposed into eight tasks (50 h, 24 points): a signed offline licence and its screen, administrator MFA with its screens, a versioned package with the `SCHEMA_AHEAD` guard, a tested rollback, installation as a service on Windows and Linux, and a timed rehearsal of install, update and rollback. The wave now counts 129 tasks, 728 h and 374 points, and the plan traces 141 of the 143 requirement IDs.
 
+### Added
+
+- The offline licence (T-122): `GET /license` reports the state, the seats and the exact issue and expiry dates; the file is a signed envelope with the tenant, the seats and the dates, verified locally against the vendor's embedded P-256 key. An expired, tampered or foreign licence refuses sign-in with `LICENSE_INVALID` before the credentials are read; an installation with no file is unlicensed and stays open so its administrator can activate one.
+
 ## [0.4.1] - 2026-12-04
 
 ### Added

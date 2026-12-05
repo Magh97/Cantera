@@ -153,7 +153,7 @@ paths:
       summary: Current license status
       x-status: v0.5
       responses:
-        "200": { description: Seats, issue and expiry dates }
+        "200": { description: State, seats, issue and expiry dates, and the refusal code }
   /license/activate:
     post:
       tags: [Settings]

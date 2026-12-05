@@ -16,7 +16,7 @@ public sealed class CanteraApiFactory : WebApplicationFactory<Program>
 {
     private readonly PostgresFixture _fixture;
 
-    public CanteraApiFactory(PostgresFixture fixture, string? connectionString = null)
+    public CanteraApiFactory(PostgresFixture fixture, string? connectionString = null, string? licensePath = null)
     {
         _fixture = fixture;
 
@@ -26,6 +26,8 @@ public sealed class CanteraApiFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("Tenant__Slug", PostgresFixture.LoginSlug);
         Environment.SetEnvironmentVariable("Auth__SigningKey", PostgresFixture.SigningKey);
         Environment.SetEnvironmentVariable("Database__MigrateOnStart", "false");
+        Environment.SetEnvironmentVariable("License__Path", licensePath ?? TestLicense.ValidPath);
+        Environment.SetEnvironmentVariable("License__PublicKey", TestLicense.PublicKey);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

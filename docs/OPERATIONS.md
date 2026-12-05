@@ -34,6 +34,12 @@ Target: under 60 minutes, excluding the PostgreSQL install (NFR-6.1).
 
 **Rollback of a failed install** is "delete the database, the service and the storage directory". Nothing else exists yet.
 
+### 2.1 The licence file
+
+`License:Path` points at the signed file, default `license/license.json` beside the binary. The file is an envelope of two base64 values: a payload with `tenant`, `seats`, `issuedOn` and `expiresOn`, and an ECDSA P-256 signature over those exact payload bytes. Verification is local and always; no endpoint is contacted for it.
+
+Without a file the installation is **unlicensed** and sign-in stays open, so the first administrator can activate one. With a file that is expired, tampered, unsigned or issued for another tenant, **sign-in is refused with `LICENSE_INVALID`** before the credentials are read, while an already signed-in session keeps working.
+
 ## 3. Update
 
 | # | Step | Why |

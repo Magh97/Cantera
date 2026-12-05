@@ -1,22 +1,36 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Errors;
+using Cantera.Application.Licensing;
 using Cantera.Domain.Common;
 
 namespace Cantera.Application.Iam.Login;
 
 /// <summary>
-/// IAM-01 and IAM-02. The order of the checks is the security design, not a detail:
-/// unknown account and wrong password answer with the same code and the same elapsed
-/// time, and a locked account answers before the password is even read.
+/// IAM-01, IAM-02 and TEN-05. The order of the checks is the security design, not a detail:
+/// an invalid licence refuses before credentials are read, unknown account and wrong password
+/// answer with the same code and the same elapsed time, and a locked account answers before the
+/// password is even read.
 /// </summary>
 public sealed class LoginHandler(
     IIdentityGateway identity,
     IPasswordHasher passwords,
     ISessionTokens sessions,
+    ILicenseStatusReader license,
     IClock clock)
 {
     public async Task<SessionPair> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
     {
+        var permission = license.Read();
+
+        if (permission.BlocksSignIn)
+        {
+            // The person at the login screen gets the code and one sentence; the expiry date and
+            // the reason stay on GET /license, where an administrator reads them after signing in.
+            throw new DomainException(
+                ErrorCodes.LicenseInvalid,
+                "The installation license is invalid or has expired.");
+        }
+
         var email = Normalize(command.Email);
         var password = command.Password ?? string.Empty;
 

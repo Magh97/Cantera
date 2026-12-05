@@ -219,6 +219,7 @@ api.MapTemplateEndpoints();
 api.MapPublicationEndpoints();
 api.MapDocumentEndpoints();
 api.MapSettingsEndpoints();
+api.MapLicenseEndpoints();
 api.MapNotificationEndpoints();
 api.MapReportEndpoints();
 api.MapExportEndpoints();
