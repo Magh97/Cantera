@@ -141,7 +141,17 @@ The export writes the same zip the administrator downloads: the three CSVs, the 
 
 ### 2.7 Directory sign-in
 
-The administrator sets the issuer, the client id and the secret in Configuración (the secret is write-only). The login screen asks `/auth/oidc/status`, and when it is enabled offers the directory: `/auth/oidc/start` redirects with state, nonce and PKCE, the provider returns to `/auth/oidc/callback`, and the callback leaves a one-time ticket that `/auth/oidc/exchange` turns into a session. The account is linked by the directory subject; a verified email links an existing account the first time. An unknown email is not provisioned. If the linked account has TOTP, the exchange returns an MFA challenge instead of a session and the login screen asks for the code (the same `/auth/mfa/verify` a password sign-in uses); an account without a factor enters directly. State and ticket are single-use and expire; a provider that cannot be reached answers `OIDC_PROVIDER_ERROR`. The callback URL is the origin the browser is on (the SPA sends it and only the same host is accepted) or `Auth:Oidc:RedirectBase` when a proxy hides the public address; the start stores it, so the exchange uses exactly the same value.
+The administrator sets the issuer, the client id and the secret in Configuración (the secret is write-only). The login screen asks `/auth/oidc/status`, and when it is enabled offers the directory: `/auth/oidc/start` redirects with state, nonce and PKCE, the provider returns to `/auth/oidc/callback`, and the callback leaves a one-time ticket that `/auth/oidc/exchange` turns into a session. The account is linked by the directory subject; a verified email links an existing account the first time. An unknown email is not provisioned. If the linked account has TOTP, the exchange returns an MFA challenge instead of a session and the login screen asks for the code (the same `/auth/mfa/verify` a password sign-in uses); an account without a factor enters directly. State and ticket are single-use and expire; a provider that cannot be reached answers `OIDC_PROVIDER_ERROR`.
+
+The browser suite exercises the whole flow against a real provider, not a stub. The `oidc` compose profile raises Keycloak with the `cantera` realm, the public client `cantera-e2e` (PKCE, callback `http://localhost:4173/api/v1/auth/oidc/callback`) and the user `directorio@acme.test`; `deploy/keycloak/` carries the realm in the image because a bind mount from the host is not available in every Docker Desktop setup. `scripts/e2e.ps1` starts it, waits for discovery, runs the spec and stops it; the spec creates the local account, configures the tenant, signs in on Keycloak's own form and clears the directory in a `finally`. To run it by hand:
+
+```
+docker compose --profile oidc up -d --build keycloak
+./scripts/e2e.ps1            # 40 browser cases, including the real issuer
+docker compose --profile oidc down
+```
+
+The realm is disposable: it lives inside the container, and a recreated container imports it again with the same user id. The callback URL is the origin the browser is on (the SPA sends it and only the same host is accepted) or `Auth:Oidc:RedirectBase` when a proxy hides the public address; the start stores it, so the exchange uses exactly the same value.
 
 ## 4. Backup and restore
 

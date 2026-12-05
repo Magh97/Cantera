@@ -42,3 +42,8 @@ delete from org_unit;
 -- The demo recruiter was created once with an encoding mistake; reset repairs the name so the
 -- screens do not show it as "IvÃ¡n". U& keeps this file ASCII and survives a Windows pipe.
 update user_account set full_name = U&'Iv\00e1n Pardo' where email = 'reclutador@acme.test';
+
+-- T-138. The real directory links its own account by subject. The Keycloak user has a fixed id,
+-- and clearing the link keeps the suite independent of the order the issuer specs run in or of a
+-- reimport of the realm.
+update user_account set external_subject = null where email = 'directorio@acme.test';

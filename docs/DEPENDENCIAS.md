@@ -49,6 +49,7 @@ Inventario esperado, política de versiones y las que se decidió no usar. Una d
 | WireMock.Net | última estable | SMTP e IMAP simulados |
 | Playwright | última estable | End to end; el cliente se prueba con `@playwright/test` en `web/e2e`, chromium por defecto y los otros dos motores bajo demanda |
 | axe-core | última estable | Accesibilidad en el E2E, vía `@axe-core/playwright` |
+| Keycloak | 26 (imagen de compose, perfil `oidc`) | Emisor OIDC real para el e2e del directorio; reino, cliente y usuario en `deploy/keycloak/` | Solo pruebas: no forma parte del producto |
 | k6 | binario | Carga y NFR de performance |
 
 ## 4. No se usa

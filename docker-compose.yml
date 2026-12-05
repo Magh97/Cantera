@@ -74,6 +74,23 @@ services:
     volumes:
       - storage:/app/storage
 
+  # T-138. A real OpenID provider for the browser suite: a realm, a public client and a user whose
+  # email matches a local account. Only the oidc profile starts it; scripts/e2e.ps1 brings it up,
+  # waits for discovery and stops it. Not part of the product: the install is one binary.
+  keycloak:
+    image: cantera-keycloak:dev
+    build:
+      context: ./deploy/keycloak
+      dockerfile: Dockerfile
+    profiles: ['oidc']
+    command: ['start-dev', '--import-realm']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: 'admin'
+      KC_BOOTSTRAP_ADMIN_PASSWORD: 'admin'
+      KC_HOSTNAME_STRICT: 'false'
+    ports:
+      - '8082:8080'
+
   # One shot: creates the tenant, its five roles and the first administrator. Run it once
   # against an empty database; a second run fails on the duplicate slug, which is the point.
   provision:

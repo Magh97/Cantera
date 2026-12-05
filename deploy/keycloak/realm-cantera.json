@@ -1,0 +1,44 @@
+{
+  "realm": "cantera",
+  "displayName": "Cantera",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "clients": [
+    {
+      "clientId": "cantera-e2e",
+      "name": "Cantera browser suite",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:4173/api/v1/auth/oidc/callback"],
+      "webOrigins": ["http://localhost:4173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4173/*"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "c9a1f3d2-7b4e-4a51-9d0e-2f6b8c1a5e30",
+      "username": "directorio",
+      "email": "directorio@acme.test",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Cuenta",
+      "lastName": "Directorio",
+      "credentials": [
+        { "type": "password", "value": "Cantera.2026!", "temporary": false }
+      ]
+    }
+  ]
+}
