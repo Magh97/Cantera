@@ -1,6 +1,6 @@
 # Plan de tareas — Sistema de Reclutamiento
 
-Ola progresiva. `v0.0` a `v0.5` están desglosadas, verificadas y completas; `v1.0` se declara por release y se re-descompone al abrirse.
+Ola progresiva. `v0.0` a `v0.5` están desglosadas, verificadas y completas; `v1.0` está desglosada y por ejecutar.
 
 **Escala:** 1 h = 1 punto · 3 h = 2 puntos · 8 h = 3 puntos. **Techo:** 8 horas por tarea. Las horas incluyen lectura, pruebas, ejecución, corrección y auto-QA.
 
@@ -23,9 +23,9 @@ Ola progresiva. `v0.0` a `v0.5` están desglosadas, verificadas y completas; `v1
 | 0.3.3 | 11 | 6 | 30 h | 16 | completa |
 | 0.4.1 | 26 | 18 | 109 h | 53 | completa |
 | 0.5.1 | 6 | 8 | 50 h | 24 | completa |
-| 1.0.0 | 2 | — | — | — | sin plan |
+| 1.0.0 | 2 | 6 | 40 h | 18 | desglosada |
 
-**Totales de la ola:** 129 tareas · 728 h · 374 puntos de techo. La ola cubre 141 IDs de los 143.
+**Totales de la ola:** 135 tareas · 768 h · 392 puntos de techo. La ola cubre 143 IDs de los 143.
 
 **Nota de calibración.** La primera medición real se toma al cerrar `0.1.3`. Si un cubo duplica su estimación dos veces seguidas, se anota aquí y se corrigen los anclajes del plan, no los puntos en silencio. Las tareas de UI incluyen la corrida de axe y la revisión de teclado, porque una pantalla sin accesibilidad no está terminada.
 
@@ -283,8 +283,23 @@ Ola progresiva. `v0.0` a `v0.5` están desglosadas, verificadas y completas; `v1
 
 ---
 
+## 1.0.0 — La operación hospedada
+
+**Criterio de done:** dos tenants viven en un solo despliegue, cada uno resuelto por su host sobre la misma base con RLS; el alta crea catálogos, administrador y prefijo de almacenamiento; uno se exporta y se elimina sin tocar al otro; y un tenant puede entrar por su directorio OIDC sin perder la contraseña local.
+
+**Requisitos:** TEN-07 · IAM-08
+
+| ID | Tarea | Descripción | Traza | Release | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| T-130 | Resolver el tenant por host | El host de la petición se convierte en el tenant de la sesión: se quita el dominio base configurado, se busca el slug en caché y se ata la transacción; `Tenant:Slug` queda como respaldo on-premise; `/health/version` informa el tenant resuelto | TEN-07 | 1.0.0 | 8 h | 3 | T-021, T-128 | Dos hosts del mismo proceso resuelven tenants distintos; un host desconocido responde 404; el on-premise sigue funcionando con `Tenant:Slug` |
+| T-131 | Provisionar un tenant hospedado | `--provision` acepta `--host` y escribe el prefijo de almacenamiento del tenant; siembra catálogos, roles y primer administrador; el almacenamiento vive bajo `tenants/<id>/`; el administrador entra en su host de inmediato y un segundo alta con el mismo slug falla sin tocar al primero | TEN-07 | 1.0.0 | 8 h | 3 | T-130, T-007 | El alta crea tenant, catálogos, administrador y prefijo; el administrador entra en su host; repetirla no modifica al tenant existente |
+| T-132 | Exportar y eliminar un tenant | Un comando de plataforma reutiliza el zip de exportación y otro elimina un tenant en orden de dependencias, borra su prefijo de almacenamiento y deja el rastro de auditoría; la eliminación exige confirmación explícita y se niega si el host está siendo servido | TEN-07 | 1.0.0 | 6 h | 3 | T-131, T-115 | El zip abre con el manifiesto; tras eliminar, el host responde 404 y el otro tenant conserva filas y archivos |
+| T-133 | Probar el aislamiento de dos tenants en un despliegue | Prueba con dos hosts sobre la misma base: la misma dirección existe en ambos como cuentas distintas, ninguna lectura cruza filas y el pool liga el tenant por petición sin arrastrarlo a la siguiente | TEN-07 | 1.0.0 | 6 h | 3 | T-130, T-131 | Cada host ve solo sus filas; la misma dirección en dos tenants son dos cuentas; una conexión reutilizada no filtra el tenant anterior |
+| T-134 | Iniciar sesión con el directorio del tenant | Configuración OIDC por tenant (emisor, cliente y secreto cifrado), flujo de código con PKCE, validación del token de identidad y liga por `external_subject`; un tenant sin configuración conserva la contraseña; los endpoints entran al contrato con su conteo | IAM-08 | 1.0.0 | 8 h | 3 | T-130, T-005, T-021 | Un tenant con emisor entra por OIDC y liga la cuenta; uno sin configuración conserva la contraseña; un token alterado se rechaza |
+| T-135 | Configurar el directorio en la pantalla | La configuración gana la sección del directorio: emisor, cliente y secreto de escritura única, prueba del emisor y el botón de acceso que solo aparece cuando hay configuración; el e2e entra por un emisor de prueba | IAM-08 | 1.0.0 | 4 h | 3 | T-134, T-009 | El secreto no vuelve en la lectura; el botón del directorio aparece solo con configuración; el e2e entra por el emisor de prueba |
+
+---
+
 ## Releases declaradas
 
-| Release | Alcance | Por qué no se desglosa hoy |
-| :--- | :--- | :--- |
-| `1.0.0` | Multi-tenant hospedado | Se descompone cuando existan dos clientes on-premise |
+No queda ninguna: `1.0.0` era la última y ya está desglosada arriba. Al abrir un release posterior se declara aquí antes de descomponerlo.

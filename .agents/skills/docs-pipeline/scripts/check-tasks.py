@@ -16,7 +16,7 @@ from pathlib import Path
 from _common import TASK_RE, Report, ceiling_points, cells, hours_of, numbered_lines, read
 
 COVERAGE_RE = re.compile(r"^\|\s*(\d+\.\d+\.\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*h\s*\|\s*(\d+)\s*\|")
-SECTION_RE = re.compile(r"^## (0\.\d+\.\d+) \u2014")
+SECTION_RE = re.compile(r"^## (\d+\.\d+\.\d+) \u2014")
 WAVE_RE = re.compile(r"\*\*Totales de la ola:\*\*\s*(\d+)\s*tareas\s*·\s*(\d+)\s*h\s*·\s*(\d+)")
 REQUISITOS_RE = re.compile(r"^\*\*Requisitos:\*\*\s*(.+)$")
 

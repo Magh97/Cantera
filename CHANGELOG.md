@@ -2,6 +2,12 @@
 
 All notable changes to this documentation set. Format follows Keep a Changelog; versioning follows the release slices.
 
+## [Unreleased]
+
+### Changed
+
+- `1.0.0` is decomposed into six tasks (40 h, 18 points): tenant resolution by host, hosted provisioning with a storage prefix, tenant export and deletion, a two-tenant isolation test, OIDC sign-in with its settings screen. The wave now counts 135 tasks, 768 h and 392 points and traces all 143 requirement IDs.
+
 ## [0.5.1] - 2026-12-05
 
 ### Changed
@@ -208,7 +214,7 @@ Twenty tasks: the catalogues every later screen reads from, the staff roster, th
 - 47 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
 - 128 API operations declared in `docs/api/openapi.yaml` before implementation.
 - Nine architecture decision records, each with the alternatives that were rejected.
-- The first three waves, the interviews slice, the offer-and-contract slice, its closing patch, the record and the product decomposed into 129 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2`, `0.1.3`, `0.2.1`, `0.2.2`, `0.3.1`, `0.3.2`, `0.3.3`, `0.4.1` and `0.5.1`.
+- The first three waves, the interviews slice, the offer-and-contract slice, its closing patch, the record, the product and the hosted service decomposed into 135 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2`, `0.1.3`, `0.2.1`, `0.2.2`, `0.3.1`, `0.3.2`, `0.3.3`, `0.4.1`, `0.5.1` and `1.0.0`.
 - The four documentation gates the set references, written as four Python scripts under `.agents/skills/docs-pipeline/` with no third-party dependency.
 - The solution scaffold (T-001): five .NET projects, four test projects, React 19 with Vite 7 and TypeScript strict, one publication script and two CI workflows.
 - The host with TLS (T-002): Kestrel terminates TLS for `cantera.local`, the static client is served by the same binary, and the Windows and systemd install scripts are written.
