@@ -190,6 +190,7 @@ The daily run is scheduled by the host: a Task Scheduler entry on Windows or a s
 | Date | Version | Dump size | Storage size | Duration | Rows recovered | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 2026-11-25 | 0.0.1 | 23 KB | 0 | 0.3 s | 1 tenant · 1 user · 5 roles · 1 user_role · 22 refresh tokens | Rehearsed with `scripts/restore.ps1` into a clean PostgreSQL 18 in a second container, not into the source database |
+| 2026-12-05 | 1.1.0 + 1.2.0 schema | 237 KB | 0 | 4.0 s | 49 tables + migrations history · 4 candidates · 4 applications · 1 offer · 225 audit entries | Dump and `pg_restore` inside the demo PostgreSQL 18, into `cantera_restore`, then dropped; the demo storage directory is empty |
 
 **An unrehearsed restore is not a backup.** The first real rehearsal happens before the first client, and quarterly afterwards (NFR-3.3).
 

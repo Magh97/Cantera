@@ -13,6 +13,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - T-142 enforces the tenant storage quota before a new blob is written, with `STORAGE_QUOTA_EXCEEDED` and a duplicate hash that is not charged twice. A test lowers the quota and asserts the refusal. The unused `backup_hour` and `backup_destination` columns are dropped: the host owns the backup schedule and destination, and the schema no longer pretends otherwise.
 - T-143 writes JSON logs in the API and the worker, with `correlationId` and `tenant` scopes and method, path, status and elapsed time per request. The query string stays out of the log; the PII scan over the suite logs finds no email, phone or CURP.
 - T-144 adds the contract-to-route inventory: the OpenAPI operations and the running routes must match, and the build fails when one side drifts. The four operations the API never had were removed; the contract is 128 operations.
+- T-145 is partial: the demo dump restored into a scratch database in 4.0 s, with 49 tables and the row counts in the rehearsal log. The rollback and the elevated Windows service registration still need a host this shell does not have.
 
 ### Fixed
 

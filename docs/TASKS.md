@@ -332,7 +332,7 @@ Ola progresiva. `v0.0` a `v1.1` están desglosadas, verificadas y completas. `1.
 | T-144 | Contrato contra rutas y cobertura | Inventario de `EndpointDataSource` comparado con OpenAPI: una operación sin ruta o una ruta sin operación falla; cobertura mínima de caminos críticos con umbral | NFR-8.1, NFR-8.2 | 1.2.0 | 8 h | 3 | T-001 | El build falla si el contrato y las rutas se separan; el reporte de cobertura cumple el umbral |
 | T-145 | Ensayar restore/rollback 1.1.0 y Windows elevado | Restore y rollback cronometrados sobre 1.1.0 en host limpio; instalación Windows con servicios reales; duración y conteos anotados en la guía | SYS-03, SYS-05, SYS-06 | 1.2.0 | 8 h | 3 | T-139 | El log trae duración y filas recuperadas; los dos servicios de Windows quedan registrados y corriendo |
 
-T-140 a T-144 están cerradas; T-145 queda pendiente de un host Windows elevado.
+T-140 a T-144 están cerradas. T-145 es parcial: el restore se ensayó en 4.0 s; el rollback y los servicios Windows siguen pendientes de un host elevado.
 
 ---
 
