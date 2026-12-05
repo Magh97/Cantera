@@ -60,6 +60,19 @@ public static class TemplateEndpoints
             .WithSummary("Edit a template, producing a new version")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
+        group.MapPost("/{id:guid}/clone", async (
+                Guid id,
+                CurrentSession session,
+                TemplateHandlers handler,
+                CancellationToken cancellationToken) =>
+            {
+                var clone = await handler.CloneAsync(id, session.Require().Id, cancellationToken);
+                return Results.Created($"/api/v1/job-templates/{clone.Id}", clone);
+            })
+            .WithName("jobTemplates.clone")
+            .WithSummary("Clone a template at version 1 with its responsibilities, skills and documents")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
         return endpoints;
     }
 

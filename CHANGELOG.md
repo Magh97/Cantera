@@ -20,6 +20,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The tenant export (T-115): `POST /exports` answers a zip with the candidates, applications and contracts as CSV, the stored files under their hash, and a manifest whose counts are the rows the CSVs carry. A file whose bytes were deleted with an erasure is left out of both the zip and the manifest.
 - The audit query (T-116): `GET /audit` filters by actor, entity, entity id and date range, newest first and capped at 500; `GET /audit/{id}` is the only view that carries the before and after snapshots, the reason and the correlation id.
 - The roster history (T-117): a position or unit change writes a `transfer` audit entry in the same transaction as the employee update, and `GET /employees/{id}` returns the changes with the previous and new position and unit, the actor and the date. The employee detail screen lists them under the facts.
+- Cloning a template (T-118): `POST /job-templates/{id}/clone` copies the text, the responsibilities, the skills and the document set into a new version 1 named "(copia)", with no vacancy citing it; the source stays untouched and a second copy with the same name is refused.
 
 ## [0.3.3] - 2026-12-04
 

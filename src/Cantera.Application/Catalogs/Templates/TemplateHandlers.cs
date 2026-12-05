@@ -54,6 +54,9 @@ public interface ITemplateDirectory
 
     /// <summary>Retires the version with that id and inserts its successor, atomically.</summary>
     Task<TemplateView> ReviseAsync(Guid retiredId, JobTemplate successor, CancellationToken cancellationToken);
+
+    /// <summary>TPL-12. An independent copy at version 1, parts and documents included.</summary>
+    Task<TemplateView> CloneAsync(Guid id, Guid? authorId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -110,6 +113,9 @@ public sealed class TemplateHandlers(
 
         return await templates.ReviseAsync(current.Id, successor, cancellationToken);
     }
+
+    public Task<TemplateView> CloneAsync(Guid id, Guid? authorId, CancellationToken cancellationToken) =>
+        templates.CloneAsync(id, authorId, cancellationToken);
 
     private async Task ApplyAsync(JobTemplate template, TemplateDraft draft, CancellationToken cancellationToken)
     {

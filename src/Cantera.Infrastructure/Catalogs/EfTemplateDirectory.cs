@@ -86,6 +86,86 @@ public sealed class EfTemplateDirectory(CanteraDbContext db, ICurrentTenant curr
         return view;
     }
 
+    public async Task<TemplateView> CloneAsync(Guid id, Guid? authorId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var source = await Query().SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The template does not exist.");
+
+        var successor = new JobTemplate
+        {
+            TenantId = source.TenantId,
+            CreatedBy = authorId,
+            UpdatedBy = authorId,
+            Name = $"{source.Name} (copia)",
+            Purpose = source.Purpose,
+            Description = source.Description,
+            UnitId = source.UnitId,
+            PositionId = source.PositionId,
+            SalaryMin = source.SalaryMin,
+            SalaryMax = source.SalaryMax,
+            Version = 1,
+            Active = true,
+        };
+
+        foreach (var responsibility in source.Responsibilities)
+        {
+            successor.Responsibilities.Add(new JobTemplateResponsibility
+            {
+                TenantId = source.TenantId,
+                Position = responsibility.Position,
+                Text = responsibility.Text,
+            });
+        }
+
+        foreach (var skill in source.Skills)
+        {
+            successor.Skills.Add(new JobTemplateSkill
+            {
+                TenantId = source.TenantId,
+                Name = skill.Name,
+                Required = skill.Required,
+            });
+        }
+
+        db.JobTemplates.Add(successor);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException failure) when (failure.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "A copy with that name already exists; rename the template before cloning it again.",
+                field: "name");
+        }
+
+        var documents = await db.JobTemplateDocuments.AsNoTracking()
+            .Where(document => document.TemplateId == source.Id)
+            .ToListAsync(cancellationToken);
+
+        foreach (var document in documents)
+        {
+            db.JobTemplateDocuments.Add(new JobTemplateDocument
+            {
+                TenantId = source.TenantId,
+                TemplateId = successor.Id,
+                DocumentTypeId = document.DocumentTypeId,
+                Required = document.Required,
+            });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        var view = (await ToViewsAsync([successor], cancellationToken)).Single();
+
+        await transaction.CommitAsync(cancellationToken);
+        return view;
+    }
+
     private IQueryable<JobTemplate> Query() =>
         db.JobTemplates
             .AsNoTracking()
