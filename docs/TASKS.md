@@ -1,6 +1,6 @@
 # Plan de tareas — Sistema de Reclutamiento
 
-Ola progresiva. `v0.0` a `v1.0` están desglosadas, verificadas y completas; `v1.1` cierra los huecos operativos de la release y está en curso.
+Ola progresiva. `v0.0` a `v1.1` están desglosadas, verificadas y completas. El plan del producto termina aquí.
 
 **Escala:** 1 h = 1 punto · 3 h = 2 puntos · 8 h = 3 puntos. **Techo:** 8 horas por tarea. Las horas incluyen lectura, pruebas, ejecución, corrección y auto-QA.
 
@@ -24,7 +24,7 @@ Ola progresiva. `v0.0` a `v1.0` están desglosadas, verificadas y completas; `v1
 | 0.4.1 | 26 | 18 | 109 h | 53 | completa |
 | 0.5.1 | 6 | 8 | 50 h | 24 | completa |
 | 1.0.0 | 2 | 6 | 40 h | 18 | completa |
-| 1.1.0 | 4 | 4 | 26 h | 12 | desglosada |
+| 1.1.0 | 4 | 4 | 26 h | 12 | completa |
 
 **Totales de la ola:** 139 tareas · 794 h · 404 puntos de techo. La ola cubre 143 IDs de los 143.
 
@@ -318,4 +318,4 @@ Ola progresiva. `v0.0` a `v1.0` están desglosadas, verificadas y completas; `v1
 
 ## Releases declaradas
 
-No queda ninguna del roadmap: `1.0.0` era la última y ya está desglosada. `1.1.0` no viene del roadmap: cierra los huecos operativos de 1.0.0 y está desglosada arriba.
+No queda ninguna del roadmap: `1.0.0` era la última y ya está completa. `1.1.0` no viene del roadmap: cerró los huecos operativos de 1.0.0 y también está completa.

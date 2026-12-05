@@ -2,7 +2,7 @@
 
 All notable changes to this documentation set. Format follows Keep a Changelog; versioning follows the release slices.
 
-## [Unreleased]
+## [1.1.0] - 2026-12-05
 
 ### Changed
 
