@@ -46,7 +46,7 @@ public static class NotificationCatalog
         (
             NotificationKeys.IntakeReceived,
             "Recibimos tu CV",
-            "Hola {candidato},\n\nRecibimos tu CV para {puesto}. Te contactaremos si el perfil avanza.\n\nCantera"),
+            "Hola,\n\nRecibimos tu CV. Te contactaremos si el perfil avanza.\n\nCantera"),
         (
             NotificationKeys.ApplicationRejected,
             "Tu postulación a {puesto}",

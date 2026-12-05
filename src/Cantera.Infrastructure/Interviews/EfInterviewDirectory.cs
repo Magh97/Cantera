@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Interviews;
+using Cantera.Application.Notifications;
 using Cantera.Domain.Common;
 using Cantera.Domain.Interviews;
 using Cantera.Infrastructure.Persistence;
@@ -116,6 +117,16 @@ public sealed class EfInterviewDirectory(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
+        var candidate = await db.Candidates.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == application.CandidateId, cancellationToken);
+
+        if (candidate is not null)
+        {
+            await notifier.QueueAsync(
+                [new RequestNotification(NotificationKeys.InterviewScheduled, candidate.Email, interview.Id)],
+                cancellationToken);
+        }
 
         var views = await BuildAsync([interview], cancellationToken);
 

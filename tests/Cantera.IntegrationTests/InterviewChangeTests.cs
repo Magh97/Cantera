@@ -85,8 +85,8 @@ public sealed class InterviewChangeTests : IClassFixture<PostgresFixture>
                 .Where(row => row.SubjectRef == scheduled.Id)
                 .ToListAsync();
 
-            Assert.Equal(2, queued.Count);
-            Assert.All(queued, row => Assert.Equal("interview.rescheduled", row.TemplateKey));
+            Assert.Contains(queued, row => row.TemplateKey == "interview.scheduled");
+            Assert.Equal(2, queued.Count(row => row.TemplateKey == "interview.rescheduled"));
 
             await transaction.CommitAsync();
         }

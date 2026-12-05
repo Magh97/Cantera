@@ -10,6 +10,7 @@ using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Offers;
 using Cantera.Infrastructure.Audit;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Notifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.IntegrationTests;
@@ -173,6 +174,14 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
         var today = DateOnly.FromDateTime(_fixture.Clock.UtcNow.UtcDateTime);
         Assert.Equal(BusinessDays.Add(today, 5), extended.ExpiresOn);
         Assert.True(extended.ExpiresOn!.Value.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday));
+
+        await using var read = _fixture.CreateContext();
+        await using var transaction = await read.BeginTenantTransactionAsync(_fixture.Acme.Id);
+        var queued = await read.NotificationLog.AsNoTracking()
+            .Where(row => row.SubjectRef == created.Id && row.TemplateKey == "offer.extended")
+            .ToListAsync();
+        Assert.Single(queued);
+        await transaction.CommitAsync();
     }
 
     [Fact]
@@ -369,7 +378,7 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
         tenant.Bind(_fixture.Acme.Id);
         var actor = new Actor(actorId, "recruiter");
         return new ReadOfferHandler(
-            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock));
+            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock, new EfNotifier(db, tenant)));
     }
 
     private ReadOfferByIdHandler ReadByIdHandler(CanteraDbContext db, Guid actorId)
@@ -378,7 +387,7 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
         tenant.Bind(_fixture.Acme.Id);
         var actor = new Actor(actorId, "recruiter");
         return new ReadOfferByIdHandler(
-            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock));
+            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock, new EfNotifier(db, tenant)));
     }
 
     private CreateOfferHandler Handler(CanteraDbContext db, Guid actorId, string role = "recruiter")
@@ -387,7 +396,7 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
         tenant.Bind(_fixture.Acme.Id);
         var actor = new Actor(actorId, role);
         return new CreateOfferHandler(
-            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock),
+            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock, new EfNotifier(db, tenant)),
             actor);
     }
 
@@ -397,7 +406,7 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
         tenant.Bind(_fixture.Acme.Id);
         var actor = new Actor(actorId, role);
         return new ExtendOfferHandler(
-            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock));
+            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock, new EfNotifier(db, tenant)));
     }
 
     private RespondOfferHandler RespondHandler(CanteraDbContext db, Guid actorId, string role = "recruiter")
@@ -406,7 +415,7 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
         tenant.Bind(_fixture.Acme.Id);
         var actor = new Actor(actorId, role);
         return new RespondOfferHandler(
-            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock));
+            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock, new EfNotifier(db, tenant)));
     }
 
     private OfferLetterHandler LetterHandler(CanteraDbContext db, Guid actorId, string role = "recruiter")
@@ -415,7 +424,7 @@ public sealed class OfferCreationTests : IClassFixture<PostgresFixture>
         tenant.Bind(_fixture.Acme.Id);
         var actor = new Actor(actorId, role);
         return new OfferLetterHandler(
-            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock));
+            new EfOfferDirectory(db, tenant, new EfAuditWriter(db, actor, tenant), _fixture.Clock, new EfNotifier(db, tenant)));
     }
 
     private async Task<Seed> SeedAsync(string prefix)

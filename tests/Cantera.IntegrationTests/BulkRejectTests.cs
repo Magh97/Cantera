@@ -8,6 +8,7 @@ using Cantera.Domain.Pipeline;
 using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Notifications;
 using Cantera.Infrastructure.Pipeline;
 using Microsoft.EntityFrameworkCore;
 
@@ -112,7 +113,7 @@ public sealed class BulkRejectTests : IClassFixture<PostgresFixture>
     {
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Acme.Id);
-        return new EfApplicationDecisionDirectory(db, tenant, _fixture.Clock);
+        return new EfApplicationDecisionDirectory(db, tenant, _fixture.Clock, new EfNotifier(db, tenant));
     }
 
     private async Task<Seed> SeedAsync(string prefix, int count)

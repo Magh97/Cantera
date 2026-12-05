@@ -1,5 +1,6 @@
 using System.Globalization;
 using Cantera.Application.Abstractions;
+using Cantera.Application.Notifications;
 using Cantera.Application.Offers;
 using Cantera.Domain.Common;
 using Cantera.Domain.Offers;
@@ -22,7 +23,8 @@ public sealed class EfOfferDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
     IAuditWriter audit,
-    IClock clock) : IOfferDirectory
+    IClock clock,
+    INotifier notifier) : IOfferDirectory
 {
     public async Task<OfferView> CreateAsync(
         Guid applicationId,
@@ -201,6 +203,17 @@ public sealed class EfOfferDirectory(
         offer.Status = OfferStatus.Extended;
 
         await db.SaveChangesAsync(cancellationToken);
+
+        var candidate = await db.Candidates.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == application.CandidateId, cancellationToken);
+
+        if (candidate is not null)
+        {
+            await notifier.QueueAsync(
+                [new RequestNotification(NotificationKeys.OfferExtended, candidate.Email, offer.Id)],
+                cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
 
         return View(offer, vacancy.TemplateSnapshot.SalaryMin, vacancy.TemplateSnapshot.SalaryMax);

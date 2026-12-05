@@ -10,6 +10,7 @@ using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Contracts;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Notifications;
 using Cantera.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -117,6 +118,11 @@ public sealed class ContractRegistrationTests : IClassFixture<PostgresFixture>, 
         var stored = await read.Contracts.AsNoTracking()
             .SingleAsync(row => row.Id == contract.Id);
         Assert.Equal(contract.ContentHash, stored.ContentHash);
+
+        var queued = await read.NotificationLog.AsNoTracking()
+            .Where(row => row.SubjectRef == contract.Id && row.TemplateKey == "contract.registered")
+            .ToListAsync();
+        Assert.Single(queued);
 
         await transaction.CommitAsync();
     }
@@ -278,7 +284,7 @@ public sealed class ContractRegistrationTests : IClassFixture<PostgresFixture>, 
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Acme.Id);
         return new ReadContractHandler(
-            new EfContractDirectory(db, tenant, _fixture.Clock, new LocalFileStorage(_root)));
+            new EfContractDirectory(db, tenant, _fixture.Clock, new LocalFileStorage(_root), new EfNotifier(db, tenant)));
     }
 
     private EfDocumentChecklistDirectory ChecklistHandler(CanteraDbContext db)
@@ -293,7 +299,7 @@ public sealed class ContractRegistrationTests : IClassFixture<PostgresFixture>, 
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Acme.Id);
         return new VerifyContractHandler(
-            new EfContractDirectory(db, tenant, _fixture.Clock, new LocalFileStorage(_root)));
+            new EfContractDirectory(db, tenant, _fixture.Clock, new LocalFileStorage(_root), new EfNotifier(db, tenant)));
     }
 
     private RegisterContractHandler Handler(CanteraDbContext db, Guid actorId)
@@ -302,7 +308,7 @@ public sealed class ContractRegistrationTests : IClassFixture<PostgresFixture>, 
         tenant.Bind(_fixture.Acme.Id);
         return new RegisterContractHandler(
             new EfDocumentChecklistDirectory(db, tenant),
-            new EfContractDirectory(db, tenant, _fixture.Clock, new LocalFileStorage(_root)),
+            new EfContractDirectory(db, tenant, _fixture.Clock, new LocalFileStorage(_root), new EfNotifier(db, tenant)),
             new LocalFileStorage(_root),
             new Actor(actorId));
     }

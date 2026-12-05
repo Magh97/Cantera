@@ -103,6 +103,44 @@ public sealed class NotificationOutboxTests : IClassFixture<PostgresFixture>
         Assert.DoesNotContain(failedRows, row => row.Id == sent);
     }
 
+    [Fact]
+    public async Task A_stage_specific_rejection_falls_back_to_the_general_template()
+    {
+        await EnsureTemplateAsync(NotificationKeys.ApplicationRejected);
+        var stageKey = NotificationKeys.RejectionFor($"stage{Guid.NewGuid():N}"[..12]);
+        var id = await QueueAsync(stageKey);
+        await using var db = _fixture.CreateContext();
+        var mailer = new FakeMailer();
+
+        await Outbox(db, mailer, new FakeSettings()).DispatchAsync(CancellationToken.None);
+
+        Assert.Contains(mailer.Sent, mail => mail.Subject.Contains("{puesto}", StringComparison.Ordinal));
+        var row = await ReadAsync(id);
+        Assert.Equal(NotificationStatus.Sent, row.Status);
+    }
+
+    private async Task EnsureTemplateAsync(string key)
+    {
+        await using var db = _fixture.CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Acme.Id);
+
+        if (!await db.NotificationTemplates.AnyAsync(template => template.Key == key))
+        {
+            db.NotificationTemplates.Add(new NotificationTemplate
+            {
+                TenantId = _fixture.Acme.Id,
+                Key = key,
+                Locale = "es-MX",
+                Subject = "Tu postulación a {puesto}",
+                Body = "Cuerpo para {puesto}.",
+            });
+
+            await db.SaveChangesAsync();
+        }
+
+        await transaction.CommitAsync();
+    }
+
     private EfNotificationOutbox Outbox(
         CanteraDbContext db, ISmtpMailer mailer, ITenantSettings settings)
     {

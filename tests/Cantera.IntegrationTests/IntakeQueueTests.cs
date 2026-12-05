@@ -3,6 +3,7 @@ using Cantera.Application.Storage;
 using Cantera.Domain.Candidates;
 using Cantera.Infrastructure.Intakes;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Notifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.IntegrationTests;
@@ -99,6 +100,6 @@ public sealed class IntakeQueueTests : IClassFixture<PostgresFixture>
     {
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Acme.Id);
-        return new EfIntakeDirectory(db, tenant);
+        return new EfIntakeDirectory(db, tenant, new EfNotifier(db, tenant));
     }
 }

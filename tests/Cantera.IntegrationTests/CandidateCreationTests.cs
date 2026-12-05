@@ -12,6 +12,7 @@ using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Candidates;
 using Cantera.Infrastructure.Intakes;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Notifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.IntegrationTests;
@@ -122,7 +123,7 @@ public sealed class CandidateCreationTests : IClassFixture<PostgresFixture>
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Acme.Id);
 
-        var view = await new EfIntakeDirectory(db, tenant).RecordAsync(
+        var view = await new EfIntakeDirectory(db, tenant, new EfNotifier(db, tenant)).RecordAsync(
             new StoredBlob(
                 $"acme/intake/{Guid.NewGuid():N}",
                 Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"),
@@ -145,7 +146,7 @@ public sealed class CandidateCreationTests : IClassFixture<PostgresFixture>
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Acme.Id);
 
-        await new EfIntakeDirectory(db, tenant).RouteAsync(intakeId, vacancyId, channelId, CancellationToken.None);
+        await new EfIntakeDirectory(db, tenant, new EfNotifier(db, tenant)).RouteAsync(intakeId, vacancyId, channelId, CancellationToken.None);
     }
 
     private async Task<Seed> SeedAsync(string prefix)

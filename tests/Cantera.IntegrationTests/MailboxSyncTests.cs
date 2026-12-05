@@ -5,6 +5,7 @@ using Cantera.Application.Storage;
 using Cantera.Domain.Candidates;
 using Cantera.Infrastructure.Intakes;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Notifications;
 using Cantera.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -98,7 +99,7 @@ public sealed class MailboxSyncTests : IClassFixture<PostgresFixture>, IDisposab
         var handler = new SyncMailboxHandler(
             mailbox,
             new StubAccount(),
-            new EfIntakeDirectory(db, tenant),
+            new EfIntakeDirectory(db, tenant, new EfNotifier(db, tenant)),
             new LocalFileStorage(_root));
 
         return await handler.HandleAsync(CancellationToken.None);

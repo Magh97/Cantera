@@ -8,6 +8,7 @@ using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Intakes;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Notifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.IntegrationTests;
@@ -134,7 +135,7 @@ public sealed class IntakeRoutingTests : IClassFixture<PostgresFixture>
     {
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Acme.Id);
-        return new IntakeRoutingHandlers(new EfIntakeDirectory(db, tenant));
+        return new IntakeRoutingHandlers(new EfIntakeDirectory(db, tenant, new EfNotifier(db, tenant)));
     }
 
     private async Task<Guid> IntakeAsync()
@@ -143,7 +144,7 @@ public sealed class IntakeRoutingTests : IClassFixture<PostgresFixture>
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Acme.Id);
 
-        var view = await new EfIntakeDirectory(db, tenant).RecordAsync(
+        var view = await new EfIntakeDirectory(db, tenant, new EfNotifier(db, tenant)).RecordAsync(
             new StoredBlob(
                 $"acme/intake/{Guid.NewGuid():N}",
                 Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"),

@@ -8,6 +8,7 @@ using Cantera.Domain.Pipeline;
 using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Notifications;
 using Cantera.Infrastructure.Pipeline;
 using Microsoft.EntityFrameworkCore;
 
@@ -78,6 +79,14 @@ public sealed class ApplicationRejectionTests : IClassFixture<PostgresFixture>
         Assert.Equal(seed.ActorId, timeline.ActorId);
         Assert.Equal("no_response", timeline.Payload["reasonCode"]!.GetValue<string>());
 
+        var candidate = await read.Candidates.AsNoTracking().SingleAsync(row => row.Id == seed.CandidateId);
+        var queued = await read.NotificationLog.AsNoTracking()
+            .Where(row => row.SubjectRef == seed.ApplicationId
+                && row.TemplateKey.StartsWith("application.rejected."))
+            .ToListAsync();
+        Assert.Single(queued);
+        Assert.Equal(candidate.Email, queued[0].Recipient);
+
         await transaction.CommitAsync();
     }
 
@@ -87,7 +96,7 @@ public sealed class ApplicationRejectionTests : IClassFixture<PostgresFixture>
         tenant.Bind(_fixture.Acme.Id);
 
         return new RejectApplicationHandler(
-            new EfApplicationDecisionDirectory(db, tenant, _fixture.Clock),
+            new EfApplicationDecisionDirectory(db, tenant, _fixture.Clock, new EfNotifier(db, tenant)),
             new Actor(actorId));
     }
 

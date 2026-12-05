@@ -1,5 +1,6 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Intakes;
+using Cantera.Application.Notifications;
 using Cantera.Application.Storage;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
@@ -15,7 +16,10 @@ namespace Cantera.Infrastructure.Intakes;
 /// <c>duplicate</c>, which is what lets a queue explain why a CV arrived twice without storing it
 /// twice.
 /// </summary>
-public sealed class EfIntakeDirectory(CanteraDbContext db, ICurrentTenant currentTenant) : IIntakeDirectory
+public sealed class EfIntakeDirectory(
+    CanteraDbContext db,
+    ICurrentTenant currentTenant,
+    INotifier notifier) : IIntakeDirectory
 {
     public async Task<IReadOnlyList<IntakeQueueItem>> ListQueueAsync(CancellationToken cancellationToken)
     {
@@ -132,6 +136,11 @@ public sealed class EfIntakeDirectory(CanteraDbContext db, ICurrentTenant curren
 
         db.Intakes.Add(intake);
         await db.SaveChangesAsync(cancellationToken);
+
+        await notifier.QueueAsync(
+            [new RequestNotification(NotificationKeys.IntakeReceived, fromAddress, intake.Id)],
+            cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
 
         return new IntakeView(

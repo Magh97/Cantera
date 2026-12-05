@@ -138,6 +138,12 @@ public sealed class EfNotificationOutbox(
 
         var template = await templates.FindAsync(row.TemplateKey, cancellationToken);
 
+        if (template is null
+            && row.TemplateKey.StartsWith(NotificationKeys.ApplicationRejected + ".", StringComparison.Ordinal))
+        {
+            template = await templates.FindAsync(NotificationKeys.ApplicationRejected, cancellationToken);
+        }
+
         if (template is null)
         {
             row.Status = NotificationStatus.Skipped;

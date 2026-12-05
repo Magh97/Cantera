@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Contracts;
+using Cantera.Application.Notifications;
 using Cantera.Application.Storage;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
@@ -24,7 +25,8 @@ public sealed class EfContractDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
     IClock clock,
-    IStorage storage) : IContractDirectory
+    IStorage storage,
+    INotifier notifier) : IContractDirectory
 {
     public async Task<ContractVerification> VerifyAsync(Guid contractId, CancellationToken cancellationToken)
     {
@@ -219,6 +221,16 @@ public sealed class EfContractDirectory(
         catch (DbUpdateException failure) when (failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             throw new DomainException(ErrorCodes.Conflict, "The application already has a contract.");
+        }
+
+        var candidate = await db.Candidates.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == application.CandidateId, cancellationToken);
+
+        if (candidate is not null)
+        {
+            await notifier.QueueAsync(
+                [new RequestNotification(NotificationKeys.ContractRegistered, candidate.Email, contract.Id)],
+                cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);
