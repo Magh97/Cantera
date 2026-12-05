@@ -1,0 +1,58 @@
+using Cantera.Api.Security;
+using Cantera.Application.Reports;
+
+namespace Cantera.Api.Endpoints;
+
+/// <summary>
+/// RPT-01 to RPT-04. Four reads over one range. The handler validates the range once; the routes
+/// only carry the two dates, so the screen and a saved link describe the same period.
+/// </summary>
+public static class ReportEndpoints
+{
+    public static IEndpointRouteBuilder MapReportEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/reports").WithTags("Reports");
+
+        group.MapGet("/funnel", async (
+                DateOnly? from,
+                DateOnly? to,
+                ReportHandlers handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.FunnelAsync(from, to, cancellationToken)))
+            .WithName("reports.funnel")
+            .WithSummary("Funnel and conversion")
+            .RequireSignedIn();
+
+        group.MapGet("/time-to-fill", async (
+                DateOnly? from,
+                DateOnly? to,
+                ReportHandlers handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.TimeToFillAsync(from, to, cancellationToken)))
+            .WithName("reports.timeToFill")
+            .WithSummary("Business days from approval to contract")
+            .RequireSignedIn();
+
+        group.MapGet("/cost-per-hire", async (
+                DateOnly? from,
+                DateOnly? to,
+                ReportHandlers handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.CostPerHireAsync(from, to, cancellationToken)))
+            .WithName("reports.costPerHire")
+            .WithSummary("Publication cost divided by hires")
+            .RequireSignedIn();
+
+        group.MapGet("/sources", async (
+                DateOnly? from,
+                DateOnly? to,
+                ReportHandlers handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.SourcesAsync(from, to, cancellationToken)))
+            .WithName("reports.sources")
+            .WithSummary("Effectiveness per source channel")
+            .RequireSignedIn();
+
+        return endpoints;
+    }
+}
