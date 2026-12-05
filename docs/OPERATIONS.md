@@ -66,7 +66,7 @@ CANTERA_CERTIFICATE_PASSWORD=<password> bash /opt/cantera/scripts/install.sh /op
     "Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera"
 ```
 
-Both installers read `manifest.json`, refuse an incomplete package or a missing certificate, write `appsettings.Production.json` (connection string, certificate, storage root, tenant and a generated signing key), create `data/storage`, `data/backups` and `license/`, register the API and the worker (the worker depends on the API on boot), register the daily backup, start the API and wait for `/health/ready` before starting the worker. `install.ps1 -ValidateOnly` and `CANTERA_INSTALL_CHECK=1` print the plan without touching the services.
+Both installers read `manifest.json`, refuse an incomplete package or a missing certificate, write `appsettings.Production.json` (connection string, certificate, storage root, tenant and a generated signing key), create `data/storage`, `data/backups` and `license/`, register the API and the worker, register the daily backup, start the API and wait for `/health/ready` before starting the worker. On Linux the worker unit repeats that wait in `ExecStartPre`, so a boot or a restart also starts it only after the API is ready — the API is what applies a pending migration. On Windows the worker service depends on the API service. The worker keeps its own retry as the safety net, so an API restart later does not stop the queue. `install.ps1 -ValidateOnly` and `CANTERA_INSTALL_CHECK=1` print the plan without touching the services.
 
 Then provision the tenant with the packaged worker (step 6), sign in and activate the licence from Administración. The ten steps fit the 60-minute target excluding the PostgreSQL install and the certificate issuance.
 

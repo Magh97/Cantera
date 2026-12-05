@@ -52,10 +52,14 @@ services:
 
   # The outbox dispatcher and the scheduled jobs (offer expiry, retention). It reads the same
   # database and storage as the app, and the same signing key so it can open the SMTP secret.
+  # It waits for the app to be healthy: the app is what applies a pending migration, and a worker
+  # that queries the schema early only logs a column error and retries.
   worker:
     image: cantera:dev
     depends_on:
       db:
+        condition: service_healthy
+      app:
         condition: service_healthy
     environment:
       ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=cantera'

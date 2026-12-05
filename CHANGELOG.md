@@ -6,6 +6,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 ### Changed
 
+- The worker now starts only after the API is healthy (T-137): `docker compose` waits for the app's healthcheck, the Linux unit repeats the `/health/ready` wait in `ExecStartPre`, and the Windows service already depends on the API. The worker's retry stays as the safety net, and the boot no longer logs the transient column error.
 - The directory sign-in now honours the local second factor (T-136): when the linked account has TOTP, `POST /auth/oidc/exchange` returns an MFA challenge instead of a session, and the login screen asks for the code with the same endpoint a password sign-in uses. An account without a factor still enters directly.
 - `1.1.0` is decomposed into four tasks (26 h, 12 points): the local second factor over directory sign-in, a worker that waits for the API's migrations, a real OIDC issuer in the browser suite and an elevated clean-host service install. The wave now counts 139 tasks, 794 h and 404 points.
 
