@@ -102,6 +102,9 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=$INSTALL_PATH
+# The service account is unprivileged; binding 443 is the only capability it needs.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 ExecStart=$API
 User=$SERVICE_USER
 Environment=ASPNETCORE_ENVIRONMENT=Production
@@ -124,7 +127,7 @@ WorkingDirectory=$INSTALL_PATH
 # On boot the API applies the pending migration; a worker that starts first only logs a column
 # error and retries. The wait keeps the unit quiet and deterministic, and the worker's own retry
 # remains as the safety net if the API restarts later.
-ExecStartPre=/bin/sh -c 'for attempt in $(seq 1 60); do curl -kfs -o /dev/null "https://localhost:$TLS_PORT/api/v1/health/ready" && exit 0; sleep 2; done; exit 1'
+ExecStartPre=/bin/sh -c 'for attempt in \$(seq 1 60); do curl -kfs -o /dev/null "https://localhost:$TLS_PORT/api/v1/health/ready" && exit 0; sleep 2; done; exit 1'
 ExecStart=$WORKER --worker --slug $TENANT_SLUG
 User=$SERVICE_USER
 Environment=ASPNETCORE_ENVIRONMENT=Production
