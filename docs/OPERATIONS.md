@@ -72,8 +72,10 @@ Then provision the tenant with the packaged worker (step 6), sign in and activat
 
 ```
 worker\Cantera.Worker.exe --provision --slug acme --email admin@acme.test --password "Cantera.2026!" `
-    --name Administrador --legal-name "Acme, S.A. de C.V."
+    --name Administrador --legal-name "Acme, S.A. de C.V." --host acme.cantera.example
 ```
+
+`--host` is optional for an on-premise install and required for a hosted tenant whose custom host is not a subdomain of `Hosts:BaseDomain`. Provisioning runs after the service has applied the migrations and creates the tenant, its catalogues, its five roles, the first administrator, the `tenant_host` row and `tenants/<id>/` under the storage root.
 
 ## 3. Update
 
@@ -126,7 +128,7 @@ The installer ran with `-NoServices` because the rehearsal shell was not elevate
 
 ### 2.5 Hosted mode
 
-Set `Hosts:BaseDomain` (`cantera.example`) and the host decides the tenant: `acme.cantera.example` resolves the tenant with slug `acme`, and a row in `tenant_host` resolves a custom hostname. On every authenticated request the resolved tenant is compared with the token's tenant; a session from another tenant is refused. Without a base domain the on-premise `Tenant:Slug` answers, so an existing install needs no change. An unknown host answers `TENANT_NOT_FOUND` (404), and `/health/version` reports the slug the host resolved to. Hosted provisioning writes the `tenant_host` rows.
+Set `Hosts:BaseDomain` (`cantera.example`) and the host decides the tenant: `acme.cantera.example` resolves the tenant with slug `acme`, and a row in `tenant_host` resolves a custom hostname. On every authenticated request the resolved tenant is compared with the token's tenant; a session from another tenant is refused. Without a base domain the on-premise `Tenant:Slug` answers, so an existing install needs no change. An unknown host answers `TENANT_NOT_FOUND` (404), and `/health/version` reports the slug the host resolved to. Provisioning writes the `tenant_host` row, the catalogues, the administrator and the `tenants/<id>/` storage prefix; uploads from that tenant land under it.
 
 ## 4. Backup and restore
 

@@ -40,8 +40,8 @@ certs/
 *.snk
 *.cer
 
-# Local data
-storage/
+# Local data (the runtime folder at the repository root; source folders named Storage are code)
+/storage/
 backups/
 *.dump
 

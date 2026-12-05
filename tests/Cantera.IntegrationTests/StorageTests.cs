@@ -56,6 +56,27 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
+    public async Task A_tenant_bound_adapter_writes_under_the_tenant_prefix()
+    {
+        var tenantId = Guid.CreateVersion7();
+        var storage = new LocalFileStorage(_root, new FixedTenant(tenantId));
+        var content = Encoding.ASCII.GetBytes("%PDF-1.7 curriculum del tenant");
+
+        var stored = await storage.PutAsync(new MemoryStream(content), "cv.pdf", "application/pdf");
+
+        Assert.StartsWith($"tenants/{tenantId:N}/", stored.StorageKey, StringComparison.Ordinal);
+
+        var files = Directory.GetFiles(_root, "*", SearchOption.AllDirectories);
+        Assert.Single(files);
+        Assert.Contains(tenantId.ToString("N"), files[0], StringComparison.OrdinalIgnoreCase);
+
+        await using var stream = await storage.OpenReadAsync(stored.StorageKey);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+        Assert.Equal(content, buffer.ToArray());
+    }
+
+    [Fact]
     public async Task The_adapter_refuses_an_executable_with_the_same_code()
     {
         var content = new byte[] { (byte)'M', (byte)'Z', 0x00, 0x00 };
@@ -73,5 +94,10 @@ public sealed class StorageTests : IDisposable
         {
             Directory.Delete(_root, recursive: true);
         }
+    }
+
+    private sealed class FixedTenant(Guid tenantId) : Cantera.Application.Abstractions.ICurrentTenant
+    {
+        public Guid? TenantId => tenantId;
     }
 }

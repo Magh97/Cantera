@@ -1,0 +1,142 @@
+using System.Security.Cryptography;
+using Cantera.Application.Abstractions;
+using Cantera.Application.Storage;
+
+namespace Cantera.Infrastructure.Storage;
+
+/// <summary>
+/// CVS-05 and TEN-07. Files live under one configured root, never inside the web root, and their
+/// name is their hash. A tenant-bound adapter writes under <c>tenants/&lt;id&gt;/</c>, so two
+/// installations' bytes with the same hash are two files; an adapter without a tenant keeps the
+/// flat single-tenant layout and still reads the keys it wrote before the hosted mode.
+/// </summary>
+public sealed class LocalFileStorage : IStorage
+{
+    private const int CopyBuffer = 81_920;
+
+    private readonly string _root;
+    private readonly ICurrentTenant? _tenant;
+
+    public LocalFileStorage(string? root, ICurrentTenant? tenant = null)
+    {
+        _tenant = tenant;
+        _root = Path.GetFullPath(
+            string.IsNullOrWhiteSpace(root)
+                ? Path.Combine(AppContext.BaseDirectory, "storage")
+                : root);
+    }
+
+    /// <summary>The resolved root, for the one place that might want to log it.</summary>
+    public string Root => _root;
+
+    public async Task<StoredBlob> PutAsync(
+        Stream content,
+        string originalName,
+        string mime,
+        CancellationToken cancellationToken = default)
+    {
+        var bytes = await ReadWithinLimitAsync(content, cancellationToken);
+
+        FileRules.Validate(originalName, bytes);
+
+        var sha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        var key = $"{Prefix()}sha256/{sha256[..2]}/{sha256}";
+        var path = Resolve(key);
+
+        if (!File.Exists(path))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+            // Write beside the target and move into place: a half-written file is never readable
+            // under its final name, and two writers of the same bytes settle on one of them.
+            var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
+            await File.WriteAllBytesAsync(temporary, bytes, cancellationToken);
+
+            try
+            {
+                File.Move(temporary, path);
+            }
+            catch (IOException) when (File.Exists(path))
+            {
+                File.Delete(temporary);
+            }
+        }
+
+        return new StoredBlob(
+            key,
+            sha256,
+            bytes.LongLength,
+            mime,
+            Path.GetFileName(originalName));
+    }
+
+    public Task<Stream> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default)
+    {
+        var path = Resolve(storageKey);
+
+        if (!File.Exists(path))
+        {
+            throw new FileNotFoundException("The stored file does not exist.", storageKey);
+        }
+
+        Stream stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read, CopyBuffer, useAsync: true);
+
+        return Task.FromResult(stream);
+    }
+
+    public Task DeleteAsync(string storageKey, CancellationToken cancellationToken = default)
+    {
+        var path = Resolve(storageKey);
+
+        if (File.Exists(path))
+        {
+            File.Delete(path);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Reads at most the ceiling plus one byte. One byte past the ceiling is enough to refuse the
+    /// file, and reading no further keeps a hostile upload from deciding how much memory it gets.
+    /// </summary>
+    private static async Task<byte[]> ReadWithinLimitAsync(Stream content, CancellationToken cancellationToken)
+    {
+        using var buffer = new MemoryStream();
+        var chunk = new byte[CopyBuffer];
+        int read;
+
+        while ((read = await content.ReadAsync(chunk, cancellationToken)) > 0)
+        {
+            buffer.Write(chunk, 0, read);
+
+            if (buffer.Length > FileRules.MaxBytes)
+            {
+                break;
+            }
+        }
+
+        return buffer.ToArray();
+    }
+
+    private string Prefix() =>
+        _tenant?.TenantId is { } tenantId ? $"tenants/{tenantId:N}/" : string.Empty;
+
+    private string Resolve(string storageKey)
+    {
+        var relative = storageKey.Replace('/', Path.DirectorySeparatorChar);
+        var path = Path.GetFullPath(Path.Combine(_root, relative));
+
+        var prefix = _root.EndsWith(Path.DirectorySeparatorChar)
+            ? _root
+            : _root + Path.DirectorySeparatorChar;
+
+        if (!path.StartsWith(prefix, StringComparison.Ordinal) && path != _root)
+        {
+            throw new ArgumentException("The storage key resolves outside the storage root.", nameof(storageKey));
+        }
+
+        return path;
+    }
+}

@@ -91,6 +91,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ITenantSettings, EfTenantSettings>();
         services.AddScoped<ITenantContext, HostlessTenantContext>();
         services.AddScoped<ITenantResolver, EfTenantResolver>();
+        services.AddScoped<ITenantProvisioner, EfTenantProvisioner>();
         services.AddSingleton<FileLicenseStatusReader>();
         services.AddSingleton<ILicenseStatusReader>(provider => provider.GetRequiredService<FileLicenseStatusReader>());
         services.AddScoped<ILicenseActivationStore, EfLicenseActivationStore>();
@@ -125,7 +126,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IContractDirectory, EfContractDirectory>();
         services.AddSingleton<IMailbox, ImapMailbox>();
         services.AddSingleton<IMailboxAccountProvider, ConfiguredMailboxAccount>();
-        services.AddSingleton<IStorage>(new LocalFileStorage(configuration["Storage:Root"]));
+        services.AddScoped<IStorage>(provider => new LocalFileStorage(
+        configuration["Storage:Root"],
+        provider.GetRequiredService<ICurrentTenant>()));
         services.AddScoped<SystemProbe>();
 
         return services;

@@ -117,9 +117,12 @@ public sealed class ClosingEndpointTests : IClassFixture<PostgresFixture>
 
     private static string StoredPath(CanteraApiFactory factory, string hash)
     {
-        var storage = factory.Services.GetRequiredService<IStorage>();
+        using var scope = factory.Services.CreateScope();
+        var storage = scope.ServiceProvider.GetRequiredService<IStorage>();
         var root = Assert.IsType<LocalFileStorage>(storage).Root;
-        return Path.Combine(root, "sha256", hash[..2], hash);
+
+        // The key carries the tenant prefix in hosted mode; the file name is still the hash.
+        return Directory.GetFiles(root, hash, SearchOption.AllDirectories).Single();
     }
 
     private static async Task<ChecklistBody> GetChecklistAsync(HttpClient client, Guid applicationId)

@@ -8,6 +8,7 @@ using Cantera.Application.Iam;
 using Cantera.Application.Notifications;
 using Cantera.Application.Offers;
 using Cantera.Application.Pipeline;
+using Cantera.Application.Tenancy;
 using Cantera.Domain.Catalogs;
 using Cantera.Domain.Iam;
 using Cantera.Domain.Notifications;
@@ -42,7 +43,7 @@ if (options.Worker)
 }
 
 Console.WriteLine("Cantera worker: no job is registered. Start the notification dispatcher with: --worker --slug <slug>");
-Console.WriteLine("Provision a tenant with: --provision --slug <slug> --email <email> --password <password>");
+Console.WriteLine("Provision a tenant with: --provision --slug <slug> --email <email> --password <password> [--host <hostname>]");
 Console.WriteLine("Repair the catalogues of an existing tenant with: --seed-catalogues --slug <slug>");
 
 /// <summary>
@@ -215,112 +216,47 @@ static async Task SeedCataloguesAsync(string slug)
 
 static async Task ProvisionAsync(ProvisionOptions provision)
 {
+    var baseConfiguration = BuildConfiguration(provision.Slug);
+    var connection = string.IsNullOrWhiteSpace(provision.ConnectionString)
+        ? baseConfiguration.GetConnectionString("Default")
+        : provision.ConnectionString;
+
+    if (string.IsNullOrWhiteSpace(connection))
+    {
+        throw new InvalidOperationException(
+            "ConnectionStrings__Default is not set. Export it or configure the package before provisioning.");
+    }
+
     var configuration = new ConfigurationBuilder()
+        .AddConfiguration(baseConfiguration)
         .AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ConnectionStrings:Default"] = provision.ConnectionString,
+            ["ConnectionStrings:Default"] = connection,
             ["Tenant:Slug"] = provision.Slug,
         })
         .Build();
-
-    if (string.IsNullOrWhiteSpace(provision.ConnectionString))
-    {
-        throw new InvalidOperationException(
-            "ConnectionStrings__Default is not set. Export it before running the provisioning seed.");
-    }
 
     var services = new ServiceCollection();
     services.AddInfrastructure(configuration);
     await using var provider = services.BuildServiceProvider();
 
     await using var scope = provider.CreateAsyncScope();
-    var db = scope.ServiceProvider.GetRequiredService<CanteraDbContext>();
-    var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+    var provisioner = scope.ServiceProvider.GetRequiredService<ITenantProvisioner>();
 
-    await db.Database.MigrateAsync();
+    var result = await provisioner.ProvisionAsync(
+        new TenantProvisionRequest(
+            provision.Slug,
+            provision.Email,
+            provision.Password,
+            provision.FullName,
+            provision.LegalName,
+            provision.Host),
+        CancellationToken.None);
 
-    var tenant = new Tenant { Slug = provision.Slug, LegalName = provision.LegalName };
-    var administrator = new UserAccount
-    {
-        TenantId = tenant.Id,
-        Email = provision.Email.Trim().ToLowerInvariant(),
-        FullName = provision.FullName,
-        PasswordHash = await hasher.HashAsync(provision.Password),
-    };
-
-    // Every tenant is born with the five fixed roles (SCHEMA.md section 6) and the first
-    // administrator holds Administrador, otherwise nobody could authorize anything.
-    var roles = RoleCatalog.FixedRoles
-        .Select(role => new Role { TenantId = tenant.Id, Key = role.Key, Name = role.Name, Fixed = true })
-        .ToList();
-
-    await using var transaction = await db.BeginTenantTransactionAsync(tenant.Id);
-    db.Tenants.Add(tenant);
-    db.UserAccounts.Add(administrator);
-    db.Roles.AddRange(roles);
-
-    // TPL-07: the four channels every tenant is born with.
-    var channels = PublicationCatalog.FixedChannels
-        .Select(channel => new PublicationChannel { TenantId = tenant.Id, Key = channel.Key, Name = channel.Name, IsBuiltin = true })
-        .ToList();
-    db.PublicationChannels.AddRange(channels);
-
-    // TPL-10: the six hiring document types.
-    var documentTypes = DocumentCatalog.FixedTypes
-        .Select(type => new DocumentType { TenantId = tenant.Id, Key = type.Key, Name = type.Name, IsBuiltin = true })
-        .ToList();
-    db.DocumentTypes.AddRange(documentTypes);
-
-    // PIP-01: the eight stages every tenant is born with, so the first application has a column.
-    var stages = PipelineCatalog.StagesFor(tenant.Id);
-    db.PipelineStages.AddRange(stages);
-
-    // PIP-07: the six rejection reasons, adjustable by the tenant afterwards.
-    var reasons = RejectionCatalog.FixedReasons
-        .Select(reason => new Cantera.Domain.Pipeline.RejectionReason { TenantId = tenant.Id, Key = reason.Key, Name = reason.Name, Builtin = true })
-        .ToList();
-    db.RejectionReasons.AddRange(reasons);
-
-    // ITV-04: the five competencies with weights summing to 1.
-    var competencies = CompetencyCatalog.FixedCompetencies
-        .Select(competency => new Cantera.Domain.Interviews.Competency
-        {
-            TenantId = tenant.Id,
-            Key = competency.Key,
-            Name = competency.Name,
-            Weight = competency.Weight,
-            Position = competency.Position,
-        })
-        .ToList();
-    db.Competencies.AddRange(competencies);
-
-    // NOT-01: the templates every tenant is born with.
-    db.NotificationTemplates.AddRange(NotificationCatalog.FixedTemplates.Select(template => new NotificationTemplate
-    {
-        TenantId = tenant.Id,
-        Key = template.Key,
-        Locale = NotificationKeys.DefaultLocale,
-        Subject = template.Subject,
-        Body = template.Body,
-    }));
-
-    await db.SaveChangesAsync();
-
-    var administratorRole = roles.Single(role => role.Key == RoleKeys.Administrator);
-    db.UserRoles.Add(new UserRole
-    {
-        TenantId = tenant.Id,
-        UserId = administrator.Id,
-        RoleId = administratorRole.Id,
-    });
-    await db.SaveChangesAsync();
-    await transaction.CommitAsync();
-
-    Console.WriteLine($"Tenant '{tenant.Slug}' provisioned with administrator {administrator.Email}.");
-    Console.WriteLine($"Roles seeded: {string.Join(", ", roles.Select(role => role.Key))}.");
-    Console.WriteLine($"Channels seeded: {string.Join(", ", channels.Select(channel => channel.Key))}.");
-    Console.WriteLine($"Pipeline stages seeded: {string.Join(", ", stages.Select(stage => stage.Key))}.");
-    Console.WriteLine($"Tenant id: {tenant.Id}");
+    Console.WriteLine($"Tenant '{result.Slug}' provisioned with administrator {provision.Email.Trim().ToLowerInvariant()}.");
+    Console.WriteLine($"Host: {result.Host ?? "none (on-premise)"}.");
+    Console.WriteLine($"Storage prefix: {result.StoragePrefix}");
+    Console.WriteLine($"Tenant id: {result.TenantId}");
 }
 
 static IConfiguration BuildConfiguration(string? slug)
@@ -379,6 +315,7 @@ static WorkerOptions Parse(string[] arguments)
             Password: password,
             FullName: Value("--name") ?? "Administrador",
             LegalName: Value("--legal-name") ?? slug,
+            Host: Value("--host"),
             ConnectionString: Environment.GetEnvironmentVariable("ConnectionStrings__Default") ?? string.Empty),
         null,
         false,
@@ -394,6 +331,7 @@ internal sealed record ProvisionOptions(
     string Password,
     string FullName,
     string LegalName,
+    string? Host,
     string ConnectionString);
 
 

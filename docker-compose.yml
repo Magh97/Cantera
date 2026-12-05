@@ -95,6 +95,9 @@ services:
       - 'Acme, S.A. de C.V.'
     environment:
       ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=cantera'
+      Storage__Root: '/app/storage'
+    volumes:
+      - storage:/app/storage
 
 volumes:
   pgdata:
