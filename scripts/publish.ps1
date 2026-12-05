@@ -69,6 +69,18 @@ foreach ($rid in $Runtime) {
     New-Item -ItemType Directory -Force -Path $wwwroot | Out-Null
     Copy-Item -Path (Join-Path $root 'web/dist/*') -Destination $wwwroot -Recurse -Force
 
+    # The host owns its operations: the backup, restore, rollback and install scripts and the
+    # runbook travel with the package, so a client does not need the source tree.
+    $scriptsTarget = Join-Path $output 'scripts'
+    New-Item -ItemType Directory -Force -Path $scriptsTarget | Out-Null
+    foreach ($script in @('backup.ps1', 'backup.sh', 'restore.ps1', 'restore.sh', 'rollback.ps1', 'install.ps1', 'install.sh')) {
+        Copy-Item (Join-Path $root "scripts/$script") -Destination $scriptsTarget -Force
+    }
+
+    $docsTarget = Join-Path $output 'docs'
+    New-Item -ItemType Directory -Force -Path $docsTarget | Out-Null
+    Copy-Item (Join-Path $root 'docs/OPERATIONS.md') -Destination $docsTarget -Force
+
     # A development settings file carries a dev signing key; the package is for a host that sets
     # its own configuration, so it never travels.
     Remove-Item (Join-Path $output 'appsettings.Development.json') -Force -ErrorAction SilentlyContinue

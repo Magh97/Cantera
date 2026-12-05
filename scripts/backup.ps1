@@ -20,7 +20,8 @@ param(
     [string] $Destination,
     [int] $Retention = 30,
     [int] $MonthlyRetention = 12,
-    [string] $Container = 'cantera-postgres'
+    [string] $Container = 'cantera-postgres',
+    [string] $ConnectionString = $env:ConnectionStrings__Default
 )
 
 $ErrorActionPreference = 'Stop'
@@ -34,7 +35,7 @@ New-Item -ItemType Directory -Force -Path $Destination | Out-Null
 
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $dump = Join-Path $Destination "cantera-$stamp.dump"
-$connection = if ($env:ConnectionStrings__Default) { $env:ConnectionStrings__Default } else { 'Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera' }
+$connection = if ($ConnectionString) { $ConnectionString } else { 'Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera' }
 
 # The connection string is read here and turned into libpq variables, so the password never
 # travels as a command-line argument where another local user could read it from the process list.

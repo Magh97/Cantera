@@ -52,16 +52,7 @@ Console.WriteLine("Repair the catalogues of an existing tenant with: --seed-cata
 /// </summary>
 static async Task RunWorkerAsync(string slug)
 {
-    var configuration = new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["ConnectionStrings:Default"] = Environment.GetEnvironmentVariable("ConnectionStrings__Default"),
-            ["Tenant:Slug"] = slug,
-            ["Auth:SigningKey"] = Environment.GetEnvironmentVariable("Auth__SigningKey"),
-            ["Secrets:Key"] = Environment.GetEnvironmentVariable("Secrets__Key"),
-            ["Storage:Root"] = Environment.GetEnvironmentVariable("Storage__Root"),
-        })
-        .Build();
+    var configuration = BuildConfiguration(slug);
 
     var services = new ServiceCollection();
     services.AddInfrastructure(configuration);
@@ -146,13 +137,7 @@ static async Task RunWorkerAsync(string slug)
 /// </summary>
 static async Task SeedCataloguesAsync(string slug)
 {
-    var configuration = new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["ConnectionStrings:Default"] = Environment.GetEnvironmentVariable("ConnectionStrings__Default"),
-            ["Tenant:Slug"] = slug,
-        })
-        .Build();
+    var configuration = BuildConfiguration(slug);
 
     var services = new ServiceCollection();
     services.AddInfrastructure(configuration);
@@ -336,6 +321,28 @@ static async Task ProvisionAsync(ProvisionOptions provision)
     Console.WriteLine($"Channels seeded: {string.Join(", ", channels.Select(channel => channel.Key))}.");
     Console.WriteLine($"Pipeline stages seeded: {string.Join(", ", stages.Select(stage => stage.Key))}.");
     Console.WriteLine($"Tenant id: {tenant.Id}");
+}
+
+static IConfiguration BuildConfiguration(string? slug)
+{
+    var baseConfiguration = new ConfigurationBuilder()
+        .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "..", "appsettings.Production.json"), optional: true)
+        .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "..", "appsettings.json"), optional: true)
+        .AddEnvironmentVariables()
+        .Build();
+
+    if (string.IsNullOrWhiteSpace(slug))
+    {
+        return baseConfiguration;
+    }
+
+    return new ConfigurationBuilder()
+        .AddConfiguration(baseConfiguration)
+        .AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Tenant:Slug"] = slug,
+        })
+        .Build();
 }
 
 static WorkerOptions Parse(string[] arguments)

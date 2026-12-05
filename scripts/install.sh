@@ -1,31 +1,96 @@
 #!/usr/bin/env bash
-# Registers the published API as a systemd unit.
+# Installs the packaged API and worker as systemd units, with their configuration and folders.
 #
-# One executable, one service (NFR-8.4). Run as root from the repository root:
-#     sudo ./scripts/install.sh /opt/cantera
+# SYS-06. Run as root from the extracted package:
+#     sudo ./scripts/install.sh /opt/cantera "Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera"
 #
-# The certificate, the connection string and the storage directory must exist
-# before the service can start (OPERATIONS.md).
+# Environment overrides:
+#     CANTERA_CERTIFICATE, CANTERA_CERTIFICATE_PASSWORD, CANTERA_TENANT_SLUG,
+#     CANTERA_STORAGE, CANTERA_SIGNING_KEY, CANTERA_INSTALL_CHECK=1 (validate only)
 set -euo pipefail
 
-PUBLISH_PATH="${1:-/opt/cantera}"
+INSTALL_PATH="${1:-/opt/cantera}"
 CONNECTION="${2:-Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera}"
-REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SERVICE_NAME="cantera"
-SERVICE_USER="cantera"
-BINARY="$PUBLISH_PATH/Cantera.Api"
+CHECK_ONLY="${CANTERA_INSTALL_CHECK:-0}"
 
-if [[ ! -x "$BINARY" ]]; then
-    echo "Not found or not executable: $BINARY. Run scripts/publish.ps1 first." >&2
+SERVICE_NAME="cantera"
+WORKER_NAME="cantera-worker"
+SERVICE_USER="cantera"
+TENANT_SLUG="${CANTERA_TENANT_SLUG:-acme}"
+API="$INSTALL_PATH/Cantera.Api"
+WORKER="$INSTALL_PATH/worker/Cantera.Worker"
+MANIFEST="$INSTALL_PATH/manifest.json"
+CERT="${CANTERA_CERTIFICATE:-$INSTALL_PATH/certs/cantera.local.pfx}"
+CERT_PASSWORD="${CANTERA_CERTIFICATE_PASSWORD:-}"
+STORAGE="${CANTERA_STORAGE:-$INSTALL_PATH/data/storage}"
+LICENSE="$INSTALL_PATH/license/license.json"
+BACKUPS="$INSTALL_PATH/data/backups"
+
+for required in "$API" "$WORKER" "$MANIFEST" "$CERT"; do
+    if [[ ! -e "$required" ]]; then
+        echo "Missing $required. Extract the full package and place the certificate before installing." >&2
+        exit 1
+    fi
+done
+
+VERSION="$(grep -m1 '"version"' "$MANIFEST" | sed 's/.*"version"[^"]*"\([^"]*\)".*/\1/')"
+SCHEMA="$(grep -m1 '"schema"' "$MANIFEST" | sed 's/.*"schema"[^"]*"\([^"]*\)".*/\1/')"
+
+echo "Package: version ${VERSION:-unknown}, schema ${SCHEMA:-unknown}."
+
+if [[ "$CHECK_ONLY" == "1" ]]; then
+    echo "Validation only. The install would:"
+    echo "  write  $INSTALL_PATH/appsettings.Production.json"
+    echo "  create $STORAGE, $BACKUPS and $(dirname "$LICENSE")"
+    echo "  register $SERVICE_NAME and $WORKER_NAME for tenant $TENANT_SLUG"
+    echo "  start the API and wait for https://localhost/api/v1/health/ready"
+    exit 0
+fi
+
+if [[ "$EUID" -ne 0 ]]; then
+    echo "Run as root: sudo $0 $INSTALL_PATH" >&2
     exit 1
 fi
 
 if ! id "$SERVICE_USER" >/dev/null 2>&1; then
-    useradd --system --home "$PUBLISH_PATH" --shell /usr/sbin/nologin "$SERVICE_USER"
+    useradd --system --home "$INSTALL_PATH" --shell /usr/sbin/nologin "$SERVICE_USER"
     echo "Created the service account $SERVICE_USER."
 fi
 
-chown -R "$SERVICE_USER":"$SERVICE_USER" "$PUBLISH_PATH"
+mkdir -p "$STORAGE" "$BACKUPS" "$(dirname "$LICENSE")" "$INSTALL_PATH/certs"
+
+if [[ -z "${CANTERA_SIGNING_KEY:-}" ]] && [[ -f "$INSTALL_PATH/appsettings.Production.json" ]]; then
+    CANTERA_SIGNING_KEY="$(grep -m1 '"SigningKey"' "$INSTALL_PATH/appsettings.Production.json" | sed 's/.*"SigningKey"[^"]*"\([^"]*\)".*/\1/')"
+fi
+
+if [[ -z "${CANTERA_SIGNING_KEY:-}" ]]; then
+    CANTERA_SIGNING_KEY="$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
+fi
+
+cat > "$INSTALL_PATH/appsettings.Production.json" <<JSON
+{
+  "AllowedHosts": "cantera.local;localhost",
+  "ConnectionStrings": { "Default": "$CONNECTION" },
+  "Tls": {
+    "Host": "cantera.local",
+    "Port": 443,
+    "CertificatePath": "$CERT",
+    "CertificatePassword": "$CERT_PASSWORD"
+  },
+  "Database": { "MigrateOnStart": true },
+  "Tenant": { "Slug": "$TENANT_SLUG" },
+  "Auth": { "SigningKey": "$CANTERA_SIGNING_KEY" },
+  "Storage": { "Root": "$STORAGE" },
+  "License": { "Path": "$LICENSE" },
+  "Logging": { "LogLevel": { "Default": "Information", "Microsoft.AspNetCore": "Warning" } }
+}
+JSON
+
+chown -R "$SERVICE_USER":"$SERVICE_USER" "$INSTALL_PATH"
+# The configuration carries the signing key and the certificate password; the certificate is a
+# private key. Only the service account and root read them.
+chmod 600 "$INSTALL_PATH/appsettings.Production.json"
+chmod 640 "$CERT"
 
 cat > "/etc/systemd/system/$SERVICE_NAME.service" <<UNIT
 [Unit]
@@ -34,24 +99,37 @@ After=network-online.target postgresql.service
 Wants=network-online.target
 
 [Service]
-Type=notify
-WorkingDirectory=$PUBLISH_PATH
-ExecStart=$BINARY
+Type=simple
+WorkingDirectory=$INSTALL_PATH
+ExecStart=$API
 User=$SERVICE_USER
 Environment=ASPNETCORE_ENVIRONMENT=Production
 Restart=always
 RestartSec=5
-# The worker is the same binary with --worker; it arrives with T-002 in the roadmap
-# and is enabled by a second unit in v0.2.
 
 [Install]
 WantedBy=multi-user.target
 UNIT
 
-systemctl daemon-reload
-systemctl enable --now "$SERVICE_NAME"
+cat > "/etc/systemd/system/$WORKER_NAME.service" <<UNIT
+[Unit]
+Description=Cantera notification worker and scheduled jobs
+After=network-online.target postgresql.service $SERVICE_NAME.service
+Wants=network-online.target
 
-# SYS-02: the daily dump is a timer, not a job inside the service.
+[Service]
+Type=simple
+WorkingDirectory=$INSTALL_PATH
+ExecStart=$WORKER --worker --slug $TENANT_SLUG
+User=$SERVICE_USER
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
 cat > "/etc/systemd/system/$SERVICE_NAME-backup.service" <<UNIT
 [Unit]
 Description=Cantera daily backup
@@ -60,7 +138,9 @@ Description=Cantera daily backup
 Type=oneshot
 Environment=ASPNETCORE_ENVIRONMENT=Production
 Environment=ConnectionStrings__Default=$CONNECTION
-ExecStart=$REPO_DIR/scripts/backup.sh
+Environment=Storage__Root=$STORAGE
+Environment=CANTERA_BACKUP_DIR=$BACKUPS
+ExecStart=$INSTALL_PATH/scripts/backup.sh
 User=$SERVICE_USER
 UNIT
 
@@ -77,8 +157,27 @@ WantedBy=timers.target
 UNIT
 
 systemctl daemon-reload
+systemctl enable "$SERVICE_NAME"
+systemctl start "$SERVICE_NAME"
+
+echo "Waiting for the API..."
+READY=0
+for _ in $(seq 1 60); do
+    if curl -k -s -o /dev/null --fail https://localhost/api/v1/health/ready; then
+        READY=1
+        break
+    fi
+    sleep 2
+done
+
+if [[ "$READY" -ne 1 ]]; then
+    echo "The API did not answer /health/ready within 120 seconds." >&2
+    journalctl -u "$SERVICE_NAME" --no-pager -n 40 >&2 || true
+    exit 1
+fi
+
+systemctl enable --now "$WORKER_NAME"
 systemctl enable --now "$SERVICE_NAME-backup.timer"
 
-echo "Installed. Verify with:"
-echo "    curl https://cantera.local/api/v1/health/live"
-echo "    systemctl list-timers | grep $SERVICE_NAME-backup"
+echo "API and worker are running (version ${VERSION:-unknown})."
+echo "Next: provision the tenant with $WORKER --provision and activate the licence from Administración."

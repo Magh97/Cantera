@@ -22,15 +22,13 @@ Target: under 60 minutes, excluding the PostgreSQL install (NFR-6.1).
 | # | Step | Verify |
 | :--- | :--- | :--- |
 | 1 | Install PostgreSQL 18; create the database and a login with `createdb` rights only for migrations | `psql -c "select version()"` |
-| 2 | Create the service account and the storage directory outside the web root | The account can write the directory and nothing else |
-| 3 | Copy the published binary and the `appsettings.Production.json` | The file hash matches the release manifest |
-| 4 | Set the connection string, the storage root, the public URL and the licence path | The configuration has no secret in plain text beyond the connection string |
-| 5 | Register the service: `sc create` on Windows or a systemd unit on Linux | `sc query` or `systemctl status` shows running |
-| 6 | Start the service; migrations apply on start | `GET /health/ready` returns 200 |
-| 7 | Install the certificate and set `Tls:CertificatePath` plus `Tls__CertificatePassword`; Kestrel terminates TLS itself, so a reverse proxy is optional and only used when the client already runs one | `curl https://<host>/api/v1/health/live` answers 200 with a valid chain |
-| 8 | Activate the licence file | `GET /license` shows seats and expiry |
-| 9 | Create the first administrator through the provisioning command | Sign-in works and `GET /auth/me` lists Administrador |
-| 10 | Import the staff roster from CSV and configure SMTP and the mailbox | A test send arrives; a test poll returns zero new messages |
+| 2 | Extract the package (`cantera-<version>-<runtime>.zip`) to `C:\Cantera` or `/opt/cantera` and copy the PFX to `certs/cantera.local.pfx` | `manifest.json`, `Cantera.Api(.exe)`, `worker/` and `certs/` are present |
+| 3 | Run the installer with the connection string and the certificate password; it writes `appsettings.Production.json` with the connection, certificate, storage, tenant and signing key, creates `data/storage`, `data/backups` and `license/`, and registers the daily backup | `scripts/install.ps1 -ValidateOnly` or `CANTERA_INSTALL_CHECK=1 scripts/install.sh` prints the plan without changes |
+| 4 | The installer registers `Cantera` and `Cantera.Worker`, starts the API and waits for readiness before the worker | `sc query` or `systemctl status` shows both running; `GET /health/version` returns the manifest version |
+| 5 | Kestrel terminates TLS with the certificate, so a reverse proxy is optional and only used when the client already runs one | `curl https://<host>/api/v1/health/live` answers 200 with a valid chain |
+| 6 | Provision the tenant and its first administrator with the packaged worker | Sign-in works and `GET /auth/me` lists Administrador |
+| 7 | Activate the licence file from the Administración screen, or place it at `License:Path` | `GET /license` shows seats and expiry |
+| 8 | Import the staff roster from CSV and configure SMTP and the mailbox | A test send arrives; a test poll returns zero new messages |
 
 **Rollback of a failed install** is "delete the database, the service and the storage directory". Nothing else exists yet.
 
@@ -47,6 +45,35 @@ Without a file the installation is **unlicensed** and sign-in stays open, so the
 `scripts/publish.ps1` writes `artifacts/cantera-<version>-<runtime>.zip`. It carries the API as one self-contained binary, `wwwroot/`, `worker/Cantera.Worker` and `manifest.json`: the product version, the schema (the last migration the binary knows), the runtime, the build instant and a SHA-256 for every file. The development settings file is removed on purpose.
 
 On start the binary reads `__EFMigrationsHistory` and compares it with the migrations it carries. An applied id it does not know stops startup with **`SCHEMA_AHEAD`** before any migration runs; the update then restores the previous binary or installs the newer one. A database it cannot reach does not stop startup: readiness reports the outage.
+
+### 2.3 Install with the installer
+
+Windows, from an elevated shell:
+
+```
+Expand-Archive cantera-<version>-win-x64.zip C:\Cantera
+Copy-Item cantera.local.pfx C:\Cantera\certs\
+powershell -File C:\Cantera\scripts\install.ps1 -PublishPath C:\Cantera `
+    -CertificatePassword <password> -ConnectionString "Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera"
+```
+
+Linux, as root:
+
+```
+unzip cantera-<version>-linux-x64.zip -d /opt/cantera
+cp cantera.local.pfx /opt/cantera/certs/
+CANTERA_CERTIFICATE_PASSWORD=<password> bash /opt/cantera/scripts/install.sh /opt/cantera \
+    "Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera"
+```
+
+Both installers read `manifest.json`, refuse an incomplete package or a missing certificate, write `appsettings.Production.json` (connection string, certificate, storage root, tenant and a generated signing key), create `data/storage`, `data/backups` and `license/`, register the API and the worker (the worker depends on the API on boot), register the daily backup, start the API and wait for `/health/ready` before starting the worker. `install.ps1 -ValidateOnly` and `CANTERA_INSTALL_CHECK=1` print the plan without touching the services.
+
+Then provision the tenant with the packaged worker (step 6), sign in and activate the licence from Administración. The ten steps fit the 60-minute target excluding the PostgreSQL install and the certificate issuance.
+
+```
+worker\Cantera.Worker.exe --provision --slug acme --email admin@acme.test --password "Cantera.2026!" `
+    --name Administrador --legal-name "Acme, S.A. de C.V."
+```
 
 ## 3. Update
 

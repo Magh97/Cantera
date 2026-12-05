@@ -77,7 +77,7 @@ def numbered_lines(path: Path) -> list[tuple[int, str]]:
 
 
 def md_files(root: Path) -> list[Path]:
-    skip = {".git", "node_modules", "bin", "obj", ".vs", "dist"}
+    skip = {".git", "node_modules", "bin", "obj", ".vs", "dist", "artifacts"}
     return sorted(
         p for p in root.rglob("*.md")
         if not any(part in skip for part in p.parts)
