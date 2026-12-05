@@ -5,14 +5,22 @@ the same routes and the same rules a person would exercise. It is idempotent abo
 signs in with — an existing one gets its roles replaced — and it expects the structure to be absent,
 which is what `scripts/reset-dev-data.sql` leaves behind.
 
+When the administrator has a second factor, export CANTERA_MFA_SECRET with the TOTP secret before
+running it; the login includes the current code.
+
     python scripts/demo-seed.py                        # https://localhost
     CANTERA_BASE=https://cantera.local python scripts/demo-seed.py
 """
 
+import base64
+import hashlib
+import hmac
 import json
 import os
 import ssl
+import struct
 import sys
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -66,8 +74,32 @@ def upload(path, filename, content, token):
         raise SystemExit(f"POST {path} -> {failure.code} {detail}") from failure
 
 
+def totp(secret):
+    """The code an authenticator app would show; only needed when the admin has a factor."""
+    key = base64.b32decode(secret)
+    step = int(time.time()) // 30
+    digest = hmac.new(key, struct.pack(">Q", step), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    value = (struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7FFFFFFF) % 1_000_000
+    return str(value).zfill(6)
+
+
 def token(email):
-    return call("POST", "/auth/login", {"email": email, "password": PASSWORD})["accessToken"]
+    payload = {"email": email, "password": PASSWORD}
+    secret = os.environ.get("CANTERA_MFA_SECRET")
+
+    if secret:
+        payload["code"] = totp(secret)
+
+    body = call("POST", "/auth/login", payload)
+
+    if "accessToken" not in body:
+        raise SystemExit(
+            f"{email} answered a second-factor challenge. Export CANTERA_MFA_SECRET with the "
+            "administrator's TOTP secret (and enroll it once through the login screen)."
+        )
+
+    return body["accessToken"]
 
 
 def main():
