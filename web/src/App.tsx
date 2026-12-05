@@ -28,6 +28,8 @@ import { OfferScreen } from './screens/vacancies/OfferScreen'
 import { ContractScreen } from './screens/vacancies/ContractScreen'
 import { ReportScreen } from './screens/reports/ReportScreen'
 import { SettingsScreen } from './screens/settings/SettingsScreen'
+import { AuditScreen } from './screens/audit/AuditScreen'
+import { AuditDetailScreen } from './screens/audit/AuditDetailScreen'
 import { IntakeQueue } from './screens/candidates/IntakeQueue'
 import { CandidateSearch } from './screens/candidates/CandidateSearch'
 import { CandidateDetailScreen } from './screens/candidates/CandidateDetailScreen'
@@ -121,7 +123,11 @@ export default function App() {
           <Route path="catalogos/organizacion" element={<OrgScreen />} />
           <Route path="catalogos/organigrama" element={<ChartScreen />} />
           {profile.roles.includes('administrator') ? (
-            <Route path="administracion" element={<SettingsScreen />} />
+            <>
+              <Route path="administracion" element={<SettingsScreen />} />
+              <Route path="administracion/auditoria" element={<AuditScreen />} />
+              <Route path="administracion/auditoria/:id" element={<AuditDetailScreen />} />
+            </>
           ) : null}
           <Route
             path="*"

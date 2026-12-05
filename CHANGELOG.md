@@ -23,6 +23,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - Cloning a template (T-118): `POST /job-templates/{id}/clone` copies the text, the responsibilities, the skills and the document set into a new version 1 named "(copia)", with no vacancy citing it; the source stays untouched and a second copy with the same name is refused.
 - Reopening a rejected application (T-119): `POST /applications/{id}/reopen` returns it to the active stage it left, records the actor, the reason and the transition, and sets it active again; the rejection and its reason stay in the history. Only a rejected application can be reopened, and a reason is required.
 - The settings screen (T-120): `/administracion` holds the tenant record, the operating numbers, the SMTP with its test send, the stage SLA, the mail templates and the export. The secret is written and never read back; the screen only learns whether one exists, and the test send reports the code the server answered.
+- The audit screen (T-121): `/administracion/auditoria` queries the log by actor, entity, entity id and day range, newest first, with the actor shown by name and address. Opening an entry shows the before and after as a two-column diff, with the reason, the role, the origin and the correlation id.
 
 ## [0.3.3] - 2026-12-04
 

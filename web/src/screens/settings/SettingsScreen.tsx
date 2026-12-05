@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { ApiFailure } from '../../api/client'
 import {
   createTemplate,
@@ -305,6 +306,9 @@ export function SettingsScreen() {
           </p>
         </div>
         <div className="row-actions">
+          <Link className="button button--quiet" to="/administracion/auditoria">
+            <span className="button__label">Auditoría</span>
+          </Link>
           <Button loading={busy} onClick={() => void save()}>
             Guardar los cambios
           </Button>
