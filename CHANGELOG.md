@@ -2,7 +2,7 @@
 
 All notable changes to this documentation set. Format follows Keep a Changelog; versioning follows the release slices.
 
-## [Unreleased]
+## [0.5.1] - 2026-12-05
 
 ### Changed
 
@@ -17,6 +17,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - The versioned package (T-126): `scripts/publish.ps1` publishes the API and the worker self-contained per runtime, writes `manifest.json` with the product version, the last migration the binary knows, the runtime and a SHA-256 per file, removes the development settings and zips the tree. On start the API compares `__EFMigrationsHistory` with its own migrations and refuses to start with `SCHEMA_AHEAD` before applying anything; a database it cannot reach does not stop startup, readiness reports it.
 - The rollback procedure (T-127): `scripts/rollback.ps1` stops the service, restores the dump, swaps the binary folder for the previous package (keeping the failed one), restores storage when given its backup, starts the service and waits for `/health/version` to match the previous manifest and `/health/ready` to answer. It prints the data-loss window computed from the dump name. Rehearsed against the win-x64 package and the e2e database: 20.7 s total, previous version reported, and a row written after the dump was gone.
 - Installing as a service (T-128): the package carries the operational scripts and `OPERATIONS.md`; `install.ps1` and `install.sh` read the manifest, write `appsettings.Production.json` (connection, certificate, storage, tenant and a generated signing key), create the data folders, register the API and the worker (the worker depends on the API), register the daily backup, start the API and wait for readiness before the worker. Both have a validate-only mode; the Linux unit is `Type=simple`, and the worker now reads the package configuration and the environment instead of only environment variables.
+- The timed rehearsal (T-129): a clean folder and database, the 0.5.1 package: install 7.0 s, provisioning 4.1 s, licence activation under 1 s, update with one applied migration 4.3 s and rollback 7.3 s. The rehearsal found two rollback defects and fixed them: `--clean` cannot restore over objects the dump does not know, so the schema is reset before `pg_restore`; and moving the install folder fails while a stopped service still holds the binary, so the failed tree is copied and the previous package copied over it. A rehearsal dump written into the wrong database was removed by restoring the e2e dump.
 
 ## [0.4.1] - 2026-12-04
 

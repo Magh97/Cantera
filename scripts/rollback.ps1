@@ -58,8 +58,15 @@ if (-not $SkipDatabase -and (-not $BackupFile -or -not (Test-Path $BackupFile)))
 }
 
 $window = 'unknown'
-if ($BackupFile -and (Split-Path $BackupFile -Leaf) -match '^cantera-(\d{8})-(\d{6})\.dump$') {
-    $taken = [datetime]::ParseExact("$($Matches[1])$($Matches[2])", 'yyyyMMddHHmmss', $null)
+if ($BackupFile -and (Test-Path $BackupFile)) {
+    $taken = if ((Split-Path $BackupFile -Leaf) -match '^cantera-(\d{8})-(\d{6})\.dump$') {
+        [datetime]::ParseExact("$($Matches[1])$($Matches[2])", 'yyyyMMddHHmmss', $null)
+    }
+    else {
+        # A dump renamed by hand still states its instant by its file timestamp.
+        (Get-Item $BackupFile).LastWriteTime
+    }
+
     $lost = (Get-Date) - $taken
     $window = "$($taken.ToString('yyyy-MM-dd HH:mm:ss')) ($([math]::Round($lost.TotalMinutes)) minutes before the rollback)"
 }
@@ -104,10 +111,14 @@ if (-not $SkipDatabase) {
     $env:PGPASSWORD = Get-Part $parts 'password' ''
 
     Step 'restore' {
+        $reset = 'drop schema public cascade; create schema public;'
         $native = Get-Command pg_restore -ErrorAction SilentlyContinue
 
         if ($native) {
-            & pg_restore --clean --if-exists --no-owner --no-privileges --dbname=$($env:PGDATABASE) $BackupFile
+            & psql --dbname=$($env:PGDATABASE) --command $reset
+            if ($LASTEXITCODE -ne 0) { throw "psql could not reset the schema (exit $LASTEXITCODE)" }
+
+            & pg_restore --no-owner --no-privileges --dbname=$($env:PGDATABASE) $BackupFile
             if ($LASTEXITCODE -ne 0) { throw "pg_restore failed with exit code $LASTEXITCODE" }
             return
         }
@@ -117,9 +128,12 @@ if (-not $SkipDatabase) {
             throw "pg_restore is not on the PATH and $Container is not running."
         }
 
+        docker exec $Container psql --username=$($env:PGUSER) --dbname=$($env:PGDATABASE) --command $reset
+        if ($LASTEXITCODE -ne 0) { throw "psql could not reset the schema (exit $LASTEXITCODE)" }
+
         $remote = "/tmp/cantera-rollback-$([guid]::NewGuid().ToString('N')).dump"
         docker cp $BackupFile "$($Container):$remote" | Out-Null
-        docker exec $Container pg_restore --clean --if-exists --no-owner --no-privileges `
+        docker exec $Container pg_restore --no-owner --no-privileges `
             --username=$($env:PGUSER) --dbname=$($env:PGDATABASE) $remote
         $code = $LASTEXITCODE
         docker exec $Container rm -f $remote | Out-Null
@@ -129,12 +143,18 @@ if (-not $SkipDatabase) {
 
 Step 'swap' {
     $TargetPath = [System.IO.Path]::GetFullPath($TargetPath)
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 
     if (Test-Path $TargetPath) {
-        Move-Item -Path $TargetPath -Destination "$TargetPath.failed-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+        # Copy, not move: a stopped service can still hold a handle for a moment, and a move that
+        # fails halfway leaves an install nobody can start. The failed tree stays for forensics.
+        $failed = "$TargetPath.failed-$stamp"
+        New-Item -ItemType Directory -Force -Path $failed | Out-Null
+        Copy-Item -Path (Join-Path $TargetPath '*') -Destination $failed -Recurse -Force
     }
 
-    Copy-Item -Path $PreviousPath -Destination $TargetPath -Recurse -Force
+    New-Item -ItemType Directory -Force -Path $TargetPath | Out-Null
+    Copy-Item -Path (Join-Path $PreviousPath '*') -Destination $TargetPath -Recurse -Force
 }
 
 if ($StorageBackup) {

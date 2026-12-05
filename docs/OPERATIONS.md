@@ -108,7 +108,21 @@ A rollback is a data-loss operation: everything written after the chosen dump is
 
 It reads `manifest.json` from the previous package, refuses to run without it, prints the data-loss window computed from the dump name, and waits up to 120 seconds for the version and readiness. On a development machine it restores through the PostgreSQL container when `pg_restore` is not on the PATH.
 
-**Rehearsed 2026-12-04** against the win-x64 package and the e2e database: restore 3.2 s, binary swap 11.6 s, start 0.7 s, health 5 s, total **20.7 s**. The version reported after the rollback was the previous package's, and a row written after the dump was gone.
+**Rehearsed 2026-12-05** against the 0.5.1 win-x64 package and a scratch database: restore 2.3 s, binary swap 1.3 s, start 0.9 s, health 2.7 s, total **7.3 s**. The version reported after the rollback was the package's, the schema went back one migration, and the `license` table the update had added was gone.
+
+### 2.4 Timed rehearsal, 0.5.1
+
+A fresh Windows folder and a new database, the win-x64 package:
+
+| Stage | Measured |
+| :--- | :--- |
+| Clean install: installer writes config and folders, starts the API, waits for health | 7.0 s |
+| Tenant and first administrator provisioning | 4.1 s |
+| Licence activation from a local file, no network | under 1 s |
+| Update: one pending migration applied on start | 4.3 s |
+| Rollback: schema reset, dump restore, binary swap, start and health | 7.3 s |
+
+The installer ran with `-NoServices` because the rehearsal shell was not elevated; it writes the same configuration and follows the same health path, and the service registration was validated with `-ValidateOnly`. PostgreSQL and the certificate are prerequisites outside the 60-minute target. Everything after them is under 30 seconds of hands-on work.
 
 ## 4. Backup and restore
 

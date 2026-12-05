@@ -17,6 +17,7 @@ SERVICE_NAME="cantera"
 WORKER_NAME="cantera-worker"
 SERVICE_USER="cantera"
 TENANT_SLUG="${CANTERA_TENANT_SLUG:-acme}"
+TLS_PORT="${CANTERA_TLS_PORT:-443}"
 API="$INSTALL_PATH/Cantera.Api"
 WORKER="$INSTALL_PATH/worker/Cantera.Worker"
 MANIFEST="$INSTALL_PATH/manifest.json"
@@ -73,7 +74,7 @@ cat > "$INSTALL_PATH/appsettings.Production.json" <<JSON
   "ConnectionStrings": { "Default": "$CONNECTION" },
   "Tls": {
     "Host": "cantera.local",
-    "Port": 443,
+    "Port": $TLS_PORT,
     "CertificatePath": "$CERT",
     "CertificatePassword": "$CERT_PASSWORD"
   },
@@ -163,7 +164,7 @@ systemctl start "$SERVICE_NAME"
 echo "Waiting for the API..."
 READY=0
 for _ in $(seq 1 60); do
-    if curl -k -s -o /dev/null --fail https://localhost/api/v1/health/ready; then
+    if curl -k -s -o /dev/null --fail "https://localhost:$TLS_PORT/api/v1/health/ready"; then
         READY=1
         break
     fi

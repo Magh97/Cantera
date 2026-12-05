@@ -31,7 +31,9 @@ param(
     [string] $StoragePath = 'data/storage',
     [string] $LicensePath = 'license/license.json',
     [string] $SigningKey,
+    [int] $TlsPort = 443,
     [switch] $SkipBackupTask,
+    [switch] $NoServices,
     [switch] $ValidateOnly
 )
 
@@ -78,7 +80,7 @@ if ($ValidateOnly) {
     Write-Host "  create $storage, $backups and $(Split-Path $license -Parent)"
     Write-Host "  register $ServiceName (API) and $WorkerServiceName (worker) for tenant $TenantSlug"
     if (-not $SkipBackupTask) { Write-Host '  register the Cantera backup task (daily at 02:00)' }
-    Write-Host "  start the API and wait for https://localhost/api/v1/health/version"
+    Write-Host "  start the API and wait for https://localhost:$TlsPort/api/v1/health/version"
     return
 }
 
@@ -91,7 +93,7 @@ $configuration = [ordered]@{
     ConnectionStrings = [ordered]@{ Default = $ConnectionString }
     Tls               = [ordered]@{
         Host                = 'cantera.local'
-        Port                = 443
+        Port                = $TlsPort
         CertificatePath     = $certificate
         CertificatePassword = $CertificatePassword
     }
@@ -113,8 +115,41 @@ $configPath = Join-Path $publish 'appsettings.Production.json'
 # and the service account read it.
 & icacls $configPath /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' | Out-Null
 if ($Account) { & icacls $configPath /grant:r "${Account}:R" | Out-Null }
+# The operator who installed it keeps read access: an update and the signing-key reuse read this file.
+& icacls $configPath /grant:r "$([System.Security.Principal.WindowsIdentity]::GetCurrent().Name):R" | Out-Null
 
 Write-Host "Configuration written to $configPath" -ForegroundColor Green
+
+if ($NoServices) {
+    Write-Host 'Starting the API and the worker as processes (no service registered).' -ForegroundColor Cyan
+
+    $apiProcess = Start-Process -FilePath $api -WorkingDirectory $publish -PassThru
+    $healthBase = "https://localhost:$TlsPort/api/v1/health"
+    $deadline = (Get-Date).AddSeconds(120)
+    $healthy = $false
+
+    while ((Get-Date) -lt $deadline) {
+        $body = & curl.exe --insecure --silent "$healthBase/version" 2>$null
+
+        if ($LASTEXITCODE -eq 0 -and $body) {
+            $healthy = $true
+            break
+        }
+
+        Start-Sleep -Seconds 2
+    }
+
+    if (-not $healthy) {
+        throw "The API did not answer $healthBase/version within 120 seconds."
+    }
+
+    $workerProcess = Start-Process -FilePath $worker `
+        -ArgumentList '--worker', '--slug', $TenantSlug `
+        -WorkingDirectory (Join-Path $publish 'worker') -PassThru
+
+    Write-Host "API PID $($apiProcess.Id), worker PID $($workerProcess.Id). Stop them with Stop-Process." -ForegroundColor Green
+    return
+}
 
 if (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue) {
     throw "The service '$ServiceName' already exists. Remove it with: sc.exe delete $ServiceName"
