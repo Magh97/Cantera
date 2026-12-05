@@ -26,6 +26,7 @@ import { InterviewAgenda } from './screens/interviews/InterviewAgenda'
 import { FinalistComparisonScreen } from './screens/vacancies/FinalistComparisonScreen'
 import { OfferScreen } from './screens/vacancies/OfferScreen'
 import { ContractScreen } from './screens/vacancies/ContractScreen'
+import { ReportScreen } from './screens/reports/ReportScreen'
 import { IntakeQueue } from './screens/candidates/IntakeQueue'
 import { CandidateSearch } from './screens/candidates/CandidateSearch'
 import { CandidateDetailScreen } from './screens/candidates/CandidateDetailScreen'
@@ -103,6 +104,7 @@ export default function App() {
           <Route path="candidatos/buscar" element={<CandidateSearch />} />
           <Route path="candidatos/:id" element={<CandidateDetailScreen />} />
           <Route path="entrevistas" element={<InterviewAgenda />} />
+          <Route path="reportes" element={<ReportScreen />} />
           <Route path="catalogos" element={<TemplateList />} />
           <Route path="catalogos/plantillas/nueva" element={<TemplateEditor />} />
           <Route path="catalogos/plantillas/:id" element={<TemplateEditor />} />

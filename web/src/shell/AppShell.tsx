@@ -12,6 +12,7 @@ const areas = [
   { folio: '04', label: 'Candidatos', to: '/candidatos' },
   { folio: '05', label: 'Entrevistas', to: '/entrevistas' },
   { folio: '06', label: 'Catálogos', to: '/catalogos' },
+  { folio: '07', label: 'Reportes', to: '/reportes' },
 ]
 
 interface Version {
@@ -81,7 +82,7 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
                 className={({ isActive }) => (isActive ? 'rail__item rail__item--active' : 'rail__item')}
               >
                 <span className="rail__folio mono" aria-hidden="true">
-                  07
+                  08
                 </span>
                 <span>Administración</span>
               </NavLink>
