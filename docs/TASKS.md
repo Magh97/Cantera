@@ -1,6 +1,6 @@
 # Plan de tareas — Sistema de Reclutamiento
 
-Ola progresiva. `v0.0` a `v0.3` están desglosadas y verificadas; `v0.4` está desglosada y en curso; `v0.5` a `v1.0` se declaran por release y se re-descomponen al abrirse.
+Ola progresiva. `v0.0` a `v0.4` están desglosadas, verificadas y completas; `v0.5` a `v1.0` se declaran por release y se re-descomponen al abrirse.
 
 **Escala:** 1 h = 1 punto · 3 h = 2 puntos · 8 h = 3 puntos. **Techo:** 8 horas por tarea. Las horas incluyen lectura, pruebas, ejecución, corrección y auto-QA.
 
@@ -21,7 +21,7 @@ Ola progresiva. `v0.0` a `v0.3` están desglosadas y verificadas; `v0.4` está d
 | 0.3.1 | 7 | 10 | 56 h | 30 | completa |
 | 0.3.2 | 13 | 12 | 70 h | 35 | completa |
 | 0.3.3 | 11 | 6 | 30 h | 16 | completa |
-| 0.4.1 | 26 | 18 | 109 h | 53 | desglosada |
+| 0.4.1 | 26 | 18 | 109 h | 53 | completa |
 | 0.5.1 | 6 | — | — | — | sin plan |
 | 1.0.0 | 2 | — | — | — | sin plan |
 

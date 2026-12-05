@@ -51,7 +51,7 @@ solicitud ──▶ aprobación ──▶ vacante ──▶ publicación ──�
 
 ## Status
 
-Implementation through `0.3.3`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`), the offer-and-contract slice (`0.3.2`) and the closing patch (`0.3.3`) are complete and their tasks are closed; `0.4.1` — notifications, reports, retention and visible audit — is decomposed and in progress; `0.5` through `1.0` are declared and re-decomposed when opened.
+Implementation through `0.4.1`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`), the offer-and-contract slice (`0.3.2`), the closing patch (`0.3.3`) and the record slice (`0.4.1` — notifications, reports, retention, settings and audit) are complete and their tasks are closed; `0.5` through `1.0` are declared and re-decomposed when opened.
 
 Open with a date: the product name (P32), the e-signature provider if a client requires one, and the uptime target for hosted mode. See [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md).
 
