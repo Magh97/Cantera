@@ -1,0 +1,37 @@
+using Cantera.Domain.Candidates;
+
+namespace Cantera.Application.Candidates;
+
+/// <summary>V2-017. One line of the document checklist: what the record asks for and what it has.</summary>
+public sealed record CandidateDocumentItem(
+    Guid DocumentTypeId,
+    string Key,
+    string Name,
+    bool Required,
+    Guid? DocumentId,
+    string? Status,
+    string? Reason,
+    Guid? FileId,
+    string? FileName,
+    short? Version);
+
+/// <summary>V2-017. The checklist and the counts the review screen and the contract read.</summary>
+public sealed record CandidateDocumentChecklist(
+    Guid CandidateId,
+    bool Complete,
+    int Required,
+    int Approved,
+    int Rejected,
+    int Pending,
+    IReadOnlyList<CandidateDocumentItem> Items);
+
+/// <summary>
+/// V2-017. The required types come from the template of the candidate's latest active application;
+/// without an application, every active builtin type except `otro` is required. The current rows
+/// are the versions the review acts on.
+/// </summary>
+public interface ICandidateDocumentDirectory
+{
+    Task<CandidateDocumentChecklist> ChecklistAsync(
+        Guid candidateId, CancellationToken cancellationToken);
+}

@@ -201,3 +201,62 @@ internal sealed class CandidatePortalIdentityConfiguration : IEntityTypeConfigur
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+/// <summary>V2-017. One current version per candidate and type; the rest is history.</summary>
+internal sealed class CandidateDocumentConfiguration : IEntityTypeConfiguration<CandidateDocument>
+{
+    public void Configure(EntityTypeBuilder<CandidateDocument> builder)
+    {
+        builder.ToTable("candidate_document");
+        builder.HasKey(document => document.Id);
+
+        builder.Property(document => document.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(document => document.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(document => document.CandidateId).HasColumnName("candidate_id").IsRequired();
+        builder.Property(document => document.DocumentTypeId).HasColumnName("document_type_id").IsRequired();
+        builder.Property(document => document.FileId).HasColumnName("file_id").IsRequired();
+        builder.Property(document => document.Version).HasColumnName("version").IsRequired();
+        builder.Property(document => document.Status)
+            .HasColumnName("status")
+            .HasConversion(
+                status => CandidateDocumentWords.ToDatabase(status),
+                value => CandidateDocumentWords.FromDatabase(value))
+            .IsRequired();
+        builder.Property(document => document.ReviewReason).HasColumnName("review_reason");
+        builder.Property(document => document.ReviewedBy).HasColumnName("reviewed_by");
+        builder.Property(document => document.ReviewedAt).HasColumnName("reviewed_at");
+        builder.Property(document => document.Current).HasColumnName("current").IsRequired().HasDefaultValue(true);
+        builder.Property(document => document.CreatedAt).HasColumnName("created_at").IsRequired();
+
+        builder.HasIndex(document => new { document.CandidateId, document.DocumentTypeId })
+            .IsUnique()
+            .HasFilter("current")
+            .HasDatabaseName("candidate_document_current");
+        builder.HasIndex(document => new { document.TenantId, document.CandidateId });
+
+        builder.HasOne<Domain.Tenancy.Tenant>()
+            .WithMany()
+            .HasForeignKey(document => document.TenantId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne<Candidate>()
+            .WithMany()
+            .HasForeignKey(document => document.CandidateId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne<Domain.Catalogs.DocumentType>()
+            .WithMany()
+            .HasForeignKey(document => document.DocumentTypeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<StoredFile>()
+            .WithMany()
+            .HasForeignKey(document => document.FileId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Domain.Iam.UserAccount>()
+            .WithMany()
+            .HasForeignKey(document => document.ReviewedBy)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

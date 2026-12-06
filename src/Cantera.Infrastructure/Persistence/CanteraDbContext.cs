@@ -95,6 +95,8 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
 
     public DbSet<CandidatePortalIdentity> CandidatePortalIdentities => Set<CandidatePortalIdentity>();
 
+    public DbSet<CandidateDocument> CandidateDocuments => Set<CandidateDocument>();
+
     public DbSet<CandidateConsent> CandidateConsents => Set<CandidateConsent>();
 
     public DbSet<CandidateEvent> CandidateEvents => Set<CandidateEvent>();
