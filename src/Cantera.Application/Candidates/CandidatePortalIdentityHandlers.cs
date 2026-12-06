@@ -23,5 +23,12 @@ public interface ICandidatePortalIdentityDirectory
 
     Task<CandidatePortalIdentityView> ReissueAsync(Guid candidateId, CancellationToken cancellationToken);
 
+    /// <summary>V2-021. The audit entry of one send, inside its own tenant transaction.</summary>
+    Task RecordSendAsync(
+        Guid candidateId,
+        bool emailSent,
+        DateTimeOffset expiresAt,
+        CancellationToken cancellationToken);
+
     Task<Guid> VerifyAsync(Guid accessId, string curp, CancellationToken cancellationToken);
 }

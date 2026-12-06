@@ -99,6 +99,26 @@ public sealed class EfCandidatePortalIdentityDirectory(
         return ToView(identity);
     }
 
+    public async Task RecordSendAsync(
+        Guid candidateId,
+        bool emailSent,
+        DateTimeOffset expiresAt,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "candidate_portal_identity",
+            entityId: candidateId,
+            action: "send",
+            before: null,
+            after: new { emailSent, expiresAt },
+            reason: null,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
     public async Task<Guid> VerifyAsync(
         Guid accessId, string curp, CancellationToken cancellationToken)
     {

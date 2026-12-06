@@ -128,6 +128,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IPortalRecordDirectory, EfPortalRecordDirectory>();
         services.AddScoped<ICandidatePhotoDirectory, EfCandidatePhotoDirectory>();
         services.AddScoped<ICandidateDocumentDirectory, EfCandidateDocumentDirectory>();
+        services.AddSingleton<IPortalAccessLink, PortalAccessLink>();
         services.AddScoped<ICandidateEraser, EfCandidateEraser>();
         services.AddScoped<IRetentionSweepJob, EfRetentionSweepJob>();
         services.AddScoped<IQuestionnaireDirectory, EfQuestionnaireDirectory>();

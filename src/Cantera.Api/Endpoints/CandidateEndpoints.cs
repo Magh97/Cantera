@@ -31,6 +31,8 @@ public static class CandidateEndpoints
 
     private sealed record ReviewDocumentRequest(string? Decision, string? Reason);
 
+    private sealed record PortalAccessRequest(bool? Reissue);
+
     public static IEndpointRouteBuilder MapCandidateEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/candidates").WithTags("Candidates");
@@ -142,6 +144,16 @@ public static class CandidateEndpoints
             })
             .WithName("candidates.documents.review")
             .WithSummary("Approve or reject a candidate document with a reason")
+            .RequireRoles(RoleKeys.RhManager, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/portal-access", async (
+                Guid id,
+                PortalAccessRequest request,
+                SendPortalAccessHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, request.Reissue ?? false, cancellationToken)))
+            .WithName("candidates.portalAccess")
+            .WithSummary("Issue and send the portal link of the candidate")
             .RequireRoles(RoleKeys.RhManager, RoleKeys.Administrator);
 
         group.MapPut("/{id:guid}/photo", async (
