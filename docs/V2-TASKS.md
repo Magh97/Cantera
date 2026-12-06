@@ -2,7 +2,7 @@
 
 **Estado:** `2.0.2` cerrada el 2026-12-06; `2.0.3` abierta el 2026-12-06 con 12 tareas.
 
-**Progreso:** V2-001 a V2-028 cerradas. 2.0.2 completa: organización y portal de candidato con acceso GUID + CURP, expediente, foto, documentos, revisión, bloqueo, avisos y seguridad. 2.0.3 desglosada en V2-029 a V2-040; sigue V2-029, modelo de salud.
+**Progreso:** V2-001 a V2-028 cerradas. 2.0.2 completa. 2.0.3 en curso: V2-029 cerrada (modelo de salud); sigue V2-030, editor del cuestionario.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 

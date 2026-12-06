@@ -1,6 +1,6 @@
 # Data model
 
-Fifty-seven tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
+Sixty-six tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
 
 **Related:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`API.md`](API.md) · [`SPEC.md`](SPEC.md) · ADR [`0002`](adr/0002-tenancy-single-schema-rls.md), [`0007`](adr/0007-uuidv7-money-and-time.md)
 
@@ -25,6 +25,7 @@ TENANT ── IAM ── AUD ── SYS
 | Request and vacancy | 6 | `headcount_request`, `request_approval`, `request_assignment`, `vacancy`, `vacancy_channel`, `publication_record` |
 | Intake and candidate | 8 | `intake`, `stored_file`, `candidate`, `candidate_profile`, `candidate_portal_identity`, `candidate_document`, `candidate_consent`, `candidate_event` |
 | Questionnaire and pipeline | 11 | `questionnaire`, `questionnaire_question`, `questionnaire_condition`, `vacancy_questionnaire`, `screening_decision`, `pipeline_stage`, `application`, `stage_transition`, `interview`, `interview_panel`, `interview_feedback` |
+| Health | 9 | `health_questionnaire`, `health_question`, `health_option`, `health_answer`, `health_condition`, `health_rule`, `health_procedure`, `health_procedure_log`, `health_access_log` |
 | Closing and messaging | 5 | `offer`, `contract`, `hiring_document`, `notification_template`, `notification_log` |
 
 ---
@@ -942,6 +943,128 @@ create table notification_log (
 ```
 
 ---
+
+-- ============================================================ Health
+-- V2-029. The questionnaire is versioned; a published version is not edited.
+create table health_questionnaire (
+  id           uuid primary key,
+  tenant_id    uuid not null references tenant(id),
+  version      integer not null,
+  status       text not null check (status in ('draft', 'published', 'retired')),
+  published_at timestamptz,
+  published_by uuid references user_account(id),
+  created_at   timestamptz not null,
+  unique (tenant_id, version)
+);
+
+create unique index health_questionnaire_published
+on health_questionnaire (tenant_id)
+where status = 'published';
+
+create table health_question (
+  id               uuid primary key,
+  tenant_id        uuid not null references tenant(id),
+  questionnaire_id uuid not null references health_questionnaire(id) on delete cascade,
+  key              text not null,
+  text             text not null,
+  help_text        text,
+  kind             text not null check (kind in ('text', 'single_choice', 'boolean', 'number')),
+  position         smallint not null,
+  required         boolean not null default false,
+  active           boolean not null default true,
+  created_at       timestamptz not null,
+  unique (questionnaire_id, key)
+);
+
+create table health_option (
+  id          uuid primary key,
+  tenant_id   uuid not null references tenant(id),
+  question_id uuid not null references health_question(id) on delete cascade,
+  key         text not null,
+  label       text not null,
+  position    smallint not null,
+  active      boolean not null default true,
+  unique (question_id, key)
+);
+
+create table health_answer (
+  id               uuid primary key,
+  tenant_id        uuid not null references tenant(id),
+  candidate_id     uuid not null references candidate(id) on delete cascade,
+  questionnaire_id uuid not null references health_questionnaire(id),
+  question_id      uuid not null references health_question(id),
+  option_id        uuid references health_option(id),
+  text_value       text,
+  number_value     numeric(19,4),
+  boolean_value    boolean,
+  submitted_at     timestamptz,
+  created_at       timestamptz not null,
+  updated_at       timestamptz not null,
+  unique (candidate_id, questionnaire_id, question_id)
+);
+
+create table health_condition (
+  id                 uuid primary key,
+  tenant_id          uuid not null references tenant(id),
+  question_id        uuid not null references health_question(id) on delete cascade,
+  parent_question_id uuid not null references health_question(id),
+  parent_option_id   uuid not null references health_option(id),
+  effect             text not null check (effect in ('visible', 'required')),
+  created_at         timestamptz not null,
+  unique (question_id, parent_option_id)
+);
+
+create table health_rule (
+  id            uuid primary key,
+  tenant_id     uuid not null references tenant(id),
+  key           text not null,
+  name          text not null,
+  question_id   uuid not null references health_question(id),
+  option_id     uuid not null references health_option(id),
+  procedure_key text not null,
+  priority      text not null check (priority in ('low', 'medium', 'high')),
+  alert_text    text,
+  active        boolean not null default true,
+  created_at    timestamptz not null,
+  unique (tenant_id, key)
+);
+
+create table health_procedure (
+  id          uuid primary key,
+  tenant_id   uuid not null references tenant(id),
+  candidate_id uuid not null references candidate(id) on delete cascade,
+  rule_id     uuid not null references health_rule(id),
+  status      text not null check (status in ('open', 'attended')),
+  priority    text not null check (priority in ('low', 'medium', 'high')),
+  notes       text,
+  assigned_to uuid references user_account(id),
+  opened_at   timestamptz not null,
+  attended_at timestamptz,
+  attended_by uuid references user_account(id)
+);
+
+create unique index health_procedure_open
+on health_procedure (candidate_id, rule_id)
+where status = 'open';
+
+create table health_procedure_log (
+  id           uuid primary key,
+  tenant_id    uuid not null references tenant(id),
+  procedure_id uuid not null references health_procedure(id) on delete cascade,
+  actor_id     uuid references user_account(id),
+  action       text not null,
+  note         text,
+  occurred_at  timestamptz not null
+);
+
+create table health_access_log (
+  id           uuid primary key,
+  tenant_id    uuid not null references tenant(id),
+  candidate_id uuid not null references candidate(id) on delete cascade,
+  actor_id     uuid references user_account(id),
+  purpose      text not null,
+  occurred_at  timestamptz not null
+);
 
 ## 4. Index strategy
 

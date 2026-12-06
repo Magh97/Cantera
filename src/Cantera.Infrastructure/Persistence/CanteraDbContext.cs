@@ -1,6 +1,7 @@
 using Cantera.Domain.Audit;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Catalogs;
+using Cantera.Domain.Health;
 using Cantera.Domain.Contracts;
 using Cantera.Domain.Iam;
 using Cantera.Domain.Interviews;
@@ -96,6 +97,24 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
     public DbSet<CandidatePortalIdentity> CandidatePortalIdentities => Set<CandidatePortalIdentity>();
 
     public DbSet<CandidateDocument> CandidateDocuments => Set<CandidateDocument>();
+
+    public DbSet<HealthQuestionnaire> HealthQuestionnaires => Set<HealthQuestionnaire>();
+
+    public DbSet<HealthQuestion> HealthQuestions => Set<HealthQuestion>();
+
+    public DbSet<HealthOption> HealthOptions => Set<HealthOption>();
+
+    public DbSet<HealthAnswer> HealthAnswers => Set<HealthAnswer>();
+
+    public DbSet<HealthCondition> HealthConditions => Set<HealthCondition>();
+
+    public DbSet<HealthRule> HealthRules => Set<HealthRule>();
+
+    public DbSet<HealthProcedure> HealthProcedures => Set<HealthProcedure>();
+
+    public DbSet<HealthProcedureLog> HealthProcedureLogs => Set<HealthProcedureLog>();
+
+    public DbSet<HealthAccessLog> HealthAccessLogs => Set<HealthAccessLog>();
 
     public DbSet<CandidateConsent> CandidateConsents => Set<CandidateConsent>();
 
