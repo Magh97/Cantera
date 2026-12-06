@@ -5,6 +5,7 @@ using Cantera.Application.Abstractions;
 using Cantera.Application.Candidates;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
+using Cantera.Domain.Iam;
 using Cantera.Infrastructure.Audit;
 using Cantera.Infrastructure.Candidates;
 using Cantera.Infrastructure.Persistence;
@@ -22,6 +23,7 @@ namespace Cantera.IntegrationTests;
 public sealed class PortalRecordTests : IClassFixture<PostgresFixture>
 {
     private const string Curp = "GALM900515HDFRZSA1";
+    private const string Password = "Cantera.2026!";
 
     private readonly PostgresFixture _fixture;
 
@@ -159,6 +161,49 @@ public sealed class PortalRecordTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public async Task Rh_reads_the_record_masked_even_when_the_candidate_is_blocked()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        var candidateId = await CandidateAsync(withProfile: true);
+
+        var suffix = Guid.NewGuid().ToString("N")[..6];
+        var email = $"record-rh-{suffix}@login.test";
+        await _fixture.CreateUserAsync(email, Password, RoleKeys.RhManager);
+        using var rh = await SignedInAsync(factory, email);
+
+        var record = await rh.GetFromJsonAsync<RecordBody>(
+            $"/api/v1/candidates/{candidateId}/record", CancellationToken.None);
+
+        Assert.NotNull(record);
+        Assert.Equal("GALM****A1", record.Personal.CurpMasked);
+
+        await using (var db = _fixture.CreateContext())
+        {
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+            var candidate = await db.Candidates.SingleAsync(row => row.Id == candidateId);
+            candidate.Blocked = true;
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+
+        var stillReadable = await rh.GetFromJsonAsync<RecordBody>(
+            $"/api/v1/candidates/{candidateId}/record", CancellationToken.None);
+        Assert.NotNull(stillReadable);
+    }
+
+    private static async Task<HttpClient> SignedInAsync(CanteraApiFactory factory, string email)
+    {
+        var client = factory.CreateClient();
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/auth/login", new { email, password = Password }, CancellationToken.None);
+        response.EnsureSuccessStatusCode();
+
+        var body = await response.Content.ReadFromJsonAsync<TokenBody>(CancellationToken.None);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body!.AccessToken);
+        return client;
+    }
+
+    [Fact]
     public async Task A_blocked_candidate_is_refused_and_an_erased_one_loses_the_record()
     {
         using var factory = new CanteraApiFactory(_fixture);
@@ -283,6 +328,8 @@ public sealed class PortalRecordTests : IClassFixture<PostgresFixture>
     private sealed record ProgressBody(int Percent, int Completed, int Total);
 
     private sealed record ErrorBody(string Code);
+
+    private sealed record TokenBody(string AccessToken);
 
     private sealed class Actor(Guid actorId) : IAuditContext
     {

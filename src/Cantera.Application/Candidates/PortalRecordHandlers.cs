@@ -78,6 +78,9 @@ public interface IPortalRecordDirectory
 {
     Task<PortalRecordView> ReadAsync(Guid candidateId, CancellationToken cancellationToken);
 
+    /// <summary>V2-024. RH reads the same record; a blocked candidate is still reviewable.</summary>
+    Task<PortalRecordView> ReadForHrAsync(Guid candidateId, CancellationToken cancellationToken);
+
     Task<PortalRecordView> SavePersonalAsync(
         Guid candidateId, PortalRecordCommand command, CancellationToken cancellationToken);
 }
@@ -94,6 +97,12 @@ public sealed class SavePortalRecordHandler(IPortalRecordDirectory records)
     public Task<PortalRecordView> HandleAsync(
         Guid candidateId, PortalRecordCommand command, CancellationToken cancellationToken) =>
         records.SavePersonalAsync(candidateId, command, cancellationToken);
+}
+
+public sealed class ReadCandidateRecordHandler(IPortalRecordDirectory records)
+{
+    public Task<PortalRecordView> HandleAsync(Guid candidateId, CancellationToken cancellationToken) =>
+        records.ReadForHrAsync(candidateId, cancellationToken);
 }
 
 /// <summary>

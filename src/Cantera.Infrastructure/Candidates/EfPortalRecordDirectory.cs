@@ -22,11 +22,18 @@ public sealed class EfPortalRecordDirectory(
     IProcessEventWriter events,
     IClock clock) : IPortalRecordDirectory
 {
-    public async Task<PortalRecordView> ReadAsync(Guid candidateId, CancellationToken cancellationToken)
+    public Task<PortalRecordView> ReadAsync(Guid candidateId, CancellationToken cancellationToken) =>
+        ReadCoreAsync(candidateId, allowBlocked: false, cancellationToken);
+
+    public Task<PortalRecordView> ReadForHrAsync(Guid candidateId, CancellationToken cancellationToken) =>
+        ReadCoreAsync(candidateId, allowBlocked: true, cancellationToken);
+
+    private async Task<PortalRecordView> ReadCoreAsync(
+        Guid candidateId, bool allowBlocked, CancellationToken cancellationToken)
     {
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
 
-        var candidate = await RequireCandidateAsync(candidateId, cancellationToken);
+        var candidate = await RequireCandidateAsync(candidateId, allowBlocked, cancellationToken);
         var profile = await db.CandidateProfiles
             .AsNoTracking()
             .SingleOrDefaultAsync(row => row.CandidateId == candidateId, cancellationToken);
@@ -45,7 +52,7 @@ public sealed class EfPortalRecordDirectory(
         var now = clock.UtcNow;
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
 
-        var candidate = await RequireCandidateAsync(candidateId, cancellationToken);
+        var candidate = await RequireCandidateAsync(candidateId, allowBlocked: false, cancellationToken);
         var profile = await db.CandidateProfiles
             .SingleOrDefaultAsync(row => row.CandidateId == candidateId, cancellationToken);
 
@@ -179,7 +186,8 @@ public sealed class EfPortalRecordDirectory(
         return ToView(candidate, profile, savedPhoto, savedDocuments);
     }
 
-    private async Task<Candidate> RequireCandidateAsync(Guid candidateId, CancellationToken cancellationToken)
+    private async Task<Candidate> RequireCandidateAsync(
+        Guid candidateId, bool allowBlocked, CancellationToken cancellationToken)
     {
         var candidate = await db.Candidates
             .AsNoTracking()
@@ -191,7 +199,7 @@ public sealed class EfPortalRecordDirectory(
             throw new DomainException(ErrorCodes.Unauthorized, "The portal record does not exist.");
         }
 
-        if (candidate.Blocked)
+        if (candidate.Blocked && !allowBlocked)
         {
             throw new DomainException(
                 ErrorCodes.CandidateBlocked,

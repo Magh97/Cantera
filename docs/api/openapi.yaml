@@ -590,6 +590,15 @@ paths:
         "200": { description: The pending version }
         "404": { description: NOT_FOUND }
         "422": { description: FILE_REJECTED or VALIDATION_FAILED, the type is not in the checklist or an approved version needs a reason }
+  /candidates/{id}/record:
+    get:
+      tags: [Candidates]
+      summary: The candidate record with personal data, progress and documents
+      x-status: v2.0
+      responses:
+        "200": { description: The record with masked identifiers }
+        "403": { description: FORBIDDEN }
+        "404": { description: NOT_FOUND }
   /candidates/{id}/documents:
     get:
       tags: [Candidates]

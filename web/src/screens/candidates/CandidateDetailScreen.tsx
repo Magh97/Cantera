@@ -22,6 +22,7 @@ import {
 import { CandidatesNav } from './CandidatesNav'
 import { ScreeningDialog } from './ScreeningDialog'
 import { InterviewsDialog } from './InterviewsDialog'
+import { CandidateRecordPanel } from './CandidateRecordPanel'
 
 /**
  * UI.md section 7, `Candidate detail`. The profile, the applications and the timeline in one read;
@@ -38,6 +39,7 @@ export function CandidateDetailScreen() {
   const [merging, setMerging] = useState(false)
   const [screening, setScreening] = useState<{ applicationId: string; vacancyId: string } | null>(null)
   const [interviewing, setInterviewing] = useState<string | null>(null)
+  const [tab, setTab] = useState<'ficha' | 'expediente'>('ficha')
 
   useEffect(() => {
     let alive = true
@@ -125,6 +127,29 @@ export function CandidateDetailScreen() {
 
       {candidate ? (
         <>
+          <div className="tabs" role="tablist" aria-label="Secciones del candidato">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'ficha'}
+              className={tab === 'ficha' ? 'tabs__item tabs__item--active' : 'tabs__item'}
+              onClick={() => setTab('ficha')}
+            >
+              Ficha
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'expediente'}
+              className={tab === 'expediente' ? 'tabs__item tabs__item--active' : 'tabs__item'}
+              onClick={() => setTab('expediente')}
+            >
+              Expediente
+            </button>
+          </div>
+
+          {tab === 'ficha' ? (
+            <>
           <section className="panel" aria-labelledby="profile-titulo">
             <h2 id="profile-titulo">Perfil</h2>
             <dl className="facts">
@@ -252,6 +277,10 @@ export function CandidateDetailScreen() {
               </ol>
             )}
           </section>
+            </>
+          ) : (
+            <CandidateRecordPanel candidateId={candidate.id} />
+          )}
         </>
       ) : null}
 

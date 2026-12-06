@@ -109,6 +109,15 @@ public static class CandidateEndpoints
             .DisableAntiforgery()
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Administrator);
 
+        group.MapGet("/{id:guid}/record", async (
+                Guid id,
+                ReadCandidateRecordHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            .WithName("candidates.record")
+            .WithSummary("The candidate record with personal data, progress and documents")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Administrator);
+
         group.MapGet("/{id:guid}/documents", async (
                 Guid id,
                 ReadCandidateDocumentsHandler handler,

@@ -191,6 +191,7 @@ builder.Services.AddScoped<MergeCandidatesHandler>();
 builder.Services.AddScoped<EraseCandidateHandler>();
 builder.Services.AddScoped<PortalAuthHandler>();
 builder.Services.AddScoped<ReadPortalRecordHandler>();
+builder.Services.AddScoped<ReadCandidateRecordHandler>();
 builder.Services.AddScoped<SavePortalRecordHandler>();
 builder.Services.AddScoped<UploadCandidatePhotoHandler>();
 builder.Services.AddScoped<ReadCandidatePhotoHandler>();
