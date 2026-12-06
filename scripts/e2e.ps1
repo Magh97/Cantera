@@ -50,17 +50,17 @@ finally {
     Pop-Location
 }
 
+Write-Host 'Repairing the catalogues the flows read...' -ForegroundColor Cyan
+$env:ConnectionStrings__Default = $connection
+& dotnet run --project (Join-Path $root 'src/Cantera.Worker') --no-build -- --seed-catalogues --slug $Slug
+if ($LASTEXITCODE -ne 0) { throw 'The catalogue seed failed.' }
+
 Write-Host 'Clearing the rows earlier runs left behind...' -ForegroundColor Cyan
 $reset = Join-Path $PSScriptRoot 'reset-dev-data.sql'
 & cmd /c "docker exec -i cantera-postgres psql -U cantera -d cantera -v ON_ERROR_STOP=1 < `"$reset`""
 if ($LASTEXITCODE -ne 0) {
     throw 'The suite could not clear the rows of its earlier runs. Is cantera-postgres up?'
 }
-
-Write-Host 'Repairing the catalogues the flows read...' -ForegroundColor Cyan
-$env:ConnectionStrings__Default = $connection
-& dotnet run --project (Join-Path $root 'src/Cantera.Worker') --no-build -- --seed-catalogues --slug $Slug
-if ($LASTEXITCODE -ne 0) { throw 'The catalogue seed failed.' }
 
 # T-138: a real issuer for the directory spec. The oidc profile is not part of the product; the
 # suite brings it up, waits for discovery and stops it at the end.

@@ -6,6 +6,10 @@
 --
 -- audit_log is append-only by design and is not touched.
 
+-- The health access and procedure logs are append-only too; the suite clears the candidates that
+-- own them, so this session asks the trigger to allow the cascade. The flag dies with the session.
+select set_config('app.allow_health_delete', 'on', false);
+
 delete from publication_record;
 delete from vacancy_channel;
 delete from vacancy_questionnaire;
@@ -19,6 +23,15 @@ delete from application;
 delete from intake;
 delete from candidate_event;
 delete from candidate_consent;
+delete from health_procedure_log;
+delete from health_procedure;
+delete from health_access_log;
+delete from health_answer;
+delete from health_condition;
+delete from health_rule;
+delete from health_option;
+delete from health_question;
+delete from health_questionnaire;
 delete from candidate;
 delete from stored_file;
 delete from questionnaire_condition;

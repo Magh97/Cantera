@@ -59,9 +59,11 @@ public sealed partial class EfTenantLifecycle(
         await using var transaction = await db.BeginTenantTransactionAsync(tenant.Id, cancellationToken);
 
         // The audit trigger is append-only. This transaction is the one exception, and the flag
-        // dies with the commit: a request never sets it.
+        // dies with the commit: a request never sets it. The health logs follow the same rule.
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"select set_config('app.allow_audit_delete', 'on', true)", cancellationToken);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"select set_config('app.allow_health_delete', 'on', true)", cancellationToken);
 
         foreach (var table in order)
         {

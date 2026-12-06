@@ -24,7 +24,7 @@ test('the administrator creates and publishes a health questionnaire', async ({ 
   await page.getByLabel('Tipo').selectOption('single_choice')
   await page.getByRole('button', { name: 'Agregar pregunta' }).click()
 
-  await expect(page.getByText('¿Tienes alguna alergia?')).toBeVisible()
+  await expect(page.getByText('¿Tienes alguna alergia?').first()).toBeVisible()
 
   await page.getByRole('button', { name: 'Publicar' }).click()
 

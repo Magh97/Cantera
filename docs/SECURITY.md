@@ -86,6 +86,7 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Candidate identifiers | V2-025. CURP and NSS are stored as AES-256-GCM ciphertext; the CURP also keeps a SHA-256 hash for the portal check. Every response and log uses a mask; only the RH record use case opens the ciphertext, and the portal never receives the stored value |
 | Key rotation | V2-025. `Secrets:Key` protects new values; `Secrets:PreviousKeys` (comma or semicolon separated) opens the rows written with an older key. A rotated deployment keeps the old key in `PreviousKeys` until every row has been written again |
 | Backups | Dump plus files; the runbook states what is inside and where it goes |
+| Health logs | V2-040. The health access and procedure logs are append-only: the trigger refuses UPDATE and DELETE for every request. Only a tenant deletion and the browser suite's reset raise the flag `app.allow_health_delete` for the DELETE they perform; a request never sets it |
 
 **Rotating the data key (V2-025).** Generate a new `Secrets:Key`, move the current one to `Secrets:PreviousKeys` and restart the API. Reads continue because the protector tries the primary key and then the previous ones; every candidate profile written after the restart is protected with the new key. Keep the previous key until the profiles and invitation secrets have been written again, then remove it. A lost key makes its rows unreadable: back it up with the same care as the database.
 

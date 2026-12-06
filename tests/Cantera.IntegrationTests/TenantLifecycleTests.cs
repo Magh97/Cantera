@@ -49,6 +49,15 @@ public sealed class TenantLifecycleTests : IClassFixture<PostgresFixture>
                     insert into audit_log (id, tenant_id, entity, action, correlation_id)
                     values (gen_random_uuid(), {alpha.TenantId}, 'probe', 'insert', gen_random_uuid())
                     """);
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    insert into candidate (id, tenant_id, full_name, email)
+                    values (gen_random_uuid(), {alpha.TenantId}, 'Probe', 'probe@test.local')
+                    """);
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    insert into health_access_log (id, tenant_id, candidate_id, purpose, occurred_at)
+                    select gen_random_uuid(), {alpha.TenantId}, id, 'probe', now()
+                    from candidate where tenant_id = {alpha.TenantId}
+                    """);
                 await transaction.CommitAsync();
             }
 
