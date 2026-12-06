@@ -1,4 +1,5 @@
 using Cantera.Api.Errors;
+using Cantera.Api.Security;
 using Cantera.Application.Errors;
 using Cantera.Domain.Common;
 using Microsoft.AspNetCore.Diagnostics;
@@ -10,7 +11,9 @@ namespace Cantera.Api.Middleware;
 /// optional field and the correlation id that also appears in the log line. No stack
 /// trace, and the status is never chosen at the call site.
 /// </summary>
-internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) : IExceptionHandler
+internal sealed class ApiExceptionHandler(
+    ILogger<ApiExceptionHandler> logger,
+    IWebHostEnvironment environment) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
     {
@@ -40,6 +43,10 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger) :
         logger.LogWarning(
             "Refused {Code} on {Method} {Path} [{CorrelationId}]: {Message}",
             refusal.Code, context.Request.Method, context.Request.Path, correlationId, refusal.Message);
+
+        // The exception handler clears the response before writing; the perimeter is applied again
+        // so the refusal carries the same headers as a successful answer.
+        SecurityHeaders.Apply(context, environment.IsDevelopment());
 
         context.Response.StatusCode = status;
         await context.Response.WriteAsJsonAsync(

@@ -21,9 +21,9 @@ import { Field } from '../../components/Field'
 import { unlockAt } from '../../i18n/labels'
 
 /**
- * V2-022. The public portal lives outside the shell: its own routes, its own token and no internal
- * rail. The access sheet asks for the identifier in the link and the CURP; every failure answers
- * the same way, because a screen that says which half was wrong enumerates the other half.
+ * V2-022 and V2-023. The public portal lives outside the shell: its own routes, its own token and no
+ * internal rail. The access sheet asks for the identifier in the link and the CURP; every failure
+ * answers the same way, because a screen that says which half was wrong enumerates the other half.
  */
 export function PortalApp() {
   return (
@@ -130,6 +130,69 @@ function PortalAccess() {
       </section>
     </main>
   )
+}
+
+interface PersonalForm {
+  curp: string
+  nss: string
+  birthDate: string
+  street: string
+  exteriorNumber: string
+  interiorNumber: string
+  neighborhood: string
+  city: string
+  state: string
+  postalCode: string
+  emergencyName: string
+  emergencyRelationship: string
+  emergencyPhone: string
+}
+
+const EmptyForm: PersonalForm = {
+  curp: '',
+  nss: '',
+  birthDate: '',
+  street: '',
+  exteriorNumber: '',
+  interiorNumber: '',
+  neighborhood: '',
+  city: '',
+  state: '',
+  postalCode: '',
+  emergencyName: '',
+  emergencyRelationship: '',
+  emergencyPhone: '',
+}
+
+function FormOf(record: PortalRecord): PersonalForm {
+  return {
+    curp: '',
+    nss: '',
+    birthDate: record.personal.birthDate ?? '',
+    street: record.personal.street ?? '',
+    exteriorNumber: record.personal.exteriorNumber ?? '',
+    interiorNumber: record.personal.interiorNumber ?? '',
+    neighborhood: record.personal.neighborhood ?? '',
+    city: record.personal.city ?? '',
+    state: record.personal.state ?? '',
+    postalCode: record.personal.postalCode ?? '',
+    emergencyName: record.personal.emergencyName ?? '',
+    emergencyRelationship: record.personal.emergencyRelationship ?? '',
+    emergencyPhone: record.personal.emergencyPhone ?? '',
+  }
+}
+
+function documentStatus(item: PortalChecklistItem): string {
+  switch (item.status) {
+    case 'approved':
+      return 'Aprobado'
+    case 'pending':
+      return 'En revisión'
+    case 'rejected':
+      return 'Rechazado'
+    default:
+      return 'Falta'
+  }
 }
 
 function PortalHome() {
@@ -242,7 +305,7 @@ function PortalHome() {
 
     try {
       await uploadPortalDocument(documentTypeId, file)
-      setNotice('Documento enviado; queda en revisi�n de Recursos Humanos.')
+      setNotice('Documento enviado; queda en revisión de Recursos Humanos.')
       await refresh()
     } catch (error) {
       setFailure(error instanceof ApiFailure ? error : null)
@@ -261,12 +324,12 @@ function PortalHome() {
       <section className="portal__sheet" aria-labelledby="portal-record-title">
         <header className="portal__head">
           <div>
-            <p className="mono login__folio">CANTERA � PORTAL</p>
+            <p className="mono login__folio">CANTERA · PORTAL</p>
             <h1 id="portal-record-title">{record ? `Hola, ${record.fullName}` : 'Tu expediente'}</h1>
             <p className="meta">
               {record
-                ? `${record.email} � ${record.progress.completed} de ${record.progress.total} secciones`
-                : 'Cargando tu expediente�'}
+                ? `${record.email} · ${record.progress.completed} de ${record.progress.total} secciones`
+                : 'Cargando tu expediente…'}
             </p>
           </div>
           <Button variant="quiet" onClick={leave}>
@@ -300,7 +363,7 @@ function PortalHome() {
               <form className="portal__form" onSubmit={save} noValidate>
                 <div className="portal__grid">
                   <Field
-                    label={record.personal.hasCurp ? 'CURP (d�jala vac�a para conservarla)' : 'CURP'}
+                    label={record.personal.hasCurp ? 'CURP (déjala vacía para conservarla)' : 'CURP'}
                     type="text"
                     value={form.curp}
                     onChange={(value) => set('curp')(value.toUpperCase())}
@@ -309,12 +372,12 @@ function PortalHome() {
                     disabled={saving}
                   />
                   <Field
-                    label={record.personal.hasNss ? 'NSS (d�jalo vac�o para conservarlo)' : 'NSS'}
+                    label={record.personal.hasNss ? 'NSS (déjalo vacío para conservarlo)' : 'NSS'}
                     type="text"
                     value={form.nss}
                     onChange={set('nss')}
                     autoComplete="off"
-                    error={failure?.field === 'nss' ? 'El NSS son once d�gitos.' : undefined}
+                    error={failure?.field === 'nss' ? 'El NSS son once dígitos.' : undefined}
                     disabled={saving}
                   />
                   <Field
@@ -327,15 +390,15 @@ function PortalHome() {
                     disabled={saving}
                   />
                   <Field label="Calle" type="text" value={form.street} onChange={set('street')} autoComplete="address-line1" disabled={saving} />
-                  <Field label="N�mero exterior" type="text" value={form.exteriorNumber} onChange={set('exteriorNumber')} autoComplete="address-line2" disabled={saving} />
-                  <Field label="N�mero interior" type="text" value={form.interiorNumber} onChange={set('interiorNumber')} autoComplete="address-line3" disabled={saving} />
+                  <Field label="Número exterior" type="text" value={form.exteriorNumber} onChange={set('exteriorNumber')} autoComplete="address-line2" disabled={saving} />
+                  <Field label="Número interior" type="text" value={form.interiorNumber} onChange={set('interiorNumber')} autoComplete="address-line3" disabled={saving} />
                   <Field label="Colonia" type="text" value={form.neighborhood} onChange={set('neighborhood')} autoComplete="address-level3" disabled={saving} />
                   <Field label="Ciudad" type="text" value={form.city} onChange={set('city')} autoComplete="address-level2" disabled={saving} />
                   <Field label="Estado" type="text" value={form.state} onChange={set('state')} autoComplete="address-level1" disabled={saving} />
-                  <Field label="C�digo postal" type="text" value={form.postalCode} onChange={set('postalCode')} autoComplete="postal-code" disabled={saving} />
+                  <Field label="Código postal" type="text" value={form.postalCode} onChange={set('postalCode')} autoComplete="postal-code" disabled={saving} />
                   <Field label="Contacto de emergencia" type="text" value={form.emergencyName} onChange={set('emergencyName')} autoComplete="off" disabled={saving} />
                   <Field label="Parentesco" type="text" value={form.emergencyRelationship} onChange={set('emergencyRelationship')} autoComplete="off" disabled={saving} />
-                  <Field label="Tel�fono de emergencia" type="text" value={form.emergencyPhone} onChange={set('emergencyPhone')} autoComplete="tel" disabled={saving} />
+                  <Field label="Teléfono de emergencia" type="text" value={form.emergencyPhone} onChange={set('emergencyPhone')} autoComplete="tel" disabled={saving} />
                 </div>
                 <Button type="submit" loading={saving}>
                   Guardar datos
@@ -345,7 +408,7 @@ function PortalHome() {
 
             <section aria-labelledby="portal-photo-title">
               <h2 id="portal-photo-title">Foto</h2>
-              {photoUrl ? <img className="portal__photo" src={photoUrl} alt="Tu foto" /> : <p className="empty">A�n no tienes foto.</p>}
+              {photoUrl ? <img className="portal__photo" src={photoUrl} alt="Tu foto" /> : <p className="empty">Aún no tienes foto.</p>}
               <label className="field__label" htmlFor="portal-photo">
                 {record.photo ? 'Reemplazar la foto' : 'Subir una foto'}
               </label>
@@ -357,14 +420,14 @@ function PortalHome() {
                 disabled={photoBusy}
                 onChange={(event) => void changePhoto(event.target.files?.[0] ?? null)}
               />
-              <p className="meta">JPEG o PNG, m�ximo 5 MB.</p>
+              <p className="meta">JPEG o PNG, máximo 5 MB.</p>
             </section>
 
             <section aria-labelledby="portal-documents-title">
               <h2 id="portal-documents-title">Documentos</h2>
               <p className="meta">
                 {checklist?.complete
-                  ? 'Todos los documentos obligatorios est�n aprobados.'
+                  ? 'Todos los documentos obligatorios están aprobados.'
                   : `${checklist?.approved ?? 0} de ${checklist?.required ?? 0} obligatorios aprobados.`}
               </p>
               <ul className="portal__sections">
@@ -376,7 +439,7 @@ function PortalHome() {
                       </p>
                       <p className="meta">
                         {documentStatus(item)}
-                        {item.reason ? ` � ${item.reason}` : ''}
+                        {item.reason ? ` · ${item.reason}` : ''}
                       </p>
                       {item.status !== 'approved' ? (
                         <input
@@ -415,67 +478,4 @@ function PortalHome() {
       </section>
     </main>
   )
-}
-
-interface PersonalForm {
-  curp: string
-  nss: string
-  birthDate: string
-  street: string
-  exteriorNumber: string
-  interiorNumber: string
-  neighborhood: string
-  city: string
-  state: string
-  postalCode: string
-  emergencyName: string
-  emergencyRelationship: string
-  emergencyPhone: string
-}
-
-const EmptyForm: PersonalForm = {
-  curp: '',
-  nss: '',
-  birthDate: '',
-  street: '',
-  exteriorNumber: '',
-  interiorNumber: '',
-  neighborhood: '',
-  city: '',
-  state: '',
-  postalCode: '',
-  emergencyName: '',
-  emergencyRelationship: '',
-  emergencyPhone: '',
-}
-
-function FormOf(record: PortalRecord): PersonalForm {
-  return {
-    curp: '',
-    nss: '',
-    birthDate: record.personal.birthDate ?? '',
-    street: record.personal.street ?? '',
-    exteriorNumber: record.personal.exteriorNumber ?? '',
-    interiorNumber: record.personal.interiorNumber ?? '',
-    neighborhood: record.personal.neighborhood ?? '',
-    city: record.personal.city ?? '',
-    state: record.personal.state ?? '',
-    postalCode: record.personal.postalCode ?? '',
-    emergencyName: record.personal.emergencyName ?? '',
-    emergencyRelationship: record.personal.emergencyRelationship ?? '',
-    emergencyPhone: record.personal.emergencyPhone ?? '',
-  }
-}
-
-function documentStatus(item: PortalChecklistItem): string {
-  switch (item.status) {
-    case 'approved':
-      return 'Aprobado'
-    case 'pending':
-      return 'En revisi�n'
-    case 'rejected':
-      return 'Rechazado'
-    default:
-      return 'Falta'
-  }
 }

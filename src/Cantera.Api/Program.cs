@@ -313,32 +313,15 @@ else
         .CanReachDatabaseAsync(TimeSpan.FromSeconds(10), app.Lifetime.ApplicationStopping);
 }
 
-app.UseExceptionHandler();
-
-// NFR-4.1 and the browser surface: the binary answers with the headers a reverse proxy used
-// to add. The CSP is the strict one the SPA needs: its own bundle, its own fonts, inline
-// styles from the design system, and no framing. HSTS only over TLS outside development,
-// because pinning localhost would poison the developer's browser.
 app.Use(async (context, next) =>
 {
-    var headers = context.Response.Headers;
-    headers["X-Content-Type-Options"] = "nosniff";
-    headers["X-Frame-Options"] = "DENY";
-    headers["Referrer-Policy"] = "no-referrer";
-    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
-    headers["X-Correlation-ID"] = context.TraceIdentifier;
-    headers["Content-Security-Policy"] =
-        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-        + "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
-        + "form-action 'self'";
-
-    if (context.Request.IsHttps && !app.Environment.IsDevelopment())
-    {
-        headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
-    }
-
+    SecurityHeaders.Apply(context, app.Environment.IsDevelopment());
     await next();
 });
+
+// V2-026. The headers are set before the exception handler so a refusal carries them too: an
+// error without nosniff is the same policy gap as a page without it.
+app.UseExceptionHandler();
 
 app.UseRateLimiter();
 
