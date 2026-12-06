@@ -151,6 +151,10 @@ public interface IRequestDirectory
         IReadOnlyList<RequestNotification> notifications,
         CancellationToken cancellationToken);
 
+    Task<RequestView> ScheduleAsync(HeadcountRequest request, CancellationToken cancellationToken);
+
+    Task<RequestView> CancelScheduleAsync(HeadcountRequest request, CancellationToken cancellationToken);
+
     Task<RequestView> CancelAsync(HeadcountRequest request, string reason, CancellationToken cancellationToken);
 
     /// <summary>
@@ -527,9 +531,11 @@ public sealed class SubmitRequestHandler(
     IRequestDirectory requests,
     ITemplateDirectory templates,
     ApprovalChainResolver chain,
-    IUserDirectory users)
+    IUserDirectory users,
+    IClock clock)
 {
-    public async Task<RequestView> HandleAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<RequestView> HandleAsync(
+        Guid id, DateTimeOffset? sendAt, CancellationToken cancellationToken)
     {
         var request = await requests.FindAsync(id, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "The request does not exist.");
@@ -567,6 +573,12 @@ public sealed class SubmitRequestHandler(
                 field: "templateId");
         }
 
+        if (sendAt is { } scheduled)
+        {
+            request.Schedule(scheduled, clock.UtcNow);
+            return await requests.ScheduleAsync(request, cancellationToken);
+        }
+
         request.Submit();
 
         var expected = await chain.ResolveAsync(request, cancellationToken);
@@ -595,6 +607,19 @@ public sealed class SubmitRequestHandler(
             request.Id, next, RequestNotices.Submitted, users, cancellationToken);
 
         return await requests.SubmitAsync(request, automatic, notifications, cancellationToken);
+    }
+}
+
+/// <summary>V2-047. Cancelling the schedule leaves the request as a plain draft.</summary>
+public sealed class CancelScheduleHandler(IRequestDirectory requests)
+{
+    public async Task<RequestView> HandleAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var request = await requests.FindAsync(id, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The request does not exist.");
+
+        request.CancelSchedule();
+        return await requests.CancelScheduleAsync(request, cancellationToken);
     }
 }
 

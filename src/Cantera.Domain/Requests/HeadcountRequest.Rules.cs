@@ -288,6 +288,9 @@ public sealed partial class HeadcountRequest
     /// </summary>
     public void Submit()
     {
+        ScheduledAt = null;
+        SentAt = null;
+
         switch (Status)
         {
             case RequestStatus.Draft:
@@ -305,6 +308,45 @@ public sealed partial class HeadcountRequest
                     $"Only a draft or a rejected request can be submitted; this one is {WordOf(Status)}.",
                     field: "status");
         }
+    }
+
+    /// <summary>
+    /// V2-047. A draft can be scheduled instead of sent: it keeps its state and stores the instant the
+    /// job will submit it. A date in the past is refused; a later schedule replaces the earlier one.
+    /// </summary>
+    public void Schedule(DateTimeOffset sendAt, DateTimeOffset now)
+    {
+        if (Status != RequestStatus.Draft)
+        {
+            throw new DomainException(
+                ErrorCodes.RequestStateInvalid,
+                $"Only a draft is scheduled; this one is {WordOf(Status)}.",
+                field: "status");
+        }
+
+        if (sendAt <= now)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The send date must be in the future.",
+                field: "sendAt");
+        }
+
+        ScheduledAt = sendAt;
+    }
+
+    /// <summary>V2-047. Cancelling the schedule returns the request to a plain draft.</summary>
+    public void CancelSchedule()
+    {
+        if (Status != RequestStatus.Draft || ScheduledAt is null)
+        {
+            throw new DomainException(
+                ErrorCodes.RequestStateInvalid,
+                "Only a scheduled draft can cancel its schedule.",
+                field: "status");
+        }
+
+        ScheduledAt = null;
     }
 
     /// <summary>

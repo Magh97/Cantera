@@ -34,6 +34,8 @@ public static class RequestEndpoints
 
     private sealed record CancelRequest(string? Reason);
 
+    private sealed record SubmitRequest(DateTimeOffset? SendAt);
+
     private sealed record AssignRequest(Guid? RecruiterUserId, string? Reason);
 
     public static IEndpointRouteBuilder MapRequestEndpoints(this IEndpointRouteBuilder endpoints)
@@ -90,10 +92,23 @@ public static class RequestEndpoints
             .WithSummary("List headcount requests with status filters, or the ones waiting for me")
             .RequireSignedIn();
 
-        group.MapPost("/{id:guid}/submit", async (Guid id, SubmitRequestHandler handler, CancellationToken cancellationToken) =>
-                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+        group.MapPost("/{id:guid}/submit", async (
+                Guid id,
+                SubmitRequest? request,
+                SubmitRequestHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, request?.SendAt, cancellationToken)))
             .WithName("requests.submit")
-            .WithSummary("Submit for approval and freeze the captured fields")
+            .WithSummary("Submit for approval now or schedule it for a future instant")
+            .RequireRoles(RoleKeys.Requester, RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        group.MapDelete("/{id:guid}/schedule", async (
+                Guid id,
+                CancelScheduleHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            .WithName("requests.schedule.cancel")
+            .WithSummary("Cancel a scheduled send and leave the request as a draft")
             .RequireRoles(RoleKeys.Requester, RoleKeys.Recruiter, RoleKeys.Administrator);
 
         group.MapPost("/{id:guid}/decision", async (

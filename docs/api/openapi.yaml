@@ -514,11 +514,19 @@ paths:
   /requests/{id}/submit:
     post:
       tags: [Requests]
-      summary: Submit for approval and freeze the captured fields
+      summary: Submit for approval now or schedule it for a future instant
       x-status: v0.2
       responses:
-        "200": { description: Pending approval }
-        "422": { description: REQUEST_INCOMPLETE }
+        "200": { description: Pending approval, or the scheduled draft }
+        "422": { description: REQUEST_INCOMPLETE or a send date in the past }
+  /requests/{id}/schedule:
+    delete:
+      tags: [Requests]
+      summary: Cancel a scheduled send and leave the request as a draft
+      x-status: v2.0
+      responses:
+        "200": { description: The draft without a schedule }
+        "409": { description: REQUEST_STATE_INVALID, not a scheduled draft }
   /requests/{id}/decision:
     post:
       tags: [Requests]

@@ -2,7 +2,7 @@
 
 **Estado:** `2.0.3` cerrada el 2026-12-06; `2.0.4` abierta el 2026-12-06 con 14 tareas.
 
-**Progreso:** V2-001 a V2-040 cerradas. 2.0.1, 2.0.2 y 2.0.3 completas. 2.0.4 en curso: V2-041 a V2-046 cerradas (modelo, reglas, cadena, autoaprobación y aprobadores fijos con pantalla); sigue V2-047, envío programado.
+**Progreso:** V2-001 a V2-040 cerradas. 2.0.1, 2.0.2 y 2.0.3 completas. 2.0.4 en curso: V2-041 a V2-047 cerradas (modelo, reglas, cadena, autoaprobación, aprobadores fijos y envío programado); sigue V2-048, job de envío.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 

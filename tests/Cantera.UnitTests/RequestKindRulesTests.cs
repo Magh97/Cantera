@@ -160,6 +160,37 @@ public sealed class RequestKindRulesTests
         request.EnsureCanBecomeVacancy();
     }
 
+    [Fact]
+    public void A_draft_is_scheduled_in_the_future_and_submitting_clears_the_schedule()
+    {
+        var request = Filed();
+        var now = DateTimeOffset.UtcNow;
+
+        var past = Assert.Throws<DomainException>(() => request.Schedule(now.AddMinutes(-1), now));
+        Assert.Equal("sendAt", past.Field);
+
+        request.Schedule(now.AddHours(2), now);
+        Assert.Equal(now.AddHours(2), request.ScheduledAt);
+
+        request.Submit();
+        Assert.Null(request.ScheduledAt);
+        Assert.Equal(RequestStatus.PendingApproval, request.Status);
+    }
+
+    [Fact]
+    public void Cancelling_a_schedule_needs_a_scheduled_draft()
+    {
+        var request = Filed();
+
+        var unscheduled = Assert.Throws<DomainException>(request.CancelSchedule);
+        Assert.Equal(ErrorCodes.RequestStateInvalid, unscheduled.Code);
+
+        request.Schedule(DateTimeOffset.UtcNow.AddHours(1), DateTimeOffset.UtcNow);
+        request.CancelSchedule();
+        Assert.Null(request.ScheduledAt);
+        Assert.Equal(RequestStatus.Draft, request.Status);
+    }
+
     private static HeadcountRequest Unclaimed() => new()
     {
         TenantId = Guid.CreateVersion7(),

@@ -123,6 +123,47 @@ public sealed class EfRequestDirectory(
         return RequestView.From(request);
     }
 
+    public async Task<RequestView> ScheduleAsync(
+        HeadcountRequest request, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        db.HeadcountRequests.Update(request);
+        await db.SaveChangesAsync(cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "headcount_request",
+            entityId: request.Id,
+            action: "schedule",
+            before: null,
+            after: new { scheduledAt = request.ScheduledAt },
+            reason: null,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return RequestView.From(request);
+    }
+
+    public async Task<RequestView> CancelScheduleAsync(
+        HeadcountRequest request, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        db.HeadcountRequests.Update(request);
+        await db.SaveChangesAsync(cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "headcount_request",
+            entityId: request.Id,
+            action: "cancel_schedule",
+            before: new { scheduledAt = request.ScheduledAt },
+            after: null,
+            reason: null,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return RequestView.From(request);
+    }
     /// <summary>Newest first, optionally filtered by state: the inbox reads pending, the list reads all.</summary>
     public Task<IReadOnlyList<HeadcountRequest>> ListAsync(
         RequestStatus? status, CancellationToken cancellationToken) =>
