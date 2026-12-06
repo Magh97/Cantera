@@ -18,12 +18,20 @@ public sealed record HealthQuestionView(
     bool Active,
     IReadOnlyList<HealthOptionView> Options);
 
+public sealed record HealthConditionView(
+    Guid Id,
+    Guid QuestionId,
+    Guid ParentQuestionId,
+    Guid ParentOptionId,
+    string Effect);
+
 public sealed record HealthQuestionnaireView(
     Guid Id,
     int Version,
     string Status,
     DateTimeOffset? PublishedAt,
-    IReadOnlyList<HealthQuestionView> Questions);
+    IReadOnlyList<HealthQuestionView> Questions,
+    IReadOnlyList<HealthConditionView> Conditions);
 
 public sealed record HealthQuestionCommand(
     string? Key,
@@ -39,6 +47,25 @@ public sealed record HealthOptionCommand(
     string? Label,
     short? Position,
     bool? Active);
+
+public sealed record HealthConditionCommand(
+    Guid? ParentQuestionId,
+    Guid? ParentOptionId,
+    string? Effect);
+
+public sealed record HealthAnswerInput(
+    Guid QuestionId,
+    Guid? OptionId,
+    string? TextValue,
+    decimal? NumberValue,
+    bool? BooleanValue);
+
+public sealed record HealthQuestionState(
+    Guid QuestionId, bool Visible, bool Required, bool Answered);
+
+public sealed record HealthResolution(
+    IReadOnlyList<HealthQuestionState> Questions,
+    IReadOnlyList<Guid> MissingRequired);
 
 /// <summary>
 /// V2-030. The editor works on a draft. Publishing retires the previous published version and makes
@@ -67,4 +94,16 @@ public interface IHealthQuestionnaireDirectory
 
     Task<HealthQuestionnaireView> UpdateOptionAsync(
         Guid optionId, HealthOptionCommand command, CancellationToken cancellationToken);
+
+    Task<HealthQuestionnaireView> AddConditionAsync(
+        Guid questionId, HealthConditionCommand command, CancellationToken cancellationToken);
+
+    Task<HealthQuestionnaireView> RemoveConditionAsync(
+        Guid conditionId, CancellationToken cancellationToken);
+
+    /// <summary>V2-032. The visibility and requirement of every question for the given answers.</summary>
+    Task<HealthResolution> ResolveAsync(
+        Guid questionnaireId,
+        IReadOnlyList<HealthAnswerInput> answers,
+        CancellationToken cancellationToken);
 }

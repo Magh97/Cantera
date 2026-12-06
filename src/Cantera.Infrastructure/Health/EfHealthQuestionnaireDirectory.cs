@@ -29,7 +29,8 @@ public sealed class EfHealthQuestionnaireDirectory(
                 row.Version,
                 HealthWords.Questionnaire(row.Status),
                 row.PublishedAt,
-                Array.Empty<HealthQuestionView>()))
+                Array.Empty<HealthQuestionView>(),
+                Array.Empty<HealthConditionView>()))
             .ToListAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
@@ -413,6 +414,253 @@ public sealed class EfHealthQuestionnaireDirectory(
         return questionnaire;
     }
 
+    public async Task<HealthQuestionnaireView> AddConditionAsync(
+        Guid questionId, HealthConditionCommand command, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var question = await db.HealthQuestions
+            .SingleOrDefaultAsync(row => row.Id == questionId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The question does not exist.");
+
+        await RequireDraftAsync(question.QuestionnaireId, cancellationToken);
+
+        if (command.ParentQuestionId is not { } parentQuestionId
+            || command.ParentOptionId is not { } parentOptionId)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "A condition names its parent question and option.",
+                field: "parentOptionId");
+        }
+
+        if (parentQuestionId == questionId)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "A question cannot depend on itself.",
+                field: "parentQuestionId");
+        }
+
+        var parent = await db.HealthQuestions.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == parentQuestionId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The parent question does not exist.", field: "parentQuestionId");
+
+        if (parent.QuestionnaireId != question.QuestionnaireId)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The parent question belongs to another version.",
+                field: "parentQuestionId");
+        }
+
+        var optionBelongs = await db.HealthOptions.AsNoTracking()
+            .AnyAsync(option => option.Id == parentOptionId && option.QuestionId == parentQuestionId, cancellationToken);
+
+        if (!optionBelongs)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The parent option does not belong to the parent question.",
+                field: "parentOptionId");
+        }
+
+        if (await ReachesAsync(questionId, parentQuestionId, cancellationToken))
+        {
+            throw new DomainException(
+                ErrorCodes.Conflict,
+                "That condition would create a cycle.",
+                field: "parentQuestionId");
+        }
+
+        var condition = new HealthCondition
+        {
+            TenantId = TenantId(),
+            QuestionId = questionId,
+            ParentQuestionId = parentQuestionId,
+            ParentOptionId = parentOptionId,
+            Effect = ParseEffect(command.Effect),
+            CreatedAt = clock.UtcNow,
+        };
+
+        db.HealthConditions.Add(condition);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException failure) when (failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "That parent option already conditions the question.",
+                field: "parentOptionId");
+        }
+
+        await audit.WriteAsync(
+            entity: "health_condition",
+            entityId: condition.Id,
+            action: "create",
+            before: null,
+            after: new { questionId, parentQuestionId, parentOptionId, effect = HealthWords.Condition(condition.Effect) },
+            reason: null,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return await GetAsync(question.QuestionnaireId, cancellationToken);
+    }
+
+    public async Task<HealthQuestionnaireView> RemoveConditionAsync(
+        Guid conditionId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var condition = await db.HealthConditions
+            .SingleOrDefaultAsync(row => row.Id == conditionId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The condition does not exist.");
+
+        var question = await db.HealthQuestions
+            .SingleAsync(row => row.Id == condition.QuestionId, cancellationToken);
+
+        await RequireDraftAsync(question.QuestionnaireId, cancellationToken);
+        db.HealthConditions.Remove(condition);
+        await db.SaveChangesAsync(cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "health_condition",
+            entityId: conditionId,
+            action: "delete",
+            before: new { condition.QuestionId, condition.ParentQuestionId, condition.ParentOptionId },
+            after: null,
+            reason: null,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return await GetAsync(question.QuestionnaireId, cancellationToken);
+    }
+
+    public async Task<HealthResolution> ResolveAsync(
+        Guid questionnaireId,
+        IReadOnlyList<HealthAnswerInput> answers,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var questions = await db.HealthQuestions.AsNoTracking()
+            .Where(row => row.QuestionnaireId == questionnaireId && row.Active)
+            .OrderBy(row => row.Position)
+            .ToListAsync(cancellationToken);
+
+        var questionIds = questions.Select(question => question.Id).ToList();
+
+        var conditions = await db.HealthConditions.AsNoTracking()
+            .Where(row => questionIds.Contains(row.QuestionId))
+            .ToListAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        var answerByQuestion = answers
+            .GroupBy(answer => answer.QuestionId)
+            .ToDictionary(group => group.Key, group => group.Last());
+
+        var conditionsByQuestion = conditions
+            .GroupBy(condition => condition.QuestionId)
+            .ToDictionary(group => group.Key, group => group.ToList());
+
+        var states = new List<HealthQuestionState>(questions.Count);
+
+        foreach (var question in questions)
+        {
+            var visible = true;
+            var required = question.Required;
+
+            if (conditionsByQuestion.TryGetValue(question.Id, out var matches))
+            {
+                visible = false;
+                required = question.Required;
+
+                foreach (var condition in matches)
+                {
+                    if (answerByQuestion.TryGetValue(condition.ParentQuestionId, out var parentAnswer)
+                        && parentAnswer.OptionId == condition.ParentOptionId)
+                    {
+                        visible = true;
+                        required = required || condition.Effect == HealthConditionEffect.Required;
+                    }
+                }
+            }
+
+            if (!visible)
+            {
+                required = false;
+            }
+
+            var answered = answerByQuestion.TryGetValue(question.Id, out var answer) && IsAnswered(answer);
+            states.Add(new HealthQuestionState(question.Id, visible, required, answered));
+        }
+
+        var missing = states
+            .Where(state => state.Visible && state.Required && !state.Answered)
+            .Select(state => state.QuestionId)
+            .ToList();
+
+        return new HealthResolution(states, missing);
+    }
+
+    private static bool IsAnswered(HealthAnswerInput answer) =>
+        answer.OptionId is not null
+        || !string.IsNullOrWhiteSpace(answer.TextValue)
+        || answer.NumberValue is not null
+        || answer.BooleanValue is not null;
+
+    private async Task<bool> ReachesAsync(
+        Guid from, Guid target, CancellationToken cancellationToken)
+    {
+        var conditions = await db.HealthConditions.AsNoTracking()
+            .Select(row => new { row.ParentQuestionId, row.QuestionId })
+            .ToListAsync(cancellationToken);
+
+        var children = conditions
+            .GroupBy(row => row.ParentQuestionId)
+            .ToDictionary(group => group.Key, group => group.Select(row => row.QuestionId).ToList());
+
+        var pending = new Stack<Guid>();
+        var seen = new HashSet<Guid>();
+        pending.Push(from);
+
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+
+            if (current == target)
+            {
+                return true;
+            }
+
+            if (!seen.Add(current) || !children.TryGetValue(current, out var next))
+            {
+                continue;
+            }
+
+            foreach (var child in next)
+            {
+                pending.Push(child);
+            }
+        }
+
+        return false;
+    }
+
+    private static HealthConditionEffect ParseEffect(string? effect) => (effect ?? "visible").Trim() switch
+    {
+        "visible" => HealthConditionEffect.Visible,
+        "required" => HealthConditionEffect.Required,
+        _ => throw new DomainException(
+            ErrorCodes.ValidationFailed,
+            "The condition effect is visible or required.",
+            field: "effect"),
+    };
+
     private async Task<HealthQuestionnaireView> ReadAsync(Guid id, CancellationToken cancellationToken)
     {
         var questionnaire = await db.HealthQuestionnaires.AsNoTracking()
@@ -436,6 +684,10 @@ public sealed class EfHealthQuestionnaireDirectory(
             .GroupBy(row => row.QuestionId)
             .ToDictionary(group => group.Key, group => group.ToList());
 
+        var conditions = await db.HealthConditions.AsNoTracking()
+            .Where(condition => questionIds.Contains(condition.QuestionId))
+            .ToListAsync(cancellationToken);
+
         return new HealthQuestionnaireView(
             questionnaire.Id,
             questionnaire.Version,
@@ -453,7 +705,13 @@ public sealed class EfHealthQuestionnaireDirectory(
                 optionRows.GetValueOrDefault(question.Id, [])
                     .Select(option => new HealthOptionView(
                         option.Id, option.Key, option.Label, option.Position, option.Active))
-                    .ToList())).ToList());
+                    .ToList())).ToList(),
+            conditions.Select(condition => new HealthConditionView(
+                condition.Id,
+                condition.QuestionId,
+                condition.ParentQuestionId,
+                condition.ParentOptionId,
+                HealthWords.Condition(condition.Effect))).ToList());
     }
 
     private static HealthQuestionKind ParseKind(string? kind) => (kind ?? "text").Trim() switch

@@ -38,6 +38,18 @@ public static class HealthEndpoints
         string? AlertText,
         bool? Active);
 
+    private sealed record ConditionRequest(
+        Guid? ParentQuestionId,
+        Guid? ParentOptionId,
+        string? Effect);
+
+    private sealed record AnswerRequest(
+        Guid QuestionId,
+        Guid? OptionId,
+        string? TextValue,
+        decimal? NumberValue,
+        bool? BooleanValue);
+
     public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/health")
@@ -156,6 +168,43 @@ public static class HealthEndpoints
                 Results.Ok(await directory.PreviewAsync(questionId, optionId, cancellationToken)))
             .WithName("health.rules.preview")
             .WithSummary("The procedures an answer would open");
+
+        group.MapPost("/questions/{id:guid}/conditions", async (
+                Guid id,
+                ConditionRequest request,
+                IHealthQuestionnaireDirectory directory,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await directory.AddConditionAsync(
+                    id,
+                    new HealthConditionCommand(request.ParentQuestionId, request.ParentOptionId, request.Effect),
+                    cancellationToken)))
+            .WithName("health.conditions.create")
+            .WithSummary("Make a question visible or required after a parent answer");
+
+        group.MapDelete("/conditions/{id:guid}", async (
+                Guid id,
+                IHealthQuestionnaireDirectory directory,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await directory.RemoveConditionAsync(id, cancellationToken)))
+            .WithName("health.conditions.delete")
+            .WithSummary("Remove a condition from the draft");
+
+        group.MapPost("/questionnaires/{id:guid}/resolve", async (
+                Guid id,
+                List<AnswerRequest> answers,
+                IHealthQuestionnaireDirectory directory,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await directory.ResolveAsync(
+                    id,
+                    answers.Select(answer => new HealthAnswerInput(
+                        answer.QuestionId,
+                        answer.OptionId,
+                        answer.TextValue,
+                        answer.NumberValue,
+                        answer.BooleanValue)).ToList(),
+                    cancellationToken)))
+            .WithName("health.questionnaires.resolve")
+            .WithSummary("Visibility, requirement and missing answers for a set of answers");
 
         return endpoints;
     }

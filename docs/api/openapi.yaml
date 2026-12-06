@@ -1371,6 +1371,34 @@ paths:
       responses:
         "200": { description: Matching active rules }
         "403": { description: FORBIDDEN }
+  /health/questions/{id}/conditions:
+    post:
+      tags: [Health]
+      summary: Make a question visible or required after a parent answer
+      x-status: v2.0
+      responses:
+        "200": { description: The questionnaire with the condition }
+        "403": { description: FORBIDDEN }
+        "409": { description: CONFLICT, the version is published or the condition cycles }
+        "422": { description: VALIDATION_FAILED }
+  /health/conditions/{id}:
+    delete:
+      tags: [Health]
+      summary: Remove a condition from the draft
+      x-status: v2.0
+      responses:
+        "200": { description: The questionnaire without the condition }
+        "403": { description: FORBIDDEN }
+        "409": { description: CONFLICT, the version is published }
+  /health/questionnaires/{id}/resolve:
+    post:
+      tags: [Health]
+      summary: Visibility, requirement and missing answers for a set of answers
+      x-status: v2.0
+      responses:
+        "200": { description: The state of every question and the missing required ids }
+        "403": { description: FORBIDDEN }
+        "404": { description: NOT_FOUND }
 
 components:
   securitySchemes:

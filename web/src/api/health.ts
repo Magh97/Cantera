@@ -8,6 +8,14 @@ export interface HealthOption {
   active: boolean
 }
 
+export interface HealthCondition {
+  id: string
+  questionId: string
+  parentQuestionId: string
+  parentOptionId: string
+  effect: string
+}
+
 export interface HealthQuestion {
   id: string
   key: string
@@ -26,6 +34,7 @@ export interface HealthQuestionnaire {
   status: string
   publishedAt: string | null
   questions: HealthQuestion[]
+  conditions: HealthCondition[]
 }
 
 export interface HealthQuestionInput {
@@ -171,4 +180,23 @@ export function previewHealthRules(
     `/health/rules/preview?questionId=${questionId}&optionId=${optionId}`,
     { token },
   )
+}
+
+export function addHealthCondition(
+  token: string,
+  questionId: string,
+  input: { parentQuestionId: string; parentOptionId: string; effect: string },
+): Promise<HealthQuestionnaire> {
+  return apiRequest<HealthQuestionnaire>(`/health/questions/${questionId}/conditions`, {
+    method: 'POST',
+    body: input,
+    token,
+  })
+}
+
+export function removeHealthCondition(token: string, conditionId: string): Promise<HealthQuestionnaire> {
+  return apiRequest<HealthQuestionnaire>(`/health/conditions/${conditionId}`, {
+    method: 'DELETE',
+    token,
+  })
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
+  addHealthCondition,
   addHealthOption,
   addHealthQuestion,
   createHealthDraft,
@@ -9,6 +10,7 @@ import {
   listHealthRules,
   previewHealthRules,
   publishHealthQuestionnaire,
+  removeHealthCondition,
   retireHealthQuestionnaire,
   updateHealthOption,
   updateHealthQuestion,
@@ -52,6 +54,12 @@ export function HealthQuestionnaireScreen() {
   })
   const [editingRule, setEditingRule] = useState<HealthRule | null>(null)
   const [preview, setPreview] = useState<{ ruleId: string; items: HealthRulePreview[] } | null>(null)
+  const [conditionDraft, setConditionDraft] = useState<{
+    questionId: string
+    parentQuestionId: string
+    parentOptionId: string
+    effect: string
+  } | null>(null)
 
   useEffect(() => {
     refreshList().catch(show)
@@ -145,6 +153,25 @@ export function HealthQuestionnaireScreen() {
   async function saveOption(optionId: string, label: string) {
     await run(() => updateHealthOption(currentToken(), optionId, { label }))
     setOptionLabels((current) => ({ ...current, [optionId]: '' }))
+  }
+
+  async function addCondition() {
+    if (!conditionDraft) {
+      return
+    }
+
+    await run(() =>
+      addHealthCondition(currentToken(), conditionDraft.questionId, {
+        parentQuestionId: conditionDraft.parentQuestionId,
+        parentOptionId: conditionDraft.parentOptionId,
+        effect: conditionDraft.effect,
+      }),
+    )
+    setConditionDraft(null)
+  }
+
+  async function removeCondition(conditionId: string) {
+    await run(() => removeHealthCondition(currentToken(), conditionId))
   }
 
   async function addRule(event: FormEvent<HTMLFormElement>) {
@@ -455,6 +482,100 @@ export function HealthQuestionnaireScreen() {
                         <Button loading={busy} onClick={() => void addOption(question)}>
                           Agregar opción
                         </Button>
+                      </div>
+                    ) : null}
+
+                    {selected.conditions.filter((condition) => condition.questionId === question.id).length > 0 ? (
+                      <ul className="health-options">
+                        {selected.conditions
+                          .filter((condition) => condition.questionId === question.id)
+                          .map((condition) => {
+                            const parent = selected.questions.find((row) => row.id === condition.parentQuestionId)
+                            const option = parent?.options.find((row) => row.id === condition.parentOptionId)
+                            return (
+                              <li className="health-option" key={condition.id}>
+                                <span className="meta">
+                                  Si {parent?.text ?? '—'} = {option?.label ?? '—'} →{' '}
+                                  {condition.effect === 'required' ? 'obligatoria' : 'visible'}
+                                </span>
+                                {draft ? (
+                                  <button type="button" className="link" onClick={() => void removeCondition(condition.id)}>
+                                    Quitar
+                                  </button>
+                                ) : null}
+                              </li>
+                            )
+                          })}
+                      </ul>
+                    ) : null}
+
+                    {draft ? (
+                      <Button
+                        variant="quiet"
+                        onClick={() =>
+                          setConditionDraft({
+                            questionId: question.id,
+                            parentQuestionId: '',
+                            parentOptionId: '',
+                            effect: 'visible',
+                          })
+                        }
+                      >
+                        Agregar condición
+                      </Button>
+                    ) : null}
+
+                    {conditionDraft?.questionId === question.id ? (
+                      <div className="inline-fields">
+                        <div className="field">
+                          <label className="field__label" htmlFor={`parent-${question.id}`}>Pregunta padre</label>
+                          <select
+                            id={`parent-${question.id}`}
+                            className="field__input"
+                            value={conditionDraft.parentQuestionId}
+                            onChange={(event) =>
+                              setConditionDraft({ ...conditionDraft, parentQuestionId: event.target.value, parentOptionId: '' })
+                            }
+                            disabled={busy}
+                          >
+                            <option value="">Elegir pregunta</option>
+                            {selected.questions
+                              .filter((row) => row.id !== question.id)
+                              .map((row) => (
+                                <option key={row.id} value={row.id}>{row.text}</option>
+                              ))}
+                          </select>
+                        </div>
+                        <div className="field">
+                          <label className="field__label" htmlFor={`parent-option-${question.id}`}>Opción padre</label>
+                          <select
+                            id={`parent-option-${question.id}`}
+                            className="field__input"
+                            value={conditionDraft.parentOptionId}
+                            onChange={(event) => setConditionDraft({ ...conditionDraft, parentOptionId: event.target.value })}
+                            disabled={busy}
+                          >
+                            <option value="">Elegir opción</option>
+                            {(selected.questions.find((row) => row.id === conditionDraft.parentQuestionId)?.options ?? []).map((row) => (
+                              <option key={row.id} value={row.id}>{row.label}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="field">
+                          <label className="field__label" htmlFor={`effect-${question.id}`}>Efecto</label>
+                          <select
+                            id={`effect-${question.id}`}
+                            className="field__input"
+                            value={conditionDraft.effect}
+                            onChange={(event) => setConditionDraft({ ...conditionDraft, effect: event.target.value })}
+                            disabled={busy}
+                          >
+                            <option value="visible">Visible</option>
+                            <option value="required">Obligatoria</option>
+                          </select>
+                        </div>
+                        <Button loading={busy} onClick={() => void addCondition()}>Agregar</Button>
+                        <Button variant="quiet" onClick={() => setConditionDraft(null)}>Cancelar</Button>
                       </div>
                     ) : null}
                   </li>
