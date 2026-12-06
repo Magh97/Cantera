@@ -195,6 +195,8 @@ builder.Services.AddScoped<SavePortalRecordHandler>();
 builder.Services.AddScoped<UploadCandidatePhotoHandler>();
 builder.Services.AddScoped<ReadCandidatePhotoHandler>();
 builder.Services.AddScoped<UploadCandidateDocumentHandler>();
+builder.Services.AddScoped<ReadCandidateDocumentsHandler>();
+builder.Services.AddScoped<ReviewCandidateDocumentHandler>();
 builder.Services.AddScoped<QuestionnaireHandlers>();
 builder.Services.AddScoped<VacancyQuestionnaireHandlers>();
 builder.Services.AddScoped<ScreenApplicationHandler>();

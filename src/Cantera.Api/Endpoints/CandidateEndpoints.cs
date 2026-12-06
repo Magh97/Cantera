@@ -29,6 +29,8 @@ public static class CandidateEndpoints
 
     private sealed record MergeCandidateRequest(Guid AbsorbedId);
 
+    private sealed record ReviewDocumentRequest(string? Decision, string? Reason);
+
     public static IEndpointRouteBuilder MapCandidateEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/candidates").WithTags("Candidates");
@@ -104,6 +106,43 @@ public static class CandidateEndpoints
             .WithSummary("Upload a pending version of a candidate document")
             .DisableAntiforgery()
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Administrator);
+
+        group.MapGet("/{id:guid}/documents", async (
+                Guid id,
+                ReadCandidateDocumentsHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            .WithName("candidates.documents")
+            .WithSummary("The document checklist of the candidate")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Administrator);
+
+        group.MapPost("/{id:guid}/documents/{documentId:guid}/review", async (
+                Guid id,
+                Guid documentId,
+                ReviewDocumentRequest request,
+                ReviewCandidateDocumentHandler handler,
+                Cantera.Application.Abstractions.IAuditContext audit,
+                CancellationToken cancellationToken) =>
+            {
+                var approve = request.Decision?.Trim().ToLowerInvariant() switch
+                {
+                    "approve" or "approved" => true,
+                    "reject" or "rejected" => false,
+                    _ => throw new DomainException(
+                        ErrorCodes.ValidationFailed,
+                        "The decision is approve or reject.",
+                        field: "decision"),
+                };
+
+                var reviewer = audit.ActorId
+                    ?? throw new DomainException(ErrorCodes.Forbidden, "The review needs a signed-in account.");
+
+                return Results.Ok(await handler.HandleAsync(
+                    id, documentId, approve, request.Reason, reviewer, cancellationToken));
+            })
+            .WithName("candidates.documents.review")
+            .WithSummary("Approve or reject a candidate document with a reason")
+            .RequireRoles(RoleKeys.RhManager, RoleKeys.Administrator);
 
         group.MapPut("/{id:guid}/photo", async (
                 Guid id,

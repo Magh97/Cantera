@@ -171,6 +171,104 @@ public sealed class EfCandidateDocumentDirectory(
             document.CreatedAt);
     }
 
+    public async Task<CandidateDocumentView> ReviewAsync(
+        Guid candidateId,
+        Guid documentId,
+        bool approve,
+        string? reason,
+        Guid reviewerId,
+        CancellationToken cancellationToken)
+    {
+        var now = clock.UtcNow;
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        await RequireCandidateAsync(candidateId, cancellationToken);
+
+        var document = await db.CandidateDocuments
+            .SingleOrDefaultAsync(row => row.Id == documentId
+                && row.CandidateId == candidateId
+                && row.Current, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The document does not exist.", field: "documentId");
+
+        var type = await db.DocumentTypes.AsNoTracking()
+            .SingleAsync(row => row.Id == document.DocumentTypeId, cancellationToken);
+        var file = await db.StoredFiles.AsNoTracking()
+            .SingleAsync(row => row.Id == document.FileId, cancellationToken);
+
+        var previousStatus = CandidateDocumentWords.ToDatabase(document.Status);
+        var previousReason = document.ReviewReason;
+
+        if (approve)
+        {
+            document.Approve(reviewerId, now);
+        }
+        else
+        {
+            document.Reject(reviewerId, reason ?? string.Empty, now);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "candidate_document",
+            entityId: document.Id,
+            action: "review",
+            before: new { status = previousStatus, reason = previousReason },
+            after: new
+            {
+                status = CandidateDocumentWords.ToDatabase(document.Status),
+                reason = document.ReviewReason,
+            },
+            reason: approve ? null : document.ReviewReason,
+            cancellationToken);
+
+        db.CandidateEvents.Add(new CandidateEvent
+        {
+            TenantId = TenantId(),
+            CandidateId = candidateId,
+            Kind = "document.reviewed",
+            ActorId = reviewerId,
+            Payload = new JsonObject
+            {
+                ["documentId"] = document.Id.ToString("D"),
+                ["documentTypeId"] = document.DocumentTypeId.ToString("D"),
+                ["status"] = CandidateDocumentWords.ToDatabase(document.Status),
+                ["reason"] = document.ReviewReason,
+            },
+        });
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        await events.WriteAsync(
+            entity: "candidate",
+            entityId: candidateId,
+            action: "document.reviewed",
+            organizationId: null,
+            data: new
+            {
+                documentId = document.Id,
+                documentTypeId = document.DocumentTypeId,
+                status = CandidateDocumentWords.ToDatabase(document.Status),
+            },
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return new CandidateDocumentView(
+            document.Id,
+            candidateId,
+            document.DocumentTypeId,
+            type.Key,
+            type.Name,
+            document.Version,
+            CandidateDocumentWords.ToDatabase(document.Status),
+            document.ReviewReason,
+            file.Id,
+            file.OriginalName,
+            file.SizeBytes,
+            document.CreatedAt);
+    }
+
     private async Task<Candidate> RequireCandidateAsync(Guid candidateId, CancellationToken cancellationToken)
     {
         var candidate = await db.Candidates

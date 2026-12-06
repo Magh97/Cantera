@@ -575,6 +575,13 @@ paths:
         "404": { description: NOT_FOUND }
         "422": { description: FILE_REJECTED or VALIDATION_FAILED, the type is not in the checklist or an approved version needs a reason }
   /candidates/{id}/documents:
+    get:
+      tags: [Candidates]
+      summary: The document checklist of the candidate
+      x-status: v2.0
+      responses:
+        "200": { description: Checklist with required, approved, rejected and pending counts }
+        "404": { description: NOT_FOUND }
     post:
       tags: [Candidates]
       summary: Upload a pending version of a candidate document for RH
@@ -583,6 +590,16 @@ paths:
         "200": { description: The pending version }
         "403": { description: FORBIDDEN }
         "422": { description: FILE_REJECTED or VALIDATION_FAILED }
+  /candidates/{id}/documents/{documentId}/review:
+    post:
+      tags: [Candidates]
+      summary: Approve or reject a candidate document with a reason
+      x-status: v2.0
+      responses:
+        "200": { description: The reviewed version }
+        "403": { description: FORBIDDEN }
+        "404": { description: NOT_FOUND }
+        "422": { description: VALIDATION_FAILED, the decision or the rejection reason is missing }
   /portal/photo:
     get:
       tags: [Portal]

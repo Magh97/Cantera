@@ -32,10 +32,11 @@ public sealed class EfPortalRecordDirectory(
             .SingleOrDefaultAsync(row => row.CandidateId == candidateId, cancellationToken);
 
         var photo = await PhotoAsync(profile, cancellationToken);
+        var documents = await DocumentsAsync(candidateId, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
 
-        return ToView(candidate, profile, photo);
+        return ToView(candidate, profile, photo, documents);
     }
 
     public async Task<PortalRecordView> SavePersonalAsync(
@@ -174,7 +175,8 @@ public sealed class EfPortalRecordDirectory(
         await transaction.CommitAsync(cancellationToken);
 
         var savedPhoto = await PhotoAsync(profile, cancellationToken);
-        return ToView(candidate, profile, savedPhoto);
+        var savedDocuments = await DocumentsAsync(candidateId, cancellationToken);
+        return ToView(candidate, profile, savedPhoto, savedDocuments);
     }
 
     private async Task<Candidate> RequireCandidateAsync(Guid candidateId, CancellationToken cancellationToken)
@@ -205,7 +207,39 @@ public sealed class EfPortalRecordDirectory(
                 .SingleOrDefaultAsync(file => file.Id == fileId, cancellationToken)
             : null;
 
-    private PortalRecordView ToView(Candidate candidate, CandidateProfile? profile, StoredFile? photo)
+    private async Task<IReadOnlyList<PortalDocumentView>> DocumentsAsync(
+        Guid candidateId, CancellationToken cancellationToken)
+    {
+        var rows = await (
+                from document in db.CandidateDocuments.AsNoTracking()
+                join type in db.DocumentTypes.AsNoTracking() on document.DocumentTypeId equals type.Id
+                where document.CandidateId == candidateId && document.Current
+                orderby type.Name
+                select new
+                {
+                    document.Id,
+                    type.Key,
+                    type.Name,
+                    document.Status,
+                    document.ReviewReason,
+                })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .Select(row => new PortalDocumentView(
+                row.Id,
+                row.Key,
+                row.Name,
+                CandidateDocumentWords.ToDatabase(row.Status),
+                row.ReviewReason))
+            .ToList();
+    }
+
+    private PortalRecordView ToView(
+        Candidate candidate,
+        CandidateProfile? profile,
+        StoredFile? photo,
+        IReadOnlyList<PortalDocumentView> documents)
     {
         var personal = profile is null
             ? new PortalPersonalView(null, false, null, false, null, null, null, null, null, null, null, null, null, null, null)
@@ -239,7 +273,7 @@ public sealed class EfPortalRecordDirectory(
             Photo: photo is null
                 ? null
                 : new PortalPhotoView(photo.Id, photo.Mime, photo.CreatedAt),
-            Documents: []);
+            Documents: documents);
     }
 
     private Guid TenantId() =>

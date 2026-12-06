@@ -58,6 +58,33 @@ public interface ICandidateDocumentDirectory
         string? reason,
         Guid? uploadedBy,
         CancellationToken cancellationToken);
+
+    Task<CandidateDocumentView> ReviewAsync(
+        Guid candidateId,
+        Guid documentId,
+        bool approve,
+        string? reason,
+        Guid reviewerId,
+        CancellationToken cancellationToken);
+}
+
+public sealed class ReadCandidateDocumentsHandler(ICandidateDocumentDirectory documents)
+{
+    public Task<CandidateDocumentChecklist> HandleAsync(
+        Guid candidateId, CancellationToken cancellationToken) =>
+        documents.ChecklistAsync(candidateId, cancellationToken);
+}
+
+public sealed class ReviewCandidateDocumentHandler(ICandidateDocumentDirectory documents)
+{
+    public Task<CandidateDocumentView> HandleAsync(
+        Guid candidateId,
+        Guid documentId,
+        bool approve,
+        string? reason,
+        Guid reviewerId,
+        CancellationToken cancellationToken) =>
+        documents.ReviewAsync(candidateId, documentId, approve, reason, reviewerId, cancellationToken);
 }
 
 public sealed class UploadCandidateDocumentHandler(ICandidateDocumentDirectory documents)
