@@ -259,24 +259,45 @@ public sealed class EfVacancyDirectory(
         return VacancyView.From(vacancy);
     }
 
-    public async Task<IReadOnlyList<VacancyListItem>> ListAsync(
-        VacancyStatus? status, Guid? unitId, DateTimeOffset now, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<VacancyListItem>> ListAsync(
+        VacancyStatus? status, Guid? unitId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        ListVisibleAsync(status, unitId, organizations: null, now, cancellationToken);
+
+    public async Task<IReadOnlyList<VacancyListItem>> ListVisibleAsync(
+        VacancyStatus? status,
+        Guid? unitId,
+        IReadOnlySet<Guid>? organizations,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
-        var query = db.Vacancies.AsNoTracking();
+        var query =
+            from vacancy in db.Vacancies.AsNoTracking()
+            join orgUnit in db.OrgUnits.AsNoTracking() on vacancy.UnitId equals orgUnit.Id
+            select new { Vacancy = vacancy, orgUnit.OrganizationId };
 
         if (status is { } wanted)
         {
-            query = query.Where(vacancy => vacancy.Status == wanted);
+            query = query.Where(row => row.Vacancy.Status == wanted);
         }
 
         if (unitId is { } unit)
         {
-            query = query.Where(vacancy => vacancy.UnitId == unit);
+            query = query.Where(row => row.Vacancy.UnitId == unit);
         }
 
-        var rows = await query.OrderByDescending(vacancy => vacancy.CreatedAt).Take(200).ToListAsync(cancellationToken);
+        if (organizations is not null)
+        {
+            query = query.Where(row =>
+                row.OrganizationId != null && organizations.Contains(row.OrganizationId.Value));
+        }
+
+        var rows = await query
+            .OrderByDescending(row => row.Vacancy.CreatedAt)
+            .Take(200)
+            .Select(row => row.Vacancy)
+            .ToListAsync(cancellationToken);
 
         var items = rows
             .Select(vacancy => new VacancyListItem(

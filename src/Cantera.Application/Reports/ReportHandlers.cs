@@ -1,4 +1,5 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Org.Organizations;
 using Cantera.Domain.Common;
 
 namespace Cantera.Application.Reports;
@@ -63,19 +64,26 @@ public sealed record TerminationReport(
 
 public interface IReportDirectory
 {
-    Task<FunnelReport> FunnelAsync(ReportRange range, CancellationToken cancellationToken);
+    Task<FunnelReport> FunnelAsync(
+        ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken);
 
-    Task<TimeToFillReport> TimeToFillAsync(ReportRange range, CancellationToken cancellationToken);
+    Task<TimeToFillReport> TimeToFillAsync(
+        ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken);
 
-    Task<CostPerHireReport> CostPerHireAsync(ReportRange range, CancellationToken cancellationToken);
+    Task<CostPerHireReport> CostPerHireAsync(
+        ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken);
 
-    Task<SourceReport> SourcesAsync(ReportRange range, CancellationToken cancellationToken);
+    Task<SourceReport> SourcesAsync(
+        ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken);
 
-    Task<SlaReport> SlaAsync(ReportRange range, CancellationToken cancellationToken);
+    Task<SlaReport> SlaAsync(
+        ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken);
 
-    Task<RejectionReport> RejectionsAsync(ReportRange range, CancellationToken cancellationToken);
+    Task<RejectionReport> RejectionsAsync(
+        ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken);
 
-    Task<TerminationReport> TerminationsAsync(ReportRange range, CancellationToken cancellationToken);
+    Task<TerminationReport> TerminationsAsync(
+        ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -83,28 +91,38 @@ public interface IReportDirectory
 /// is a field error, and more than a year is refused because a report nobody can read is not a
 /// report. The default is the last thirty days.
 /// </summary>
-public sealed class ReportHandlers(IReportDirectory reports, IClock clock)
+public sealed class ReportHandlers(
+    IReportDirectory reports,
+    OrganizationScopeContext visible,
+    IClock clock)
 {
-    public Task<FunnelReport> FunnelAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
-        reports.FunnelAsync(Range(from, to), cancellationToken);
+    public async Task<FunnelReport> FunnelAsync(
+        DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        await reports.FunnelAsync(Range(from, to), await visible.AllowedAsync(cancellationToken), cancellationToken);
 
-    public Task<TimeToFillReport> TimeToFillAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
-        reports.TimeToFillAsync(Range(from, to), cancellationToken);
+    public async Task<TimeToFillReport> TimeToFillAsync(
+        DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        await reports.TimeToFillAsync(Range(from, to), await visible.AllowedAsync(cancellationToken), cancellationToken);
 
-    public Task<CostPerHireReport> CostPerHireAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
-        reports.CostPerHireAsync(Range(from, to), cancellationToken);
+    public async Task<CostPerHireReport> CostPerHireAsync(
+        DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        await reports.CostPerHireAsync(Range(from, to), await visible.AllowedAsync(cancellationToken), cancellationToken);
 
-    public Task<SourceReport> SourcesAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
-        reports.SourcesAsync(Range(from, to), cancellationToken);
+    public async Task<SourceReport> SourcesAsync(
+        DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        await reports.SourcesAsync(Range(from, to), await visible.AllowedAsync(cancellationToken), cancellationToken);
 
-    public Task<SlaReport> SlaAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
-        reports.SlaAsync(Range(from, to), cancellationToken);
+    public async Task<SlaReport> SlaAsync(
+        DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        await reports.SlaAsync(Range(from, to), await visible.AllowedAsync(cancellationToken), cancellationToken);
 
-    public Task<RejectionReport> RejectionsAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
-        reports.RejectionsAsync(Range(from, to), cancellationToken);
+    public async Task<RejectionReport> RejectionsAsync(
+        DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        await reports.RejectionsAsync(Range(from, to), await visible.AllowedAsync(cancellationToken), cancellationToken);
 
-    public Task<TerminationReport> TerminationsAsync(DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
-        reports.TerminationsAsync(Range(from, to), cancellationToken);
+    public async Task<TerminationReport> TerminationsAsync(
+        DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        await reports.TerminationsAsync(Range(from, to), await visible.AllowedAsync(cancellationToken), cancellationToken);
 
     private ReportRange Range(DateOnly? from, DateOnly? to)
     {

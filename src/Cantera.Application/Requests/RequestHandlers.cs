@@ -3,6 +3,7 @@ using Cantera.Application.Catalogs.Templates;
 using Cantera.Application.Iam.Users;
 using Cantera.Application.Org;
 using Cantera.Application.Org.Employees;
+using Cantera.Application.Org.Organizations;
 using Cantera.Application.Vacancies;
 using Cantera.Domain.Common;
 using Cantera.Domain.Iam;
@@ -117,6 +118,12 @@ public interface IRequestDirectory
     /// <summary>Newest first, optionally one state. The inbox and the list read the same call.</summary>
     Task<IReadOnlyList<HeadcountRequest>> ListAsync(RequestStatus? status, CancellationToken cancellationToken);
 
+    /// <summary>V2-009. Null organizations means every organization of the tenant.</summary>
+    Task<IReadOnlyList<HeadcountRequest>> ListVisibleAsync(
+        RequestStatus? status,
+        IReadOnlySet<Guid>? organizations,
+        CancellationToken cancellationToken);
+
     Task<IReadOnlyList<ApprovalView>> ApprovalsAsync(Guid requestId, CancellationToken cancellationToken);
 
     Task<RequestView> SubmitAsync(
@@ -152,6 +159,8 @@ public sealed class CreateRequestHandler(
     IPositionDirectory positions,
     ITemplateDirectory templates,
     IEmployeeDirectory employees,
+    IUnitDirectory units,
+    OrganizationScopeContext visible,
     ICurrentTenant currentTenant)
 {
     public async Task<RequestView> HandleAsync(
@@ -231,6 +240,18 @@ public sealed class CreateRequestHandler(
                 ErrorCodes.ValidationFailed,
                 "The position is retired; a request cannot open it.",
                 field: "positionId");
+        }
+
+        var allowed = await visible.AllowedAsync(cancellationToken);
+
+        if (allowed is not null)
+        {
+            var unit = await units.FindAsync(position.UnitId, cancellationToken);
+
+            if (unit?.OrganizationId is not { } organizationId || !allowed.Contains(organizationId))
+            {
+                throw new DomainException(ErrorCodes.NotFound, "The position does not exist.", field: "positionId");
+            }
         }
 
         var template = await templates.FindAsync(command.TemplateId, cancellationToken)
@@ -583,12 +604,26 @@ public sealed class GetRequestHandler(
     IRequestDirectory requests,
     ApprovalChainResolver chain,
     IUserDirectory users,
-    IVacancyDirectory vacancies)
+    IVacancyDirectory vacancies,
+    IUnitDirectory units,
+    OrganizationScopeContext visible)
 {
     public async Task<RequestDetail> HandleAsync(Guid id, CancellationToken cancellationToken)
     {
         var request = await requests.FindAsync(id, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "The request does not exist.");
+
+        var allowed = await visible.AllowedAsync(cancellationToken);
+
+        if (allowed is not null)
+        {
+            var unit = await units.FindAsync(request.UnitId, cancellationToken);
+
+            if (unit?.OrganizationId is not { } organizationId || !allowed.Contains(organizationId))
+            {
+                throw new DomainException(ErrorCodes.NotFound, "The request does not exist.");
+            }
+        }
 
         return new RequestDetail(
             RequestView.From(request),
@@ -605,12 +640,16 @@ public sealed class GetRequestHandler(
 /// that is, and whether the account reading it is that person — so the tray filters what it offers
 /// with the same rule the decision applies, and cannot offer a decision that would be refused.
 /// </summary>
-public sealed class ListRequestsHandler(IRequestDirectory requests, ApprovalChainResolver chain)
+public sealed class ListRequestsHandler(
+    IRequestDirectory requests,
+    ApprovalChainResolver chain,
+    OrganizationScopeContext visible)
 {
     public async Task<IReadOnlyList<RequestListItem>> HandleAsync(
         SessionUser actor, string? status, bool awaitingMe, CancellationToken cancellationToken)
     {
-        var all = await requests.ListAsync(ParseStatus(status), cancellationToken);
+        var allowed = await visible.AllowedAsync(cancellationToken);
+        var all = await requests.ListVisibleAsync(ParseStatus(status), allowed, cancellationToken);
         var items = new List<RequestListItem>(all.Count);
 
         foreach (var request in all)

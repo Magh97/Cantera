@@ -104,21 +104,37 @@ public sealed class EfRequestDirectory(
     }
 
     /// <summary>Newest first, optionally filtered by state: the inbox reads pending, the list reads all.</summary>
-    public async Task<IReadOnlyList<HeadcountRequest>> ListAsync(
-        RequestStatus? status, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<HeadcountRequest>> ListAsync(
+        RequestStatus? status, CancellationToken cancellationToken) =>
+        ListVisibleAsync(status, organizations: null, cancellationToken);
+
+    public async Task<IReadOnlyList<HeadcountRequest>> ListVisibleAsync(
+        RequestStatus? status,
+        IReadOnlySet<Guid>? organizations,
+        CancellationToken cancellationToken)
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
-        var query = db.HeadcountRequests.AsNoTracking();
+        var query =
+            from request in db.HeadcountRequests.AsNoTracking()
+            join unit in db.OrgUnits.AsNoTracking() on request.UnitId equals unit.Id
+            select new { Request = request, unit.OrganizationId };
 
         if (status is { } wanted)
         {
-            query = query.Where(request => request.Status == wanted);
+            query = query.Where(row => row.Request.Status == wanted);
+        }
+
+        if (organizations is not null)
+        {
+            query = query.Where(row =>
+                row.OrganizationId != null && organizations.Contains(row.OrganizationId.Value));
         }
 
         var rows = await query
-            .OrderByDescending(request => request.CreatedAt)
+            .OrderByDescending(row => row.Request.CreatedAt)
             .Take(200)
+            .Select(row => row.Request)
             .ToListAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);

@@ -1,4 +1,6 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Org;
+using Cantera.Application.Org.Organizations;
 using Cantera.Domain.Common;
 using Cantera.Domain.Vacancies;
 
@@ -65,15 +67,40 @@ public sealed record VacancyDetail(
 /// answers "where was it announced" with every channel and every record, which is what the screen
 /// shows without asking again.
 /// </summary>
-public sealed class VacancyQueries(IVacancyDirectory vacancies, IClock clock)
+public sealed class VacancyQueries(
+    IVacancyDirectory vacancies,
+    IUnitDirectory units,
+    OrganizationScopeContext visible,
+    IClock clock)
 {
-    public Task<IReadOnlyList<VacancyListItem>> ListAsync(
-        string? status, Guid? unitId, CancellationToken cancellationToken) =>
-        vacancies.ListAsync(ParseStatus(status), unitId, clock.UtcNow, cancellationToken);
+    public async Task<IReadOnlyList<VacancyListItem>> ListAsync(
+        string? status, Guid? unitId, CancellationToken cancellationToken)
+    {
+        var allowed = await visible.AllowedAsync(cancellationToken);
 
-    public async Task<VacancyDetail> GetAsync(Guid id, CancellationToken cancellationToken) =>
-        await vacancies.FindDetailAsync(id, cancellationToken)
-        ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
+        return await vacancies.ListVisibleAsync(
+            ParseStatus(status), unitId, allowed, clock.UtcNow, cancellationToken);
+    }
+
+    public async Task<VacancyDetail> GetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var detail = await vacancies.FindDetailAsync(id, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
+
+        var allowed = await visible.AllowedAsync(cancellationToken);
+
+        if (allowed is not null)
+        {
+            var unit = await units.FindAsync(detail.Vacancy.UnitId, cancellationToken);
+
+            if (unit?.OrganizationId is not { } organizationId || !allowed.Contains(organizationId))
+            {
+                throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
+            }
+        }
+
+        return detail;
+    }
 
     private static VacancyStatus? ParseStatus(string? status)
     {

@@ -2,6 +2,7 @@ using Cantera.Application.Abstractions;
 using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Catalogs.Templates;
 using Cantera.Application.Org;
+using Cantera.Application.Org.Organizations;
 using Cantera.Application.Requests;
 using Cantera.Domain.Common;
 using Cantera.Domain.Requests;
@@ -91,6 +92,14 @@ public interface IVacancyDirectory
     Task<IReadOnlyList<VacancyListItem>> ListAsync(
         VacancyStatus? status, Guid? unitId, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>V2-009. Null organizations means every organization of the tenant.</summary>
+    Task<IReadOnlyList<VacancyListItem>> ListVisibleAsync(
+        VacancyStatus? status,
+        Guid? unitId,
+        IReadOnlySet<Guid>? organizations,
+        DateTimeOffset now,
+        CancellationToken cancellationToken);
+
     Task<VacancyDetail?> FindDetailAsync(Guid id, CancellationToken cancellationToken);
 }
 
@@ -105,6 +114,7 @@ public sealed class CreateVacancyHandler(
     ITemplateDirectory templates,
     IVacancyDirectory vacancies,
     IUnitDirectory units,
+    OrganizationScopeContext visible,
     ICurrentTenant currentTenant)
 {
     private const short MaximumOpenings = 50;
@@ -116,6 +126,18 @@ public sealed class CreateVacancyHandler(
 
         var request = await requests.FindAsync(command.RequestId, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "The request does not exist.", field: "requestId");
+
+        var allowed = await visible.AllowedAsync(cancellationToken);
+
+        if (allowed is not null)
+        {
+            var unit = await units.FindAsync(request.UnitId, cancellationToken);
+
+            if (unit?.OrganizationId is not { } organizationId || !allowed.Contains(organizationId))
+            {
+                throw new DomainException(ErrorCodes.NotFound, "The request does not exist.", field: "requestId");
+            }
+        }
 
         if (request.Status != RequestStatus.Approved)
         {

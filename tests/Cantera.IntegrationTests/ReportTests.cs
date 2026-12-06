@@ -50,7 +50,7 @@ public sealed class ReportTests : IClassFixture<PostgresFixture>
         tenant.Bind(_fixture.Reports.Id);
         var reports = new EfReportDirectory(db, tenant, _fixture.Clock);
 
-        var funnel = await reports.FunnelAsync(range, CancellationToken.None);
+        var funnel = await reports.FunnelAsync(range, organizations: null, CancellationToken.None);
         Assert.Equal(2, funnel.Total);
         Assert.Equal(2, funnel.Stages.Single(stage => stage.StageKey == "received").Count);
         Assert.Equal(1, funnel.Stages.Single(stage => stage.StageKey == "screening").Count);
@@ -58,7 +58,7 @@ public sealed class ReportTests : IClassFixture<PostgresFixture>
         Assert.Equal(1, funnel.Stages.Single(stage => stage.StageKey == "hired").Count);
         Assert.Equal(0.5, funnel.Stages.Single(stage => stage.StageKey == "screening").Conversion);
 
-        var sources = await reports.SourcesAsync(range, CancellationToken.None);
+        var sources = await reports.SourcesAsync(range, organizations: null, CancellationToken.None);
         Assert.Equal(2, sources.Applications);
         var source = Assert.Single(sources.Sources);
         Assert.Equal(channelId, source.ChannelId);
@@ -68,13 +68,13 @@ public sealed class ReportTests : IClassFixture<PostgresFixture>
         Assert.Equal(1, source.Hires);
         Assert.Equal(0.5, source.HireRate);
 
-        var time = await reports.TimeToFillAsync(range, CancellationToken.None);
+        var time = await reports.TimeToFillAsync(range, organizations: null, CancellationToken.None);
         Assert.Equal(1, time.Hires);
         var timeRow = Assert.Single(time.Vacancies);
         Assert.Equal(1, timeRow.Hires);
         Assert.Equal(0, timeRow.AverageBusinessDays);
 
-        var cost = await reports.CostPerHireAsync(range, CancellationToken.None);
+        var cost = await reports.CostPerHireAsync(range, organizations: null, CancellationToken.None);
         Assert.Equal(1, cost.Hires);
         Assert.Equal(100m, cost.TotalCost);
         Assert.Equal(100m, cost.CostPerHire);
@@ -84,19 +84,19 @@ public sealed class ReportTests : IClassFixture<PostgresFixture>
 
         await AddDetailAsync();
 
-        var sla = await reports.SlaAsync(range, CancellationToken.None);
+        var sla = await reports.SlaAsync(range, organizations: null, CancellationToken.None);
         var screening = sla.Stages.Single(stage => stage.StageKey == "screening");
         Assert.Equal(1, screening.Applications);
         Assert.Equal(1, screening.WithinTarget);
         Assert.Equal(0, screening.MedianActualDays);
 
-        var rejections = await reports.RejectionsAsync(range, CancellationToken.None);
+        var rejections = await reports.RejectionsAsync(range, organizations: null, CancellationToken.None);
         Assert.Equal(1, rejections.Total);
         var rejection = Assert.Single(rejections.Rejections);
         Assert.Equal("no_response", rejection.ReasonCode);
         Assert.Equal("received", rejection.StageKey);
 
-        var terminations = await reports.TerminationsAsync(range, CancellationToken.None);
+        var terminations = await reports.TerminationsAsync(range, organizations: null, CancellationToken.None);
         Assert.Equal(1, terminations.Total);
         Assert.Equal(1, terminations.Voluntary);
         Assert.Equal(0, terminations.Involuntary);

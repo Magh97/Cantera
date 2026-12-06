@@ -22,7 +22,8 @@ public sealed class EfReportDirectory(
     ICurrentTenant currentTenant,
     IClock clock) : IReportDirectory
 {
-    public async Task<FunnelReport> FunnelAsync(ReportRange range, CancellationToken cancellationToken)
+    public async Task<FunnelReport> FunnelAsync(
+        ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken)
     {
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
 
@@ -31,7 +32,7 @@ public sealed class EfReportDirectory(
             .OrderBy(stage => stage.Position)
             .ToListAsync(cancellationToken);
 
-        var cohort = await CohortAsync(range, cancellationToken);
+        var cohort = await CohortAsync(range, organizations, cancellationToken);
         var ids = cohort.Select(row => row.ApplicationId).ToList();
 
         var reached = await db.StageTransitions.AsNoTracking()
@@ -63,7 +64,8 @@ public sealed class EfReportDirectory(
         return new FunnelReport(range.From, range.To, cohort.Count, rows);
     }
 
-    public async Task<TimeToFillReport> TimeToFillAsync(ReportRange range, CancellationToken cancellationToken)
+    public async Task<TimeToFillReport> TimeToFillAsync(
+        ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken)
     {
         var (from, to) = Bounds(range);
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
@@ -72,7 +74,7 @@ public sealed class EfReportDirectory(
             .Where(contract => contract.RegisteredAt >= from && contract.RegisteredAt < to)
             .ToListAsync(cancellationToken);
 
-        var context = await ContractContextAsync(contracts, cancellationToken);
+        var context = await ContractContextAsync(contracts, organizations, cancellationToken);
         var entries = new List<(Guid VacancyId, string Title, int Days)>();
 
         foreach (var contract in contracts)
@@ -107,7 +109,8 @@ public sealed class EfReportDirectory(
         return new TimeToFillReport(range.From, range.To, hires, average, rows);
     }
 
-    public async Task<CostPerHireReport> CostPerHireAsync(ReportRange range, CancellationToken cancellationToken)
+    public async Task<CostPerHireReport> CostPerHireAsync(
+        ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken)
     {
         var (from, to) = Bounds(range);
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
@@ -116,7 +119,7 @@ public sealed class EfReportDirectory(
             .Where(contract => contract.RegisteredAt >= from && contract.RegisteredAt < to)
             .ToListAsync(cancellationToken);
 
-        var context = await ContractContextAsync(contracts, cancellationToken);
+        var context = await ContractContextAsync(contracts, organizations, cancellationToken);
         var vacancyIds = context.Applications.Values
             .Where(application => context.Vacancies.ContainsKey(application.VacancyId))
             .Select(application => application.VacancyId)
@@ -173,11 +176,12 @@ public sealed class EfReportDirectory(
         return new CostPerHireReport(range.From, range.To, totalHires, totalCost, costPerHire, rows);
     }
 
-    public async Task<SourceReport> SourcesAsync(ReportRange range, CancellationToken cancellationToken)
+    public async Task<SourceReport> SourcesAsync(
+        ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken)
     {
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
 
-        var cohort = await CohortAsync(range, cancellationToken);
+        var cohort = await CohortAsync(range, organizations, cancellationToken);
         var ids = cohort.Select(row => row.ApplicationId).ToList();
 
         var interviewed = (await db.Interviews.AsNoTracking()
@@ -221,9 +225,10 @@ public sealed class EfReportDirectory(
         return new SourceReport(range.From, range.To, cohort.Count, rows);
     }
 
-    public async Task<SlaReport> SlaAsync(ReportRange range, CancellationToken cancellationToken)
+    public async Task<SlaReport> SlaAsync(
+        ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken)
     {
-        var (from, to) = Bounds(range);
+        var (start, end) = Bounds(range);
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
 
         var stages = await db.PipelineStages.AsNoTracking()
@@ -231,12 +236,29 @@ public sealed class EfReportDirectory(
             .OrderBy(stage => stage.Position)
             .ToListAsync(cancellationToken);
 
-        var exits = await db.StageTransitions.AsNoTracking()
-            .Where(transition => transition.OccurredAt >= from
-                && transition.OccurredAt < to
-                && transition.FromStageId != null)
-            .Select(transition => new { transition.ApplicationId, transition.FromStageId, transition.OccurredAt })
-            .ToListAsync(cancellationToken);
+        var exitsQuery =
+            from transition in db.StageTransitions.AsNoTracking()
+            join application in db.Applications.AsNoTracking() on transition.ApplicationId equals application.Id
+            join vacancy in db.Vacancies.AsNoTracking() on application.VacancyId equals vacancy.Id
+            join unit in db.OrgUnits.AsNoTracking() on vacancy.UnitId equals unit.Id
+            where transition.OccurredAt >= start
+                && transition.OccurredAt < end
+                && transition.FromStageId != null
+            select new
+            {
+                transition.ApplicationId,
+                transition.FromStageId,
+                transition.OccurredAt,
+                unit.OrganizationId,
+            };
+
+        if (organizations is not null)
+        {
+            exitsQuery = exitsQuery.Where(row =>
+                row.OrganizationId != null && organizations.Contains(row.OrganizationId.Value));
+        }
+
+        var exits = await exitsQuery.ToListAsync(cancellationToken);
 
         var applicationIds = exits.Select(exit => exit.ApplicationId).Distinct().ToList();
 
@@ -245,16 +267,39 @@ public sealed class EfReportDirectory(
             .Select(transition => new { transition.ApplicationId, transition.ToStageId, transition.OccurredAt })
             .ToListAsync(cancellationToken);
 
-        var created = await (
+        var createdQuery =
             from application in db.Applications.AsNoTracking()
             join candidate in db.Candidates.AsNoTracking() on application.CandidateId equals candidate.Id
+            join vacancy in db.Vacancies.AsNoTracking() on application.VacancyId equals vacancy.Id
+            join unit in db.OrgUnits.AsNoTracking() on vacancy.UnitId equals unit.Id
             where applicationIds.Contains(application.Id)
-            select new { application.Id, candidate.CreatedAt })
+            select new { application.Id, candidate.CreatedAt, unit.OrganizationId };
+
+        if (organizations is not null)
+        {
+            createdQuery = createdQuery.Where(row =>
+                row.OrganizationId != null && organizations.Contains(row.OrganizationId.Value));
+        }
+
+        var created = await createdQuery
+            .Select(row => new { row.Id, row.CreatedAt })
             .ToDictionaryAsync(row => row.Id, row => row.CreatedAt, cancellationToken);
 
-        var active = await db.Applications.AsNoTracking()
-            .Where(application => application.Status == ApplicationStatus.Active)
-            .Select(application => new { application.CurrentStageId, application.CurrentSince })
+        var activeQuery =
+            from application in db.Applications.AsNoTracking()
+            join vacancy in db.Vacancies.AsNoTracking() on application.VacancyId equals vacancy.Id
+            join unit in db.OrgUnits.AsNoTracking() on vacancy.UnitId equals unit.Id
+            where application.Status == ApplicationStatus.Active
+            select new { application.CurrentStageId, application.CurrentSince, unit.OrganizationId };
+
+        if (organizations is not null)
+        {
+            activeQuery = activeQuery.Where(row =>
+                row.OrganizationId != null && organizations.Contains(row.OrganizationId.Value));
+        }
+
+        var active = await activeQuery
+            .Select(row => new { row.CurrentStageId, row.CurrentSince })
             .ToListAsync(cancellationToken);
 
         var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
@@ -301,9 +346,10 @@ public sealed class EfReportDirectory(
         return new SlaReport(range.From, range.To, rows.Sum(row => row.Overdue), rows);
     }
 
-    public async Task<RejectionReport> RejectionsAsync(ReportRange range, CancellationToken cancellationToken)
+    public async Task<RejectionReport> RejectionsAsync(
+        ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken)
     {
-        var (from, to) = Bounds(range);
+        var (start, end) = Bounds(range);
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
 
         var rejected = await db.PipelineStages.AsNoTracking()
@@ -311,11 +357,29 @@ public sealed class EfReportDirectory(
             .Select(stage => stage.Id)
             .ToListAsync(cancellationToken);
 
-        var transitions = await db.StageTransitions.AsNoTracking()
-            .Where(transition => rejected.Contains(transition.ToStageId)
-                && transition.OccurredAt >= from
-                && transition.OccurredAt < to)
-            .Select(transition => new { transition.FromStageId, transition.ReasonCode })
+        var transitionsQuery =
+            from transition in db.StageTransitions.AsNoTracking()
+            join application in db.Applications.AsNoTracking() on transition.ApplicationId equals application.Id
+            join vacancy in db.Vacancies.AsNoTracking() on application.VacancyId equals vacancy.Id
+            join unit in db.OrgUnits.AsNoTracking() on vacancy.UnitId equals unit.Id
+            where rejected.Contains(transition.ToStageId)
+                && transition.OccurredAt >= start
+                && transition.OccurredAt < end
+            select new
+            {
+                transition.FromStageId,
+                transition.ReasonCode,
+                unit.OrganizationId,
+            };
+
+        if (organizations is not null)
+        {
+            transitionsQuery = transitionsQuery.Where(row =>
+                row.OrganizationId != null && organizations.Contains(row.OrganizationId.Value));
+        }
+
+        var transitions = await transitionsQuery
+            .Select(row => new { row.FromStageId, row.ReasonCode })
             .ToListAsync(cancellationToken);
 
         var reasons = await db.RejectionReasons.AsNoTracking()
@@ -348,15 +412,28 @@ public sealed class EfReportDirectory(
         return new RejectionReport(range.From, range.To, transitions.Count, rows);
     }
 
-    public async Task<TerminationReport> TerminationsAsync(ReportRange range, CancellationToken cancellationToken)
+    public async Task<TerminationReport> TerminationsAsync(
+        ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken)
     {
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
 
-        var employees = await db.Employees.AsNoTracking()
-            .Where(employee => employee.Status == EmployeeStatus.Terminated
+        var employeesQuery =
+            from employee in db.Employees.AsNoTracking()
+            join unit in db.OrgUnits.AsNoTracking() on employee.UnitId equals unit.Id
+            where employee.Status == EmployeeStatus.Terminated
                 && employee.TerminationDate != null
                 && employee.TerminationDate >= range.From
-                && employee.TerminationDate <= range.To)
+                && employee.TerminationDate <= range.To
+            select new { Employee = employee, unit.OrganizationId };
+
+        if (organizations is not null)
+        {
+            employeesQuery = employeesQuery.Where(row =>
+                row.OrganizationId != null && organizations.Contains(row.OrganizationId.Value));
+        }
+
+        var employees = await employeesQuery
+            .Select(row => row.Employee)
             .ToListAsync(cancellationToken);
 
         var units = await db.OrgUnits.AsNoTracking()
@@ -406,29 +483,60 @@ public sealed class EfReportDirectory(
             : (sorted[middle - 1] + sorted[middle]) / 2.0;
     }
 
-    private async Task<List<CohortRow>> CohortAsync(ReportRange range, CancellationToken cancellationToken)
+    private async Task<List<CohortRow>> CohortAsync(
+        ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken)
     {
         var (start, end) = Bounds(range);
 
-        return await (
+        var query =
             from application in db.Applications.AsNoTracking()
             join candidate in db.Candidates.AsNoTracking() on application.CandidateId equals candidate.Id
+            join vacancy in db.Vacancies.AsNoTracking() on application.VacancyId equals vacancy.Id
+            join unit in db.OrgUnits.AsNoTracking() on vacancy.UnitId equals unit.Id
             where candidate.CreatedAt >= start && candidate.CreatedAt < end
-            select new CohortRow(
+            select new
+            {
                 application.Id,
                 application.CurrentStageId,
-                application.SourceChannelId)).ToListAsync(cancellationToken);
+                application.SourceChannelId,
+                unit.OrganizationId,
+            };
+
+        if (organizations is not null)
+        {
+            query = query.Where(row =>
+                row.OrganizationId != null && organizations.Contains(row.OrganizationId.Value));
+        }
+
+        return await query
+            .Select(row => new CohortRow(row.Id, row.CurrentStageId, row.SourceChannelId))
+            .ToListAsync(cancellationToken);
     }
 
     private sealed record CohortRow(Guid ApplicationId, Guid StageId, Guid SourceChannelId);
 
     private async Task<ContractContext> ContractContextAsync(
-        IReadOnlyList<Contract> contracts, CancellationToken cancellationToken)
+        IReadOnlyList<Contract> contracts,
+        IReadOnlySet<Guid>? organizations,
+        CancellationToken cancellationToken)
     {
         var applicationIds = contracts.Select(contract => contract.ApplicationId).Distinct().ToList();
 
-        var applications = await db.Applications.AsNoTracking()
-            .Where(application => applicationIds.Contains(application.Id))
+        var applicationQuery =
+            from application in db.Applications.AsNoTracking()
+            join vacancy in db.Vacancies.AsNoTracking() on application.VacancyId equals vacancy.Id
+            join unit in db.OrgUnits.AsNoTracking() on vacancy.UnitId equals unit.Id
+            where applicationIds.Contains(application.Id)
+            select new { Application = application, unit.OrganizationId };
+
+        if (organizations is not null)
+        {
+            applicationQuery = applicationQuery.Where(row =>
+                row.OrganizationId != null && organizations.Contains(row.OrganizationId.Value));
+        }
+
+        var applications = await applicationQuery
+            .Select(row => row.Application)
             .ToDictionaryAsync(application => application.Id, cancellationToken);
 
         var vacancyIds = applications.Values.Select(application => application.VacancyId).Distinct().ToList();

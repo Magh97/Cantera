@@ -1,3 +1,6 @@
+using Cantera.Application.Org;
+using Cantera.Application.Org.Organizations;
+using Cantera.Application.Vacancies;
 using Cantera.Domain.Common;
 
 namespace Cantera.Application.Pipeline;
@@ -45,11 +48,45 @@ public interface IVacancyPipelineDirectory
 /// active applications of the vacancy, grouped by the tenant's stages, and the count is the sum of
 /// the cards the API just returned.
 /// </summary>
-public sealed class VacancyPipelineQueries(IVacancyPipelineDirectory pipelines)
+public sealed class VacancyPipelineQueries(
+    IVacancyPipelineDirectory pipelines,
+    IVacancyDirectory vacancies,
+    IUnitDirectory units,
+    OrganizationScopeContext visible)
 {
-    public Task<VacancyPipeline> HandleAsync(Guid vacancyId, CancellationToken cancellationToken) =>
-        pipelines.ReadAsync(vacancyId, cancellationToken);
+    public async Task<VacancyPipeline> HandleAsync(Guid vacancyId, CancellationToken cancellationToken)
+    {
+        await EnsureVisibleAsync(vacancyId, cancellationToken);
+        return await pipelines.ReadAsync(vacancyId, cancellationToken);
+    }
 
-    public Task<FinalistComparison> FinalistsAsync(Guid vacancyId, CancellationToken cancellationToken) =>
-        pipelines.FinalistsAsync(vacancyId, cancellationToken);
+    public async Task<FinalistComparison> FinalistsAsync(Guid vacancyId, CancellationToken cancellationToken)
+    {
+        await EnsureVisibleAsync(vacancyId, cancellationToken);
+        return await pipelines.FinalistsAsync(vacancyId, cancellationToken);
+    }
+
+    /// <summary>
+    /// V2-009. The pipeline is the applications read path, so the organization check happens here,
+    /// before the cards: a vacancy outside the membership is indistinguishable from a missing one.
+    /// </summary>
+    private async Task EnsureVisibleAsync(Guid vacancyId, CancellationToken cancellationToken)
+    {
+        var allowed = await visible.AllowedAsync(cancellationToken);
+
+        if (allowed is null)
+        {
+            return;
+        }
+
+        var vacancy = await vacancies.FindAsync(vacancyId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
+
+        var unit = await units.FindAsync(vacancy.UnitId, cancellationToken);
+
+        if (unit?.OrganizationId is not { } organizationId || !allowed.Contains(organizationId))
+        {
+            throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
+        }
+    }
 }
