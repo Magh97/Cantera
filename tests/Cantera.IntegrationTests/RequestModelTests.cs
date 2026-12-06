@@ -74,8 +74,12 @@ public sealed class RequestModelTests : IClassFixture<PostgresFixture>
         await readTransaction.CommitAsync();
     }
 
+    /// <summary>
+    /// V2-041 with the V2-043 tenant default: an approver belongs to a unit, an organization or the
+    /// tenant, never to a unit and an organization at once, with one level per scope.
+    /// </summary>
     [Fact]
-    public async Task An_approver_is_scoped_to_one_unit_or_one_organization()
+    public async Task An_approver_belongs_to_at_most_one_scope()
     {
         await using (var db = _fixture.CreateContext())
         {
@@ -95,6 +99,13 @@ public sealed class RequestModelTests : IClassFixture<PostgresFixture>
                 TenantId = _fixture.Login.Id,
                 OrganizationId = seed.OrganizationId,
                 Level = 2,
+                UserId = seed.RequesterId,
+                CreatedAt = _fixture.Clock.UtcNow,
+            });
+            db.RequestApprovers.Add(new RequestApprover
+            {
+                TenantId = _fixture.Login.Id,
+                Level = 1,
                 UserId = seed.RequesterId,
                 CreatedAt = _fixture.Clock.UtcNow,
             });
@@ -128,7 +139,7 @@ public sealed class RequestModelTests : IClassFixture<PostgresFixture>
         noScope.RequestApprovers.Add(new RequestApprover
         {
             TenantId = _fixture.Login.Id,
-            Level = 3,
+            Level = 1,
             UserId = userId,
             CreatedAt = _fixture.Clock.UtcNow,
         });

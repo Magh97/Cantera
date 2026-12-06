@@ -599,11 +599,11 @@ public sealed class DecideRequestHandler(
         var expected = await chain.ResolveAsync(request, cancellationToken);
 
         var level = command.Level
-            ?? throw new DomainException(ErrorCodes.ValidationFailed, "A decision names its level: 1 or 2.", field: "level");
+            ?? throw new DomainException(ErrorCodes.ValidationFailed, "A decision names its level.", field: "level");
 
-        if (level is not (1 or 2))
+        if (level < 1)
         {
-            throw new DomainException(ErrorCodes.ValidationFailed, "The level is 1 or 2.", field: "level");
+            throw new DomainException(ErrorCodes.ValidationFailed, "The level starts at one.", field: "level");
         }
 
         if (request.Status != RequestStatus.PendingApproval)
@@ -614,16 +614,28 @@ public sealed class DecideRequestHandler(
                 field: "status");
         }
 
+        var waitingFor = expected.SingleOrDefault(candidate => candidate.Level == level)
+            ?? throw new DomainException(
+                ErrorCodes.ApprovalOutOfOrder,
+                $"The chain has no level {level}.",
+                field: "level");
+
+        var finalLevel = expected.Max(candidate => candidate.Level);
+
         var decided = approvals
             .Where(approval => approval.Round == request.ApprovalRound)
             .Select(approval => approval.Level)
             .ToHashSet();
 
-        if (level == 2 && !decided.Contains((short)1))
+        var missingBelow = Enumerable.Range(1, level - 1)
+            .Select(previous => (short)previous)
+            .FirstOrDefault(previous => !decided.Contains(previous));
+
+        if (missingBelow > 0)
         {
             throw new DomainException(
                 ErrorCodes.ApprovalOutOfOrder,
-                "The first level decides before the second; level 1 has not decided this round.",
+                $"The levels decide in order; level {missingBelow} has not decided this round.",
                 field: "level");
         }
 
@@ -635,7 +647,6 @@ public sealed class DecideRequestHandler(
                 field: "level");
         }
 
-        var waitingFor = expected.Single(candidate => candidate.Level == level);
         var basis = ApprovalBasis.For(actor, waitingFor)
             ?? throw new DomainException(
                 ErrorCodes.Forbidden,
@@ -657,7 +668,7 @@ public sealed class DecideRequestHandler(
 
         if (decision == ApprovalDecision.Approved)
         {
-            request.RecordApproval(level);
+            request.RecordApproval(level, finalLevel);
         }
         else
         {
@@ -665,7 +676,7 @@ public sealed class DecideRequestHandler(
             approval.Reason = (command.Reason ?? string.Empty).Trim();
         }
 
-        var notifications = await NoticesForAsync(request, level, decision, cancellationToken);
+        var notifications = await NoticesForAsync(request, level, finalLevel, expected, decision, cancellationToken);
 
         await requests.DecideAsync(request, approval, notifications, cancellationToken);
 
@@ -682,16 +693,23 @@ public sealed class DecideRequestHandler(
         (await users.FindAsync(request.RequesterId, cancellationToken))?.Account.FullName;
 
     /// <summary>
-    /// A first approval hands the request to the second level; a final approval and a rejection both
+    /// A middle approval hands the request to the next level; the last approval and a rejection both
     /// return it to the person who asked, because those are the two answers they are waiting for.
     /// </summary>
     private async Task<IReadOnlyList<RequestNotification>> NoticesForAsync(
-        HeadcountRequest request, short level, ApprovalDecision decision, CancellationToken cancellationToken)
+        HeadcountRequest request,
+        short level,
+        short finalLevel,
+        IReadOnlyList<ExpectedApprover> chain,
+        ApprovalDecision decision,
+        CancellationToken cancellationToken)
     {
-        if (decision == ApprovalDecision.Approved && level == 1)
+        if (decision == ApprovalDecision.Approved && level < finalLevel)
         {
+            var next = chain.Single(candidate => candidate.Level == level + 1);
+
             return await RequestNotices.ForLevelAsync(
-                request.Id, ExpectedApprover.Direction, RequestNotices.Approved, users, cancellationToken);
+                request.Id, next, RequestNotices.Approved, users, cancellationToken);
         }
 
         var template = decision == ApprovalDecision.Rejected ? RequestNotices.Rejected : RequestNotices.Approved;
@@ -699,14 +717,6 @@ public sealed class DecideRequestHandler(
         return await RequestNotices.ForRequesterAsync(
             request.Id, request.RequesterId, template, users, cancellationToken);
     }
-
-    /// <summary>How the account qualifies for this level, or nothing when it does not.</summary>
-    private static string? BasisFor(SessionUser actor, ExpectedApprover expected) => expected.Basis switch
-    {
-        "manager" => string.Equals(actor.Email, expected.Email, StringComparison.OrdinalIgnoreCase) ? "manager" : null,
-        "approver" => actor.Roles.Contains(RoleKeys.Approver) ? "approver" : null,
-        _ => actor.Roles.Contains(RoleKeys.Direction) ? "direction" : null,
-    };
 
     private static ApprovalDecision ParseDecision(string? decision) =>
         (decision ?? string.Empty).Trim().ToLowerInvariant() switch
@@ -819,9 +829,12 @@ public sealed class ListRequestsHandler(
                 .Select(approval => approval.Level)
                 .ToHashSet();
 
-            var level = (short)(decided.Contains((short)1) ? 2 : 1);
-            var waitingFor = (await chain.ResolveAsync(request, cancellationToken))
-                .Single(candidate => candidate.Level == level);
+            var currentChain = await chain.ResolveAsync(request, cancellationToken);
+            var waitingFor = currentChain
+                .Where(candidate => !decided.Contains(candidate.Level))
+                .OrderBy(candidate => candidate.Level)
+                .FirstOrDefault() ?? currentChain[^1];
+            var level = waitingFor.Level;
 
             items.Add(new RequestListItem(
                 RequestView.From(request),

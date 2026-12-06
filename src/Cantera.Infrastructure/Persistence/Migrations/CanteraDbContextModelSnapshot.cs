@@ -3315,7 +3315,7 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("request_approval_decision_check", "decision in ('approved','rejected')");
 
-                            t.HasCheckConstraint("request_approval_level_check", "level in (1,2)");
+                            t.HasCheckConstraint("request_approval_level_check", "level between 1 and 10");
                         });
                 });
 
@@ -3363,6 +3363,11 @@ namespace Cantera.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex("TenantId", "Level")
+                        .IsUnique()
+                        .HasDatabaseName("request_approver_tenant_level")
+                        .HasFilter("unit_id is null and organization_id is null");
+
                     b.HasIndex("TenantId", "Level", "Active");
 
                     b.HasIndex("TenantId", "OrganizationId", "Level")
@@ -3379,7 +3384,7 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("request_approver_level_check", "level between 1 and 10");
 
-                            t.HasCheckConstraint("request_approver_scope_check", "(organization_id is null) <> (unit_id is null)");
+                            t.HasCheckConstraint("request_approver_scope_check", "num_nonnulls(organization_id, unit_id) <= 1");
                         });
                 });
 

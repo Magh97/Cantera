@@ -517,7 +517,7 @@ create table request_approval (
   tenant_id     uuid not null references tenant(id),
   request_id    uuid not null references headcount_request(id),
   round         smallint not null,
-  level         smallint not null check (level in (1,2)),
+  level         smallint not null check (level between 1 and 10),
   decision      text not null check (decision in ('approved','rejected')),
   reason        text,
   actor_id      uuid not null references user_account(id),
@@ -526,8 +526,8 @@ create table request_approval (
   unique (request_id, round, level)
 );
 
--- V2-041. Fixed approvers: a row belongs to one unit or one organization, never both, and the
--- level repeats only across different scopes.
+-- V2-041 and V2-043. Fixed approvers: a row belongs to a unit, an organization or the tenant, never
+-- to two scopes, and the level repeats only across different scopes.
 create table request_approver (
   id              uuid primary key,
   tenant_id       uuid not null references tenant(id),
@@ -537,7 +537,7 @@ create table request_approver (
   user_id         uuid not null references user_account(id),
   active          boolean not null default true,
   created_at      timestamptz not null,
-  check ((organization_id is null) <> (unit_id is null))
+  check (num_nonnulls(organization_id, unit_id) <= 1)
 );
 
 create unique index request_approver_unit_level
@@ -547,6 +547,10 @@ where unit_id is not null;
 create unique index request_approver_organization_level
 on request_approver (tenant_id, organization_id, level)
 where organization_id is not null;
+
+create unique index request_approver_tenant_level
+on request_approver (tenant_id, level)
+where unit_id is null and organization_id is null;
 
 -- ============================================================ Vacancy
 create table vacancy (
@@ -1110,6 +1114,7 @@ Every index answers a named query. An index without a query is a write cost with
 | `headcount_request (tenant_id, unit_id)` | Requests per unit for the funnel report |
 | `request_approver (tenant_id, unit_id, level)` unique | Fixed approver of a unit level |
 | `request_approver (tenant_id, organization_id, level)` unique | Fixed approver of an organization level |
+| `request_approver (tenant_id, level)` unique where both scopes are null | Fixed approver of the tenant default |
 | `employee (tenant_id, position_id)` where `status = 'active'` | Resolve the holder of a position and detect an occupied single-headcount position |
 | `employee (tenant_id, manager_id)` | Direct reports of a manager, for a request on behalf of a dependant |
 | `employee (tenant_id, termination_date)` | Terminations by month and type for the workforce report |

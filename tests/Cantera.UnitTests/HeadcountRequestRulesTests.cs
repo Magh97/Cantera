@@ -1,4 +1,4 @@
-using Cantera.Domain.Common;
+﻿using Cantera.Domain.Common;
 using Cantera.Domain.Requests;
 
 namespace Cantera.UnitTests;
@@ -21,7 +21,7 @@ public sealed class HeadcountRequestRulesTests
             headcount: 1,
             justification: new string('a', 39),
             budgetMonthly: 20000m,
-            fundingSource: "Operación",
+            fundingSource: "OperaciÃ³n",
             targetStartDate: null));
 
         Assert.Equal(ErrorCodes.ValidationFailed, failure.Code);
@@ -33,10 +33,10 @@ public sealed class HeadcountRequestRulesTests
     {
         var request = Unclaimed();
 
-        request.Capture(1, $"  {Forty}  ", 20000m, "  Operación  ", null);
+        request.Capture(1, $"  {Forty}  ", 20000m, "  OperaciÃ³n  ", null);
 
         Assert.Equal(Forty, request.Justification);
-        Assert.Equal("Operación", request.FundingSource);
+        Assert.Equal("OperaciÃ³n", request.FundingSource);
         Assert.Equal(RequestKind.New, request.Kind);
         Assert.Equal(RequestStatus.Draft, request.Status);
         Assert.Equal((short)1, request.ApprovalRound);
@@ -50,7 +50,7 @@ public sealed class HeadcountRequestRulesTests
         var request = Unclaimed();
 
         var failure = Assert.Throws<DomainException>(() =>
-            request.Capture(headcount, Forty, 20000m, "Operación", null));
+            request.Capture(headcount, Forty, 20000m, "OperaciÃ³n", null));
 
         Assert.Equal("headcount", failure.Field);
     }
@@ -61,7 +61,7 @@ public sealed class HeadcountRequestRulesTests
         var request = Unclaimed();
 
         var failure = Assert.Throws<DomainException>(() =>
-            request.Capture(1, Forty, 0m, "Operación", null));
+            request.Capture(1, Forty, 0m, "OperaciÃ³n", null));
 
         Assert.Equal("budgetMonthly", failure.Field);
     }
@@ -121,15 +121,29 @@ public sealed class HeadcountRequestRulesTests
     }
 
     [Fact]
-    public void The_first_level_keeps_the_request_pending_and_the_second_closes_it()
+    public void The_first_level_keeps_the_request_pending_and_the_last_closes_it()
     {
         var request = Filed();
         request.Submit();
 
-        request.RecordApproval(1);
+        request.RecordApproval(1, 2);
         Assert.Equal(RequestStatus.PendingApproval, request.Status);
 
-        request.RecordApproval(2);
+        request.RecordApproval(2, 2);
+        Assert.Equal(RequestStatus.Approved, request.Status);
+    }
+
+    [Fact]
+    public void A_three_level_chain_closes_only_at_its_last_level()
+    {
+        var request = Filed();
+        request.Submit();
+
+        request.RecordApproval(1, 3);
+        request.RecordApproval(2, 3);
+        Assert.Equal(RequestStatus.PendingApproval, request.Status);
+
+        request.RecordApproval(3, 3);
         Assert.Equal(RequestStatus.Approved, request.Status);
     }
 
@@ -138,7 +152,7 @@ public sealed class HeadcountRequestRulesTests
     {
         var request = Filed();
 
-        var failure = Assert.Throws<DomainException>(() => request.RecordApproval(1));
+        var failure = Assert.Throws<DomainException>(() => request.RecordApproval(1, 2));
 
         Assert.Equal(ErrorCodes.RequestStateInvalid, failure.Code);
     }
@@ -179,10 +193,10 @@ public sealed class HeadcountRequestRulesTests
 
         var approved = Filed();
         approved.Submit();
-        approved.RecordApproval(1);
-        approved.RecordApproval(2);
+        approved.RecordApproval(1, 2);
+        approved.RecordApproval(2, 2);
 
-        approved.Cancel("La dirección cambió de plan", hasVacancy: false);
+        approved.Cancel("La direcciÃ³n cambiÃ³ de plan", hasVacancy: false);
         Assert.Equal(RequestStatus.Cancelled, approved.Status);
     }
 
@@ -204,8 +218,8 @@ public sealed class HeadcountRequestRulesTests
     {
         var request = Filed();
         request.Submit();
-        request.RecordApproval(1);
-        request.RecordApproval(2);
+        request.RecordApproval(1, 2);
+        request.RecordApproval(2, 2);
 
         var failure = Assert.Throws<DomainException>(() => request.Cancel("Ya no", hasVacancy: true));
 
@@ -221,7 +235,7 @@ public sealed class HeadcountRequestRulesTests
         var positionId = Guid.CreateVersion7();
         var request = Unclaimed();
 
-        request.Capture(1, Forty, 20000m, "Operación", null);
+        request.Capture(1, Forty, 20000m, "OperaciÃ³n", null);
         request.PlanAsNew();
         request.FillPosition(positionId, Guid.CreateVersion7(), Guid.CreateVersion7());
 

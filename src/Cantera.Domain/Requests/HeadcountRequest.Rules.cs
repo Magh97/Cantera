@@ -343,12 +343,15 @@ public sealed partial class HeadcountRequest
         Status = RequestStatus.Cancelled;
     }
 
-    /// <summary>REQ-05. The first level approves and the request stays pending; the second closes it.</summary>
-    public void RecordApproval(short level)
+    /// <summary>
+    /// REQ-05 and V2-043. The chain has as many levels as it has approvers and the last one closes
+    /// the request. A level before the last keeps it pending.
+    /// </summary>
+    public void RecordApproval(short level, short finalLevel)
     {
         EnsurePending();
 
-        if (level == 2)
+        if (level == finalLevel)
         {
             Status = RequestStatus.Approved;
         }

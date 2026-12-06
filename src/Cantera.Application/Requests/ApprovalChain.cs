@@ -16,6 +16,7 @@ public static class ApprovalBasis
     public static string? For(SessionUser actor, ExpectedApprover expected) => expected.Basis switch
     {
         "manager" => string.Equals(actor.Email, expected.Email, StringComparison.OrdinalIgnoreCase) ? "manager" : null,
+        "fixed" => actor.Id == expected.UserId ? "fixed" : null,
         "approver" => actor.Roles.Contains(RoleKeys.Approver) ? "approver" : null,
         _ => actor.Roles.Contains(RoleKeys.Direction) ? "direction" : null,
     };
@@ -23,15 +24,17 @@ public static class ApprovalBasis
 
 /// <summary>
 /// Who a level is waiting for. <c>Basis</c> is how the person qualifies, not what they are called:
-/// <c>manager</c> when the line decides, <c>approver</c> when the tenant stands in for a chair with
-/// nobody in it, <c>direction</c> at the second level.
+/// <c>manager</c> when the line decides, <c>fixed</c> when the unit or organization names the account,
+/// <c>approver</c> when the tenant stands in for a chair with nobody in it, <c>direction</c> at the last
+/// level.
 /// </summary>
 public sealed record ExpectedApprover(
     short Level,
     string Basis,
     Guid? EmployeeId,
     string? Email,
-    string Name)
+    string Name,
+    Guid? UserId = null)
 {
     public static ExpectedApprover TenantApprover { get; } = new(1, "approver", null, null, "Aprobador del tenant");
 
@@ -47,12 +50,48 @@ public sealed record ExpectedApprover(
 /// Level 2 is the direction role: the product wants dirección to answer, not one particular
 /// director, or an approval would wait for somebody's holiday.
 /// </summary>
-public sealed class ApprovalChainResolver(IPositionDirectory positions, IEmployeeDirectory employees)
+public sealed class ApprovalChainResolver(
+    IPositionDirectory positions,
+    IEmployeeDirectory employees,
+    IUnitDirectory units,
+    IRequestApproverDirectory approvers)
 {
     public async Task<IReadOnlyList<ExpectedApprover>> ResolveAsync(
         HeadcountRequest request, CancellationToken cancellationToken)
     {
-        return [await FirstLevelAsync(request, cancellationToken), ExpectedApprover.Direction];
+        var chain = new List<ExpectedApprover> { await FirstLevelAsync(request, cancellationToken) };
+
+        var unit = await units.FindAsync(request.UnitId, cancellationToken);
+        var rows = await approvers.ListActiveAsync(request.UnitId, unit?.OrganizationId, cancellationToken);
+
+        // The most specific scope with rows wins: a unit names its chain, otherwise the organization
+        // does, otherwise the tenant default. Mixing them would make a level mean two people.
+        var scope = rows.Where(row => row.UnitId == request.UnitId).ToList();
+
+        if (scope.Count == 0)
+        {
+            scope = rows
+                .Where(row => row.UnitId is null && row.OrganizationId == unit?.OrganizationId)
+                .ToList();
+        }
+
+        if (scope.Count == 0)
+        {
+            scope = rows.Where(row => row.UnitId is null && row.OrganizationId is null).ToList();
+        }
+
+        short level = 1;
+
+        foreach (var row in scope.OrderBy(row => row.Level).ThenBy(row => row.FullName, StringComparer.Ordinal))
+        {
+            level++;
+            chain.Add(new ExpectedApprover(level, "fixed", null, row.Email, row.FullName, row.UserId));
+        }
+
+        // Direction always closes the chain, whatever its length.
+        chain.Add(new ExpectedApprover(++level, "direction", null, null, "Dirección"));
+
+        return chain;
     }
 
     public async Task<ExpectedApprover> FirstLevelAsync(

@@ -110,6 +110,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ILicenseStatusReader>(provider => provider.GetRequiredService<FileLicenseStatusReader>());
         services.AddScoped<ILicenseActivationStore, EfLicenseActivationStore>();
         services.AddScoped<IRequestDirectory, EfRequestDirectory>();
+        services.AddScoped<IRequestApproverDirectory, EfRequestApproverDirectory>();
         services.AddScoped<IAssignmentDirectory, EfAssignmentDirectory>();
         services.AddScoped<INotifier, EfNotifier>();
         services.AddScoped<INotificationTemplateDirectory, EfNotificationTemplateDirectory>();

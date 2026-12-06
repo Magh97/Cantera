@@ -178,13 +178,17 @@ internal sealed class RequestApproverConfiguration : IEntityTypeConfiguration<Re
             .IsUnique()
             .HasFilter("organization_id is not null")
             .HasDatabaseName("request_approver_organization_level");
+        builder.HasIndex(row => new { row.TenantId, row.Level })
+            .IsUnique()
+            .HasFilter("unit_id is null and organization_id is null")
+            .HasDatabaseName("request_approver_tenant_level");
         builder.HasIndex(row => new { row.TenantId, row.Level, row.Active });
 
         builder.ToTable(table =>
         {
             table.HasCheckConstraint(
                 "request_approver_scope_check",
-                "(organization_id is null) <> (unit_id is null)");
+                "num_nonnulls(organization_id, unit_id) <= 1");
             table.HasCheckConstraint("request_approver_level_check", "level between 1 and 10");
         });
 
@@ -236,7 +240,7 @@ internal sealed class RequestApprovalConfiguration : IEntityTypeConfiguration<Re
 
         builder.ToTable(table =>
         {
-            table.HasCheckConstraint("request_approval_level_check", "level in (1,2)");
+            table.HasCheckConstraint("request_approval_level_check", "level between 1 and 10");
             table.HasCheckConstraint("request_approval_decision_check", "decision in ('approved','rejected')");
         });
 
