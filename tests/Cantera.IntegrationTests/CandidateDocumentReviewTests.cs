@@ -54,6 +54,14 @@ public sealed class CandidateDocumentReviewTests : IClassFixture<PostgresFixture
         Assert.Equal("rejected", rejectedBody!.Status);
         Assert.Equal("Ilegible", rejectedBody.Reason);
 
+        await using (var db = _fixture.CreateContext())
+        {
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+            Assert.True(await db.NotificationLog.AsNoTracking().AnyAsync(row =>
+                row.TemplateKey == "candidate.document.rejected" && row.SubjectRef == documentId));
+            await transaction.CommitAsync();
+        }
+
         using var portal = PortalClient(factory, candidateId);
         var record = await portal.GetFromJsonAsync<RecordBody>("/api/v1/portal/record", CancellationToken.None);
         Assert.Contains(record!.Documents, row => row.Status == "rejected" && row.Reason == "Ilegible");
@@ -66,6 +74,14 @@ public sealed class CandidateDocumentReviewTests : IClassFixture<PostgresFixture
         var approvedBody = await approved.Content.ReadFromJsonAsync<DocumentBody>(CancellationToken.None);
         Assert.Equal("approved", approvedBody!.Status);
         Assert.Null(approvedBody.Reason);
+
+        await using (var db = _fixture.CreateContext())
+        {
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+            Assert.True(await db.NotificationLog.AsNoTracking().AnyAsync(row =>
+                row.TemplateKey == "candidate.document.approved" && row.SubjectRef == documentId));
+            await transaction.CommitAsync();
+        }
 
         var after = await portal.GetFromJsonAsync<RecordBody>("/api/v1/portal/record", CancellationToken.None);
         Assert.Contains(after!.Documents, row => row.Status == "approved");

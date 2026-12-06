@@ -5,6 +5,7 @@ using Cantera.Domain.Notifications;
 using Cantera.Domain.Requests;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace Cantera.Infrastructure.Notifications;
 
@@ -15,7 +16,8 @@ namespace Cantera.Infrastructure.Notifications;
 /// </summary>
 public sealed class EfNotificationValues(
     CanteraDbContext db,
-    ICurrentTenant currentTenant) : INotificationValues
+    ICurrentTenant currentTenant,
+    IConfiguration configuration) : INotificationValues
 {
     public async Task<IReadOnlyDictionary<string, string>> ResolveAsync(
         NotificationLog row, CancellationToken cancellationToken)
@@ -58,6 +60,10 @@ public sealed class EfNotificationValues(
         else if (row.TemplateKey.StartsWith("contract.", StringComparison.Ordinal))
         {
             await ResolveContractAsync(id, values, cancellationToken);
+        }
+        else if (row.TemplateKey.StartsWith("candidate.", StringComparison.Ordinal))
+        {
+            await ResolveCandidateDocumentAsync(id, row.TemplateKey, values, cancellationToken);
         }
 
         return values;
@@ -193,6 +199,72 @@ public sealed class EfNotificationValues(
 
         await FillApplicationAsync(contract.ApplicationId, values, cancellationToken);
         values["fecha"] = contract.StartDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// V2-028. A document review names the candidate, the type and the reason; a missing-documents
+    /// notice names the candidate and the portal link. The link is built from the access id, never
+    /// from the CURP, and the template never receives the identifier.
+    /// </summary>
+    private async Task ResolveCandidateDocumentAsync(
+        Guid id,
+        string templateKey,
+        Dictionary<string, string> values,
+        CancellationToken cancellationToken)
+    {
+        Cantera.Domain.Candidates.CandidateDocument? document = null;
+        Guid candidateId;
+
+        if (templateKey == NotificationKeys.CandidateDocumentsMissing)
+        {
+            candidateId = id;
+        }
+        else
+        {
+            document = await db.CandidateDocuments.AsNoTracking()
+                .SingleOrDefaultAsync(row => row.Id == id, cancellationToken);
+
+            if (document is null)
+            {
+                return;
+            }
+
+            candidateId = document.CandidateId;
+        }
+
+        var candidate = await db.Candidates.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == candidateId, cancellationToken);
+
+        if (candidate is not null)
+        {
+            values["candidato"] = candidate.FullName;
+        }
+
+        if (document is not null)
+        {
+            var type = await db.DocumentTypes.AsNoTracking()
+                .SingleOrDefaultAsync(row => row.Id == document.DocumentTypeId, cancellationToken);
+
+            if (type is not null)
+            {
+                values["documento"] = type.Name;
+            }
+
+            if (!string.IsNullOrWhiteSpace(document.ReviewReason))
+            {
+                values["motivo"] = document.ReviewReason;
+            }
+        }
+
+        var identity = await db.CandidatePortalIdentities.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.CandidateId == candidateId, cancellationToken);
+
+        if (identity is not null)
+        {
+            var root = configuration["App:PublicUrl"];
+            var baseUrl = string.IsNullOrWhiteSpace(root) ? "https://localhost" : root.TrimEnd('/');
+            values["enlace"] = $"{baseUrl}/portal?acceso={identity.AccessId:D}";
+        }
     }
 
     private async Task FillApplicationAsync(

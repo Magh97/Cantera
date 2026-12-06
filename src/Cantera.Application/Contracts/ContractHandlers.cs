@@ -1,5 +1,6 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Candidates;
+using Cantera.Application.Notifications;
 using Cantera.Application.Storage;
 using Cantera.Domain.Common;
 using Cantera.Domain.Offers;
@@ -118,10 +119,18 @@ public sealed class RegisterContractHandler(
                 field: "documents");
         }
 
-        // V2-020. The candidate record closes the contract too: a required type pending, rejected or
-        // missing has to be fixed before the person is hired.
-        CandidateDocumentGate.EnsureComplete(
-            await candidateDocuments.ChecklistForApplicationAsync(applicationId, cancellationToken));
+        // V2-020 and V2-028. The candidate record closes the contract too: a required type pending,
+        // rejected or missing has to be fixed before the person is hired, and the candidate gets the
+        // missing-documents notice in the outbox.
+        var candidateChecklist = await candidateDocuments.ChecklistForApplicationAsync(
+            applicationId, cancellationToken);
+
+        if (!candidateChecklist.Complete)
+        {
+            await candidateDocuments.NotifyMissingAsync(candidateChecklist.CandidateId, cancellationToken);
+        }
+
+        CandidateDocumentGate.EnsureComplete(candidateChecklist);
 
         var actorId = auditContext.ActorId
             ?? throw new InvalidOperationException("Registering a contract has an actor; the endpoint is not guarded.");

@@ -71,6 +71,9 @@ public interface ICandidateDocumentDirectory
         string? reason,
         Guid reviewerId,
         CancellationToken cancellationToken);
+
+    /// <summary>V2-028. Queues the missing-documents notice inside its own tenant transaction.</summary>
+    Task NotifyMissingAsync(Guid candidateId, CancellationToken cancellationToken);
 }
 
 public sealed class ReadCandidateDocumentsHandler(ICandidateDocumentDirectory documents)

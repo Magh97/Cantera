@@ -8,6 +8,7 @@ using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Audit;
 using Cantera.Infrastructure.Candidates;
+using Cantera.Infrastructure.Notifications;
 using Cantera.Infrastructure.Persistence;
 using Cantera.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -154,6 +155,7 @@ public sealed class CandidateDocumentTests : IClassFixture<PostgresFixture>
             storage,
             new EfAuditWriter(db, actor, tenant),
             new EfProcessEventWriter(db, actor, tenant, _fixture.Clock),
+            new EfNotifier(db, tenant),
             _fixture.Clock);
     }
 

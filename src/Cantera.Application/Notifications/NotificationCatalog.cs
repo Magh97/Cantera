@@ -18,6 +18,9 @@ public static class NotificationKeys
     public const string OfferExtended = "offer.extended";
     public const string OfferExpired = "offer.expired";
     public const string ContractRegistered = "contract.registered";
+    public const string CandidateDocumentApproved = "candidate.document.approved";
+    public const string CandidateDocumentRejected = "candidate.document.rejected";
+    public const string CandidateDocumentsMissing = "candidate.documents.missing";
 
     public const string DefaultLocale = "es-MX";
 
@@ -92,5 +95,17 @@ public static class NotificationCatalog
             NotificationKeys.ContractRegistered,
             "Contrato registrado",
             "Hola {candidato},\n\nTu contrato para {puesto} quedó registrado. Inicio: {fecha}.\n\nCantera"),
+        (
+            NotificationKeys.CandidateDocumentApproved,
+            "Documento aprobado",
+            "Hola {candidato},\n\nTu documento {documento} fue aprobado. Revisa tu expediente en {enlace}.\n\nCantera"),
+        (
+            NotificationKeys.CandidateDocumentRejected,
+            "Documento rechazado",
+            "Hola {candidato},\n\nTu documento {documento} fue rechazado: {motivo}. Corrige y vuelve a subirlo en {enlace}.\n\nCantera"),
+        (
+            NotificationKeys.CandidateDocumentsMissing,
+            "Documentos pendientes",
+            "Hola {candidato},\n\nTu expediente tiene documentos obligatorios pendientes. Revisa la lista en {enlace}.\n\nCantera"),
     ];
 }

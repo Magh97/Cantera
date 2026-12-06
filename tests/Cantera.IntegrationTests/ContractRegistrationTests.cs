@@ -322,6 +322,16 @@ public sealed class ContractRegistrationTests : IClassFixture<PostgresFixture>, 
 
         Assert.Equal(ErrorCodes.CandidateDocumentsIncomplete, refusal.Code);
         Assert.Contains("rejected", refusal.Message, StringComparison.OrdinalIgnoreCase);
+
+        await using var read = _fixture.CreateContext();
+        await using var readTransaction = await read.BeginTenantTransactionAsync(_fixture.Acme.Id);
+        var missingFor = await read.Applications.AsNoTracking()
+            .Where(application => application.Id == seed.ApplicationId)
+            .Select(application => application.CandidateId)
+            .SingleAsync();
+        Assert.True(await read.NotificationLog.AsNoTracking().AnyAsync(row =>
+            row.TemplateKey == "candidate.documents.missing" && row.SubjectRef == missingFor));
+        await readTransaction.CommitAsync();
     }
 
     private ReadContractHandler ReadHandler(CanteraDbContext db)
@@ -359,6 +369,7 @@ public sealed class ContractRegistrationTests : IClassFixture<PostgresFixture>, 
                 new LocalFileStorage(_root),
                 new EfAuditWriter(db, new Actor(actorId), tenant),
                 new EfProcessEventWriter(db, new Actor(actorId), tenant, _fixture.Clock),
+                new EfNotifier(db, tenant),
                 _fixture.Clock),
             new EfContractDirectory(db, tenant, _fixture.Clock, new LocalFileStorage(_root), new EfNotifier(db, tenant)),
             new LocalFileStorage(_root),

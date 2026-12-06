@@ -1,5 +1,6 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Candidates;
+using Cantera.Application.Notifications;
 using Cantera.Application.Storage;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
@@ -21,6 +22,7 @@ public sealed class EfCandidateDocumentDirectory(
     IStorage storage,
     IAuditWriter audit,
     IProcessEventWriter events,
+    INotifier notifier,
     IClock clock) : ICandidateDocumentDirectory
 {
     public async Task<CandidateDocumentChecklist> ChecklistForApplicationAsync(
@@ -202,7 +204,7 @@ public sealed class EfCandidateDocumentDirectory(
         var now = clock.UtcNow;
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
 
-        await RequireCandidateAsync(candidateId, cancellationToken);
+        var candidate = await RequireCandidateAsync(candidateId, cancellationToken);
 
         var document = await db.CandidateDocuments
             .SingleOrDefaultAsync(row => row.Id == documentId
@@ -272,6 +274,21 @@ public sealed class EfCandidateDocumentDirectory(
             },
             cancellationToken);
 
+        // V2-028. The candidate learns the decision in the outbox the worker already drains.
+        if (!string.IsNullOrWhiteSpace(candidate.Email))
+        {
+            await notifier.QueueAsync(
+                [
+                    new RequestNotification(
+                        approve
+                            ? NotificationKeys.CandidateDocumentApproved
+                            : NotificationKeys.CandidateDocumentRejected,
+                        candidate.Email,
+                        document.Id),
+                ],
+                cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
 
         return new CandidateDocumentView(
@@ -287,6 +304,28 @@ public sealed class EfCandidateDocumentDirectory(
             file.OriginalName,
             file.SizeBytes,
             document.CreatedAt);
+    }
+
+    public async Task NotifyMissingAsync(Guid candidateId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var candidate = await db.Candidates.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == candidateId, cancellationToken);
+
+        if (candidate is not null && !string.IsNullOrWhiteSpace(candidate.Email))
+        {
+            await notifier.QueueAsync(
+                [
+                    new RequestNotification(
+                        NotificationKeys.CandidateDocumentsMissing,
+                        candidate.Email,
+                        candidateId),
+                ],
+                cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
     }
 
     private async Task<Candidate> RequireCandidateAsync(Guid candidateId, CancellationToken cancellationToken)
