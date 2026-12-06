@@ -78,6 +78,16 @@ public static class PortalEndpoints
             .DisableAntiforgery()
             .RequirePortalSession();
 
+        endpoints.MapGet("/progress", async (
+                CurrentPortalSession session,
+                ReadPortalProgressHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(session.Require().CandidateId, cancellationToken)))
+            .WithName("portal.progress")
+            .WithSummary("The record progress and the next step")
+            .WithTags("Portal")
+            .RequirePortalSession();
+
         endpoints.MapGet("/record", async (
                 CurrentPortalSession session,
                 ReadPortalRecordHandler handler,

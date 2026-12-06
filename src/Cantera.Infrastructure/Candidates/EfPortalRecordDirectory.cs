@@ -20,6 +20,7 @@ public sealed class EfPortalRecordDirectory(
     ISensitiveData sensitive,
     IAuditWriter audit,
     IProcessEventWriter events,
+    ICandidateDocumentDirectory documentChecklist,
     IClock clock) : IPortalRecordDirectory
 {
     public Task<PortalRecordView> ReadAsync(Guid candidateId, CancellationToken cancellationToken) =>
@@ -43,7 +44,10 @@ public sealed class EfPortalRecordDirectory(
 
         await transaction.CommitAsync(cancellationToken);
 
-        return ToView(candidate, profile, photo, documents);
+        var documentsComplete = (await documentChecklist
+            .ChecklistAsync(candidateId, cancellationToken)).Complete;
+
+        return ToView(candidate, profile, photo, documents, documentsComplete);
     }
 
     public async Task<PortalRecordView> SavePersonalAsync(
@@ -183,7 +187,9 @@ public sealed class EfPortalRecordDirectory(
 
         var savedPhoto = await PhotoAsync(profile, cancellationToken);
         var savedDocuments = await DocumentsAsync(candidateId, cancellationToken);
-        return ToView(candidate, profile, savedPhoto, savedDocuments);
+        var documentsComplete = (await documentChecklist
+            .ChecklistAsync(candidateId, cancellationToken)).Complete;
+        return ToView(candidate, profile, savedPhoto, savedDocuments, documentsComplete);
     }
 
     private async Task<Candidate> RequireCandidateAsync(
@@ -247,7 +253,8 @@ public sealed class EfPortalRecordDirectory(
         Candidate candidate,
         CandidateProfile? profile,
         StoredFile? photo,
-        IReadOnlyList<PortalDocumentView> documents)
+        IReadOnlyList<PortalDocumentView> documents,
+        bool documentsComplete)
     {
         var personal = profile is null
             ? new PortalPersonalView(null, false, null, false, null, null, null, null, null, null, null, null, null, null, null)
@@ -269,6 +276,7 @@ public sealed class EfPortalRecordDirectory(
                 profile.EmergencyPhone);
 
         var personalComplete = profile is not null;
+        var photoComplete = photo is not null;
 
         return new PortalRecordView(
             candidate.Id,
@@ -276,8 +284,8 @@ public sealed class EfPortalRecordDirectory(
             candidate.Email,
             candidate.Phone,
             personal,
-            PortalProgress.Compute(personalComplete),
-            PortalProgress.NextStep(personalComplete),
+            PortalProgress.Compute(personalComplete, photoComplete, documentsComplete),
+            PortalProgress.NextStep(personalComplete, photoComplete, documentsComplete),
             Photo: photo is null
                 ? null
                 : new PortalPhotoView(photo.Id, photo.Mime, photo.CreatedAt),

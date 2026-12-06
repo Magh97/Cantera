@@ -165,6 +165,24 @@ public sealed class PortalRecordTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public async Task The_progress_route_returns_the_same_sections_and_next_step()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        var candidateId = await CandidateAsync(withProfile: true);
+        using var client = PortalClient(factory, candidateId);
+
+        var progress = await client.GetFromJsonAsync<ProgressEnvelope>(
+            "/api/v1/portal/progress", CancellationToken.None);
+
+        Assert.NotNull(progress);
+        Assert.Equal(20, progress.Progress.Percent);
+        Assert.Equal(1, progress.Progress.Completed);
+        Assert.Equal(5, progress.Progress.Total);
+        Assert.Equal("Foto del candidato", progress.NextStep);
+        Assert.Equal("pending", progress.Progress.Sections.Single(section => section.Key == "photo").Status);
+    }
+
+    [Fact]
     public async Task Rh_reads_the_record_masked_even_when_the_candidate_is_blocked()
     {
         using var factory = new CanteraApiFactory(_fixture);
@@ -345,6 +363,12 @@ public sealed class PortalRecordTests : IClassFixture<PostgresFixture>
     private sealed record ProgressBody(int Percent, int Completed, int Total);
 
     private sealed record ErrorBody(string Code);
+
+    private sealed record ProgressEnvelope(ProgressData Progress, string NextStep);
+
+    private sealed record ProgressData(int Percent, int Completed, int Total, List<SectionData> Sections);
+
+    private sealed record SectionData(string Key, string Status);
 
     private sealed record TokenBody(string AccessToken);
 

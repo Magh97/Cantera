@@ -1,6 +1,6 @@
 # API
 
-One contract, one version prefix, one error envelope. 152 operations, all declared in [`api/openapi.yaml`](api/openapi.yaml) before implementation.
+One contract, one version prefix, one error envelope. 153 operations, all declared in [`api/openapi.yaml`](api/openapi.yaml) before implementation.
 
 **Related:** [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`SCHEMA.md`](SCHEMA.md) · [`SECURITY.md`](SECURITY.md) · [`SPEC.md`](SPEC.md)
 
@@ -98,6 +98,7 @@ One contract, one version prefix, one error envelope. 152 operations, all declar
 | `GET /portal/session` | 2.0.2 | Candidate behind a portal token |
 | `POST /portal/auth` | 2.0.2 | Portal sign-in with access id and CURP |
 | `GET /portal/record` | 2.0.2 | Candidate record with masked identifiers and progress |
+| `GET /portal/progress` | 2.0.2 | Record progress and next step |
 | `PUT /portal/record` | 2.0.2 | Save the personal data of the candidate record |
 | `GET /portal/photo` | 2.0.2 | Current candidate photo |
 | `PUT /portal/photo` | 2.0.2 | Upload or replace the candidate photo |

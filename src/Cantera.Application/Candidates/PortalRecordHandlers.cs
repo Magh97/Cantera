@@ -105,19 +105,33 @@ public sealed class ReadCandidateRecordHandler(IPortalRecordDirectory records)
         records.ReadForHrAsync(candidateId, cancellationToken);
 }
 
+/// <summary>V2-027. The progress and the next step without the rest of the record.</summary>
+public sealed record PortalProgressResult(PortalProgressView Progress, string NextStep);
+
+public sealed class ReadPortalProgressHandler(IPortalRecordDirectory records)
+{
+    public async Task<PortalProgressResult> HandleAsync(
+        Guid candidateId, CancellationToken cancellationToken)
+    {
+        var record = await records.ReadAsync(candidateId, cancellationToken);
+        return new PortalProgressResult(record.Progress, record.NextStep);
+    }
+}
+
 /// <summary>
 /// V2-015. The single calculation of the record progress. V2-027 exposes it on its own route and
 /// the later releases fill the sections that are not available yet.
 /// </summary>
 public static class PortalProgress
 {
-    public static PortalProgressView Compute(bool personalComplete)
+    public static PortalProgressView Compute(
+        bool personalComplete, bool photoComplete, bool documentsComplete)
     {
         var sections = new List<PortalSectionView>
         {
             new("personal", "Datos personales", personalComplete ? "complete" : "pending", true, null),
-            new("photo", "Foto del candidato", "pending", false, "Disponible en 2.0.2"),
-            new("documents", "Documentos", "pending", false, "Disponible en 2.0.2"),
+            new("photo", "Foto del candidato", photoComplete ? "complete" : "pending", true, null),
+            new("documents", "Documentos", documentsComplete ? "complete" : "pending", true, null),
             new("health", "Cuestionario de salud", "pending", false, "Disponible en 2.0.3"),
             new("appointment", "Cita y contrato", "pending", false, "Disponible en 2.0.6"),
         };
@@ -131,6 +145,24 @@ public static class PortalProgress
             sections);
     }
 
-    public static string NextStep(bool personalComplete) =>
-        personalComplete ? "Foto del candidato" : "Datos personales";
+    public static string NextStep(
+        bool personalComplete, bool photoComplete, bool documentsComplete)
+    {
+        if (!personalComplete)
+        {
+            return "Datos personales";
+        }
+
+        if (!photoComplete)
+        {
+            return "Foto del candidato";
+        }
+
+        if (!documentsComplete)
+        {
+            return "Documentos";
+        }
+
+        return "Cuestionario de salud";
+    }
 }
