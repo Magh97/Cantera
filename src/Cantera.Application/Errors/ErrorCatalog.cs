@@ -28,6 +28,7 @@ public static class ErrorCatalog
         ErrorCodes.StorageQuotaExceeded,
         ErrorCodes.ConsentRequired,
         ErrorCodes.CandidateBlocked,
+        ErrorCodes.CandidateDocumentsIncomplete,
     };
 
     private static readonly HashSet<string> Authentication = new(StringComparer.Ordinal)

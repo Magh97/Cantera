@@ -82,6 +82,8 @@ async function uploadIntake(
 interface ClosingSetup {
   vacancyId: string
   documentTypeName: string
+  documentTypeId: string
+  candidateId: string
   applicationId: string
 }
 
@@ -198,6 +200,7 @@ async function prepare(
   const stageId = (key: string) => pipeline.stages.find((stage) => stage.key === key)!.stageId
 
   let firstApplication = ''
+  let firstCandidate = ''
 
   for (const [index, name] of ['Lucía Mena', 'María Núñez'].entries()) {
     const intake = await uploadIntake(request, authorization, `cv-${suffix}-${index}.pdf`, `${suffix}-${index}`)
@@ -222,10 +225,17 @@ async function prepare(
 
     if (index === 0) {
       firstApplication = candidate.applicationId!
+      firstCandidate = candidate.id
     }
   }
 
-  return { vacancyId: vacancy.id, documentTypeName: documentType.name, applicationId: firstApplication }
+  return {
+    vacancyId: vacancy.id,
+    documentTypeName: documentType.name,
+    documentTypeId: documentType.id,
+    candidateId: firstCandidate,
+    applicationId: firstApplication,
+  }
 }
 
 function pdf(marker: string): Buffer {
@@ -322,6 +332,31 @@ test('an approver overrides an out-of-band salary with a written reason', async 
 test('the contract blocks registration until the document, then closes the chair', async ({ page, request }) => {
   const suffix = Math.random().toString(36).slice(2, 6).toUpperCase()
   const setup = await prepare(request, { suffix, headcount: 1 })
+
+  // V2-020: the candidate record needs its required document approved before the contract.
+  const admin = { Authorization: `Bearer ${await tokenOf(request, adminEmail, adminPassword)}` }
+  const uploaded = await request.post(`/api/v1/candidates/${setup.candidateId}/documents`, {
+    headers: admin,
+    multipart: {
+      documentTypeId: setup.documentTypeId,
+      file: {
+        name: 'identificacion.pdf',
+        mimeType: 'application/pdf',
+        buffer: pdf(`record-${suffix}`),
+      },
+    },
+  })
+  const uploadedBody = await uploaded.text()
+  expect(uploaded.ok(), `record document: ${uploaded.status} ${uploadedBody}`).toBeTruthy()
+  const recordDocument = JSON.parse(uploadedBody) as { id: string }
+
+  await sent(
+    request,
+    admin,
+    'POST',
+    `/api/v1/candidates/${setup.candidateId}/documents/${recordDocument.id}/review`,
+    { decision: 'approve' },
+  )
 
   await signIn(page)
   await openFinalists(page, setup.vacancyId)

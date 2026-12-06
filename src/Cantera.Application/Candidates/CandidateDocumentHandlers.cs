@@ -1,4 +1,5 @@
 using Cantera.Domain.Candidates;
+using Cantera.Domain.Common;
 
 namespace Cantera.Application.Candidates;
 
@@ -49,6 +50,10 @@ public interface ICandidateDocumentDirectory
     Task<CandidateDocumentChecklist> ChecklistAsync(
         Guid candidateId, CancellationToken cancellationToken);
 
+    /// <summary>V2-020. The checklist of the candidate behind an application, for the finalist and contract gates.</summary>
+    Task<CandidateDocumentChecklist> ChecklistForApplicationAsync(
+        Guid applicationId, CancellationToken cancellationToken);
+
     Task<CandidateDocumentView> UploadAsync(
         Guid candidateId,
         Guid documentTypeId,
@@ -85,6 +90,40 @@ public sealed class ReviewCandidateDocumentHandler(ICandidateDocumentDirectory d
         Guid reviewerId,
         CancellationToken cancellationToken) =>
         documents.ReviewAsync(candidateId, documentId, approve, reason, reviewerId, cancellationToken);
+}
+
+/// <summary>
+/// V2-020. The one gate the finalist validation and the contract call: every required type of the
+/// candidate record has to be approved. The message names each blocked type so the person knows
+/// what to fix instead of only that something is missing.
+/// </summary>
+public static class CandidateDocumentGate
+{
+    public static void EnsureComplete(CandidateDocumentChecklist checklist)
+    {
+        var blocked = checklist.Items
+            .Where(item => item.Required && item.Status != "approved")
+            .ToList();
+
+        if (blocked.Count == 0)
+        {
+            return;
+        }
+
+        var names = blocked.Select(item => item.Status switch
+        {
+            "rejected" => item.Reason is { Length: > 0 }
+                ? $"{item.Name} (rejected: {item.Reason})"
+                : $"{item.Name} (rejected)",
+            "pending" => $"{item.Name} (pending review)",
+            _ => $"{item.Name} (missing)",
+        });
+
+        throw new DomainException(
+            ErrorCodes.CandidateDocumentsIncomplete,
+            $"The candidate record is missing or has rejected: {string.Join("; ", names)}.",
+            field: "documents");
+    }
 }
 
 public sealed class UploadCandidateDocumentHandler(ICandidateDocumentDirectory documents)

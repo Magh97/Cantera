@@ -9,6 +9,8 @@ using Cantera.Domain.Pipeline;
 using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Contracts;
+using Cantera.Infrastructure.Audit;
+using Cantera.Infrastructure.Candidates;
 using Cantera.Infrastructure.Persistence;
 using Cantera.Infrastructure.Notifications;
 using Cantera.Infrastructure.Storage;
@@ -279,6 +281,49 @@ public sealed class ContractRegistrationTests : IClassFixture<PostgresFixture>, 
         Assert.Equal(ErrorCodes.NotFound, refusal.Code);
     }
 
+    [Fact]
+    public async Task A_rejected_candidate_document_blocks_the_contract()
+    {
+        var seed = await SeedAsync("gate");
+
+        await using (var setup = _fixture.CreateContext())
+        {
+            await UploadHandler(setup, seed.ActorId).HandleAsync(
+                seed.ApplicationId,
+                seed.RequiredTypeId,
+                new MemoryStream(Pdf("hiring")),
+                "identificacion.pdf",
+                "application/pdf",
+                CancellationToken.None);
+
+            await using var transaction = await setup.BeginTenantTransactionAsync(_fixture.Acme.Id);
+            var candidateId = await setup.Applications
+                .Where(application => application.Id == seed.ApplicationId)
+                .Select(application => application.CandidateId)
+                .SingleAsync();
+            var document = await setup.CandidateDocuments
+                .SingleAsync(row => row.CandidateId == candidateId && row.Current);
+            document.Reject(seed.ActorId, "Ilegible", _fixture.Clock.UtcNow);
+            await setup.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+
+        await using var db = _fixture.CreateContext();
+        var refusal = await Assert.ThrowsAsync<DomainException>(() => Handler(db, seed.ActorId).HandleAsync(
+            seed.ApplicationId,
+            new MemoryStream(Pdf("contract")),
+            "contrato.pdf",
+            "application/pdf",
+            new DateOnly(2026, 12, 20),
+            "Ana Firmante",
+            "permanent",
+            new DateOnly(2027, 1, 5),
+            CancellationToken.None));
+
+        Assert.Equal(ErrorCodes.CandidateDocumentsIncomplete, refusal.Code);
+        Assert.Contains("rejected", refusal.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     private ReadContractHandler ReadHandler(CanteraDbContext db)
     {
         var tenant = new CurrentTenant();
@@ -308,6 +353,13 @@ public sealed class ContractRegistrationTests : IClassFixture<PostgresFixture>, 
         tenant.Bind(_fixture.Acme.Id);
         return new RegisterContractHandler(
             new EfDocumentChecklistDirectory(db, tenant),
+            new EfCandidateDocumentDirectory(
+                db,
+                tenant,
+                new LocalFileStorage(_root),
+                new EfAuditWriter(db, new Actor(actorId), tenant),
+                new EfProcessEventWriter(db, new Actor(actorId), tenant, _fixture.Clock),
+                _fixture.Clock),
             new EfContractDirectory(db, tenant, _fixture.Clock, new LocalFileStorage(_root), new EfNotifier(db, tenant)),
             new LocalFileStorage(_root),
             new Actor(actorId));
@@ -432,6 +484,27 @@ public sealed class ContractRegistrationTests : IClassFixture<PostgresFixture>, 
             SourceChannelId = channel.Id,
         };
         db.Applications.Add(application);
+        await db.SaveChangesAsync();
+
+        // V2-020. The candidate record is complete, so the contract gate lets these tests reach the
+        // hiring-document rules they were written for.
+        var recordFile = new StoredFile
+        {
+            TenantId = _fixture.Acme.Id,
+            StorageKey = $"tests/{Guid.NewGuid():N}",
+            Sha256 = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"),
+            SizeBytes = 128,
+            Mime = "application/pdf",
+            OriginalName = "identificacion.pdf",
+        };
+        db.StoredFiles.Add(recordFile);
+        await db.SaveChangesAsync();
+
+        var recordDocument = CandidateDocument.Create(
+            _fixture.Acme.Id, candidate.Id, documentType.Id, recordFile.Id, 1, _fixture.Clock.UtcNow);
+        recordDocument.Approve(actor.Id, _fixture.Clock.UtcNow);
+        db.CandidateDocuments.Add(recordDocument);
+
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
 

@@ -63,6 +63,7 @@ public static class ErrorCodes
     // Consent and blocking
     public const string ConsentRequired = "CONSENT_REQUIRED";
     public const string CandidateBlocked = "CANDIDATE_BLOCKED";
+    public const string CandidateDocumentsIncomplete = "CANDIDATE_DOCUMENTS_INCOMPLETE";
 
     // Licensing and operation
     public const string LicenseInvalid = "LICENSE_INVALID";

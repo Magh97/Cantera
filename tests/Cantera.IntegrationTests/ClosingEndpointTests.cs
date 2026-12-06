@@ -276,6 +276,26 @@ public sealed class ClosingEndpointTests : IClassFixture<PostgresFixture>
         };
         db.Applications.Add(application);
         await db.SaveChangesAsync();
+
+        // V2-020. The candidate record is complete before the contract is attempted.
+        var recordFile = new StoredFile
+        {
+            TenantId = tenantId,
+            StorageKey = $"tests/{Guid.NewGuid():N}",
+            Sha256 = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"),
+            SizeBytes = 128,
+            Mime = "application/pdf",
+            OriginalName = "identificacion.pdf",
+        };
+        db.StoredFiles.Add(recordFile);
+        await db.SaveChangesAsync();
+
+        var recordDocument = CandidateDocument.Create(
+            tenantId, candidate.Id, documentType.Id, recordFile.Id, 1, _fixture.Clock.UtcNow);
+        recordDocument.Approve(actor.Id, _fixture.Clock.UtcNow);
+        db.CandidateDocuments.Add(recordDocument);
+
+        await db.SaveChangesAsync();
         await transaction.CommitAsync();
 
         return new Seed(application.Id, documentType.Id);

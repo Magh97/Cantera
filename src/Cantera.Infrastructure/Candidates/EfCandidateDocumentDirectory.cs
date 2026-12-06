@@ -23,6 +23,26 @@ public sealed class EfCandidateDocumentDirectory(
     IProcessEventWriter events,
     IClock clock) : ICandidateDocumentDirectory
 {
+    public async Task<CandidateDocumentChecklist> ChecklistForApplicationAsync(
+        Guid applicationId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var candidateId = await db.Applications.AsNoTracking()
+            .Where(application => application.Id == applicationId)
+            .Select(application => (Guid?)application.CandidateId)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        if (candidateId is not { } candidate)
+        {
+            throw new DomainException(ErrorCodes.NotFound, "The application does not exist.", field: "applicationId");
+        }
+
+        return await ChecklistAsync(candidate, cancellationToken);
+    }
+
     public async Task<CandidateDocumentView> UploadAsync(
         Guid candidateId,
         Guid documentTypeId,

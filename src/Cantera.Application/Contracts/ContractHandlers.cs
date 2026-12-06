@@ -1,4 +1,5 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Candidates;
 using Cantera.Application.Storage;
 using Cantera.Domain.Common;
 using Cantera.Domain.Offers;
@@ -51,6 +52,7 @@ public interface IContractDirectory
 /// </summary>
 public sealed class RegisterContractHandler(
     IDocumentChecklistDirectory checklist,
+    ICandidateDocumentDirectory candidateDocuments,
     IContractDirectory contracts,
     IStorage storage,
     IAuditContext auditContext)
@@ -115,6 +117,11 @@ public sealed class RegisterContractHandler(
                 $"The contract is missing: {string.Join(", ", documents.MissingRequired)}.",
                 field: "documents");
         }
+
+        // V2-020. The candidate record closes the contract too: a required type pending, rejected or
+        // missing has to be fixed before the person is hired.
+        CandidateDocumentGate.EnsureComplete(
+            await candidateDocuments.ChecklistForApplicationAsync(applicationId, cancellationToken));
 
         var actorId = auditContext.ActorId
             ?? throw new InvalidOperationException("Registering a contract has an actor; the endpoint is not guarded.");
