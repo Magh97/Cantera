@@ -76,6 +76,8 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
 
     public DbSet<RequestApproval> RequestApprovals => Set<RequestApproval>();
 
+    public DbSet<RequestApprover> RequestApprovers => Set<RequestApprover>();
+
     public DbSet<NotificationLog> NotificationLog => Set<NotificationLog>();
 
     public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();

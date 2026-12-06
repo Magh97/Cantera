@@ -1,6 +1,6 @@
 # Data model
 
-Sixty-six tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
+Sixty-seven tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
 
 **Related:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`API.md`](API.md) · [`SPEC.md`](SPEC.md) · ADR [`0002`](adr/0002-tenancy-single-schema-rls.md), [`0007`](adr/0007-uuidv7-money-and-time.md)
 
@@ -22,7 +22,7 @@ TENANT ── IAM ── AUD ── SYS
 | :--- | :--- | :--- |
 | Tenant and identity | 14 | `tenant`, `tenant_setting`, `tenant_host`, `oidc_login`, `organization`, `organization_membership`, `user_invitation`, `license`, `user_account`, `role`, `user_role`, `refresh_token`, `audit_log`, `process_event` |
 | Organization and catalogs | 10 | `org_unit`, `position`, `employee`, `job_template`, `job_template_responsibility`, `job_template_skill`, `publication_channel`, `publication_template`, `document_type`, `job_template_document` |
-| Request and vacancy | 6 | `headcount_request`, `request_approval`, `request_assignment`, `vacancy`, `vacancy_channel`, `publication_record` |
+| Request and vacancy | 7 | `headcount_request`, `request_approval`, `request_approver`, `request_assignment`, `vacancy`, `vacancy_channel`, `publication_record` |
 | Intake and candidate | 8 | `intake`, `stored_file`, `candidate`, `candidate_profile`, `candidate_portal_identity`, `candidate_document`, `candidate_consent`, `candidate_event` |
 | Questionnaire and pipeline | 11 | `questionnaire`, `questionnaire_question`, `questionnaire_condition`, `vacancy_questionnaire`, `screening_decision`, `pipeline_stage`, `application`, `stage_transition`, `interview`, `interview_panel`, `interview_feedback` |
 | Health | 9 | `health_questionnaire`, `health_question`, `health_option`, `health_answer`, `health_condition`, `health_rule`, `health_procedure`, `health_procedure_log`, `health_access_log` |
@@ -438,7 +438,7 @@ create table job_template_document (
 create table headcount_request (
   id                  uuid primary key,
   tenant_id           uuid not null references tenant(id),
-  kind                text not null check (kind in ('new','replacement')),
+  kind                text not null check (kind in ('new','replacement','temporary','extension','termination')),
   unit_id             uuid not null references org_unit(id),
   template_id         uuid not null references job_template(id),
   position_id         uuid not null references position(id),
@@ -449,6 +449,13 @@ create table headcount_request (
   funding_source      text not null,
   replaces_employee_id uuid references employee(id),
   on_behalf_of_employee_id uuid references employee(id),
+  temporary_end_date  date,
+  extends_request_id  uuid references headcount_request(id),
+  terminates_employee_id uuid references employee(id),
+  termination_date    date,
+  termination_kind    text check (termination_kind in ('voluntary','involuntary')),
+  scheduled_at        timestamptz,
+  sent_at             timestamptz,
   status              text not null default 'draft'
                       check (status in ('draft','pending_approval','approved','rejected','cancelled','filled')),
   approval_round      smallint not null default 1,
@@ -518,6 +525,28 @@ create table request_approval (
   decided_at    timestamptz not null default now(),
   unique (request_id, round, level)
 );
+
+-- V2-041. Fixed approvers: a row belongs to one unit or one organization, never both, and the
+-- level repeats only across different scopes.
+create table request_approver (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  organization_id uuid references organization(id),
+  unit_id         uuid references org_unit(id),
+  level           smallint not null check (level between 1 and 10),
+  user_id         uuid not null references user_account(id),
+  active          boolean not null default true,
+  created_at      timestamptz not null,
+  check ((organization_id is null) <> (unit_id is null))
+);
+
+create unique index request_approver_unit_level
+on request_approver (tenant_id, unit_id, level)
+where unit_id is not null;
+
+create unique index request_approver_organization_level
+on request_approver (tenant_id, organization_id, level)
+where organization_id is not null;
 
 -- ============================================================ Vacancy
 create table vacancy (
@@ -1079,6 +1108,8 @@ Every index answers a named query. An index without a query is a write cost with
 | `screening_decision (tenant_id, application_id, decided_at)` | Latest screening decision and the questionnaire answers it was derived from |
 | `headcount_request (tenant_id, status, created_at)` | Approval inbox and requester list |
 | `headcount_request (tenant_id, unit_id)` | Requests per unit for the funnel report |
+| `request_approver (tenant_id, unit_id, level)` unique | Fixed approver of a unit level |
+| `request_approver (tenant_id, organization_id, level)` unique | Fixed approver of an organization level |
 | `employee (tenant_id, position_id)` where `status = 'active'` | Resolve the holder of a position and detect an occupied single-headcount position |
 | `employee (tenant_id, manager_id)` | Direct reports of a manager, for a request on behalf of a dependant |
 | `employee (tenant_id, termination_date)` | Terminations by month and type for the workforce report |

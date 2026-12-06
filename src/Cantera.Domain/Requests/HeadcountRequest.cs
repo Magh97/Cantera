@@ -4,6 +4,9 @@ public enum RequestKind
 {
     New,
     Replacement,
+    Temporary,
+    Extension,
+    Termination,
 }
 
 public enum RequestStatus
@@ -52,6 +55,27 @@ public sealed partial class HeadcountRequest
 
     /// <summary>ORG-09: the person this request is raised on behalf of, when it is not for oneself.</summary>
     public Guid? OnBehalfOfEmployeeId { get; set; }
+
+    /// <summary>V2-041. The last day of a temporary request or the new end of an extension.</summary>
+    public DateOnly? TemporaryEndDate { get; set; }
+
+    /// <summary>V2-041. The approved temporary request an extension prolongs.</summary>
+    public Guid? ExtendsRequestId { get; set; }
+
+    /// <summary>V2-041. The employee a termination request ends.</summary>
+    public Guid? TerminatesEmployeeId { get; set; }
+
+    /// <summary>V2-041. The day the termination takes effect, read by the employee rule.</summary>
+    public DateOnly? TerminationDate { get; set; }
+
+    /// <summary>V2-041. The kind of departure, using the employee's own list.</summary>
+    public Org.TerminationKind? TerminationKind { get; set; }
+
+    /// <summary>V2-041. The instant the scheduled request becomes pending; null when sent now.</summary>
+    public DateTimeOffset? ScheduledAt { get; set; }
+
+    /// <summary>V2-041. When the scheduled job actually sent it, so a retry cannot send twice.</summary>
+    public DateTimeOffset? SentAt { get; set; }
 
     public RequestStatus Status { get; set; } = RequestStatus.Draft;
 

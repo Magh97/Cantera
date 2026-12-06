@@ -16,8 +16,8 @@ internal sealed class HeadcountRequestConfiguration : IEntityTypeConfiguration<H
         builder.Property(request => request.Kind)
             .HasColumnName("kind")
             .HasConversion(
-                kind => kind == RequestKind.New ? "new" : "replacement",
-                value => value == "new" ? RequestKind.New : RequestKind.Replacement);
+                kind => KindWord(kind),
+                value => KindFrom(value));
         builder.Property(request => request.UnitId).HasColumnName("unit_id").IsRequired();
         builder.Property(request => request.TemplateId).HasColumnName("template_id").IsRequired();
         builder.Property(request => request.PositionId).HasColumnName("position_id").IsRequired();
@@ -31,6 +31,21 @@ internal sealed class HeadcountRequestConfiguration : IEntityTypeConfiguration<H
         builder.Property(request => request.FundingSource).HasColumnName("funding_source").IsRequired();
         builder.Property(request => request.ReplacesEmployeeId).HasColumnName("replaces_employee_id");
         builder.Property(request => request.OnBehalfOfEmployeeId).HasColumnName("on_behalf_of_employee_id");
+        builder.Property(request => request.TemporaryEndDate).HasColumnName("temporary_end_date");
+        builder.Property(request => request.ExtendsRequestId).HasColumnName("extends_request_id");
+        builder.Property(request => request.TerminatesEmployeeId).HasColumnName("terminates_employee_id");
+        builder.Property(request => request.TerminationDate).HasColumnName("termination_date");
+        builder.Property(request => request.TerminationKind)
+            .HasColumnName("termination_kind")
+            .HasConversion(
+                kind => kind == null ? null : kind == Domain.Org.TerminationKind.Voluntary ? "voluntary" : "involuntary",
+                value => value == null
+                    ? null
+                    : value == "voluntary"
+                        ? Domain.Org.TerminationKind.Voluntary
+                        : Domain.Org.TerminationKind.Involuntary);
+        builder.Property(request => request.ScheduledAt).HasColumnName("scheduled_at");
+        builder.Property(request => request.SentAt).HasColumnName("sent_at");
         builder.Property(request => request.Status)
             .HasColumnName("status")
             .HasConversion(
@@ -49,7 +64,10 @@ internal sealed class HeadcountRequestConfiguration : IEntityTypeConfiguration<H
 
         builder.ToTable(table =>
         {
-            table.HasCheckConstraint("headcount_request_kind_check", "kind in ('new','replacement')");
+            table.HasCheckConstraint("headcount_request_kind_check", "kind in ('new','replacement','temporary','extension','termination')");
+            table.HasCheckConstraint(
+                "headcount_request_termination_kind_check",
+                "termination_kind is null or termination_kind in ('voluntary','involuntary')");
             table.HasCheckConstraint("headcount_request_headcount_check", "headcount between 1 and 50");
             table.HasCheckConstraint(
                 "headcount_request_status_check",
@@ -95,6 +113,16 @@ internal sealed class HeadcountRequestConfiguration : IEntityTypeConfiguration<H
             .HasForeignKey(request => request.OnBehalfOfEmployeeId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne<Domain.Org.Employee>()
+            .WithMany()
+            .HasForeignKey(request => request.TerminatesEmployeeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<HeadcountRequest>()
+            .WithMany()
+            .HasForeignKey(request => request.ExtendsRequestId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasOne<Domain.Iam.UserAccount>()
             .WithMany()
             .HasForeignKey(request => request.RequesterId)
@@ -104,6 +132,78 @@ internal sealed class HeadcountRequestConfiguration : IEntityTypeConfiguration<H
             .WithOne()
             .HasForeignKey(approval => approval.RequestId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+
+    private static string KindWord(RequestKind kind) => kind switch
+    {
+        RequestKind.Replacement => "replacement",
+        RequestKind.Temporary => "temporary",
+        RequestKind.Extension => "extension",
+        RequestKind.Termination => "termination",
+        _ => "new",
+    };
+
+    private static RequestKind KindFrom(string value) => value switch
+    {
+        "replacement" => RequestKind.Replacement,
+        "temporary" => RequestKind.Temporary,
+        "extension" => RequestKind.Extension,
+        "termination" => RequestKind.Termination,
+        _ => RequestKind.New,
+    };
+}
+
+internal sealed class RequestApproverConfiguration : IEntityTypeConfiguration<RequestApprover>
+{
+    public void Configure(EntityTypeBuilder<RequestApprover> builder)
+    {
+        builder.ToTable("request_approver");
+        builder.HasKey(row => row.Id);
+
+        builder.Property(row => row.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(row => row.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(row => row.OrganizationId).HasColumnName("organization_id");
+        builder.Property(row => row.UnitId).HasColumnName("unit_id");
+        builder.Property(row => row.Level).HasColumnName("level").IsRequired();
+        builder.Property(row => row.UserId).HasColumnName("user_id").IsRequired();
+        builder.Property(row => row.Active).HasColumnName("active").IsRequired().HasDefaultValue(true);
+        builder.Property(row => row.CreatedAt).HasColumnName("created_at").IsRequired();
+
+        // A row is unit-scoped or organization-scoped, never both and never neither.
+        builder.HasIndex(row => new { row.TenantId, row.UnitId, row.Level })
+            .IsUnique()
+            .HasFilter("unit_id is not null")
+            .HasDatabaseName("request_approver_unit_level");
+        builder.HasIndex(row => new { row.TenantId, row.OrganizationId, row.Level })
+            .IsUnique()
+            .HasFilter("organization_id is not null")
+            .HasDatabaseName("request_approver_organization_level");
+        builder.HasIndex(row => new { row.TenantId, row.Level, row.Active });
+
+        builder.ToTable(table =>
+        {
+            table.HasCheckConstraint(
+                "request_approver_scope_check",
+                "(organization_id is null) <> (unit_id is null)");
+            table.HasCheckConstraint("request_approver_level_check", "level between 1 and 10");
+        });
+
+        builder.HasOne<Domain.Tenancy.Tenant>()
+            .WithMany()
+            .HasForeignKey(row => row.TenantId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Domain.Org.Organization>()
+            .WithMany()
+            .HasForeignKey(row => row.OrganizationId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Domain.Org.OrgUnit>()
+            .WithMany()
+            .HasForeignKey(row => row.UnitId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Domain.Iam.UserAccount>()
+            .WithMany()
+            .HasForeignKey(row => row.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 

@@ -313,6 +313,9 @@ public sealed class CreateRequestHandler(
     {
         "new" => RequestKind.New,
         "replacement" => RequestKind.Replacement,
+        "temporary" => RequestKind.Temporary,
+        "extension" => RequestKind.Extension,
+        "termination" => RequestKind.Termination,
         _ => throw new DomainException(
             ErrorCodes.ValidationFailed,
             "A request is either 'new' or 'replacement'.",
