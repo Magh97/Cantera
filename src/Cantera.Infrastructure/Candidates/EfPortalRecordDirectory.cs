@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Candidates;
+using Cantera.Application.Health;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
 using Cantera.Infrastructure.Persistence;
@@ -21,6 +22,7 @@ public sealed class EfPortalRecordDirectory(
     IAuditWriter audit,
     IProcessEventWriter events,
     ICandidateDocumentDirectory documentChecklist,
+    IHealthRecordDirectory healthRecords,
     IClock clock) : IPortalRecordDirectory
 {
     public Task<PortalRecordView> ReadAsync(Guid candidateId, CancellationToken cancellationToken) =>
@@ -46,8 +48,9 @@ public sealed class EfPortalRecordDirectory(
 
         var documentsComplete = (await documentChecklist
             .ChecklistAsync(candidateId, cancellationToken)).Complete;
+        var healthComplete = (await healthRecords.GetAsync(candidateId, cancellationToken)).Submitted;
 
-        return ToView(candidate, profile, photo, documents, documentsComplete);
+        return ToView(candidate, profile, photo, documents, documentsComplete, healthComplete);
     }
 
     public async Task<PortalRecordView> SavePersonalAsync(
@@ -189,7 +192,8 @@ public sealed class EfPortalRecordDirectory(
         var savedDocuments = await DocumentsAsync(candidateId, cancellationToken);
         var documentsComplete = (await documentChecklist
             .ChecklistAsync(candidateId, cancellationToken)).Complete;
-        return ToView(candidate, profile, savedPhoto, savedDocuments, documentsComplete);
+        var healthComplete = (await healthRecords.GetAsync(candidateId, cancellationToken)).Submitted;
+        return ToView(candidate, profile, savedPhoto, savedDocuments, documentsComplete, healthComplete);
     }
 
     private async Task<Candidate> RequireCandidateAsync(
@@ -254,7 +258,8 @@ public sealed class EfPortalRecordDirectory(
         CandidateProfile? profile,
         StoredFile? photo,
         IReadOnlyList<PortalDocumentView> documents,
-        bool documentsComplete)
+        bool documentsComplete,
+        bool healthComplete)
     {
         var personal = profile is null
             ? new PortalPersonalView(null, false, null, false, null, null, null, null, null, null, null, null, null, null, null)
@@ -284,8 +289,8 @@ public sealed class EfPortalRecordDirectory(
             candidate.Email,
             candidate.Phone,
             personal,
-            PortalProgress.Compute(personalComplete, photoComplete, documentsComplete),
-            PortalProgress.NextStep(personalComplete, photoComplete, documentsComplete),
+            PortalProgress.Compute(personalComplete, photoComplete, documentsComplete, healthComplete),
+            PortalProgress.NextStep(personalComplete, photoComplete, documentsComplete, healthComplete),
             Photo: photo is null
                 ? null
                 : new PortalPhotoView(photo.Id, photo.Mime, photo.CreatedAt),

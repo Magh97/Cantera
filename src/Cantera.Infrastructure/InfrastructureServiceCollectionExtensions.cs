@@ -139,6 +139,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ICandidateDocumentDirectory, EfCandidateDocumentDirectory>();
         services.AddScoped<IHealthQuestionnaireDirectory, EfHealthQuestionnaireDirectory>();
         services.AddScoped<IHealthRuleDirectory, EfHealthRuleDirectory>();
+        services.AddScoped<IHealthRecordDirectory, EfHealthRecordDirectory>();
         services.AddSingleton<IPortalAccessLink, PortalAccessLink>();
         services.AddScoped<ICandidateEraser, EfCandidateEraser>();
         services.AddScoped<IRetentionSweepJob, EfRetentionSweepJob>();

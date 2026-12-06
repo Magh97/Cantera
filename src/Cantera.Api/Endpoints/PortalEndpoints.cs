@@ -1,5 +1,6 @@
 using Cantera.Api.Security;
 using Cantera.Application.Candidates;
+using Cantera.Application.Health;
 using Cantera.Domain.Common;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,6 +13,17 @@ namespace Cantera.Api.Endpoints;
 public static class PortalEndpoints
 {
     private sealed record PortalAuthRequest(Guid? AccessId, string? Curp);
+
+    private sealed record HealthAnswerRequest(
+        Guid QuestionId,
+        Guid? OptionId,
+        string? TextValue,
+        decimal? NumberValue,
+        bool? BooleanValue);
+
+    private sealed record PortalHealthRequest(
+        List<HealthAnswerRequest>? Answers,
+        bool? Submit);
 
     public static IEndpointRouteBuilder MapPortalEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -85,6 +97,42 @@ public static class PortalEndpoints
                 Results.Ok(await handler.HandleAsync(session.Require().CandidateId, cancellationToken)))
             .WithName("portal.progress")
             .WithSummary("The record progress and the next step")
+            .WithTags("Portal")
+            .RequirePortalSession();
+
+        endpoints.MapGet("/health", async (
+                CurrentPortalSession session,
+                ReadPortalHealthHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(session.Require().CandidateId, cancellationToken)))
+            .WithName("portal.health")
+            .WithSummary("The published health questionnaire and the candidate's answers")
+            .WithTags("Portal")
+            .RequirePortalSession();
+
+        endpoints.MapPut("/health", async (
+                PortalHealthRequest request,
+                CurrentPortalSession session,
+                SavePortalHealthHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                var answers = (request.Answers ?? [])
+                    .Select(answer => new HealthAnswerInput(
+                        answer.QuestionId,
+                        answer.OptionId,
+                        answer.TextValue,
+                        answer.NumberValue,
+                        answer.BooleanValue))
+                    .ToList();
+
+                return Results.Ok(await handler.HandleAsync(
+                    session.Require().CandidateId,
+                    answers,
+                    request.Submit ?? false,
+                    cancellationToken));
+            })
+            .WithName("portal.health.save")
+            .WithSummary("Save the health draft or submit it")
             .WithTags("Portal")
             .RequirePortalSession();
 

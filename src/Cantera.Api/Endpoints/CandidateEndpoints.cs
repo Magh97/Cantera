@@ -1,5 +1,6 @@
 using Cantera.Api.Security;
 using Cantera.Application.Candidates;
+using Cantera.Application.Health;
 using Cantera.Application.Primitives;
 using Cantera.Domain.Common;
 using Cantera.Domain.Iam;
@@ -125,6 +126,15 @@ public static class CandidateEndpoints
                 Results.Ok(await handler.HandleAsync(id, cancellationToken)))
             .WithName("candidates.documents")
             .WithSummary("The document checklist of the candidate")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Administrator);
+
+        group.MapGet("/{id:guid}/health", async (
+                Guid id,
+                ReadCandidateHealthHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            .WithName("candidates.health")
+            .WithSummary("The candidate's health questionnaire and answers")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Administrator);
 
         group.MapPost("/{id:guid}/documents/{documentId:guid}/review", async (

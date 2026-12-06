@@ -125,14 +125,14 @@ public sealed class ReadPortalProgressHandler(IPortalRecordDirectory records)
 public static class PortalProgress
 {
     public static PortalProgressView Compute(
-        bool personalComplete, bool photoComplete, bool documentsComplete)
+        bool personalComplete, bool photoComplete, bool documentsComplete, bool healthComplete)
     {
         var sections = new List<PortalSectionView>
         {
             new("personal", "Datos personales", personalComplete ? "complete" : "pending", true, null),
             new("photo", "Foto del candidato", photoComplete ? "complete" : "pending", true, null),
             new("documents", "Documentos", documentsComplete ? "complete" : "pending", true, null),
-            new("health", "Cuestionario de salud", "pending", false, "Disponible en 2.0.3"),
+            new("health", "Cuestionario de salud", healthComplete ? "complete" : "pending", true, null),
             new("appointment", "Cita y contrato", "pending", false, "Disponible en 2.0.6"),
         };
 
@@ -146,7 +146,7 @@ public static class PortalProgress
     }
 
     public static string NextStep(
-        bool personalComplete, bool photoComplete, bool documentsComplete)
+        bool personalComplete, bool photoComplete, bool documentsComplete, bool healthComplete)
     {
         if (!personalComplete)
         {
@@ -163,6 +163,11 @@ public static class PortalProgress
             return "Documentos";
         }
 
-        return "Cuestionario de salud";
+        if (!healthComplete)
+        {
+            return "Cuestionario de salud";
+        }
+
+        return "Cita y contrato";
     }
 }

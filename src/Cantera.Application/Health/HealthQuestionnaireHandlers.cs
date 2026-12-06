@@ -77,6 +77,9 @@ public interface IHealthQuestionnaireDirectory
 
     Task<HealthQuestionnaireView> GetAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>The published version the portal asks for, or null when the tenant has none.</summary>
+    Task<HealthQuestionnaireView?> GetPublishedAsync(CancellationToken cancellationToken);
+
     Task<HealthQuestionnaireView> CreateDraftAsync(CancellationToken cancellationToken);
 
     Task<HealthQuestionnaireView> PublishAsync(Guid id, Guid actorId, CancellationToken cancellationToken);

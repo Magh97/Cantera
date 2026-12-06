@@ -45,6 +45,20 @@ public sealed class EfHealthQuestionnaireDirectory(
         return view;
     }
 
+    public async Task<HealthQuestionnaireView?> GetPublishedAsync(CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var id = await db.HealthQuestionnaires.AsNoTracking()
+            .Where(row => row.Status == HealthQuestionnaireStatus.Published)
+            .Select(row => (Guid?)row.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        var view = id is { } questionnaireId ? await ReadAsync(questionnaireId, cancellationToken) : null;
+        await transaction.CommitAsync(cancellationToken);
+        return view;
+    }
+
     public async Task<HealthQuestionnaireView> CreateDraftAsync(CancellationToken cancellationToken)
     {
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
@@ -544,74 +558,9 @@ public sealed class EfHealthQuestionnaireDirectory(
         IReadOnlyList<HealthAnswerInput> answers,
         CancellationToken cancellationToken)
     {
-        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
-
-        var questions = await db.HealthQuestions.AsNoTracking()
-            .Where(row => row.QuestionnaireId == questionnaireId && row.Active)
-            .OrderBy(row => row.Position)
-            .ToListAsync(cancellationToken);
-
-        var questionIds = questions.Select(question => question.Id).ToList();
-
-        var conditions = await db.HealthConditions.AsNoTracking()
-            .Where(row => questionIds.Contains(row.QuestionId))
-            .ToListAsync(cancellationToken);
-
-        await transaction.CommitAsync(cancellationToken);
-
-        var answerByQuestion = answers
-            .GroupBy(answer => answer.QuestionId)
-            .ToDictionary(group => group.Key, group => group.Last());
-
-        var conditionsByQuestion = conditions
-            .GroupBy(condition => condition.QuestionId)
-            .ToDictionary(group => group.Key, group => group.ToList());
-
-        var states = new List<HealthQuestionState>(questions.Count);
-
-        foreach (var question in questions)
-        {
-            var visible = true;
-            var required = question.Required;
-
-            if (conditionsByQuestion.TryGetValue(question.Id, out var matches))
-            {
-                visible = false;
-                required = question.Required;
-
-                foreach (var condition in matches)
-                {
-                    if (answerByQuestion.TryGetValue(condition.ParentQuestionId, out var parentAnswer)
-                        && parentAnswer.OptionId == condition.ParentOptionId)
-                    {
-                        visible = true;
-                        required = required || condition.Effect == HealthConditionEffect.Required;
-                    }
-                }
-            }
-
-            if (!visible)
-            {
-                required = false;
-            }
-
-            var answered = answerByQuestion.TryGetValue(question.Id, out var answer) && IsAnswered(answer);
-            states.Add(new HealthQuestionState(question.Id, visible, required, answered));
-        }
-
-        var missing = states
-            .Where(state => state.Visible && state.Required && !state.Answered)
-            .Select(state => state.QuestionId)
-            .ToList();
-
-        return new HealthResolution(states, missing);
+        var questionnaire = await GetAsync(questionnaireId, cancellationToken);
+        return HealthResolver.Resolve(questionnaire, answers);
     }
-
-    private static bool IsAnswered(HealthAnswerInput answer) =>
-        answer.OptionId is not null
-        || !string.IsNullOrWhiteSpace(answer.TextValue)
-        || answer.NumberValue is not null
-        || answer.BooleanValue is not null;
 
     private async Task<bool> ReachesAsync(
         Guid from, Guid target, CancellationToken cancellationToken)

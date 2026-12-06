@@ -625,6 +625,32 @@ paths:
         "403": { description: FORBIDDEN }
         "404": { description: NOT_FOUND }
         "422": { description: VALIDATION_FAILED, the decision or the rejection reason is missing }
+  /portal/health:
+    get:
+      tags: [Portal]
+      summary: The published health questionnaire and the candidate's answers
+      x-status: v2.0
+      responses:
+        "200": { description: Questionnaire, answers, visibility and submission state }
+        "403": { description: FORBIDDEN }
+    put:
+      tags: [Portal]
+      summary: Save the health draft or submit it
+      x-status: v2.0
+      responses:
+        "200": { description: The saved record }
+        "403": { description: FORBIDDEN }
+        "409": { description: CONFLICT, already submitted }
+        "422": { description: VALIDATION_FAILED, a required visible answer is missing }
+  /candidates/{id}/health:
+    get:
+      tags: [Candidates]
+      summary: The candidate's health questionnaire and answers
+      x-status: v2.0
+      responses:
+        "200": { description: The health record }
+        "403": { description: FORBIDDEN }
+        "404": { description: NOT_FOUND }
   /portal/photo:
     get:
       tags: [Portal]
