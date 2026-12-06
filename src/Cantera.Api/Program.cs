@@ -209,6 +209,7 @@ builder.Services.AddScoped<ReadHealthProcedureHandler>();
 builder.Services.AddScoped<UpdateHealthProcedureHandler>();
 builder.Services.AddScoped<AttendHealthProcedureHandler>();
 builder.Services.AddScoped<ReadHealthAccessLogHandler>();
+builder.Services.AddScoped<ReadHealthDashboardHandler>();
 builder.Services.AddScoped<SendPortalAccessHandler>();
 builder.Services.AddScoped<QuestionnaireHandlers>();
 builder.Services.AddScoped<VacancyQuestionnaireHandlers>();

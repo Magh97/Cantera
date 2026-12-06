@@ -2,7 +2,7 @@
 
 **Estado:** `2.0.2` cerrada el 2026-12-06; `2.0.3` abierta el 2026-12-06 con 12 tareas.
 
-**Progreso:** V2-001 a V2-028 cerradas. 2.0.2 completa. 2.0.3 en curso: V2-029 a V2-035 cerradas (modelo, editor, reglas, condiciones, expediente de salud, procedimientos y bitácora de accesos); sigue V2-036, tablero de salud.
+**Progreso:** V2-001 a V2-028 cerradas. 2.0.2 completa. 2.0.3 en curso: V2-029 a V2-036 cerradas (modelo, editor, reglas, condiciones, expediente, procedimientos, bitácora y tablero); sigue V2-037, exportación de salud.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 

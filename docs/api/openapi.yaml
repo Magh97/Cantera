@@ -1466,6 +1466,22 @@ paths:
       responses:
         "200": { description: Read-only access log, newest first }
         "403": { description: FORBIDDEN }
+  /health/dashboard:
+    get:
+      tags: [Health]
+      summary: Progress, answer distribution, rules and procedures in one snapshot
+      x-status: v2.0
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, attended] }
+        - name: ruleId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Totals, candidates, questions and rules of the published questionnaire }
+        "403": { description: FORBIDDEN }
+        "422": { description: VALIDATION_FAILED }
   /health/questions/{id}/conditions:
     post:
       tags: [Health]

@@ -266,6 +266,15 @@ public static class HealthEndpoints
             .WithName("health.access-log")
             .WithSummary("Who read which health record, why and when");
 
+        group.MapGet("/dashboard", async (
+                string? status,
+                Guid? ruleId,
+                ReadHealthDashboardHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(status, ruleId, cancellationToken)))
+            .WithName("health.dashboard")
+            .WithSummary("Progress, answer distribution, rules and procedures in one snapshot");
+
         return endpoints;
     }
 
