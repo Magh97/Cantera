@@ -34,6 +34,7 @@ public sealed class EndpointInventoryTests : IClassFixture<PostgresFixture>
             .Where(endpoint =>
                 endpoint.Metadata.GetMetadata<RoleRequirement>() is null &&
                 endpoint.Metadata.GetMetadata<SignedInOnly>() is null &&
+                endpoint.Metadata.GetMetadata<PortalSessionOnly>() is null &&
                 endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null)
             .Select(endpoint => endpoint.RoutePattern.RawText)
             .ToList();

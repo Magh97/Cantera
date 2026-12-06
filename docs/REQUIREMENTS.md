@@ -166,7 +166,7 @@ Every functional requirement with a stable ID, a priority, the release that deli
 | CAN-06 | Sweep candidates past retention | Must | 0.4.1 | A scheduled sweep anonymizes candidates with no interaction for the tenant retention period and reports the count it processed |
 | CAN-07 | Block a candidate from contact | Could | 0.4.1 | A blocked candidate cannot receive notifications; creating an application for one returns `CANDIDATE_BLOCKED` |
 | CAN-08 | Show the interaction timeline | Should | 0.2.1 | The timeline lists intakes, stage moves, interviews, offers and notes in chronological order with actor and timestamp |
-| CAN-09 | Keep candidates outside the authentication system | Must | 0.2.1 | No candidate record can authenticate; the login endpoint resolves only user accounts, and an inventory test asserts no candidate route requires a candidate session |
+| CAN-09 | Keep candidates outside the user authentication system | Must | 0.2.1 | A candidate has a separate portal session and never a user account; its token carries the portal audience and cannot reach an internal route, and an internal token cannot reach a portal route |
 
 ## SCR — Intake questionnaire and screening
 

@@ -9,6 +9,9 @@ public sealed record RoleRequirement(IReadOnlyList<string> Roles);
 /// </summary>
 public sealed record SignedInOnly;
 
+/// <summary>V2-013. Endpoint metadata: the caller carries a candidate portal token, never an account.</summary>
+public sealed record PortalSessionOnly;
+
 public static class EndpointSecurityExtensions
 {
     /// <summary>
@@ -27,6 +30,14 @@ public static class EndpointSecurityExtensions
         where TBuilder : IEndpointConventionBuilder
     {
         builder.WithMetadata(new SignedInOnly());
+        return builder;
+    }
+
+    /// <summary>V2-013. The endpoint accepts only a candidate portal token, resolved by its own guard.</summary>
+    public static TBuilder RequirePortalSession<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        builder.WithMetadata(new PortalSessionOnly());
         return builder;
     }
 

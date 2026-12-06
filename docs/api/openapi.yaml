@@ -565,6 +565,14 @@ paths:
       responses:
         "200": { description: Events oldest first, with actor and facts }
         "404": { description: NOT_FOUND, the request is outside the caller's organizations }
+  /portal/session:
+    get:
+      tags: [Portal]
+      summary: The candidate behind the portal token
+      x-status: v2.0
+      responses:
+        "200": { description: The candidate id }
+        "401": { description: UNAUTHORIZED, the portal session is missing, expired or internal }
   /assignments/queue:
     get:
       tags: [Requests]

@@ -18,6 +18,12 @@ public sealed record IssuedTicket(string Token, int ExpiresInSeconds);
 /// <summary>The account a valid MFA ticket names, never a session.</summary>
 public sealed record MfaTicketClaims(Guid UserId, Guid TenantId);
 
+/// <summary>V2-013. The portal session: a twelve-hour bearer that names a candidate, never an account.</summary>
+public sealed record IssuedPortalSession(string AccessToken, int ExpiresInSeconds);
+
+/// <summary>V2-013. The candidate a valid portal token names, with the tenant the host must match.</summary>
+public sealed record PortalTicketClaims(Guid CandidateId, Guid TenantId);
+
 public interface ISessionTokens
 {
     /// <summary>Issues a pair. A null family starts a new session; rotation passes the family it continues.</summary>
@@ -34,4 +40,10 @@ public interface ISessionTokens
 
     /// <summary>Validates a ticket for its purpose; null when it is expired, altered or another scope.</summary>
     Task<MfaTicketClaims?> ValidateMfaTicketAsync(string? token, string scope);
+
+    /// <summary>V2-013. Issues a twelve-hour portal bearer for one candidate. No account, no roles.</summary>
+    IssuedPortalSession IssuePortal(Guid candidateId, Guid tenantId);
+
+    /// <summary>V2-013. Validates a portal bearer; null when it is expired, altered or an internal token.</summary>
+    Task<PortalTicketClaims?> ValidatePortalAsync(string? token);
 }

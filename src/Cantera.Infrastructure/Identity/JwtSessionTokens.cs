@@ -82,18 +82,7 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
             return null;
         }
 
-        var parameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-            ValidIssuer = configuration["Auth:Issuer"] ?? "cantera",
-            ValidateAudience = true,
-            ValidAudience = configuration["Auth:Audience"] ?? "cantera-api",
-            ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKey())),
-            ValidateLifetime = true,
-            ClockSkew = TimeSpan.FromSeconds(30),
-        };
-
+        var parameters = TicketValidation();
         var result = await new JsonWebTokenHandler().ValidateTokenAsync(token, parameters);
 
         if (!result.IsValid
@@ -107,6 +96,86 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
 
         return new MfaTicketClaims(userId, tenantId);
     }
+
+    /// <summary>
+    /// V2-013. A twelve-hour bearer for one candidate, with the portal audience. It is not an
+    /// account token: no email, no roles and no refresh; the portal guard is the only reader.
+    /// </summary>
+    public IssuedPortalSession IssuePortal(Guid candidateId, Guid tenantId)
+    {
+        var minutes = ReadInt(configuration["Portal:SessionMinutes"], 720);
+        var now = clock.UtcNow;
+
+        var descriptor = new SecurityTokenDescriptor
+        {
+            Issuer = configuration["Auth:Issuer"] ?? "cantera",
+            Audience = PortalAudience(),
+            IssuedAt = now.UtcDateTime,
+            NotBefore = now.UtcDateTime,
+            Expires = now.AddMinutes(minutes).UtcDateTime,
+            Subject = new ClaimsIdentity(
+            [
+                new Claim("sub", candidateId.ToString("D")),
+                new Claim("tenant_id", tenantId.ToString("D")),
+                new Claim("scope", PortalScope),
+                new Claim("jti", Guid.CreateVersion7().ToString("D")),
+            ]),
+            SigningCredentials = new SigningCredentials(
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKey())),
+                SecurityAlgorithms.HmacSha256),
+        };
+
+        return new IssuedPortalSession(new JsonWebTokenHandler().CreateToken(descriptor), minutes * 60);
+    }
+
+    public async Task<PortalTicketClaims?> ValidatePortalAsync(string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return null;
+        }
+
+        var parameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = configuration["Auth:Issuer"] ?? "cantera",
+            ValidateAudience = true,
+            ValidAudience = PortalAudience(),
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKey())),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+        };
+
+        var result = await new JsonWebTokenHandler().ValidateTokenAsync(token, parameters);
+
+        if (!result.IsValid
+            || !result.Claims.TryGetValue("scope", out var scope)
+            || !string.Equals(scope?.ToString(), PortalScope, StringComparison.Ordinal)
+            || !Guid.TryParse(result.Claims["sub"]?.ToString(), out var candidateId)
+            || !Guid.TryParse(result.Claims["tenant_id"]?.ToString(), out var tenantId))
+        {
+            return null;
+        }
+
+        return new PortalTicketClaims(candidateId, tenantId);
+    }
+
+    private TokenValidationParameters TicketValidation() => new()
+    {
+        ValidateIssuer = true,
+        ValidIssuer = configuration["Auth:Issuer"] ?? "cantera",
+        ValidateAudience = true,
+        ValidAudience = configuration["Auth:Audience"] ?? "cantera-api",
+        ValidateIssuerSigningKey = true,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKey())),
+        ValidateLifetime = true,
+        ClockSkew = TimeSpan.FromSeconds(30),
+    };
+
+    private string PortalAudience() => configuration["Auth:PortalAudience"] ?? "cantera-portal";
+
+    private const string PortalScope = "portal";
 
     private IssuedTicket Ticket(UserAccount user, string scope, int minutes)
     {

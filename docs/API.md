@@ -1,6 +1,6 @@
 # API
 
-One contract, one version prefix, one error envelope. 137 operations, all declared in [`api/openapi.yaml`](api/openapi.yaml) before implementation.
+One contract, one version prefix, one error envelope. 138 operations, all declared in [`api/openapi.yaml`](api/openapi.yaml) before implementation.
 
 **Related:** [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`SCHEMA.md`](SCHEMA.md) · [`SECURITY.md`](SECURITY.md) · [`SPEC.md`](SPEC.md)
 
@@ -95,6 +95,7 @@ One contract, one version prefix, one error envelope. 137 operations, all declar
 | `GET /assignments/queue` | 2.0.1 | Approved requests without a recruiter |
 | `GET /assignments/load` | 2.0.1 | Active assignments per recruiter |
 | `GET /assignments/recruiters` | 2.0.1 | Recruiter options |
+| `GET /portal/session` | 2.0.2 | Candidate behind a portal token |
 | `POST /requests/{id}/decision` | 0.1.2 | Approve or reject at the current level |
 | `POST /requests/{id}/cancel` | 0.1.2 | Cancel with a reason |
 | `POST /requests/{id}/vacancy` | 0.1.3 | Convert into a vacancy |

@@ -105,6 +105,7 @@ builder.Services.AddScoped<RefreshSessionHandler>();
 builder.Services.AddScoped<AcceptInvitationHandler>();
 builder.Services.AddScoped<LogoutHandler>();
 builder.Services.AddScoped<CurrentSession>();
+builder.Services.AddScoped<CurrentPortalSession>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ITenantContext, HttpTenantContext>();
 builder.Services.AddScoped<IAuditContext, HttpAuditContext>();
@@ -386,6 +387,11 @@ api.MapCandidateEndpoints();
 api.MapQuestionnaireEndpoints();
 api.MapApplicationEndpoints();
 api.MapVacancyPipelineEndpoints();
+
+// V2-013. The portal has its own group and its own guard: a portal token authenticates here and
+// nowhere else, and an internal token is not a portal session.
+var portal = app.MapGroup("/api/v1/portal").AddEndpointFilter<PortalGuardFilter>();
+portal.MapPortalEndpoints();
 
 var webRoot = app.Environment.WebRootPath;
 if (webRoot is not null && File.Exists(Path.Combine(webRoot, "index.html")))
