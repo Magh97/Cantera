@@ -111,6 +111,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ILicenseActivationStore, EfLicenseActivationStore>();
         services.AddScoped<IRequestDirectory, EfRequestDirectory>();
         services.AddScoped<IRequestApproverDirectory, EfRequestApproverDirectory>();
+        services.AddScoped<IRequestApproverAdminDirectory, EfRequestApproverDirectory>();
         services.AddScoped<IAssignmentDirectory, EfAssignmentDirectory>();
         services.AddScoped<INotifier, EfNotifier>();
         services.AddScoped<INotificationTemplateDirectory, EfNotificationTemplateDirectory>();

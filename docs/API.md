@@ -1,6 +1,6 @@
 # API
 
-One contract, one version prefix, one error envelope. 179 operations, all declared in [`api/openapi.yaml`](api/openapi.yaml) before implementation.
+One contract, one version prefix, one error envelope. 183 operations, all declared in [`api/openapi.yaml`](api/openapi.yaml) before implementation.
 
 **Related:** [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`SCHEMA.md`](SCHEMA.md) · [`SECURITY.md`](SECURITY.md) · [`SPEC.md`](SPEC.md)
 
@@ -131,6 +131,10 @@ One contract, one version prefix, one error envelope. 179 operations, all declar
 | `GET /health/access-log` | 2.0.3 | Append-only log of health reads, RH/Admin only |
 | `GET /health/dashboard` | 2.0.3 | Progress, distribution, rules and procedures in one snapshot |
 | `GET /health/export` | 2.0.3 | Excel of answers and procedures with the dashboard filters |
+| `GET /request-approvers` | 2.0.4 | Fixed approvers by unit or organization |
+| `POST /request-approvers` | 2.0.4 | Add a fixed approver |
+| `PATCH /request-approvers/{id}` | 2.0.4 | Change level, account or active flag |
+| `DELETE /request-approvers/{id}` | 2.0.4 | Deactivate a fixed approver |
 | `GET /portal/documents` | 2.0.2 | Document checklist of the candidate |
 | `POST /candidates/{id}/documents` | 2.0.2 | Upload a pending document version for RH |
 | `GET /candidates/{id}/documents` | 2.0.2 | Document checklist of the candidate |

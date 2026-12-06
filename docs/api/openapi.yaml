@@ -1498,6 +1498,47 @@ paths:
         "200": { description: XLSX workbook with Progreso, Respuestas, Procedimientos and Distribución }
         "403": { description: FORBIDDEN }
         "422": { description: VALIDATION_FAILED }
+  /request-approvers:
+    get:
+      tags: [Requests]
+      summary: The fixed approvers, optionally filtered by unit or organization
+      x-status: v2.0
+      parameters:
+        - name: unitId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: organizationId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Approvers with their scope, level and account }
+        "403": { description: FORBIDDEN }
+    post:
+      tags: [Requests]
+      summary: Add a fixed approver to a unit, an organization or the tenant
+      x-status: v2.0
+      responses:
+        "200": { description: The approver }
+        "403": { description: FORBIDDEN }
+        "422": { description: VALIDATION_FAILED }
+  /request-approvers/{id}:
+    patch:
+      tags: [Requests]
+      summary: Change the level, the account or the active flag
+      x-status: v2.0
+      responses:
+        "200": { description: The approver }
+        "403": { description: FORBIDDEN }
+        "404": { description: NOT_FOUND }
+        "422": { description: VALIDATION_FAILED }
+    delete:
+      tags: [Requests]
+      summary: Deactivate a fixed approver without deleting its row
+      x-status: v2.0
+      responses:
+        "200": { description: The inactive approver }
+        "403": { description: FORBIDDEN }
+        "404": { description: NOT_FOUND }
   /health/questions/{id}/conditions:
     post:
       tags: [Health]

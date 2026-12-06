@@ -89,7 +89,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | REQ-02 | `POST /requests` | headcount_request, employee | integration: replacement needs a termination |
 | REQ-03 | `POST /requests` | headcount_request | unit: 39-character justification rejected |
 | REQ-04 | `POST /requests/{id}/submit` | headcount_request | integration: fields frozen |
-| REQ-05 | `POST /requests/{id}/decision` | request_approval | integration: level order enforced |
+| REQ-05 | `POST /requests/{id}/decision` `GET /request-approvers` `POST /request-approvers` `PATCH /request-approvers/{id}` `DELETE /request-approvers/{id}` | request_approval, request_approver | integration: level order enforced, fixed approvers and automatic level |
 | REQ-06 | `POST /requests/{id}/decision` | request_approval | integration: new round on resubmit |
 | REQ-07 | `POST /requests/{id}/cancel` | headcount_request | integration: a request that became a vacancy cannot be cancelled, and only the requester or an administrator may withdraw it |
 | REQ-08 | `GET /requests/{id}` | request_approval | integration: ordered trail |
