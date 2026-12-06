@@ -87,6 +87,23 @@ builder.Services.AddRateLimiter(options =>
             AutoReplenishment = true,
         });
     });
+
+    // V2-014. The portal sign-in guesses a second factor; its window is narrower than the
+    // password login and configurable on its own.
+    var portalPermitLimit = builder.Configuration.GetValue("Portal:RateLimit:PermitLimit", 20);
+
+    options.AddPolicy("portal", context =>
+    {
+        var address = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition.GetFixedWindowLimiter(address, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = portalPermitLimit,
+            Window = window,
+            QueueLimit = 0,
+            AutoReplenishment = true,
+        });
+    });
     options.OnRejected = async (context, cancellationToken) =>
     {
         context.HttpContext.Response.Headers.RetryAfter = "60";
@@ -172,6 +189,7 @@ builder.Services.AddScoped<CandidateQueries>();
 builder.Services.AddScoped<UpdateCandidateHandler>();
 builder.Services.AddScoped<MergeCandidatesHandler>();
 builder.Services.AddScoped<EraseCandidateHandler>();
+builder.Services.AddScoped<PortalAuthHandler>();
 builder.Services.AddScoped<QuestionnaireHandlers>();
 builder.Services.AddScoped<VacancyQuestionnaireHandlers>();
 builder.Services.AddScoped<ScreenApplicationHandler>();

@@ -2,7 +2,7 @@
 
 **Estado:** `2.0.1` cerrada el 2026-12-06; `2.0.2` abierta el 2026-12-06 con 18 tareas.
 
-**Progreso:** V2-001 a V2-010 cerradas (organización, membresía/alcance, unidad con tipo y encargado, import de estructura, accesos e invitaciones, Gerente de RH, asignación, cola y carga, aislamiento por organización, eventos de fundación). 2.0.2 en curso: V2-011 perfil, V2-012 identidad del portal y V2-013 sesión separada, cerradas; sigue V2-014, acceso GUID + CURP.
+**Progreso:** V2-001 a V2-010 cerradas (organización, membresía/alcance, unidad con tipo y encargado, import de estructura, accesos e invitaciones, Gerente de RH, asignación, cola y carga, aislamiento por organización, eventos de fundación). 2.0.2 en curso: V2-011 perfil, V2-012 identidad del portal, V2-013 sesión separada y V2-014 acceso GUID + CURP, cerradas; sigue V2-015, lectura y edición del expediente.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 

@@ -133,7 +133,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | CAN-06 | internal — sweep job | candidate | integration: dry run and sweep |
 | CAN-07 | `PATCH /candidates/{id}` | candidate | integration: blocked candidate skipped |
 | CAN-08 | `GET /candidates/{id}` | candidate_event | integration: chronological timeline |
-| CAN-09 | `GET /portal/session` | candidate_portal_identity | integration: portal token and internal token reject each other |
+| CAN-09 | `POST /portal/auth` `GET /portal/session` | candidate_portal_identity | integration: portal token and internal token reject each other; five failures lock the access |
 
 ### SCR — Questionnaire and screening
 
