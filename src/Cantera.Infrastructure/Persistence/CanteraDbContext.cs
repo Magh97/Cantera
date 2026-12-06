@@ -53,6 +53,8 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
 
     public DbSet<AuditEntry> AuditLog => Set<AuditEntry>();
 
+    public DbSet<ProcessEvent> ProcessEvents => Set<ProcessEvent>();
+
     public DbSet<OrgUnit> OrgUnits => Set<OrgUnit>();
 
     public DbSet<Position> Positions => Set<Position>();

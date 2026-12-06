@@ -16,6 +16,7 @@ public sealed class EfAssignmentDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
     IAuditWriter audit,
+    IProcessEventWriter events,
     INotifier notifier) : IAssignmentDirectory
 {
     public async Task<AssignmentView> AssignAsync(
@@ -32,6 +33,13 @@ public sealed class EfAssignmentDirectory(
         var recruiter = await db.UserAccounts
             .AsNoTracking()
             .SingleAsync(user => user.Id == recruiterUserId, cancellationToken);
+
+        var organizationId = await (
+                from request in db.HeadcountRequests.AsNoTracking()
+                join unit in db.OrgUnits.AsNoTracking() on request.UnitId equals unit.Id
+                where request.Id == requestId
+                select unit.OrganizationId)
+            .SingleOrDefaultAsync(cancellationToken);
 
         var previous = await db.RequestAssignments
             .SingleOrDefaultAsync(assignment => assignment.RequestId == requestId && assignment.Active, cancellationToken);
@@ -72,6 +80,21 @@ public sealed class EfAssignmentDirectory(
             before,
             after: new { recruiterUserId, assignedAt = now },
             reason,
+            cancellationToken);
+
+        await events.WriteAsync(
+            entity: "request",
+            entityId: requestId,
+            action: previous is null ? "assigned" : "reassigned",
+            organizationId,
+            data: new
+            {
+                recruiterUserId,
+                recruiterEmail = recruiter.Email,
+                priorRecruiterUserId = before is null ? (Guid?)null : before.recruiterUserId,
+                reason,
+                assignedAt = now,
+            },
             cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);

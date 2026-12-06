@@ -93,6 +93,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IUserDirectory, EfUserDirectory>();
         services.AddScoped<IAuditContext, SystemAuditContext>();
         services.AddScoped<IAuditWriter, EfAuditWriter>();
+        services.AddScoped<IProcessEventWriter, EfProcessEventWriter>();
+        services.AddScoped<IProcessEventDirectory, EfProcessEventDirectory>();
         services.AddScoped<IAuditDirectory, EfAuditDirectory>();
         services.AddScoped<ITemplateDirectory, EfTemplateDirectory>();
         services.AddScoped<IPublicationDirectory, EfPublicationDirectory>();

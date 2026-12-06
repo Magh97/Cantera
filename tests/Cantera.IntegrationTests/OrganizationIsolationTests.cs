@@ -86,6 +86,10 @@ public sealed class OrganizationIsolationTests : IClassFixture<PostgresFixture>
             $"/api/v1/vacancies/{secondVacancy}", CancellationToken.None);
         Assert.Equal(HttpStatusCode.NotFound, foreignVacancy.StatusCode);
 
+        var foreignTimeline = await firstClient.GetAsync(
+            $"/api/v1/requests/{secondRequest.Id}/timeline", CancellationToken.None);
+        Assert.Equal(HttpStatusCode.NotFound, foreignTimeline.StatusCode);
+
         var ownVacancy = await firstClient.GetAsync(
             $"/api/v1/vacancies/{firstVacancy}", CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, ownVacancy.StatusCode);

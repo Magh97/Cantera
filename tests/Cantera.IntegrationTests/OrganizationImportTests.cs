@@ -48,6 +48,7 @@ public sealed class OrganizationImportTests : IClassFixture<PostgresFixture>
         {
             await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
             Assert.False(await db.OrgUnits.AnyAsync(unit => unit.Code == $"dir-{suffix}"));
+            Assert.False(await db.ProcessEvents.AnyAsync(processEvent => processEvent.EntityId == organization.Id));
             await transaction.CommitAsync();
         }
 
@@ -90,6 +91,17 @@ public sealed class OrganizationImportTests : IClassFixture<PostgresFixture>
 
             var direction = units.Single(unit => unit.Code == $"dir-{suffix}");
             Assert.Equal(employees.Single(employee => employee.EmployeeNumber == $"e1-{suffix}").Id, direction.ManagerEmployeeId);
+
+            var imported = await db.ProcessEvents.SingleAsync(processEvent =>
+                processEvent.Entity == "organization"
+                && processEvent.EntityId == organization.Id
+                && processEvent.Action == "imported");
+
+            Assert.Equal(organization.Id, imported.OrganizationId);
+            Assert.Equal("imported", imported.Action);
+            using var data = JsonDocument.Parse(imported.Data!);
+            Assert.Equal(9, data.RootElement.GetProperty("created").GetInt32());
+            Assert.Equal(0, data.RootElement.GetProperty("updated").GetInt32());
 
             await transaction.CommitAsync();
         }

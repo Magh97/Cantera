@@ -79,6 +79,28 @@ public sealed class AssignmentEndpointTests : IClassFixture<PostgresFixture>
         var secondView = await reassigned.Content.ReadFromJsonAsync<AssignmentBody>(CancellationToken.None);
         Assert.Equal(second.Id, secondView!.RecruiterUserId);
 
+        var timeline = await manager.GetFromJsonAsync<List<TimelineBody>>(
+            $"/api/v1/requests/{request.Id}/timeline", CancellationToken.None);
+
+        Assert.NotNull(timeline);
+        Assert.Equal(2, timeline.Count);
+        Assert.Equal("assigned", timeline[0].Action);
+        Assert.Equal("reassigned", timeline[1].Action);
+        Assert.NotNull(timeline[0].ActorId);
+        Assert.NotNull(timeline[1].ActorId);
+        Assert.Equal(
+            "Carga del equipo",
+            timeline[0].Data!.Value.GetProperty("reason").GetString());
+        Assert.Equal(
+            "Cambio de cartera",
+            timeline[1].Data!.Value.GetProperty("reason").GetString());
+        Assert.Equal(
+            first.Id,
+            timeline[0].Data!.Value.GetProperty("recruiterUserId").GetGuid());
+        Assert.Equal(
+            second.Id,
+            timeline[1].Data!.Value.GetProperty("recruiterUserId").GetGuid());
+
         var load = await manager.GetFromJsonAsync<List<LoadBody>>("/api/v1/assignments/load", CancellationToken.None);
         var secondLoad = load!.Single(row => row.UserId == second.Id);
         Assert.Equal(1, secondLoad.Assigned);
@@ -177,6 +199,8 @@ public sealed class AssignmentEndpointTests : IClassFixture<PostgresFixture>
     private sealed record RecruiterBody(Guid Id, string Email, string FullName);
 
     private sealed record LoadBody(Guid UserId, string Email, string FullName, int Assigned, int Overdue);
+
+    private sealed record TimelineBody(Guid Id, string Action, Guid? ActorId, System.Text.Json.JsonElement? Data);
 
     private sealed record TokenBody(string AccessToken);
 }

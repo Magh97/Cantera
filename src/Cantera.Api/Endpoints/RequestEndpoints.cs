@@ -162,6 +162,15 @@ public static class RequestEndpoints
             .WithSummary("The active recruiter assignment of a request")
             .RequireSignedIn();
 
+        group.MapGet("/{id:guid}/timeline", async (
+                Guid id,
+                RequestTimelineHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            .WithName("requests.timeline")
+            .WithSummary("Normalized timeline of the request, including its assignments")
+            .RequireSignedIn();
+
         var assignments = endpoints.MapGroup("/assignments").WithTags("Requests");
 
         assignments.MapGet("/queue", async (

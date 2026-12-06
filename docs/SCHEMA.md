@@ -1,6 +1,6 @@
 # Data model
 
-Fifty-three tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
+Fifty-four tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
 
 **Related:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`API.md`](API.md) · [`SPEC.md`](SPEC.md) · ADR [`0002`](adr/0002-tenancy-single-schema-rls.md), [`0007`](adr/0007-uuidv7-money-and-time.md)
 
@@ -20,7 +20,7 @@ TENANT ── IAM ── AUD ── SYS
 
 | Cluster | Tables | Notes |
 | :--- | :--- | :--- |
-| Tenant and identity | 13 | `tenant`, `tenant_setting`, `tenant_host`, `oidc_login`, `organization`, `organization_membership`, `user_invitation`, `license`, `user_account`, `role`, `user_role`, `refresh_token`, `audit_log` |
+| Tenant and identity | 14 | `tenant`, `tenant_setting`, `tenant_host`, `oidc_login`, `organization`, `organization_membership`, `user_invitation`, `license`, `user_account`, `role`, `user_role`, `refresh_token`, `audit_log`, `process_event` |
 | Organization and catalogs | 10 | `org_unit`, `position`, `employee`, `job_template`, `job_template_responsibility`, `job_template_skill`, `publication_channel`, `publication_template`, `document_type`, `job_template_document` |
 | Request and vacancy | 6 | `headcount_request`, `request_approval`, `request_assignment`, `vacancy`, `vacancy_channel`, `publication_record` |
 | Intake and candidate | 5 | `intake`, `stored_file`, `candidate`, `candidate_consent`, `candidate_event` |
@@ -239,6 +239,25 @@ create table audit_log (
   correlation_id uuid not null,
   occurred_at   timestamptz not null default now()
 );
+
+-- V2-010. The normalized timeline for metrics. Append-only like the audit log, but it carries the
+-- facts a screen reads (recruiter, reason, counts) instead of a before/after of the whole row.
+create table process_event (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  organization_id uuid references organization(id),
+  entity          text not null,
+  entity_id       uuid not null,
+  action          text not null,
+  actor_id        uuid,
+  actor_role      text,
+  data            jsonb,
+  correlation_id  uuid not null,
+  occurred_at     timestamptz not null
+);
+
+create index process_event_timeline_ix
+on process_event (tenant_id, entity, entity_id, occurred_at);
 
 -- ============================================================ Organization
 create table org_unit (

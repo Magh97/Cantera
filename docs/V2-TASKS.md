@@ -1,8 +1,8 @@
 # Plan V2 — Paridad funcional
 
-**Estado:** planificado. `1.2.0` cierra el endurecimiento; V2 empieza en `2.0.1`.
+**Estado:** `2.0.1` cerrada el 2026-12-06; `2.0.2` es la siguiente apertura.
 
-**Progreso:** V2-001 a V2-009 cerradas (organización, membresía/alcance, unidad con tipo y encargado, import de estructura, accesos e invitaciones, Gerente de RH, asignación, cola y carga, aislamiento por organización). Sigue V2-010, eventos de fundación.
+**Progreso:** V2-001 a V2-010 cerradas (organización, membresía/alcance, unidad con tipo y encargado, import de estructura, accesos e invitaciones, Gerente de RH, asignación, cola y carga, aislamiento por organización, eventos de fundación). Sigue 2.0.2, portal y expediente.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 

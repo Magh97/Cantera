@@ -24,6 +24,7 @@ public sealed class EfOrganizationImporter(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
     IAuditWriter audit,
+    IProcessEventWriter events,
     IClock clock,
     ITenantSettings settings,
     ISmtpMailer mailer,
@@ -603,6 +604,23 @@ public sealed class EfOrganizationImporter(
                 accesses = plan.Accesses.Count,
             },
             reason: null,
+            cancellationToken);
+
+        await events.WriteAsync(
+            entity: "organization",
+            entityId: organizationId,
+            action: "imported",
+            organizationId,
+            data: new
+            {
+                units = plan.Units.Count,
+                positions = plan.Positions.Count,
+                employees = plan.Employees.Count,
+                accesses = plan.Accesses.Count,
+                created,
+                updated,
+                invited,
+            },
             cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
