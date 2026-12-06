@@ -31,9 +31,11 @@ public sealed class EfPortalRecordDirectory(
             .AsNoTracking()
             .SingleOrDefaultAsync(row => row.CandidateId == candidateId, cancellationToken);
 
+        var photo = await PhotoAsync(profile, cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
 
-        return ToView(candidate, profile);
+        return ToView(candidate, profile, photo);
     }
 
     public async Task<PortalRecordView> SavePersonalAsync(
@@ -171,7 +173,8 @@ public sealed class EfPortalRecordDirectory(
 
         await transaction.CommitAsync(cancellationToken);
 
-        return ToView(candidate, profile);
+        var savedPhoto = await PhotoAsync(profile, cancellationToken);
+        return ToView(candidate, profile, savedPhoto);
     }
 
     private async Task<Candidate> RequireCandidateAsync(Guid candidateId, CancellationToken cancellationToken)
@@ -196,7 +199,13 @@ public sealed class EfPortalRecordDirectory(
         return candidate;
     }
 
-    private PortalRecordView ToView(Candidate candidate, CandidateProfile? profile)
+    private async Task<StoredFile?> PhotoAsync(CandidateProfile? profile, CancellationToken cancellationToken) =>
+        profile?.PhotoFileId is { } fileId
+            ? await db.StoredFiles.AsNoTracking()
+                .SingleOrDefaultAsync(file => file.Id == fileId, cancellationToken)
+            : null;
+
+    private PortalRecordView ToView(Candidate candidate, CandidateProfile? profile, StoredFile? photo)
     {
         var personal = profile is null
             ? new PortalPersonalView(null, false, null, false, null, null, null, null, null, null, null, null, null, null, null)
@@ -227,7 +236,9 @@ public sealed class EfPortalRecordDirectory(
             personal,
             PortalProgress.Compute(personalComplete),
             PortalProgress.NextStep(personalComplete),
-            Photo: null,
+            Photo: photo is null
+                ? null
+                : new PortalPhotoView(photo.Id, photo.Mime, photo.CreatedAt),
             Documents: []);
     }
 

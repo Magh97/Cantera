@@ -21,6 +21,9 @@ public interface IStorage
     /// </summary>
     Task<StoredBlob> PutAsync(Stream content, string originalName, string mime, CancellationToken cancellationToken = default);
 
+    /// <summary>V2-016. Writes a photo with its own rules: JPEG or PNG, five megabytes and a decoded size.</summary>
+    Task<StoredBlob> PutPhotoAsync(Stream content, string originalName, CancellationToken cancellationToken = default);
+
     Task<Stream> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(string storageKey, CancellationToken cancellationToken = default);
@@ -95,6 +98,123 @@ public static class FileRules
         && content[0] == (byte)'P' && content[1] == (byte)'K'
         && content[2] == 3 && content[3] == 4
         && (content[6] & 0x01) != 0;
+
+    private static DomainException Rejected(string reason) =>
+        new(ErrorCodes.FileRejected, reason, field: "file");
+}
+
+/// <summary>
+/// V2-016. A photo is not a CV: JPEG or PNG, five megabytes, and the header has to decode into a
+/// width and a height inside the accepted range. The type comes from the bytes, never from what the
+/// client says the file is.
+/// </summary>
+public static class PhotoRules
+{
+    public const long MaxBytes = 5 * 1024 * 1024;
+    public const int MaxSide = 8_000;
+
+    /// <summary>Validates and returns the detected MIME so the stored row does not repeat the claim.</summary>
+    public static string Validate(ReadOnlySpan<byte> content)
+    {
+        if (content.Length == 0)
+        {
+            throw Rejected("The photo is empty.");
+        }
+
+        if (content.Length > MaxBytes)
+        {
+            throw Rejected("The photo is larger than 5 MB.");
+        }
+
+        var (mime, width, height) = Detect(content);
+
+        if (width <= 0 || height <= 0)
+        {
+            throw Rejected("The photo does not decode into an image.");
+        }
+
+        if (width > MaxSide || height > MaxSide)
+        {
+            throw Rejected($"The photo sides are at most {MaxSide} pixels.");
+        }
+
+        return mime;
+    }
+
+    private static (string Mime, int Width, int Height) Detect(ReadOnlySpan<byte> content)
+    {
+        if (content.Length >= 24
+            && content[0] == 0x89 && content[1] == 0x50 && content[2] == 0x4E && content[3] == 0x47
+            && content[12] == (byte)'I' && content[13] == (byte)'H' && content[14] == (byte)'D'
+            && content[15] == (byte)'R')
+        {
+            var width = (content[16] << 24) | (content[17] << 16) | (content[18] << 8) | content[19];
+            var height = (content[20] << 24) | (content[21] << 16) | (content[22] << 8) | content[23];
+            return ("image/png", width, height);
+        }
+
+        if (content.Length >= 4 && content[0] == 0xFF && content[1] == 0xD8 && content[2] == 0xFF)
+        {
+            var size = JpegSize(content);
+
+            if (size is { } found)
+            {
+                return ("image/jpeg", found.Width, found.Height);
+            }
+        }
+
+        throw Rejected("The photo is not a JPEG or PNG image.");
+    }
+
+    private static (int Width, int Height)? JpegSize(ReadOnlySpan<byte> content)
+    {
+        var index = 2;
+
+        while (index + 3 < content.Length)
+        {
+            if (content[index] != 0xFF)
+            {
+                index++;
+                continue;
+            }
+
+            var marker = content[index + 1];
+
+            if (marker == 0xD8 || marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7))
+            {
+                index += 2;
+                continue;
+            }
+
+            if (marker == 0xD9)
+            {
+                return null;
+            }
+
+            var length = (content[index + 2] << 8) | content[index + 3];
+
+            if (length < 2)
+            {
+                return null;
+            }
+
+            var isStartOfFrame = marker is >= 0xC0 and <= 0xC3
+                or >= 0xC5 and <= 0xC7
+                or >= 0xC9 and <= 0xCB
+                or >= 0xCD and <= 0xCF;
+
+            if (isStartOfFrame && index + 8 < content.Length)
+            {
+                var height = (content[index + 5] << 8) | content[index + 6];
+                var width = (content[index + 7] << 8) | content[index + 8];
+                return (width, height);
+            }
+
+            index += 2 + length;
+        }
+
+        return null;
+    }
 
     private static DomainException Rejected(string reason) =>
         new(ErrorCodes.FileRejected, reason, field: "file");

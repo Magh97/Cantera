@@ -1,5 +1,6 @@
 using Cantera.Api.Security;
 using Cantera.Application.Candidates;
+using Cantera.Domain.Common;
 
 namespace Cantera.Api.Endpoints;
 /// <summary>
@@ -62,6 +63,44 @@ public static class PortalEndpoints
             })
             .WithName("portal.record.save")
             .WithSummary("Save the personal data of the candidate's record")
+            .WithTags("Portal")
+            .RequirePortalSession();
+
+        endpoints.MapPut("/photo", async (
+                IFormFile? file,
+                CurrentPortalSession session,
+                UploadCandidatePhotoHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                if (file is null || file.Length == 0)
+                {
+                    throw new DomainException(ErrorCodes.ValidationFailed, "The upload is empty.", field: "file");
+                }
+
+                await using var content = file.OpenReadStream();
+                var photo = await handler.HandleAsync(
+                    session.Require().CandidateId, content, file.FileName, uploadedBy: null, cancellationToken);
+
+                return Results.Ok(photo);
+            })
+            .WithName("portal.photo.save")
+            .WithSummary("Upload or replace the candidate photo")
+            .WithTags("Portal")
+            .DisableAntiforgery()
+            .RequirePortalSession();
+
+        endpoints.MapGet("/photo", async (
+                CurrentPortalSession session,
+                ReadCandidatePhotoHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                var content = await handler.OpenAsync(session.Require().CandidateId, cancellationToken)
+                    ?? throw new DomainException(ErrorCodes.NotFound, "The candidate has no photo.");
+
+                return Results.File(content.Content, content.Mime, content.FileName);
+            })
+            .WithName("portal.photo")
+            .WithSummary("The current candidate photo")
             .WithTags("Portal")
             .RequirePortalSession();
 

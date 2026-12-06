@@ -133,6 +133,7 @@ internal sealed class CandidateProfileConfiguration : IEntityTypeConfiguration<C
         builder.Property(profile => profile.CurpCiphertext).HasColumnName("curp_ciphertext").IsRequired();
         builder.Property(profile => profile.NssCiphertext).HasColumnName("nss_ciphertext").IsRequired();
         builder.Property(profile => profile.BirthDate).HasColumnName("birth_date").IsRequired();
+        builder.Property(profile => profile.PhotoFileId).HasColumnName("photo_file_id");
         builder.Property(profile => profile.Street).HasColumnName("street").IsRequired();
         builder.Property(profile => profile.ExteriorNumber).HasColumnName("exterior_number").IsRequired();
         builder.Property(profile => profile.InteriorNumber).HasColumnName("interior_number");
@@ -158,6 +159,11 @@ internal sealed class CandidateProfileConfiguration : IEntityTypeConfiguration<C
             .WithMany()
             .HasForeignKey(profile => profile.CandidateId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne<StoredFile>()
+            .WithMany()
+            .HasForeignKey(profile => profile.PhotoFileId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
 

@@ -565,6 +565,38 @@ paths:
       responses:
         "200": { description: Events oldest first, with actor and facts }
         "404": { description: NOT_FOUND, the request is outside the caller's organizations }
+  /portal/photo:
+    get:
+      tags: [Portal]
+      summary: The current candidate photo
+      x-status: v2.0
+      responses:
+        "200": { description: The image bytes }
+        "404": { description: NOT_FOUND }
+    put:
+      tags: [Portal]
+      summary: Upload or replace the candidate photo
+      x-status: v2.0
+      responses:
+        "200": { description: The stored photo }
+        "404": { description: NOT_FOUND }
+        "422": { description: FILE_REJECTED, the bytes are not a JPEG or PNG or exceed 5 MB }
+  /candidates/{id}/photo:
+    get:
+      tags: [Candidates]
+      summary: The current candidate photo
+      x-status: v2.0
+      responses:
+        "200": { description: The image bytes }
+        "404": { description: NOT_FOUND }
+    put:
+      tags: [Candidates]
+      summary: Upload or replace the candidate photo
+      x-status: v2.0
+      responses:
+        "200": { description: The stored photo }
+        "403": { description: FORBIDDEN }
+        "422": { description: FILE_REJECTED, the bytes are not a JPEG or PNG or exceed 5 MB }
   /portal/record:
     get:
       tags: [Portal]

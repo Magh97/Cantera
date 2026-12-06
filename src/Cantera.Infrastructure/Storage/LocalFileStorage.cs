@@ -37,10 +37,30 @@ public sealed class LocalFileStorage : IStorage
         string mime,
         CancellationToken cancellationToken = default)
     {
-        var bytes = await ReadWithinLimitAsync(content, cancellationToken);
+        var bytes = await ReadWithinLimitAsync(content, FileRules.MaxBytes, cancellationToken);
 
         FileRules.Validate(originalName, bytes);
 
+        return await WriteAsync(bytes, originalName, mime, cancellationToken);
+    }
+
+    public async Task<StoredBlob> PutPhotoAsync(
+        Stream content,
+        string originalName,
+        CancellationToken cancellationToken = default)
+    {
+        var bytes = await ReadWithinLimitAsync(content, PhotoRules.MaxBytes, cancellationToken);
+        var mime = PhotoRules.Validate(bytes);
+
+        return await WriteAsync(bytes, originalName, mime, cancellationToken);
+    }
+
+    private async Task<StoredBlob> WriteAsync(
+        byte[] bytes,
+        string originalName,
+        string mime,
+        CancellationToken cancellationToken)
+    {
         var sha256 = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
         if (_quota is not null)
@@ -109,7 +129,8 @@ public sealed class LocalFileStorage : IStorage
     /// Reads at most the ceiling plus one byte. One byte past the ceiling is enough to refuse the
     /// file, and reading no further keeps a hostile upload from deciding how much memory it gets.
     /// </summary>
-    private static async Task<byte[]> ReadWithinLimitAsync(Stream content, CancellationToken cancellationToken)
+    private static async Task<byte[]> ReadWithinLimitAsync(
+        Stream content, long limit, CancellationToken cancellationToken)
     {
         using var buffer = new MemoryStream();
         var chunk = new byte[CopyBuffer];
@@ -119,7 +140,7 @@ public sealed class LocalFileStorage : IStorage
         {
             buffer.Write(chunk, 0, read);
 
-            if (buffer.Length > FileRules.MaxBytes)
+            if (buffer.Length > limit)
             {
                 break;
             }

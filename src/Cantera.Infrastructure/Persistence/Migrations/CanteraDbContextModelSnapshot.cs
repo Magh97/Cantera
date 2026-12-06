@@ -424,6 +424,10 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("nss_ciphertext");
 
+                    b.Property<Guid?>("PhotoFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("photo_file_id");
+
                     b.Property<string>("PostalCode")
                         .IsRequired()
                         .HasMaxLength(5)
@@ -452,6 +456,8 @@ namespace Cantera.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CandidateId")
                         .IsUnique();
+
+                    b.HasIndex("PhotoFileId");
 
                     b.HasIndex("TenantId", "CurpHash");
 
@@ -3346,6 +3352,11 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CandidateId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Candidates.StoredFile", null)
+                        .WithMany()
+                        .HasForeignKey("PhotoFileId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Cantera.Domain.Tenancy.Tenant", null)
                         .WithMany()

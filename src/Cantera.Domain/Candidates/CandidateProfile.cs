@@ -28,6 +28,9 @@ public sealed partial class CandidateProfile
 
     public DateOnly BirthDate { get; set; }
 
+    /// <summary>V2-016. The current photo; the previous file stays in `stored_file` without a link.</summary>
+    public Guid? PhotoFileId { get; set; }
+
     public string Street { get; set; } = string.Empty;
 
     public string ExteriorNumber { get; set; } = string.Empty;
@@ -82,6 +85,13 @@ public sealed partial class CandidateProfile
         DateTimeOffset now)
     {
         Apply(data, curpHash, curpCiphertext, nssCiphertext, now, DateOnly.FromDateTime(now.UtcDateTime));
+    }
+
+    /// <summary>V2-016. Points the profile at the new photo without touching the personal data.</summary>
+    public void SetPhoto(Guid fileId, DateTimeOffset now)
+    {
+        PhotoFileId = fileId;
+        UpdatedAt = now;
     }
 
     private void Apply(

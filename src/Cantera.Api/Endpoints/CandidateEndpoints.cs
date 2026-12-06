@@ -1,6 +1,7 @@
 using Cantera.Api.Security;
 using Cantera.Application.Candidates;
 using Cantera.Application.Primitives;
+using Cantera.Domain.Common;
 using Cantera.Domain.Iam;
 
 namespace Cantera.Api.Endpoints;
@@ -70,6 +71,42 @@ public static class CandidateEndpoints
                 Results.Ok(await queries.GetAsync(id, cancellationToken)))
             .WithName("candidates.get")
             .WithSummary("Candidate with applications and timeline")
+            .RequireSignedIn();
+
+        group.MapPut("/{id:guid}/photo", async (
+                Guid id,
+                IFormFile? file,
+                UploadCandidatePhotoHandler handler,
+                Cantera.Application.Abstractions.IAuditContext audit,
+                CancellationToken cancellationToken) =>
+            {
+                if (file is null || file.Length == 0)
+                {
+                    throw new DomainException(
+                        ErrorCodes.ValidationFailed, "The upload is empty.", field: "file");
+                }
+
+                await using var content = file.OpenReadStream();
+                return Results.Ok(await handler.HandleAsync(
+                    id, content, file.FileName, audit.ActorId, cancellationToken));
+            })
+            .WithName("candidates.photo.save")
+            .WithSummary("Upload or replace the candidate photo")
+            .DisableAntiforgery()
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Administrator);
+
+        group.MapGet("/{id:guid}/photo", async (
+                Guid id,
+                ReadCandidatePhotoHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                var content = await handler.OpenAsync(id, cancellationToken)
+                    ?? throw new DomainException(ErrorCodes.NotFound, "The candidate has no photo.");
+
+                return Results.File(content.Content, content.Mime, content.FileName);
+            })
+            .WithName("candidates.photo")
+            .WithSummary("The current candidate photo")
             .RequireSignedIn();
 
         group.MapPatch("/{id:guid}", async (

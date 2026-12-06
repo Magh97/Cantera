@@ -636,6 +636,7 @@ create table candidate_profile (
   curp_ciphertext        text not null,
   nss_ciphertext         text not null,
   birth_date             date not null,
+  photo_file_id          uuid references stored_file(id) on delete set null,
   street                 text not null,
   exterior_number        text not null,
   interior_number        text,
