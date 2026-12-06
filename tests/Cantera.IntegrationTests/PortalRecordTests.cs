@@ -38,6 +38,10 @@ public sealed class PortalRecordTests : IClassFixture<PostgresFixture>
 
         var record = await client.GetFromJsonAsync<RecordBody>("/api/v1/portal/record", CancellationToken.None);
 
+        var raw = await client.GetStringAsync("/api/v1/portal/record", CancellationToken.None);
+        Assert.DoesNotContain(Curp, raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("12345678901", raw, StringComparison.Ordinal);
+
         Assert.NotNull(record);
         Assert.Equal(candidateId, record.CandidateId);
         Assert.True(record.Personal.HasCurp);
@@ -171,6 +175,12 @@ public sealed class PortalRecordTests : IClassFixture<PostgresFixture>
         await _fixture.CreateUserAsync(email, Password, RoleKeys.RhManager);
         using var rh = await SignedInAsync(factory, email);
 
+        var raw = await rh.GetStringAsync(
+            $"/api/v1/candidates/{candidateId}/record", CancellationToken.None);
+        Assert.DoesNotContain(Curp, raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("12345678901", raw, StringComparison.Ordinal);
+        Assert.Contains("GALM****A1", raw, StringComparison.Ordinal);
+
         var record = await rh.GetFromJsonAsync<RecordBody>(
             $"/api/v1/candidates/{candidateId}/record", CancellationToken.None);
 
@@ -189,6 +199,13 @@ public sealed class PortalRecordTests : IClassFixture<PostgresFixture>
         var stillReadable = await rh.GetFromJsonAsync<RecordBody>(
             $"/api/v1/candidates/{candidateId}/record", CancellationToken.None);
         Assert.NotNull(stillReadable);
+
+        var requesterEmail = $"record-requester-{suffix}@login.test";
+        await _fixture.CreateUserAsync(requesterEmail, Password, RoleKeys.Requester);
+        using var requester = await SignedInAsync(factory, requesterEmail);
+        var forbidden = await requester.GetAsync(
+            $"/api/v1/candidates/{candidateId}/record", CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
     }
 
     private static async Task<HttpClient> SignedInAsync(CanteraApiFactory factory, string email)

@@ -114,10 +114,17 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ISmtpMailer, MailKitSmtpMailer>();
         services.AddScoped<INotificationOutbox, EfNotificationOutbox>();
         services.AddScoped<INotificationValues, EfNotificationValues>();
-        services.AddSingleton<ISecretProtector>(_ => new AesSecretProtector(
-            configuration["Secrets:Key"]
-            ?? configuration["Auth:SigningKey"]
-            ?? throw new InvalidOperationException("Secrets:Key or Auth:SigningKey is required.")));
+        services.AddSingleton<ISecretProtector>(_ =>
+        {
+            var key = configuration["Secrets:Key"]
+                ?? configuration["Auth:SigningKey"]
+                ?? throw new InvalidOperationException("Secrets:Key or Auth:SigningKey is required.");
+
+            var previous = (configuration["Secrets:PreviousKeys"] ?? string.Empty)
+                .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            return new AesSecretProtector(key, previous);
+        });
         services.AddSingleton<ISensitiveData, SensitiveData>();
         services.AddScoped<IVacancyDirectory, EfVacancyDirectory>();
         services.AddScoped<IPublicationLog, EfVacancyDirectory>();
