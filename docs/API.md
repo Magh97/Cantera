@@ -1,6 +1,6 @@
 # API
 
-One contract, one version prefix, one error envelope. 162 operations, all declared in [`api/openapi.yaml`](api/openapi.yaml) before implementation.
+One contract, one version prefix, one error envelope. 166 operations, all declared in [`api/openapi.yaml`](api/openapi.yaml) before implementation.
 
 **Related:** [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`SCHEMA.md`](SCHEMA.md) · [`SECURITY.md`](SECURITY.md) · [`SPEC.md`](SPEC.md)
 
@@ -114,6 +114,10 @@ One contract, one version prefix, one error envelope. 162 operations, all declar
 | `PATCH /health/questions/{id}` | 2.0.3 | Update a question of the draft |
 | `POST /health/questions/{id}/options` | 2.0.3 | Add an option to a question |
 | `PATCH /health/options/{id}` | 2.0.3 | Update an option of the draft |
+| `GET /health/rules` | 2.0.3 | Rules that open procedures |
+| `POST /health/rules` | 2.0.3 | Create a rule |
+| `PATCH /health/rules/{id}` | 2.0.3 | Update a rule |
+| `GET /health/rules/preview` | 2.0.3 | What an answer would open |
 | `GET /portal/documents` | 2.0.2 | Document checklist of the candidate |
 | `POST /candidates/{id}/documents` | 2.0.2 | Upload a pending document version for RH |
 | `GET /candidates/{id}/documents` | 2.0.2 | Document checklist of the candidate |

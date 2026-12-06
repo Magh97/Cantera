@@ -112,3 +112,63 @@ export function updateHealthOption(
     token,
   })
 }
+
+export interface HealthRule {
+  id: string
+  key: string
+  name: string
+  questionId: string
+  questionText: string
+  optionId: string
+  optionLabel: string
+  procedureKey: string
+  priority: string
+  alertText: string | null
+  active: boolean
+}
+
+export interface HealthRuleInput {
+  key?: string
+  name?: string
+  questionId?: string
+  optionId?: string
+  procedureKey?: string
+  priority?: string
+  alertText?: string
+  active?: boolean
+}
+
+export interface HealthRulePreview {
+  ruleId: string
+  key: string
+  procedureKey: string
+  priority: string
+  alertText: string | null
+}
+
+export function listHealthRules(token: string): Promise<HealthRule[]> {
+  return apiRequest<HealthRule[]>('/health/rules', { token })
+}
+
+export function createHealthRule(token: string, input: HealthRuleInput): Promise<HealthRule> {
+  return apiRequest<HealthRule>('/health/rules', { method: 'POST', body: input, token })
+}
+
+export function updateHealthRule(
+  token: string,
+  id: string,
+  input: HealthRuleInput,
+): Promise<HealthRule> {
+  return apiRequest<HealthRule>(`/health/rules/${id}`, { method: 'PATCH', body: input, token })
+}
+
+export function previewHealthRules(
+  token: string,
+  questionId: string,
+  optionId: string,
+): Promise<HealthRulePreview[]> {
+  return apiRequest<HealthRulePreview[]>(
+    `/health/rules/preview?questionId=${questionId}&optionId=${optionId}`,
+    { token },
+  )
+}

@@ -120,12 +120,9 @@ internal sealed class HealthAnswerConfiguration : IEntityTypeConfiguration<Healt
 
         builder.HasOne<Tenant>().WithMany().HasForeignKey(row => row.TenantId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Candidate>().WithMany().HasForeignKey(row => row.CandidateId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasOne<HealthQuestionnaire>().WithMany().HasForeignKey(row => row.QuestionnaireId)
-            .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<HealthQuestion>().WithMany().HasForeignKey(row => row.QuestionId)
-            .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<HealthOption>().WithMany().HasForeignKey(row => row.OptionId)
-            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<HealthQuestionnaire>().WithMany().HasForeignKey(row => row.QuestionnaireId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<HealthQuestion>().WithMany().HasForeignKey(row => row.QuestionId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<HealthOption>().WithMany().HasForeignKey(row => row.OptionId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 
@@ -154,10 +151,8 @@ internal sealed class HealthConditionConfiguration : IEntityTypeConfiguration<He
         builder.HasOne<Tenant>().WithMany().HasForeignKey(row => row.TenantId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<HealthQuestion>().WithMany().HasForeignKey(row => row.QuestionId)
             .OnDelete(DeleteBehavior.Cascade);
-        builder.HasOne<HealthQuestion>().WithMany().HasForeignKey(row => row.ParentQuestionId)
-            .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<HealthOption>().WithMany().HasForeignKey(row => row.ParentOptionId)
-            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<HealthQuestion>().WithMany().HasForeignKey(row => row.ParentQuestionId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<HealthOption>().WithMany().HasForeignKey(row => row.ParentOptionId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 
@@ -188,10 +183,8 @@ internal sealed class HealthRuleConfiguration : IEntityTypeConfiguration<HealthR
         builder.HasIndex(row => new { row.TenantId, row.Key }).IsUnique();
 
         builder.HasOne<Tenant>().WithMany().HasForeignKey(row => row.TenantId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasOne<HealthQuestion>().WithMany().HasForeignKey(row => row.QuestionId)
-            .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<HealthOption>().WithMany().HasForeignKey(row => row.OptionId)
-            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<HealthQuestion>().WithMany().HasForeignKey(row => row.QuestionId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<HealthOption>().WithMany().HasForeignKey(row => row.OptionId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 
@@ -232,7 +225,7 @@ internal sealed class HealthProcedureConfiguration : IEntityTypeConfiguration<He
 
         builder.HasOne<Tenant>().WithMany().HasForeignKey(row => row.TenantId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<Candidate>().WithMany().HasForeignKey(row => row.CandidateId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasOne<HealthRule>().WithMany().HasForeignKey(row => row.RuleId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<HealthRule>().WithMany().HasForeignKey(row => row.RuleId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.AssignedTo).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<UserAccount>().WithMany().HasForeignKey(row => row.AttendedBy).OnDelete(DeleteBehavior.Restrict);
     }

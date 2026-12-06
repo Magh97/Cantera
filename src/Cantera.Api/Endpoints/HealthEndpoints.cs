@@ -28,6 +28,16 @@ public static class HealthEndpoints
         short? Position,
         bool? Active);
 
+    private sealed record RuleRequest(
+        string? Key,
+        string? Name,
+        Guid? QuestionId,
+        Guid? OptionId,
+        string? ProcedureKey,
+        string? Priority,
+        string? AlertText,
+        bool? Active);
+
     public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/health")
@@ -114,8 +124,45 @@ public static class HealthEndpoints
             .WithName("health.options.update")
             .WithSummary("Update an option of the draft");
 
+        group.MapGet("/rules", async (
+                IHealthRuleDirectory directory,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await directory.ListAsync(cancellationToken)))
+            .WithName("health.rules")
+            .WithSummary("The procedures opened by an answer");
+
+        group.MapPost("/rules", async (
+                RuleRequest request,
+                IHealthRuleDirectory directory,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await directory.CreateAsync(Command(request), cancellationToken)))
+            .WithName("health.rules.create")
+            .WithSummary("Create a rule that opens a procedure");
+
+        group.MapPatch("/rules/{id:guid}", async (
+                Guid id,
+                RuleRequest request,
+                IHealthRuleDirectory directory,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await directory.UpdateAsync(id, Command(request), cancellationToken)))
+            .WithName("health.rules.update")
+            .WithSummary("Update a rule");
+
+        group.MapGet("/rules/preview", async (
+                Guid questionId,
+                Guid optionId,
+                IHealthRuleDirectory directory,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await directory.PreviewAsync(questionId, optionId, cancellationToken)))
+            .WithName("health.rules.preview")
+            .WithSummary("The procedures an answer would open");
+
         return endpoints;
     }
+
+    private static HealthRuleCommand Command(RuleRequest request) => new(
+        request.Key, request.Name, request.QuestionId, request.OptionId,
+        request.ProcedureKey, request.Priority, request.AlertText, request.Active);
 
     private static HealthQuestionCommand Command(QuestionRequest request) => new(
         request.Key, request.Text, request.HelpText, request.Kind,

@@ -3,14 +3,20 @@ import {
   addHealthOption,
   addHealthQuestion,
   createHealthDraft,
+  createHealthRule,
   getHealthQuestionnaire,
   listHealthQuestionnaires,
+  listHealthRules,
+  previewHealthRules,
   publishHealthQuestionnaire,
   retireHealthQuestionnaire,
   updateHealthOption,
   updateHealthQuestion,
+  updateHealthRule,
   type HealthQuestion,
   type HealthQuestionnaire,
+  type HealthRule,
+  type HealthRulePreview,
 } from '../../api/health'
 import { ApiFailure } from '../../api/client'
 import { currentToken } from '../../api/session'
@@ -34,6 +40,18 @@ export function HealthQuestionnaireScreen() {
   const [editing, setEditing] = useState<{ id: string; text: string; position: number; required: boolean; active: boolean } | null>(null)
   const [optionDrafts, setOptionDrafts] = useState<Record<string, string>>({})
   const [optionLabels, setOptionLabels] = useState<Record<string, string>>({})
+  const [rules, setRules] = useState<HealthRule[]>([])
+  const [ruleDraft, setRuleDraft] = useState({
+    key: '',
+    name: '',
+    questionId: '',
+    optionId: '',
+    procedureKey: '',
+    priority: 'medium',
+    alertText: '',
+  })
+  const [editingRule, setEditingRule] = useState<HealthRule | null>(null)
+  const [preview, setPreview] = useState<{ ruleId: string; items: HealthRulePreview[] } | null>(null)
 
   useEffect(() => {
     refreshList().catch(show)
@@ -47,6 +65,7 @@ export function HealthQuestionnaireScreen() {
     const token = currentToken()
     const rows = await listHealthQuestionnaires(token)
     setVersions(rows)
+    setRules(await listHealthRules(token))
     const wanted = selectId ?? selected?.id ?? rows.find((row) => row.status === 'published')?.id ?? rows[0]?.id
 
     if (wanted) {
@@ -128,7 +147,82 @@ export function HealthQuestionnaireScreen() {
     setOptionLabels((current) => ({ ...current, [optionId]: '' }))
   }
 
+  async function addRule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true)
+    setFailure(null)
+
+    try {
+      await createHealthRule(currentToken(), {
+        key: ruleDraft.key,
+        name: ruleDraft.name,
+        questionId: ruleDraft.questionId,
+        optionId: ruleDraft.optionId,
+        procedureKey: ruleDraft.procedureKey,
+        priority: ruleDraft.priority,
+        alertText: ruleDraft.alertText,
+      })
+      await refreshList()
+      setRuleDraft({ key: '', name: '', questionId: '', optionId: '', procedureKey: '', priority: 'medium', alertText: '' })
+    } catch (error) {
+      show(error)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveRule() {
+    if (!editingRule) {
+      return
+    }
+
+    setBusy(true)
+    setFailure(null)
+
+    try {
+      await updateHealthRule(currentToken(), editingRule.id, {
+        key: editingRule.key,
+        name: editingRule.name,
+        procedureKey: editingRule.procedureKey,
+        priority: editingRule.priority,
+        alertText: editingRule.alertText ?? '',
+      })
+      setEditingRule(null)
+      await refreshList()
+    } catch (error) {
+      show(error)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function toggleRule(rule: HealthRule) {
+    setBusy(true)
+    setFailure(null)
+
+    try {
+      await updateHealthRule(currentToken(), rule.id, { active: !rule.active })
+      await refreshList()
+    } catch (error) {
+      show(error)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function runPreview(rule: HealthRule) {
+    setFailure(null)
+
+    try {
+      const items = await previewHealthRules(currentToken(), rule.questionId, rule.optionId)
+      setPreview({ ruleId: rule.id, items })
+    } catch (error) {
+      show(error)
+    }
+  }
+
   const draft = selected?.status === 'draft'
+  const ruleQuestion = selected?.questions.find((question) => question.id === ruleDraft.questionId) ?? null
 
   return (
     <article className="page">
@@ -368,6 +462,157 @@ export function HealthQuestionnaireScreen() {
               </ol>
             )}
           </section>
+
+          <section className="panel" aria-labelledby="rules-title">
+            <h2 id="rules-title">Reglas por respuesta</h2>
+            <p className="meta">
+              Cada regla abre un procedimiento con prioridad y alerta. Las reglas iniciales son
+              alergia, Infonavit y Fonacot; se pueden editar, desactivar o ampliar.
+            </p>
+
+            <form className="inline-fields" onSubmit={addRule}>
+              <Field label="Clave" type="text" value={ruleDraft.key} onChange={(value) => setRuleDraft({ ...ruleDraft, key: value })} autoComplete="off" disabled={busy} />
+              <Field label="Nombre" type="text" value={ruleDraft.name} onChange={(value) => setRuleDraft({ ...ruleDraft, name: value })} autoComplete="off" disabled={busy} />
+              <div className="field">
+                <label className="field__label" htmlFor="rule-question">Pregunta</label>
+                <select
+                  id="rule-question"
+                  className="field__input"
+                  value={ruleDraft.questionId}
+                  onChange={(event) => setRuleDraft({ ...ruleDraft, questionId: event.target.value, optionId: '' })}
+                  disabled={busy}
+                >
+                  <option value="">Elegir pregunta</option>
+                  {selected.questions.map((question) => (
+                    <option key={question.id} value={question.id}>{question.text}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label className="field__label" htmlFor="rule-option">Opción</label>
+                <select
+                  id="rule-option"
+                  className="field__input"
+                  value={ruleDraft.optionId}
+                  onChange={(event) => setRuleDraft({ ...ruleDraft, optionId: event.target.value })}
+                  disabled={busy || !ruleQuestion}
+                >
+                  <option value="">Elegir opción</option>
+                  {(ruleQuestion?.options ?? []).map((option) => (
+                    <option key={option.id} value={option.id}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
+              <Field label="Procedimiento" type="text" value={ruleDraft.procedureKey} onChange={(value) => setRuleDraft({ ...ruleDraft, procedureKey: value })} autoComplete="off" disabled={busy} />
+              <div className="field">
+                <label className="field__label" htmlFor="rule-priority">Prioridad</label>
+                <select
+                  id="rule-priority"
+                  className="field__input"
+                  value={ruleDraft.priority}
+                  onChange={(event) => setRuleDraft({ ...ruleDraft, priority: event.target.value })}
+                  disabled={busy}
+                >
+                  <option value="low">Baja</option>
+                  <option value="medium">Media</option>
+                  <option value="high">Alta</option>
+                </select>
+              </div>
+              <Field label="Alerta" type="text" value={ruleDraft.alertText} onChange={(value) => setRuleDraft({ ...ruleDraft, alertText: value })} autoComplete="off" disabled={busy} />
+              <Button type="submit" loading={busy}>Agregar regla</Button>
+            </form>
+
+            {rules.length === 0 ? (
+              <p className="empty">No hay reglas.</p>
+            ) : (
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Regla</th>
+                    <th scope="col">Pregunta / opción</th>
+                    <th scope="col">Procedimiento</th>
+                    <th scope="col">Prioridad</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rules.map((rule) => (
+                    <tr key={rule.id}>
+                      <td>
+                        {rule.name}
+                        <span className="meta"> · {rule.key}</span>
+                      </td>
+                      <td>
+                        {rule.questionText}
+                        <span className="meta"> · {rule.optionLabel}</span>
+                      </td>
+                      <td className="mono">{rule.procedureKey}</td>
+                      <td>{priorityWord(rule.priority)}</td>
+                      <td>{rule.active ? 'Activa' : 'Inactiva'}</td>
+                      <td>
+                        <div className="row-actions">
+                          <button type="button" className="link" onClick={() => setEditingRule(rule)}>
+                            Editar
+                          </button>
+                          <button type="button" className="link" onClick={() => void runPreview(rule)}>
+                            Probar
+                          </button>
+                          <button type="button" className="link" onClick={() => void toggleRule(rule)}>
+                            {rule.active ? 'Desactivar' : 'Activar'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+
+            {editingRule ? (
+              <div className="inline-fields">
+                <Field label="Clave" type="text" value={editingRule.key} onChange={(value) => setEditingRule({ ...editingRule, key: value })} autoComplete="off" disabled={busy} />
+                <Field label="Nombre" type="text" value={editingRule.name} onChange={(value) => setEditingRule({ ...editingRule, name: value })} autoComplete="off" disabled={busy} />
+                <Field label="Procedimiento" type="text" value={editingRule.procedureKey} onChange={(value) => setEditingRule({ ...editingRule, procedureKey: value })} autoComplete="off" disabled={busy} />
+                <div className="field">
+                  <label className="field__label" htmlFor="edit-rule-priority">Prioridad</label>
+                  <select
+                    id="edit-rule-priority"
+                    className="field__input"
+                    value={editingRule.priority}
+                    onChange={(event) => setEditingRule({ ...editingRule, priority: event.target.value })}
+                    disabled={busy}
+                  >
+                    <option value="low">Baja</option>
+                    <option value="medium">Media</option>
+                    <option value="high">Alta</option>
+                  </select>
+                </div>
+                <Field label="Alerta" type="text" value={editingRule.alertText ?? ''} onChange={(value) => setEditingRule({ ...editingRule, alertText: value })} autoComplete="off" disabled={busy} />
+                <Button loading={busy} onClick={() => void saveRule()}>Guardar regla</Button>
+                <Button variant="quiet" onClick={() => setEditingRule(null)}>Cancelar</Button>
+              </div>
+            ) : null}
+
+            {preview ? (
+              <div className="panel" aria-live="polite">
+                <p className="meta">Vista previa de la regla {preview.ruleId.slice(0, 8)}</p>
+                {preview.items.length === 0 ? (
+                  <p className="empty">La regla no abre procedimientos con esa respuesta.</p>
+                ) : (
+                  <ul className="health-options">
+                    {preview.items.map((item) => (
+                      <li className="health-option" key={item.ruleId}>
+                        <span className="mono">{item.procedureKey}</span>
+                        <span>{priorityWord(item.priority)}</span>
+                        <span className="meta">{item.alertText ?? ''}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : null}
+          </section>
         </>
       ) : null}
     </article>
@@ -395,5 +640,16 @@ function kindWord(kind: string): string {
       return 'Número'
     default:
       return 'Texto'
+  }
+}
+
+function priorityWord(priority: string): string {
+  switch (priority) {
+    case 'high':
+      return 'Alta'
+    case 'low':
+      return 'Baja'
+    default:
+      return 'Media'
   }
 }

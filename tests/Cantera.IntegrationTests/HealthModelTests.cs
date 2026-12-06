@@ -22,7 +22,7 @@ public sealed class HealthModelTests : IClassFixture<PostgresFixture>
 
         await using (var db = _fixture.CreateContext())
         {
-            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Acme.Id);
 
             db.HealthAnswers.Add(Answer(seed, "Sí"));
             await db.SaveChangesAsync();
@@ -35,7 +35,7 @@ public sealed class HealthModelTests : IClassFixture<PostgresFixture>
 
         await using (var db = _fixture.CreateContext())
         {
-            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Acme.Id);
 
             var first = Procedure(seed);
             db.HealthProcedures.Add(first);
@@ -64,11 +64,11 @@ public sealed class HealthModelTests : IClassFixture<PostgresFixture>
         var seed = await SeedAsync("access");
 
         await using var db = _fixture.CreateContext();
-        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Acme.Id);
 
         var log = new HealthAccessLog
         {
-            TenantId = _fixture.Login.Id,
+            TenantId = _fixture.Acme.Id,
             CandidateId = seed.CandidateId,
             ActorId = seed.ActorId,
             Purpose = "Revisión de RH",
@@ -87,11 +87,11 @@ public sealed class HealthModelTests : IClassFixture<PostgresFixture>
     private async Task<Seed> SeedAsync(string prefix)
     {
         await using var db = _fixture.CreateContext();
-        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Acme.Id);
 
         var candidate = new Candidate
         {
-            TenantId = _fixture.Login.Id,
+            TenantId = _fixture.Acme.Id,
             LastActivityAt = _fixture.Clock.UtcNow,
         };
         candidate.Register($"Salud {prefix} {Guid.NewGuid():N}"[..20], $"health-{prefix}-{Guid.NewGuid():N}@example.test", null);
@@ -100,7 +100,7 @@ public sealed class HealthModelTests : IClassFixture<PostgresFixture>
         var actor = await db.UserAccounts.Select(user => user.Id).FirstAsync();
         var questionnaire = new HealthQuestionnaire
         {
-            TenantId = _fixture.Login.Id,
+            TenantId = _fixture.Acme.Id,
             Version = 900 + Random.Shared.Next(1, 900),
             CreatedAt = _fixture.Clock.UtcNow,
         };
@@ -114,7 +114,7 @@ public sealed class HealthModelTests : IClassFixture<PostgresFixture>
 
         var option = new HealthOption
         {
-            TenantId = _fixture.Login.Id,
+            TenantId = _fixture.Acme.Id,
             QuestionId = parent.Id,
             Key = "yes",
             Label = "Sí",
@@ -125,7 +125,7 @@ public sealed class HealthModelTests : IClassFixture<PostgresFixture>
 
         db.HealthConditions.Add(new HealthCondition
         {
-            TenantId = _fixture.Login.Id,
+            TenantId = _fixture.Acme.Id,
             QuestionId = child.Id,
             ParentQuestionId = parent.Id,
             ParentOptionId = option.Id,
@@ -135,7 +135,7 @@ public sealed class HealthModelTests : IClassFixture<PostgresFixture>
 
         var rule = new HealthRule
         {
-            TenantId = _fixture.Login.Id,
+            TenantId = _fixture.Acme.Id,
             Key = $"allergy-{prefix}-{Guid.NewGuid():N}"[..30],
             Name = "Alergia",
             QuestionId = parent.Id,
@@ -174,7 +174,7 @@ public sealed class HealthModelTests : IClassFixture<PostgresFixture>
 
     private HealthAnswer Answer(Seed seed, string text) => new()
     {
-        TenantId = _fixture.Login.Id,
+        TenantId = _fixture.Acme.Id,
         CandidateId = seed.CandidateId,
         QuestionnaireId = seed.QuestionnaireId,
         QuestionId = seed.ParentQuestionId,
@@ -186,7 +186,7 @@ public sealed class HealthModelTests : IClassFixture<PostgresFixture>
 
     private HealthProcedure Procedure(Seed seed) => new()
     {
-        TenantId = _fixture.Login.Id,
+        TenantId = _fixture.Acme.Id,
         CandidateId = seed.CandidateId,
         RuleId = seed.RuleId,
         Priority = HealthProcedurePriority.High,

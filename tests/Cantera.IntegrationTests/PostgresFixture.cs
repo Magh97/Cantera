@@ -262,6 +262,13 @@ public sealed class PostgresFixture : IAsyncLifetime
                 Weight = competency.Weight,
                 Position = competency.Position,
             }));
+
+        var health = Cantera.Application.Health.HealthCatalog.Default(tenant.Id, DateTimeOffset.UtcNow);
+        db.HealthQuestionnaires.Add(health.Questionnaire);
+        db.HealthQuestions.AddRange(health.Questions);
+        db.HealthOptions.AddRange(health.Options);
+        db.HealthRules.AddRange(health.Rules);
+
         await db.SaveChangesAsync();
 
         if (password is not null)

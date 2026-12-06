@@ -1328,6 +1328,49 @@ paths:
         "403": { description: FORBIDDEN }
         "409": { description: CONFLICT, the version is published }
         "422": { description: VALIDATION_FAILED }
+  /health/rules:
+    get:
+      tags: [Health]
+      summary: The procedures opened by an answer
+      x-status: v2.0
+      responses:
+        "200": { description: Rules with question and option }
+        "403": { description: FORBIDDEN }
+    post:
+      tags: [Health]
+      summary: Create a rule that opens a procedure
+      x-status: v2.0
+      responses:
+        "200": { description: The rule }
+        "403": { description: FORBIDDEN }
+        "422": { description: VALIDATION_FAILED }
+  /health/rules/{id}:
+    patch:
+      tags: [Health]
+      summary: Update a rule
+      x-status: v2.0
+      responses:
+        "200": { description: The updated rule }
+        "403": { description: FORBIDDEN }
+        "404": { description: NOT_FOUND }
+        "422": { description: VALIDATION_FAILED }
+  /health/rules/preview:
+    get:
+      tags: [Health]
+      summary: The procedures an answer would open
+      x-status: v2.0
+      parameters:
+        - name: questionId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: optionId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Matching active rules }
+        "403": { description: FORBIDDEN }
 
 components:
   securitySchemes:

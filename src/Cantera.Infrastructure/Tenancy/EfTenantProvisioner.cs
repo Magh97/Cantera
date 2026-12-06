@@ -3,6 +3,7 @@ using Cantera.Application.Abstractions;
 using Cantera.Application.Catalogs.Documents;
 using Cantera.Application.Catalogs.Publications;
 using Cantera.Application.Catalogs.Rejections;
+using Cantera.Application.Health;
 using Cantera.Application.Iam;
 using Cantera.Application.Interviews;
 using Cantera.Application.Notifications;
@@ -138,6 +139,12 @@ public sealed partial class EfTenantProvisioner(
                 Subject = template.Subject,
                 Body = template.Body,
             }));
+
+        var health = HealthCatalog.Default(tenant.Id, DateTimeOffset.UtcNow);
+        db.HealthQuestionnaires.Add(health.Questionnaire);
+        db.HealthQuestions.AddRange(health.Questions);
+        db.HealthOptions.AddRange(health.Options);
+        db.HealthRules.AddRange(health.Rules);
 
         if (host is not null)
         {
