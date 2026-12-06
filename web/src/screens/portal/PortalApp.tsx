@@ -4,21 +4,25 @@ import { ApiFailure } from '../../api/client'
 import {
   clearPortalSession,
   portalDocuments,
+  portalHealth,
   portalPhotoUrl,
   portalRecord,
   portalSignIn,
   portalToken,
+  savePortalHealth,
   updatePortalRecord,
   uploadPortalDocument,
   uploadPortalPhoto,
   type PortalChecklist,
   type PortalChecklistItem,
+  type PortalHealth,
   type PortalRecord,
 } from '../../api/portal'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
 import { unlockAt } from '../../i18n/labels'
+import { PortalHealthSection, type HealthAnswerDraft } from './PortalHealthSection'
 
 /**
  * V2-022 and V2-023. The public portal lives outside the shell: its own routes, its own token and no
@@ -55,6 +59,8 @@ function describe(failure: ApiFailure): string {
       return 'El archivo no es un PDF, DOCX u ODT válido, o pasa de 15 MB.'
     case 'CANDIDATE_BLOCKED':
       return 'Tu expediente está bloqueado para contacto. Habla con Recursos Humanos.'
+    case 'CONFLICT':
+      return 'El cuestionario ya fue enviado. Recarga la página para verlo.'
     default:
       return 'No fue posible completar la operación.'
   }
@@ -195,6 +201,21 @@ function documentStatus(item: PortalChecklistItem): string {
   }
 }
 
+function HealthDraftOf(health: PortalHealth): Record<string, HealthAnswerDraft> {
+  const draft: Record<string, HealthAnswerDraft> = {}
+
+  for (const row of health.questions) {
+    draft[row.question.id] = {
+      optionId: row.answer?.optionId ?? null,
+      textValue: row.answer?.textValue ?? '',
+      numberValue: row.answer?.numberValue != null ? String(row.answer.numberValue) : '',
+      booleanValue: row.answer?.booleanValue ?? null,
+    }
+  }
+
+  return draft
+}
+
 function PortalHome() {
   const navigate = useNavigate()
   const [record, setRecord] = useState<PortalRecord | null>(null)
@@ -206,6 +227,9 @@ function PortalHome() {
   const [saving, setSaving] = useState(false)
   const [photoBusy, setPhotoBusy] = useState(false)
   const [documentBusy, setDocumentBusy] = useState<string | null>(null)
+  const [health, setHealth] = useState<PortalHealth | null>(null)
+  const [healthAnswers, setHealthAnswers] = useState<Record<string, HealthAnswerDraft>>({})
+  const [healthBusy, setHealthBusy] = useState(false)
 
   useEffect(() => {
     if (!portalToken()) {
@@ -246,6 +270,16 @@ function PortalHome() {
     setChecklist(nextChecklist)
     setForm(FormOf(nextRecord))
     setPhotoUrl(await portalPhotoUrl())
+
+    try {
+      const nextHealth = await portalHealth()
+      setHealth(nextHealth)
+      setHealthAnswers(HealthDraftOf(nextHealth))
+    } catch (error) {
+      // The health section can fail without taking the rest of the record down.
+      setHealth(null)
+      setFailure(error instanceof ApiFailure ? error : null)
+    }
   }
 
   function set(field: keyof PersonalForm) {
@@ -311,6 +345,57 @@ function PortalHome() {
       setFailure(error instanceof ApiFailure ? error : null)
     } finally {
       setDocumentBusy(null)
+    }
+  }
+
+  function changeHealthAnswer(questionId: string, patch: Partial<HealthAnswerDraft>) {
+    setHealthAnswers((current) => ({
+      ...current,
+      [questionId]: {
+        ...(current[questionId] ?? {
+          optionId: null,
+          textValue: '',
+          numberValue: '',
+          booleanValue: null,
+        }),
+        ...patch,
+      },
+    }))
+  }
+
+  async function saveHealth(submit: boolean) {
+    if (!health) {
+      return
+    }
+
+    setHealthBusy(true)
+    setFailure(null)
+    setNotice(null)
+
+    try {
+      const answers = health.questions.map((row) => {
+        const draft = healthAnswers[row.question.id]
+        const raw = draft?.numberValue.trim() ?? ''
+        const number = raw.length > 0 ? Number(raw) : null
+
+        return {
+          questionId: row.question.id,
+          optionId: draft?.optionId ?? null,
+          textValue: draft?.textValue.trim() ? draft.textValue.trim() : null,
+          numberValue: number !== null && Number.isFinite(number) ? number : null,
+          booleanValue: draft?.booleanValue ?? null,
+        }
+      })
+
+      const next = await savePortalHealth(answers, submit)
+      setHealth(next)
+      setHealthAnswers(HealthDraftOf(next))
+      setRecord(await portalRecord())
+      setNotice(submit ? 'Cuestionario de salud enviado.' : 'Borrador de salud guardado.')
+    } catch (error) {
+      setFailure(error instanceof ApiFailure ? error : null)
+    } finally {
+      setHealthBusy(false)
     }
   }
 
@@ -457,6 +542,21 @@ function PortalHome() {
                   </li>
                 ))}
               </ul>
+            </section>
+
+            <section aria-labelledby="portal-health-title">
+              <h2 id="portal-health-title">Salud</h2>
+              {health ? (
+                <PortalHealthSection
+                  health={health}
+                  answers={healthAnswers}
+                  busy={healthBusy}
+                  onChange={changeHealthAnswer}
+                  onSave={(submit) => void saveHealth(submit)}
+                />
+              ) : (
+                <p className="meta">Cargando tu cuestionario de salud…</p>
+              )}
             </section>
 
             <section aria-labelledby="portal-progress-title">

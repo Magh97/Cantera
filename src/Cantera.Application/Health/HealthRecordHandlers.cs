@@ -26,6 +26,7 @@ public sealed record PortalHealthView(
     int Answered,
     int Required,
     IReadOnlyList<Guid> MissingRequired,
+    IReadOnlyList<HealthConditionView> Conditions,
     IReadOnlyList<PortalHealthQuestionView> Questions);
 
 /// <summary>

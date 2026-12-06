@@ -120,6 +120,24 @@ test('the record shows the data, the progress and the document checklist', async
     await route.fulfill({ status: 404, body: '' })
   })
 
+  await page.route('**/api/v1/portal/health', async (route: Route) => {
+    await route.fulfill({
+      json: {
+        questionnaireId: null,
+        version: null,
+        status: 'none',
+        submitted: false,
+        submittedAt: null,
+        complete: false,
+        answered: 0,
+        required: 0,
+        missingRequired: [],
+        conditions: [],
+        questions: [],
+      },
+    })
+  })
+
   await page.goto('/portal/expediente')
 
   await expect(page.getByRole('heading', { name: 'Hola, Lucía Mena' })).toBeVisible()

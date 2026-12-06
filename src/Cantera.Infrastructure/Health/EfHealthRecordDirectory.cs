@@ -26,7 +26,7 @@ public sealed class EfHealthRecordDirectory(
         if (questionnaire is null)
         {
             return new PortalHealthView(
-                null, null, "none", false, null, false, 0, 0, [], []);
+                null, null, "none", false, null, false, 0, 0, [], [], []);
         }
 
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
@@ -273,6 +273,7 @@ public sealed class EfHealthRecordDirectory(
             states.Values.Count(state => state.Answered),
             states.Values.Count(state => state.Visible && state.Required),
             resolution.MissingRequired,
+            questionnaire.Conditions,
             questions);
     }
 

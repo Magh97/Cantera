@@ -142,6 +142,77 @@ export function portalDocuments(): Promise<PortalChecklist> {
   return apiRequest<PortalChecklist>('/portal/documents', { token: requireToken() })
 }
 
+/** V2-038. One question of the published questionnaire with the candidate's saved answer. */
+export interface PortalHealthQuestionInfo {
+  id: string
+  key: string
+  text: string
+  helpText: string | null
+  kind: string
+  position: number
+  required: boolean
+  active: boolean
+  options: { id: string; key: string; label: string; position: number; active: boolean }[]
+}
+
+export interface PortalHealthAnswer {
+  questionId: string
+  optionId: string | null
+  textValue: string | null
+  numberValue: number | null
+  booleanValue: boolean | null
+}
+
+export interface PortalHealthQuestion {
+  question: PortalHealthQuestionInfo
+  answer: PortalHealthAnswer | null
+  visible: boolean
+  required: boolean
+}
+
+export interface PortalHealth {
+  questionnaireId: string | null
+  version: number | null
+  status: string
+  submitted: boolean
+  submittedAt: string | null
+  complete: boolean
+  answered: number
+  required: number
+  missingRequired: string[]
+  conditions: {
+    id: string
+    questionId: string
+    parentQuestionId: string
+    parentOptionId: string
+    effect: string
+  }[]
+  questions: PortalHealthQuestion[]
+}
+
+export interface PortalHealthAnswerInput {
+  questionId: string
+  optionId?: string | null
+  textValue?: string | null
+  numberValue?: number | null
+  booleanValue?: boolean | null
+}
+
+export function portalHealth(): Promise<PortalHealth> {
+  return apiRequest<PortalHealth>('/portal/health', { token: requireToken() })
+}
+
+export function savePortalHealth(
+  answers: PortalHealthAnswerInput[],
+  submit: boolean,
+): Promise<PortalHealth> {
+  return apiRequest<PortalHealth>('/portal/health', {
+    method: 'PUT',
+    body: { answers, submit },
+    token: requireToken(),
+  })
+}
+
 export function uploadPortalPhoto(file: File): Promise<void> {
   const form = new FormData()
   form.append('file', file)
