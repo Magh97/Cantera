@@ -229,7 +229,7 @@ internal sealed class RequestApprovalConfiguration : IEntityTypeConfiguration<Re
                 decision => decision == ApprovalDecision.Approved ? "approved" : "rejected",
                 value => value == "approved" ? ApprovalDecision.Approved : ApprovalDecision.Rejected);
         builder.Property(approval => approval.Reason).HasColumnName("reason");
-        builder.Property(approval => approval.ActorId).HasColumnName("actor_id").IsRequired();
+        builder.Property(approval => approval.ActorId).HasColumnName("actor_id");
         builder.Property(approval => approval.RoleAtDecision).HasColumnName("role_at_decision").IsRequired();
         builder.Property(approval => approval.DecidedAt).HasColumnName("decided_at").HasDefaultValueSql("now()").ValueGeneratedOnAdd();
 

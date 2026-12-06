@@ -59,33 +59,53 @@ public sealed class EfRequestDirectory(
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
-        var rows = await db.RequestApprovals
-            .AsNoTracking()
+        var approvals = await db.RequestApprovals.AsNoTracking()
             .Where(approval => approval.RequestId == requestId)
             .OrderBy(approval => approval.Round)
             .ThenBy(approval => approval.Level)
-            .Join(db.UserAccounts, approval => approval.ActorId, account => account.Id, (approval, account) => new { approval, account })
-            .Select(pair => new ApprovalView(
-                pair.approval.Round,
-                pair.approval.Level,
-                pair.approval.Decision == ApprovalDecision.Approved ? "approved" : "rejected",
-                pair.approval.Reason,
-                pair.approval.ActorId,
-                pair.account.FullName,
-                pair.approval.RoleAtDecision,
-                pair.approval.DecidedAt))
             .ToListAsync(cancellationToken);
+
+        var actorIds = approvals
+            .Where(approval => approval.ActorId is not null)
+            .Select(approval => approval.ActorId!.Value)
+            .Distinct()
+            .ToList();
+
+        var names = await db.UserAccounts.AsNoTracking()
+            .Where(account => actorIds.Contains(account.Id))
+            .ToDictionaryAsync(account => account.Id, account => account.FullName, cancellationToken);
+
+        var rows = approvals
+            .Select(approval => new ApprovalView(
+                approval.Round,
+                approval.Level,
+                approval.Decision == ApprovalDecision.Approved ? "approved" : "rejected",
+                approval.Reason,
+                approval.ActorId,
+                approval.ActorId is { } actor ? names.GetValueOrDefault(actor) : null,
+                approval.RoleAtDecision,
+                approval.DecidedAt))
+            .ToList();
 
         await transaction.CommitAsync(cancellationToken);
         return rows;
     }
 
     public async Task<RequestView> SubmitAsync(
-        HeadcountRequest request, IReadOnlyList<RequestNotification> notifications, CancellationToken cancellationToken)
+        HeadcountRequest request,
+        RequestApproval? automatic,
+        IReadOnlyList<RequestNotification> notifications,
+        CancellationToken cancellationToken)
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
         db.HeadcountRequests.Update(request);
+
+        if (automatic is not null)
+        {
+            db.RequestApprovals.Add(automatic);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
 
         await audit.WriteAsync(
@@ -93,7 +113,7 @@ public sealed class EfRequestDirectory(
             entityId: request.Id,
             action: "submit",
             before: new { status = "draft" },
-            after: new { status = HeadcountRequest.WordOf(request.Status) },
+            after: new { status = HeadcountRequest.WordOf(request.Status), automatic = automatic?.Level },
             reason: null,
             cancellationToken);
 

@@ -520,7 +520,7 @@ create table request_approval (
   level         smallint not null check (level between 1 and 10),
   decision      text not null check (decision in ('approved','rejected')),
   reason        text,
-  actor_id      uuid not null references user_account(id),
+  actor_id      uuid references user_account(id), -- null when the level had nobody and approved itself
   role_at_decision text not null,
   decided_at    timestamptz not null default now(),
   unique (request_id, round, level)

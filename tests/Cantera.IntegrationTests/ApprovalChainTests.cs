@@ -40,7 +40,7 @@ public sealed class ApprovalChainTests : IClassFixture<PostgresFixture>
         await _fixture.CreateUserAsync(firstEmail, Password, RoleKeys.Approver);
         await _fixture.CreateUserAsync(directionEmail, Password, RoleKeys.Direction);
 
-        var setup = await SetupAsync(admin, suffix);
+        var setup = await SetupAsync(admin, suffix, firstEmail);
 
         await using (var db = _fixture.CreateContext())
         {
@@ -75,7 +75,7 @@ public sealed class ApprovalChainTests : IClassFixture<PostgresFixture>
             $"/api/v1/requests/{request.Id}", CancellationToken.None);
         Assert.NotNull(detail);
         Assert.Equal([1, 2, 3], detail.Chain.Select(row => row.Level).ToArray());
-        Assert.Equal("approver", detail.Chain[0].Basis);
+        Assert.Equal("manager", detail.Chain[0].Basis);
         Assert.Equal("fixed", detail.Chain[1].Basis);
         Assert.Equal(fixedUser.FullName, detail.Chain[1].Name);
         Assert.Equal("direction", detail.Chain[2].Basis);
@@ -138,18 +138,35 @@ public sealed class ApprovalChainTests : IClassFixture<PostgresFixture>
     private static async Task<ErrorBody> Error(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None))!;
 
-    private static async Task<Setup> SetupAsync(HttpClient admin, string suffix)
+    private static async Task<Setup> SetupAsync(HttpClient admin, string suffix, string managerEmail)
     {
         var unit = await Created<IdBody>(admin, "/api/v1/org-units", new
         {
             code = $"CH-{suffix}",
             name = $"Unidad {suffix}",
         });
+        var parent = await Created<IdBody>(admin, "/api/v1/positions", new
+        {
+            code = $"CH-{suffix}-DIR",
+            title = $"Jefatura {suffix}",
+            unitId = unit.Id,
+            singleHeadcount = true,
+        });
+        await Created<IdBody>(admin, "/api/v1/employees", new
+        {
+            employeeNumber = $"CH-{suffix}-1",
+            fullName = $"Jefatura {suffix}",
+            workEmail = managerEmail,
+            positionId = parent.Id,
+            unitId = unit.Id,
+            hireDate = "2022-03-01",
+        });
         var position = await Created<IdBody>(admin, "/api/v1/positions", new
         {
             code = $"CH-{suffix}-P",
             title = $"Puesto {suffix}",
             unitId = unit.Id,
+            parentPositionId = parent.Id,
             singleHeadcount = false,
         });
         var template = await Created<IdBody>(admin, "/api/v1/job-templates", new

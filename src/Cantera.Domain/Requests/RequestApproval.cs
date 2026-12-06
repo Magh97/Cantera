@@ -29,7 +29,11 @@ public sealed class RequestApproval
     /// <summary>Required for a rejection and kept for an approval when the actor explains it.</summary>
     public string? Reason { get; set; }
 
-    public Guid ActorId { get; set; }
+    /// <summary>
+    /// V2-044. Null when the level had nobody and the system approved it automatically; every human
+    /// decision names its actor.
+    /// </summary>
+    public Guid? ActorId { get; set; }
 
     /// <summary>The role the actor held at the moment of the decision, not the one they hold now.</summary>
     public string RoleAtDecision { get; set; } = string.Empty;

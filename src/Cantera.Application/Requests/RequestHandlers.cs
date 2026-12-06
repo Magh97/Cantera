@@ -90,8 +90,8 @@ public sealed record ApprovalView(
     short Level,
     string Decision,
     string? Reason,
-    Guid ActorId,
-    string ActorName,
+    Guid? ActorId,
+    string? ActorName,
     string RoleAtDecision,
     DateTimeOffset DecidedAt);
 
@@ -146,7 +146,10 @@ public interface IRequestDirectory
     Task<IReadOnlyList<ApprovalView>> ApprovalsAsync(Guid requestId, CancellationToken cancellationToken);
 
     Task<RequestView> SubmitAsync(
-        HeadcountRequest request, IReadOnlyList<RequestNotification> notifications, CancellationToken cancellationToken);
+        HeadcountRequest request,
+        RequestApproval? automatic,
+        IReadOnlyList<RequestNotification> notifications,
+        CancellationToken cancellationToken);
 
     Task<RequestView> CancelAsync(HeadcountRequest request, string reason, CancellationToken cancellationToken);
 
@@ -566,11 +569,32 @@ public sealed class SubmitRequestHandler(
 
         request.Submit();
 
-        var expected = await chain.FirstLevelAsync(request, cancellationToken);
-        var notifications = await RequestNotices.ForLevelAsync(
-            request.Id, expected, RequestNotices.Submitted, users, cancellationToken);
+        var expected = await chain.ResolveAsync(request, cancellationToken);
+        var first = expected[0];
+        RequestApproval? automatic = null;
 
-        return await requests.SubmitAsync(request, notifications, cancellationToken);
+        if (first.Basis == "automatic")
+        {
+            // V2-044. Nobody holds the first level, so it approves itself: the trail records the
+            // level with no actor and the request moves on without waiting for a person.
+            request.RecordApproval(first.Level, expected.Max(candidate => candidate.Level));
+            automatic = new RequestApproval
+            {
+                TenantId = request.TenantId,
+                RequestId = request.Id,
+                Round = request.ApprovalRound,
+                Level = first.Level,
+                Decision = ApprovalDecision.Approved,
+                ActorId = null,
+                RoleAtDecision = "automatic",
+            };
+        }
+
+        var next = expected.First(candidate => candidate.Level > (automatic?.Level ?? 0));
+        var notifications = await RequestNotices.ForLevelAsync(
+            request.Id, next, RequestNotices.Submitted, users, cancellationToken);
+
+        return await requests.SubmitAsync(request, automatic, notifications, cancellationToken);
     }
 }
 

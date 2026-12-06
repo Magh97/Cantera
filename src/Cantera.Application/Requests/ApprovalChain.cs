@@ -17,6 +17,7 @@ public static class ApprovalBasis
     {
         "manager" => string.Equals(actor.Email, expected.Email, StringComparison.OrdinalIgnoreCase) ? "manager" : null,
         "fixed" => actor.Id == expected.UserId ? "fixed" : null,
+        "automatic" => null,
         "approver" => actor.Roles.Contains(RoleKeys.Approver) ? "approver" : null,
         _ => actor.Roles.Contains(RoleKeys.Direction) ? "direction" : null,
     };
@@ -37,6 +38,9 @@ public sealed record ExpectedApprover(
     Guid? UserId = null)
 {
     public static ExpectedApprover TenantApprover { get; } = new(1, "approver", null, null, "Aprobador del tenant");
+
+    /// <summary>V2-044. The level nobody holds approves itself; it never reaches an inbox.</summary>
+    public static ExpectedApprover Automatic { get; } = new(1, "automatic", null, null, "Automático");
 
     public static ExpectedApprover Direction { get; } = new(2, "direction", null, null, "Dirección");
 }
@@ -100,7 +104,7 @@ public sealed class ApprovalChainResolver(
         var position = await positions.FindAsync(request.PositionId, cancellationToken);
         if (position is null)
         {
-            return ExpectedApprover.TenantApprover;
+            return ExpectedApprover.Automatic;
         }
 
         var holders = ReportingLine.HoldersByPosition(
@@ -110,7 +114,7 @@ public sealed class ApprovalChainResolver(
 
         return manager.Basis == "manager"
             ? new ExpectedApprover(1, "manager", manager.EmployeeId, manager.Email, manager.Name)
-            : ExpectedApprover.TenantApprover;
+            : ExpectedApprover.Automatic;
     }
 
     /// <summary>
