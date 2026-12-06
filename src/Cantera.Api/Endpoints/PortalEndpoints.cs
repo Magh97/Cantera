@@ -36,6 +36,16 @@ public static class PortalEndpoints
             .RequireRateLimiting("portal")
             .AllowAnonymous();
 
+        endpoints.MapGet("/documents", async (
+                CurrentPortalSession session,
+                ReadPortalDocumentsHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(session.Require().CandidateId, cancellationToken)))
+            .WithName("portal.documents")
+            .WithSummary("The document checklist of the candidate")
+            .WithTags("Portal")
+            .RequirePortalSession();
+
         endpoints.MapPost("/documents", async (
                 [FromForm] Guid documentTypeId,
                 [FromForm] string? reason,

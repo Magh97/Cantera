@@ -136,6 +136,28 @@ public sealed class EfCandidatePortalIdentityDirectory(
 
         identity.RevealCandidate(now);
 
+        // V2-023. The first access enrolls the CURP: the candidate has no profile yet, so there is
+        // no hash to compare. The link plus a well-formed CURP becomes the credential once; the
+        // profile save then validates the date and the rest of the record.
+        if (identity.CurpHash is null)
+        {
+            var enrolled = (curp ?? string.Empty).Trim().ToUpperInvariant();
+
+            if (!CandidateProfile.IsCurpFormat(enrolled))
+            {
+                identity.RegisterFailure(now);
+                await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                throw new DomainException(ErrorCodes.Unauthorized, "The portal access is not valid.");
+            }
+
+            identity.SetCurpHash(sensitive.Hash(enrolled), now);
+            identity.RegisterSuccess(now);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return identity.CandidateId;
+        }
+
         var computed = sensitive.Hash((curp ?? string.Empty).Trim().ToUpperInvariant());
         var matches = identity.CurpHash is not null
             && CryptographicOperations.FixedTimeEquals(

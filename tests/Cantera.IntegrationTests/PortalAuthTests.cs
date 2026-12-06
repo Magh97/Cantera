@@ -104,6 +104,58 @@ public sealed class PortalAuthTests : IClassFixture<PostgresFixture>
             new { accessId, curp },
             CancellationToken.None);
 
+    [Fact]
+    public async Task The_first_access_enrolls_the_curp_and_opens_the_record()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = factory.CreateClient();
+        var (candidateId, accessId) = await BareCandidateAsync();
+
+        var login = await client.PostAsJsonAsync(
+            "/api/v1/portal/auth",
+            new { accessId, curp = Curp },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var body = await login.Content.ReadFromJsonAsync<AuthBody>(CancellationToken.None);
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", body!.AccessToken);
+
+        var saved = await client.PutAsJsonAsync(
+            "/api/v1/portal/record",
+            new
+            {
+                curp = Curp,
+                nss = "12345678901",
+                birthDate = "1990-05-15",
+                street = "Avenida Reforma",
+                exteriorNumber = "123",
+                interiorNumber = (string?)null,
+                neighborhood = "Centro",
+                city = "Ciudad de México",
+                state = "Ciudad de México",
+                postalCode = "06000",
+                emergencyName = "María López",
+                emergencyRelationship = "Madre",
+                emergencyPhone = "5555555555",
+            },
+            CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+
+        var checklist = await client.GetFromJsonAsync<ChecklistBody>(
+            "/api/v1/portal/documents", CancellationToken.None);
+        Assert.NotNull(checklist);
+        Assert.Equal(5, checklist.Required);
+
+        await using var db = _fixture.CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+        var identity = await db.CandidatePortalIdentities.AsNoTracking()
+            .SingleAsync(row => row.CandidateId == candidateId);
+        Assert.Equal(Sensitive().Hash(Curp), identity.CurpHash);
+        await transaction.CommitAsync();
+    }
+
     private static async Task<ErrorBody> ErrorAsync(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None))!;
 
@@ -136,6 +188,32 @@ public sealed class PortalAuthTests : IClassFixture<PostgresFixture>
         await profiles.SaveAsync(candidate.Id, ProfileData(), CancellationToken.None);
 
         return candidate.Id;
+    }
+
+    private async Task<(Guid CandidateId, Guid AccessId)> BareCandidateAsync()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+
+        await using var db = _fixture.CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+
+        var candidate = new Candidate
+        {
+            TenantId = _fixture.Login.Id,
+            LastActivityAt = _fixture.Clock.UtcNow,
+        };
+        candidate.Register($"Primer acceso {suffix}", $"first-{suffix}@example.test", phone: null);
+        db.Candidates.Add(candidate);
+        await db.SaveChangesAsync();
+
+        var identity = CandidatePortalIdentity.Create(
+            _fixture.Login.Id, candidate.Id, curpHash: null, _fixture.Clock.UtcNow);
+        db.CandidatePortalIdentities.Add(identity);
+
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return (candidate.Id, identity.AccessId);
     }
 
     private async Task<Guid> IdentityAsync(Guid candidateId)
@@ -176,6 +254,8 @@ public sealed class PortalAuthTests : IClassFixture<PostgresFixture>
     private sealed record AuthBody(string AccessToken, int ExpiresIn);
 
     private sealed record SessionBody(Guid CandidateId);
+
+    private sealed record ChecklistBody(int Required);
 
     private sealed record ErrorBody(string Code);
 

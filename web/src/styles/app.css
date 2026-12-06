@@ -1449,3 +1449,38 @@
   padding: var(--s3) 0;
   border-bottom: var(--b-rule);
 }
+
+.portal__form {
+  display: grid;
+  gap: var(--s4);
+}
+
+.portal__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--s4);
+}
+
+.portal__photo {
+  display: block;
+  width: 160px;
+  height: 160px;
+  object-fit: cover;
+  border: var(--b-rule);
+  background: var(--paper);
+  margin-bottom: var(--s3);
+}
+
+@media (max-width: 620px) {
+  .portal {
+    padding: var(--s3);
+  }
+
+  .portal__sheet {
+    padding: var(--s4);
+  }
+
+  .portal__head {
+    flex-direction: column;
+  }
+}

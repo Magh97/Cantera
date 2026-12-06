@@ -2,7 +2,7 @@ import { useId, type Ref } from 'react'
 
 interface FieldProps {
   label: string
-  type: 'text' | 'email' | 'password'
+  type: 'text' | 'email' | 'password' | 'date'
   value: string
   onChange: (value: string) => void
   autoComplete: string

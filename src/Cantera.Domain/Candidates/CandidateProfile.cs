@@ -229,6 +229,9 @@ public sealed partial class CandidateProfile
         }
     }
 
+    public static bool IsCurpFormat(string? value) =>
+        CurpPattern().IsMatch((value ?? string.Empty).Trim().ToUpperInvariant());
+
     private static string NormalizeCurp(string? value) =>
         (value ?? string.Empty).Trim().ToUpperInvariant();
 

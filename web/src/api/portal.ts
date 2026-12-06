@@ -26,8 +26,17 @@ export interface PortalRecord {
     curpMasked: string | null
     hasNss: boolean
     nssMasked: string | null
+    birthDate: string | null
+    street: string | null
+    exteriorNumber: string | null
+    interiorNumber: string | null
+    neighborhood: string | null
     city: string | null
     state: string | null
+    postalCode: string | null
+    emergencyName: string | null
+    emergencyRelationship: string | null
+    emergencyPhone: string | null
   }
   progress: {
     percent: number
@@ -38,6 +47,45 @@ export interface PortalRecord {
   nextStep: string
   photo: { fileId: string; mime: string; updatedAt: string } | null
   documents: { id: string; typeKey: string; typeName: string; status: string; reason: string | null }[]
+}
+
+export interface PortalChecklistItem {
+  documentTypeId: string
+  key: string
+  name: string
+  required: boolean
+  documentId: string | null
+  status: string | null
+  reason: string | null
+  fileId: string | null
+  fileName: string | null
+  version: number | null
+}
+
+export interface PortalChecklist {
+  candidateId: string
+  complete: boolean
+  required: number
+  approved: number
+  rejected: number
+  pending: number
+  items: PortalChecklistItem[]
+}
+
+export interface PortalRecordInput {
+  curp?: string
+  nss?: string
+  birthDate: string
+  street: string
+  exteriorNumber: string
+  interiorNumber?: string
+  neighborhood: string
+  city: string
+  state: string
+  postalCode: string
+  emergencyName: string
+  emergencyRelationship: string
+  emergencyPhone: string
 }
 
 export function portalToken(): string | null {
@@ -80,6 +128,55 @@ export async function portalSignIn(accessId: string, curp: string): Promise<void
 
 export function portalRecord(): Promise<PortalRecord> {
   return apiRequest<PortalRecord>('/portal/record', { token: requireToken() })
+}
+
+export function updatePortalRecord(input: PortalRecordInput): Promise<PortalRecord> {
+  return apiRequest<PortalRecord>('/portal/record', {
+    method: 'PUT',
+    body: input,
+    token: requireToken(),
+  })
+}
+
+export function portalDocuments(): Promise<PortalChecklist> {
+  return apiRequest<PortalChecklist>('/portal/documents', { token: requireToken() })
+}
+
+export function uploadPortalPhoto(file: File): Promise<void> {
+  const form = new FormData()
+  form.append('file', file)
+
+  return apiRequest<void>('/portal/photo', {
+    method: 'PUT',
+    body: form,
+    token: requireToken(),
+  })
+}
+
+export function uploadPortalDocument(documentTypeId: string, file: File): Promise<void> {
+  const form = new FormData()
+  form.append('documentTypeId', documentTypeId)
+  form.append('file', file)
+
+  return apiRequest<void>('/portal/documents', {
+    method: 'POST',
+    body: form,
+    token: requireToken(),
+  })
+}
+
+/** The image needs the bearer, so it is fetched as a blob and handed to an object URL. */
+export async function portalPhotoUrl(): Promise<string | null> {
+  const token = requireToken()
+  const response = await fetch('/api/v1/portal/photo', {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+
+  if (!response.ok) {
+    return null
+  }
+
+  return URL.createObjectURL(await response.blob())
 }
 
 export function portalSession(): Promise<{ candidateId: string }> {

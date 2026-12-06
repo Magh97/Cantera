@@ -109,13 +109,6 @@ public sealed class CandidatePortalIdentity
     /// <summary>V2-014. The identity answers with the candidate only when every check passes.</summary>
     public Guid RevealCandidate(DateTimeOffset now)
     {
-        if (CurpHash is null)
-        {
-            throw new DomainException(
-                ErrorCodes.Unauthorized,
-                "The portal access is not active yet.");
-        }
-
         if (IsExpired(now))
         {
             throw new DomainException(

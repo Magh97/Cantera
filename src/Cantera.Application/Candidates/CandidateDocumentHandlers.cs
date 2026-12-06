@@ -92,6 +92,14 @@ public sealed class ReviewCandidateDocumentHandler(ICandidateDocumentDirectory d
         documents.ReviewAsync(candidateId, documentId, approve, reason, reviewerId, cancellationToken);
 }
 
+/// <summary>V2-023. The portal reads the checklist of its own candidate before uploading a type.</summary>
+public sealed class ReadPortalDocumentsHandler(ICandidateDocumentDirectory documents)
+{
+    public Task<CandidateDocumentChecklist> HandleAsync(
+        Guid candidateId, CancellationToken cancellationToken) =>
+        documents.ChecklistAsync(candidateId, cancellationToken);
+}
+
 /// <summary>
 /// V2-020. The one gate the finalist validation and the contract call: every required type of the
 /// candidate record has to be approved. The message names each blocked type so the person knows
