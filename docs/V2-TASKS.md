@@ -1,8 +1,8 @@
 # Plan V2 — Paridad funcional
 
-**Estado:** `2.0.2` cerrada el 2026-12-06; `2.0.3` es la siguiente apertura.
+**Estado:** `2.0.2` cerrada el 2026-12-06; `2.0.3` abierta el 2026-12-06 con 12 tareas.
 
-**Progreso:** V2-001 a V2-028 cerradas. 2.0.2 completa: organización y portal de candidato con acceso GUID + CURP, expediente, foto, documentos, revisión, bloqueo, avisos y seguridad. Sigue 2.0.3, cuestionario de salud.
+**Progreso:** V2-001 a V2-028 cerradas. 2.0.2 completa: organización y portal de candidato con acceso GUID + CURP, expediente, foto, documentos, revisión, bloqueo, avisos y seguridad. 2.0.3 desglosada en V2-029 a V2-040; sigue V2-029, modelo de salud.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 
@@ -111,7 +111,37 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 
 **Totales 2.0.2:** 124 h · 50 puntos.
 
-## 6. Decisiones abiertas antes de 2.0.3
+## 6. 2.0.3 — Salud, desglosada
+
+**Criterio de done:** un candidato contesta su cuestionario de salud, las reglas por respuesta abren procedimientos que RH atiende, RH ve el tablero y exporta respuestas; solo RH y Administración leen salud y cada lectura queda registrada.
+
+**Decisiones tomadas al abrir 2.0.3:**
+
+- **Cuestionario versionado:** una versión publicada no se edita; un cambio crea la siguiente y las respuestas quedan atadas a la versión que contestaron.
+- **Reglas iniciales:** alergia, Infonavit y Fonacot, editables; cada regla puede abrir un procedimiento con prioridad y una alerta.
+- **Acceso:** solo RH y Administración leen respuestas y procedimientos. El candidato ve y contesta su propio cuestionario; no ve reglas, alertas ni procedimientos internos.
+- **Lectura registrada:** cada consulta de salud deja actor, candidato, motivo y hora en la bitácora.
+- **Borrador y envío:** el candidato guarda borrador; el envío cierra la captura salvo que RH la reabra.
+- **Exportación:** Excel con los mismos filtros del tablero; el archivo también deja auditoría.
+
+| ID | Tarea | Descripción | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | ---: | ---: | :--- | :--- |
+| V2-029 | Modelo de salud | Tablas `health_question`, `health_option`, `health_answer`, `health_condition`, `health_rule`, `health_procedure`, `health_procedure_log` y `health_access_log`; versión del cuestionario, RLS y migración | 8 | 3 | V2-028 | La migración aplica; una respuesta por candidato, pregunta y versión; una regla solo referencia opciones existentes |
+| V2-030 | Editor del cuestionario | CRUD de preguntas, opciones, orden, activo y versión; publicar una versión y retirar otra; solo RH y Admin | 8 | 3 | V2-029 | Una versión publicada no se edita; publicar la siguiente conserva las respuestas de la anterior |
+| V2-031 | Reglas por respuesta | Reglas alergia, Infonavit y Fonacot sembradas y editables; cada regla abre un procedimiento con prioridad y alerta; vista previa y auditoría | 8 | 3 | V2-029 | Una respuesta que coincide abre el procedimiento; editar la regla cambia el resultado de la siguiente respuesta |
+| V2-032 | Condiciones y subpreguntas | Árbol de condiciones sobre respuestas; visibilidad y obligatoriedad calculadas en el servidor; validación del envío | 8 | 3 | V2-029 | Una subpregunta aparece solo con su respuesta padre; una respuesta obligatoria oculta no bloquea el envío |
+| V2-033 | Expediente de salud | `GET` y `PUT /portal/health`: borrador y envío del candidato del token; respuestas, progreso de la sección y estado; RH lee el mismo expediente | 8 | 3 | V2-032 | El candidato guarda borrador y envía; RH ve respuestas y estado; un bloqueado no entra |
+| V2-034 | Procedimientos por atender | Procedimientos abiertos por regla: estado pendiente o atendido, prioridad, notas, responsable y bitácora de atención; endpoint RH | 8 | 3 | V2-031, V2-033 | Una respuesta que coincide abre un procedimiento; atenderlo deja nota y hora; el pendiente aparece en la cola |
+| V2-035 | Bitácora de accesos | Cada lectura de salud registra actor, candidato, motivo y hora; solo RH y Admin; la bitácora no se edita | 4 | 2 | V2-033 | Una lectura deja una fila; el candidato y los demás roles no ven la bitácora |
+| V2-036 | Tablero de salud | Progreso por candidato, filtros por estado y regla, indicadores y distribución por pregunta; consulta única | 8 | 3 | V2-033, V2-034 | El tablero cuadra con las respuestas y los procedimientos; cada filtro cambia las cifras |
+| V2-037 | Exportación de salud | Excel de respuestas y procedimientos con los filtros del tablero; auditoría del archivo | 6 | 3 | V2-033, V2-034 | El archivo trae las mismas filas que el tablero; exportar deja auditoría |
+| V2-038 | Cuestionario en el portal | Sección Salud en el expediente del portal: preguntas, condiciones, borrador, envío, progreso y aviso de solo lectura tras enviar; español y móvil primero | 8 | 3 | V2-033 | El candidato contesta y envía; la salud ya cuenta en el progreso; al reenviar no puede editar sin reapertura |
+| V2-039 | Salud en RH | Pestaña Salud en el candidato: respuestas, procedimientos, atención con nota y bitácora; enlace al tablero y exportación | 8 | 3 | V2-034, V2-036 | RH atiende un procedimiento desde la ficha; la bitácora muestra la lectura; el tablero y el candidato coinciden |
+| V2-040 | Pruebas y seguridad de salud | Restricciones por rol, aislamiento entre tenants, bitácora de lectura, borrador/envío, reglas y e2e del flujo de salud en Chromium y Chrome | 6 | 3 | V2-038, V2-039 | Un rol sin permiso recibe 403; otro tenant no lee; el e2e contesta, abre procedimiento y lo atiende |
+
+**Totales 2.0.3:** 88 h · 35 puntos.
+
+## 7. Decisiones abiertas antes de 2.0.4
 
 | Decisión | Default propuesto |
 | :--- | :--- |
@@ -122,9 +152,9 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 | Import del cliente | El Admin cliente importa su organización; el Admin de agencia, cualquiera de sus clientes |
 | Nombre del estado | “Finalista propuesto”, “Finalista confirmado”, “Finalista validado”, “Contratado” |
 
-## 7. Reglas de ejecución
+## 8. Reglas de ejecución
 
-- Cada release se desglosa al abrirse, no antes: 2.0.1 y 2.0.2 están finas; 2.0.3 se desglosa al cerrar 2.0.2.
+- Cada release se desglosa al abrirse, no antes: 2.0.1, 2.0.2 y 2.0.3 están finas; 2.0.4 se desglosa al cerrar 2.0.3.
 - Cada tarea tiene prueba de aceptación; una pantalla sin axe y teclado no se cierra.
 - Los cambios de esquema actualizan `SCHEMA.md`, `API.md` y el contrato antes de implementar.
 - El contrato y las rutas se comparan en el build (T-144); una operación nueva sin ruta o sin contrato falla.
