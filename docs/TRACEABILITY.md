@@ -126,7 +126,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | Requirement | Endpoints | Tables | Test |
 | :--- | :--- | :--- | :--- |
 | CAN-01 | `POST /candidates` | candidate, intake | integration: intake linked |
-| CAN-02 | `GET /candidates` `POST /candidates` `PATCH /candidates/{id}` | candidate | integration: unique email per tenant |
+| CAN-02 | `GET /candidates` `POST /candidates` `PATCH /candidates/{id}` `GET /portal/record` `PUT /portal/record` | candidate, candidate_profile | integration: unique email per tenant; the portal record is scoped to its token |
 | CAN-03 | `POST /candidates/{id}/merge` | candidate, application | integration: applications moved |
 | CAN-04 | `POST /candidates` | candidate_consent | unit: missing consent rejected |
 | CAN-05 | `POST /candidates/{id}/erase` | candidate, stored_file | integration: anonymized, files deleted |

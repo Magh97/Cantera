@@ -190,6 +190,8 @@ builder.Services.AddScoped<UpdateCandidateHandler>();
 builder.Services.AddScoped<MergeCandidatesHandler>();
 builder.Services.AddScoped<EraseCandidateHandler>();
 builder.Services.AddScoped<PortalAuthHandler>();
+builder.Services.AddScoped<ReadPortalRecordHandler>();
+builder.Services.AddScoped<SavePortalRecordHandler>();
 builder.Services.AddScoped<QuestionnaireHandlers>();
 builder.Services.AddScoped<VacancyQuestionnaireHandlers>();
 builder.Services.AddScoped<ScreenApplicationHandler>();

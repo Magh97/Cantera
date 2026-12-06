@@ -2,7 +2,6 @@ using Cantera.Api.Security;
 using Cantera.Application.Candidates;
 
 namespace Cantera.Api.Endpoints;
-
 /// <summary>
 /// V2-013 and V2-014. The portal group. Its guard validates the portal audience and binds the
 /// candidate's tenant; the routes here answer from that session and never from a user account.
@@ -34,6 +33,37 @@ public static class PortalEndpoints
             .WithTags("Portal")
             .RequireRateLimiting("portal")
             .AllowAnonymous();
+
+        endpoints.MapGet("/record", async (
+                CurrentPortalSession session,
+                ReadPortalRecordHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                var record = await handler.HandleAsync(
+                    session.Require().CandidateId, cancellationToken);
+
+                return Results.Ok(record);
+            })
+            .WithName("portal.record")
+            .WithSummary("The candidate's record with its personal data and progress")
+            .WithTags("Portal")
+            .RequirePortalSession();
+
+        endpoints.MapPut("/record", async (
+                PortalRecordCommand command,
+                CurrentPortalSession session,
+                SavePortalRecordHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                var record = await handler.HandleAsync(
+                    session.Require().CandidateId, command, cancellationToken);
+
+                return Results.Ok(record);
+            })
+            .WithName("portal.record.save")
+            .WithSummary("Save the personal data of the candidate's record")
+            .WithTags("Portal")
+            .RequirePortalSession();
 
         endpoints.MapGet("/session", (CurrentPortalSession session) =>
             {

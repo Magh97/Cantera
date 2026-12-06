@@ -1,0 +1,237 @@
+using System.Text.Json.Nodes;
+using Cantera.Application.Abstractions;
+using Cantera.Application.Candidates;
+using Cantera.Domain.Candidates;
+using Cantera.Domain.Common;
+using Cantera.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Cantera.Infrastructure.Candidates;
+
+/// <summary>
+/// V2-015. The candidate's own record. The read masks the CURP and the NSS; the write accepts the
+/// identifiers only when the profile is being created (or corrected) and keeps the stored ones
+/// otherwise. The profile, the identity hash, the audit entry, the candidate event and the process
+/// event share one transaction, so a half-saved record cannot exist.
+/// </summary>
+public sealed class EfPortalRecordDirectory(
+    CanteraDbContext db,
+    ICurrentTenant currentTenant,
+    ISensitiveData sensitive,
+    IAuditWriter audit,
+    IProcessEventWriter events,
+    IClock clock) : IPortalRecordDirectory
+{
+    public async Task<PortalRecordView> ReadAsync(Guid candidateId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var candidate = await RequireCandidateAsync(candidateId, cancellationToken);
+        var profile = await db.CandidateProfiles
+            .AsNoTracking()
+            .SingleOrDefaultAsync(row => row.CandidateId == candidateId, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return ToView(candidate, profile);
+    }
+
+    public async Task<PortalRecordView> SavePersonalAsync(
+        Guid candidateId, PortalRecordCommand command, CancellationToken cancellationToken)
+    {
+        var now = clock.UtcNow;
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var candidate = await RequireCandidateAsync(candidateId, cancellationToken);
+        var profile = await db.CandidateProfiles
+            .SingleOrDefaultAsync(row => row.CandidateId == candidateId, cancellationToken);
+
+        if (profile is null && string.IsNullOrWhiteSpace(command.Curp))
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The first save needs the CURP.",
+                field: "curp");
+        }
+
+        if (profile is null && string.IsNullOrWhiteSpace(command.Nss))
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The first save needs the NSS.",
+                field: "nss");
+        }
+
+        var curp = string.IsNullOrWhiteSpace(command.Curp)
+            ? sensitive.Reveal(profile!.CurpCiphertext)
+            : command.Curp.Trim().ToUpperInvariant();
+        var nss = string.IsNullOrWhiteSpace(command.Nss)
+            ? sensitive.Reveal(profile!.NssCiphertext)
+            : command.Nss.Trim();
+
+        var curpHash = sensitive.Hash(curp);
+        var curpCiphertext = sensitive.Protect(curp);
+        var nssCiphertext = sensitive.Protect(nss);
+
+        var data = new CandidateProfileData(
+            curp,
+            nss,
+            command.BirthDate,
+            command.Street,
+            command.ExteriorNumber,
+            command.InteriorNumber,
+            command.Neighborhood,
+            command.City,
+            command.State,
+            command.PostalCode,
+            command.EmergencyName,
+            command.EmergencyRelationship,
+            command.EmergencyPhone);
+
+        var created = profile is null;
+        DateOnly? previousBirthDate = null;
+        string? previousCurpHash = null;
+
+        if (profile is null)
+        {
+            profile = CandidateProfile.Create(
+                TenantId(),
+                candidateId,
+                data,
+                curpHash,
+                curpCiphertext,
+                nssCiphertext,
+                now);
+
+            db.CandidateProfiles.Add(profile);
+        }
+        else
+        {
+            previousBirthDate = profile.BirthDate;
+            previousCurpHash = profile.CurpHash;
+            profile.Update(data, curpHash, curpCiphertext, nssCiphertext, now);
+        }
+
+        // V2-015. Correcting the CURP in the portal has to move the hash the sign-in compares.
+        var identity = await db.CandidatePortalIdentities
+            .SingleOrDefaultAsync(row => row.CandidateId == candidateId, cancellationToken);
+
+        if (identity is null)
+        {
+            db.CandidatePortalIdentities.Add(
+                CandidatePortalIdentity.Create(TenantId(), candidateId, curpHash, now));
+        }
+        else
+        {
+            identity.SetCurpHash(curpHash, now);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "candidate_profile",
+            entityId: profile.Id,
+            action: created ? "create" : "update",
+            before: created
+                ? null
+                : new { birthDate = previousBirthDate, curpHash = previousCurpHash },
+            after: new
+            {
+                birthDate = profile.BirthDate,
+                curpHash = profile.CurpHash,
+                curpMasked = sensitive.Mask(curp),
+                city = profile.City,
+                state = profile.State,
+            },
+            reason: null,
+            cancellationToken);
+
+        db.CandidateEvents.Add(new CandidateEvent
+        {
+            TenantId = TenantId(),
+            CandidateId = candidateId,
+            Kind = "record.updated",
+            ActorId = null,
+            Payload = new JsonObject
+            {
+                ["section"] = "personal",
+                ["completed"] = true,
+            },
+        });
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        await events.WriteAsync(
+            entity: "candidate",
+            entityId: candidateId,
+            action: "record.updated",
+            organizationId: null,
+            data: new { section = "personal", completed = true },
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return ToView(candidate, profile);
+    }
+
+    private async Task<Candidate> RequireCandidateAsync(Guid candidateId, CancellationToken cancellationToken)
+    {
+        var candidate = await db.Candidates
+            .AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == candidateId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.Unauthorized, "The portal record does not exist.");
+
+        if (candidate.AnonymizedAt is not null)
+        {
+            throw new DomainException(ErrorCodes.Unauthorized, "The portal record does not exist.");
+        }
+
+        if (candidate.Blocked)
+        {
+            throw new DomainException(
+                ErrorCodes.CandidateBlocked,
+                "The candidate is blocked from contact.");
+        }
+
+        return candidate;
+    }
+
+    private PortalRecordView ToView(Candidate candidate, CandidateProfile? profile)
+    {
+        var personal = profile is null
+            ? new PortalPersonalView(null, false, null, false, null, null, null, null, null, null, null, null, null, null, null)
+            : new PortalPersonalView(
+                sensitive.Mask(sensitive.Reveal(profile.CurpCiphertext)),
+                true,
+                sensitive.Mask(sensitive.Reveal(profile.NssCiphertext)),
+                true,
+                profile.BirthDate,
+                profile.Street,
+                profile.ExteriorNumber,
+                profile.InteriorNumber,
+                profile.Neighborhood,
+                profile.City,
+                profile.State,
+                profile.PostalCode,
+                profile.EmergencyName,
+                profile.EmergencyRelationship,
+                profile.EmergencyPhone);
+
+        var personalComplete = profile is not null;
+
+        return new PortalRecordView(
+            candidate.Id,
+            candidate.FullName,
+            candidate.Email,
+            candidate.Phone,
+            personal,
+            PortalProgress.Compute(personalComplete),
+            PortalProgress.NextStep(personalComplete),
+            Photo: null,
+            Documents: []);
+    }
+
+    private Guid TenantId() =>
+        currentTenant.TenantId
+        ?? throw new InvalidOperationException("A portal record is read inside a tenant; none is bound.");
+}
