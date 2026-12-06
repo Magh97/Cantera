@@ -1,6 +1,6 @@
 # Data model
 
-Fifty-four tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
+Fifty-five tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
 
 **Related:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`API.md`](API.md) · [`SPEC.md`](SPEC.md) · ADR [`0002`](adr/0002-tenancy-single-schema-rls.md), [`0007`](adr/0007-uuidv7-money-and-time.md)
 
@@ -23,7 +23,7 @@ TENANT ── IAM ── AUD ── SYS
 | Tenant and identity | 14 | `tenant`, `tenant_setting`, `tenant_host`, `oidc_login`, `organization`, `organization_membership`, `user_invitation`, `license`, `user_account`, `role`, `user_role`, `refresh_token`, `audit_log`, `process_event` |
 | Organization and catalogs | 10 | `org_unit`, `position`, `employee`, `job_template`, `job_template_responsibility`, `job_template_skill`, `publication_channel`, `publication_template`, `document_type`, `job_template_document` |
 | Request and vacancy | 6 | `headcount_request`, `request_approval`, `request_assignment`, `vacancy`, `vacancy_channel`, `publication_record` |
-| Intake and candidate | 5 | `intake`, `stored_file`, `candidate`, `candidate_consent`, `candidate_event` |
+| Intake and candidate | 6 | `intake`, `stored_file`, `candidate`, `candidate_profile`, `candidate_consent`, `candidate_event` |
 | Questionnaire and pipeline | 11 | `questionnaire`, `questionnaire_question`, `questionnaire_condition`, `vacancy_questionnaire`, `screening_decision`, `pipeline_stage`, `application`, `stage_transition`, `interview`, `interview_panel`, `interview_feedback` |
 | Closing and messaging | 5 | `offer`, `contract`, `hiring_document`, `notification_template`, `notification_log` |
 
@@ -625,6 +625,33 @@ create table candidate_event (
   actor_id      uuid references user_account(id),
   occurred_at   timestamptz not null default now()
 );
+
+-- V2-011. The candidate's personal record. The CURP is stored as a hash for the portal check and
+-- as a ciphertext for the authorized reader; the clear value never reaches this table.
+create table candidate_profile (
+  id                     uuid primary key,
+  tenant_id              uuid not null references tenant(id),
+  candidate_id           uuid not null unique references candidate(id) on delete cascade,
+  curp_hash              varchar(64) not null,
+  curp_ciphertext        text not null,
+  nss_ciphertext         text not null,
+  birth_date             date not null,
+  street                 text not null,
+  exterior_number        text not null,
+  interior_number        text,
+  neighborhood           text not null,
+  city                   text not null,
+  state                  text not null,
+  postal_code            varchar(5) not null,
+  emergency_name         text not null,
+  emergency_relationship text not null,
+  emergency_phone        text not null,
+  created_at             timestamptz not null,
+  updated_at             timestamptz not null
+);
+
+create index candidate_profile_curp_ix
+on candidate_profile (tenant_id, curp_hash);
 
 -- ============================================================ Pipeline
 create table pipeline_stage (

@@ -117,3 +117,46 @@ internal sealed class CandidateEventConfiguration : IEntityTypeConfiguration<Can
         payload => payload.ToJsonString(Json).GetHashCode(),
         payload => JsonNode.Parse(payload.ToJsonString(Json)) as JsonObject ?? new JsonObject());
 }
+
+/// <summary>V2-011. One profile per candidate; the hash and the ciphertexts are the only copies.</summary>
+internal sealed class CandidateProfileConfiguration : IEntityTypeConfiguration<CandidateProfile>
+{
+    public void Configure(EntityTypeBuilder<CandidateProfile> builder)
+    {
+        builder.ToTable("candidate_profile");
+        builder.HasKey(profile => profile.Id);
+
+        builder.Property(profile => profile.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(profile => profile.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(profile => profile.CandidateId).HasColumnName("candidate_id").IsRequired();
+        builder.Property(profile => profile.CurpHash).HasColumnName("curp_hash").HasMaxLength(64).IsRequired();
+        builder.Property(profile => profile.CurpCiphertext).HasColumnName("curp_ciphertext").IsRequired();
+        builder.Property(profile => profile.NssCiphertext).HasColumnName("nss_ciphertext").IsRequired();
+        builder.Property(profile => profile.BirthDate).HasColumnName("birth_date").IsRequired();
+        builder.Property(profile => profile.Street).HasColumnName("street").IsRequired();
+        builder.Property(profile => profile.ExteriorNumber).HasColumnName("exterior_number").IsRequired();
+        builder.Property(profile => profile.InteriorNumber).HasColumnName("interior_number");
+        builder.Property(profile => profile.Neighborhood).HasColumnName("neighborhood").IsRequired();
+        builder.Property(profile => profile.City).HasColumnName("city").IsRequired();
+        builder.Property(profile => profile.State).HasColumnName("state").IsRequired();
+        builder.Property(profile => profile.PostalCode).HasColumnName("postal_code").HasMaxLength(5).IsRequired();
+        builder.Property(profile => profile.EmergencyName).HasColumnName("emergency_name").IsRequired();
+        builder.Property(profile => profile.EmergencyRelationship).HasColumnName("emergency_relationship").IsRequired();
+        builder.Property(profile => profile.EmergencyPhone).HasColumnName("emergency_phone").IsRequired();
+        builder.Property(profile => profile.CreatedAt).HasColumnName("created_at").IsRequired();
+        builder.Property(profile => profile.UpdatedAt).HasColumnName("updated_at").IsRequired();
+
+        builder.HasIndex(profile => profile.CandidateId).IsUnique();
+        builder.HasIndex(profile => new { profile.TenantId, profile.CurpHash });
+
+        builder.HasOne<Domain.Tenancy.Tenant>()
+            .WithMany()
+            .HasForeignKey(profile => profile.TenantId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne<Candidate>()
+            .WithMany()
+            .HasForeignKey(profile => profile.CandidateId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

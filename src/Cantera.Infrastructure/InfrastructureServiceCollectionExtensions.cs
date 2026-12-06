@@ -118,10 +118,12 @@ public static class InfrastructureServiceCollectionExtensions
             configuration["Secrets:Key"]
             ?? configuration["Auth:SigningKey"]
             ?? throw new InvalidOperationException("Secrets:Key or Auth:SigningKey is required.")));
+        services.AddSingleton<ISensitiveData, SensitiveData>();
         services.AddScoped<IVacancyDirectory, EfVacancyDirectory>();
         services.AddScoped<IPublicationLog, EfVacancyDirectory>();
         services.AddScoped<IIntakeDirectory, EfIntakeDirectory>();
         services.AddScoped<ICandidateDirectory, EfCandidateDirectory>();
+        services.AddScoped<ICandidateProfileDirectory, EfCandidateProfileDirectory>();
         services.AddScoped<ICandidateEraser, EfCandidateEraser>();
         services.AddScoped<IRetentionSweepJob, EfRetentionSweepJob>();
         services.AddScoped<IQuestionnaireDirectory, EfQuestionnaireDirectory>();

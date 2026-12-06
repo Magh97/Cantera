@@ -298,6 +298,108 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.ToTable("candidate_event", (string)null);
                 });
 
+            modelBuilder.Entity("Cantera.Domain.Candidates.CandidateProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("BirthDate")
+                        .HasColumnType("date")
+                        .HasColumnName("birth_date");
+
+                    b.Property<Guid>("CandidateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidate_id");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("city");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CurpCiphertext")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("curp_ciphertext");
+
+                    b.Property<string>("CurpHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("curp_hash");
+
+                    b.Property<string>("EmergencyName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("emergency_name");
+
+                    b.Property<string>("EmergencyPhone")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("emergency_phone");
+
+                    b.Property<string>("EmergencyRelationship")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("emergency_relationship");
+
+                    b.Property<string>("ExteriorNumber")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("exterior_number");
+
+                    b.Property<string>("InteriorNumber")
+                        .HasColumnType("text")
+                        .HasColumnName("interior_number");
+
+                    b.Property<string>("Neighborhood")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("neighborhood");
+
+                    b.Property<string>("NssCiphertext")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("nss_ciphertext");
+
+                    b.Property<string>("PostalCode")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("postal_code");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("state");
+
+                    b.Property<string>("Street")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("street");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CandidateId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CurpHash");
+
+                    b.ToTable("candidate_profile", (string)null);
+                });
+
             modelBuilder.Entity("Cantera.Domain.Candidates.Intake", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3160,6 +3262,21 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.HasOne("Cantera.Domain.Candidates.Candidate", null)
                         .WithMany()
                         .HasForeignKey("CandidateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Candidates.CandidateProfile", b =>
+                {
+                    b.HasOne("Cantera.Domain.Candidates.Candidate", null)
+                        .WithMany()
+                        .HasForeignKey("CandidateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
