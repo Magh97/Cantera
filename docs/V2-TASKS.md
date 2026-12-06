@@ -1,8 +1,8 @@
 # Plan V2 — Paridad funcional
 
-**Estado:** `2.0.2` cerrada el 2026-12-06; `2.0.3` cerrada el 2026-12-06 con 12 tareas.
+**Estado:** `2.0.3` cerrada el 2026-12-06; `2.0.4` abierta el 2026-12-06 con 14 tareas.
 
-**Progreso:** V2-001 a V2-040 cerradas. 2.0.1, 2.0.2 y 2.0.3 completas. El siguiente bloque es `2.0.4`, solicitudes y aprobación.
+**Progreso:** V2-001 a V2-040 cerradas. 2.0.1, 2.0.2 y 2.0.3 completas. 2.0.4 en curso: V2-041 a V2-054 planificadas; arranca con V2-041, modelo de solicitudes.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 
@@ -141,7 +141,39 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 
 **Totales 2.0.3:** 88 h · 35 puntos.
 
-## 7. Decisiones abiertas antes de 2.0.4
+## 7. 2.0.4 - Solicitudes y aprobación, desglosada
+
+**Criterio de done:** una solicitud temporal y una baja recorren su cadena y se envían en la fecha elegida.
+
+**Decisiones tomadas al abrir 2.0.4:**
+
+- **Tipos:** a `nuevo` y `reemplazo` se suman `temporal` (vigencia con inicio y fin), `extensión` (prorroga un temporal aprobado y nombra la nueva fecha fin) y `baja` (empleado y fecha efectiva, con el tipo de baja que ya existe). Solo nuevo, reemplazo y temporal crean vacante.
+- **Cadena:** el encargado directo sigue siendo el nivel 1 cuando existe; los aprobadores fijos de la unidad, luego los de la organización y luego los del tenant ocupan los niveles siguientes; Dirección cierra. Sin configuración se conserva la cadena de dos niveles.
+- **Autoaprobación:** un nivel sin persona —encargado ausente o aprobador fijo inactivo— se registra como aprobado automático con actor sistema y base `automatic`, no aparece en la bandeja y la cadena continúa; nunca deja la solicitud detenida.
+- **Envío programado:** la solicitud sigue en borrador con `scheduled_at`; el job la envía en la fecha elegida y solo entonces nace el nivel 1. Cancelar la programación la devuelve a borrador simple. "Al final del día" es 18:00 de la organización.
+- **Aprobadores fijos:** cuentas con rol Aprobador, administradas por RH y Administración, una por nivel y ámbito (unidad u organización), sin duplicar nivel.
+- **Baja:** la baja aprobada usa la regla de baja del empleado (tipo y fecha) y no crea vacante; el empleado queda inactivo con su fecha de salida.
+
+| ID | Tarea | Descripción | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | ---: | ---: | :--- | :--- |
+| V2-041 | Modelo de solicitudes V2 | Tipos temporal, extensión y baja; fechas del temporal, solicitud extendida, empleado de la baja y fecha efectiva; programación (`scheduled_at`, `sent_at`); tabla `request_approver` por unidad u organización; RLS y migración | 8 | 3 | V2-010 | La migración aplica; cada tipo guarda sus campos y un aprobador fijo solo apunta a cuentas del tenant |
+| V2-042 | Reglas por tipo de solicitud | Validación de temporal, extensión y baja; la extensión exige un temporal aprobado y una fecha mayor; la baja exige empleado activo y fecha; extensión y baja no se convierten en vacante | 8 | 3 | V2-041 | Un temporal exige fin posterior al inicio; la extensión y la baja inválidas se rechazan; nuevo y reemplazo siguen igual |
+| V2-043 | Cadena de aprobación configurable | Cadena multinivel: encargado, aprobadores fijos por unidad, organización y tenant, y Dirección; el último nivel aprueba; la decisión fuera de orden responde 409; la ronda conserva sus aprobaciones | 8 | 3 | V2-041 | Tres niveles deciden en orden y el último aprueba; adelantar un nivel responde 409; sin configuración se conservan los dos niveles |
+| V2-044 | Autoaprobación sin encargado | Un nivel sin persona se registra como automático con actor sistema y base `automatic`; la cadena sigue y la bandeja no lo ofrece | 6 | 3 | V2-043 | Un nivel vacante queda automático y no detiene la solicitud; la bitácora lo muestra como sistema |
+| V2-045 | Aprobadores fijos, API | `GET`, `POST`, `PATCH` y `DELETE` de aprobadores por unidad u organización; solo RH y Administración; una cuenta sin rol Aprobador o un nivel duplicado responde 422; auditoría | 8 | 3 | V2-041 | RH lista, crea, edita y desactiva aprobadores; Reclutador recibe 403; el duplicado y la cuenta sin rol se rechazan |
+| V2-046 | Aprobadores fijos, pantalla | Catálogo de aprobadores por ámbito en Catálogos: unidad u organización, nivel y cuenta; activar y desactivar; español y teclado | 4 | 2 | V2-045 | Agregar o desactivar un aprobador cambia la cadena de la siguiente solicitud |
+| V2-047 | Envío programado, API | Enviar ahora o con `sendAt`: la solicitud queda en borrador programada; fecha pasada responde 422; cancelar la programación la devuelve a borrador; auditoría y evento | 8 | 3 | V2-041 | Programar deja la solicitud en borrador con fecha; una programada no se decide; cancelar la deja lista para editar |
+| V2-048 | Job de envío programado | Job del worker con lock: las programadas vencidas pasan a `pending_approval` una sola vez, dejan evento y notifican al nivel 1; las futuras no se tocan | 6 | 3 | V2-047 | Con el reloj de prueba, la vencida se envía una vez y la futura sigue programada; el job registra su corrida |
+| V2-049 | Programación en la pantalla | El borrador ofrece enviar ahora, elegir fecha y hora o "al final del día" (18:00); la solicitud programada muestra su fecha y se cancela antes del envío | 6 | 3 | V2-047 | La fecha elegida se ve en el detalle; cancelar devuelve el borrador; el envío ahora no pide fecha |
+| V2-050 | Asistente por tipo | El asistente pide solo lo que el tipo necesita: vigencia del temporal, solicitud y nueva fecha de la extensión, empleado y fecha de la baja; errores en español por campo | 8 | 3 | V2-042 | Cada uno de los cinco tipos se crea con sus campos y sin los ajenos; los errores señalan el campo |
+| V2-051 | Bandeja y detalle multinivel | La bandeja muestra el nivel pendiente y a quién espera; el detalle pinta los campos del tipo, la cadena completa y la programación; cada nivel decide desde la bandeja | 8 | 3 | V2-043, V2-050 | La bandeja y el detalle coinciden en nivel y estado; una solicitud de tres niveles se aprueba desde la bandeja |
+| V2-052 | Baja aprobada | La baja aprobada marca al empleado como inactivo con su fecha y tipo, sin crear vacante; repetir la aprobación no duplica el efecto | 6 | 3 | V2-042, V2-051 | El empleado queda inactivo con su fecha; la baja no crea vacante; el segundo intento no cambia nada |
+| V2-053 | Notificaciones de la cadena | Cada nivel recibe su aviso al enviarse y cada decisión avisa al siguiente; el envío programado avisa cuando el job dispara; sin SMTP el aviso queda en la cola | 4 | 2 | V2-043, V2-047 | El nivel 1 recibe el aviso del envío; aprobar avisa al siguiente; el programado avisa en su fecha |
+| V2-054 | Pruebas y e2e de solicitudes | Restricciones por rol, aislamiento entre tenants, cadena, autoaprobación y programación; e2e de un temporal programado y una baja que recorren su cadena en Chromium y Chrome | 6 | 3 | V2-044, V2-046, V2-048, V2-049, V2-051, V2-052, V2-053 | Un rol sin permiso recibe 403; otro tenant no lee; el e2e envía en la fecha elegida y la baja deja al empleado inactivo |
+
+**Totales 2.0.4:** 94 h · 40 puntos.
+
+## 8. Decisiones abiertas de 2.0.5 en adelante
 
 | Decisión | Default propuesto |
 | :--- | :--- |
@@ -152,9 +184,9 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 | Import del cliente | El Admin cliente importa su organización; el Admin de agencia, cualquiera de sus clientes |
 | Nombre del estado | “Finalista propuesto”, “Finalista confirmado”, “Finalista validado”, “Contratado” |
 
-## 8. Reglas de ejecución
+## 9. Reglas de ejecución
 
-- Cada release se desglosa al abrirse, no antes: 2.0.1, 2.0.2 y 2.0.3 están finas; 2.0.4 se desglosa al cerrar 2.0.3.
+- Cada release se desglosa al abrirse, no antes: 2.0.1 a 2.0.4 están finas; 2.0.5 se desglosa al cerrar 2.0.4.
 - Cada tarea tiene prueba de aceptación; una pantalla sin axe y teclado no se cierra.
 - Los cambios de esquema actualizan `SCHEMA.md`, `API.md` y el contrato antes de implementar.
 - El contrato y las rutas se comparan en el build (T-144); una operación nueva sin ruta o sin contrato falla.
