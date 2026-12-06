@@ -33,6 +33,13 @@ public static class RequestApproverEndpoints
             .WithName("request-approvers.list")
             .WithSummary("The fixed approvers, optionally filtered by unit or organization");
 
+        group.MapGet("/accounts", async (
+                ListApproverAccountsHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(cancellationToken)))
+            .WithName("request-approvers.accounts")
+            .WithSummary("The active accounts that hold the Aprobador role");
+
         group.MapPost("/", async (
                 ApproverRequest request,
                 CreateRequestApproverHandler handler,

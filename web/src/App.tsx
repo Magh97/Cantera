@@ -39,6 +39,7 @@ import { CandidateDetailScreen } from './screens/candidates/CandidateDetailScree
 import { AppShell } from './shell/AppShell'
 import { HealthQuestionnaireScreen } from './screens/health/HealthQuestionnaireScreen'
 import { HealthDashboardScreen } from './screens/health/HealthDashboardScreen'
+import { RequestApproverScreen } from './screens/requests/RequestApproverScreen'
 
 /**
  * Three states: resuming a stored session, anonymous, signed in. The resuming state is a
@@ -131,6 +132,7 @@ export default function App() {
           <Route path="catalogos/personal/:id" element={<EmployeeDetail />} />
           <Route path="catalogos/organizacion" element={<OrgScreen />} />
           <Route path="catalogos/organigrama" element={<ChartScreen />} />
+          <Route path="catalogos/aprobadores" element={<RequestApproverScreen />} />
           {profile.roles.includes('administrator') ? (
             <>
               <Route path="administracion" element={<SettingsScreen />} />

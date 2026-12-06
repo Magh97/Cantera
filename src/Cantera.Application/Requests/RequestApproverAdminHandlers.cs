@@ -22,8 +22,10 @@ public sealed record RequestApproverCommand(
     Guid? UserId,
     bool? Active);
 
-/// <summary>
-/// V2-045. The catalogue of fixed approvers, read and written by the Gerente de RH and the
+/// <summary>V2-046. One account that can be a fixed approver: active and holds the Aprobador role.</summary>
+public sealed record ApproverAccountRow(Guid Id, string Email, string FullName);
+
+/// <summary>V2-045 and V2-046. The catalogue of fixed approvers, read and written by the Gerente de RH and the
 /// administrator. A scope is zero or one of unit and organization; the account must be active and
 /// hold the Aprobador role; a level repeats only across scopes.
 /// </summary>
@@ -33,6 +35,8 @@ public interface IRequestApproverAdminDirectory
         Guid? unitId,
         Guid? organizationId,
         CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ApproverAccountRow>> ListAccountsAsync(CancellationToken cancellationToken);
 
     Task<RequestApproverView> CreateAsync(
         RequestApproverCommand command,
@@ -55,6 +59,12 @@ public sealed class ListRequestApproversHandler(IRequestApproverAdminDirectory d
         Guid? organizationId,
         CancellationToken cancellationToken) =>
         directory.ListAsync(unitId, organizationId, cancellationToken);
+}
+
+public sealed class ListApproverAccountsHandler(IRequestApproverAdminDirectory directory)
+{
+    public Task<IReadOnlyList<ApproverAccountRow>> HandleAsync(CancellationToken cancellationToken) =>
+        directory.ListAccountsAsync(cancellationToken);
 }
 
 public sealed class CreateRequestApproverHandler(IRequestApproverAdminDirectory directory)

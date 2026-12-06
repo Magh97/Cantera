@@ -84,6 +84,27 @@ public sealed class EfRequestApproverDirectory(
         return views;
     }
 
+    public async Task<IReadOnlyList<ApproverAccountRow>> ListAccountsAsync(CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var rows = await (
+            from user in db.UserAccounts.AsNoTracking()
+            join userRole in db.UserRoles.AsNoTracking() on user.Id equals userRole.UserId
+            join role in db.Roles.AsNoTracking() on userRole.RoleId equals role.Id
+            where user.Active && role.Key == RoleKeys.Approver
+            select new { user.Id, user.Email, user.FullName })
+            .Distinct()
+            .OrderBy(row => row.FullName)
+            .ToListAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return rows
+            .Select(row => new ApproverAccountRow(row.Id, row.Email, row.FullName))
+            .ToList();
+    }
+
     public async Task<RequestApproverView> CreateAsync(
         RequestApproverCommand command,
         CancellationToken cancellationToken)

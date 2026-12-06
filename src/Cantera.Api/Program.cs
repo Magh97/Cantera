@@ -174,6 +174,7 @@ builder.Services.AddScoped<CancelRequestHandler>();
 builder.Services.AddScoped<GetRequestHandler>();
 builder.Services.AddScoped<ListRequestsHandler>();
 builder.Services.AddScoped<ListRequestApproversHandler>();
+builder.Services.AddScoped<ListApproverAccountsHandler>();
 builder.Services.AddScoped<CreateRequestApproverHandler>();
 builder.Services.AddScoped<UpdateRequestApproverHandler>();
 builder.Services.AddScoped<DeactivateRequestApproverHandler>();
