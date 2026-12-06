@@ -23,7 +23,12 @@ public static class RequestEndpoints
         decimal? BudgetMonthly,
         string? FundingSource,
         Guid? ReplacesEmployeeId,
-        Guid? OnBehalfOfEmployeeId);
+        Guid? OnBehalfOfEmployeeId,
+        DateOnly? TemporaryEndDate,
+        Guid? ExtendsRequestId,
+        Guid? TerminatesEmployeeId,
+        DateOnly? TerminationDate,
+        string? TerminationKind);
 
     private sealed record DecisionRequest(string? Decision, short? Level, string? Reason);
 
@@ -53,7 +58,12 @@ public static class RequestEndpoints
                         request.BudgetMonthly,
                         request.FundingSource,
                         request.ReplacesEmployeeId,
-                        request.OnBehalfOfEmployeeId),
+                        request.OnBehalfOfEmployeeId,
+                        request.TemporaryEndDate,
+                        request.ExtendsRequestId,
+                        request.TerminatesEmployeeId,
+                        request.TerminationDate,
+                        request.TerminationKind),
                     cancellationToken);
 
                 return Results.Created($"/api/v1/requests/{created.Id}", created);

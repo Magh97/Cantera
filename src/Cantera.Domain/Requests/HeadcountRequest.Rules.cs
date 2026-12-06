@@ -91,6 +91,162 @@ public sealed partial class HeadcountRequest
         ReplacesEmployeeId = id;
     }
 
+    /// <summary>
+    /// V2-042. A temporary request carries its own window: the first day is the target start and
+    /// the last is the temporary end, and the end must be after the start.
+    /// </summary>
+    public void PlanAsTemporary(DateOnly? start, DateOnly? end)
+    {
+        if (start is not { } first)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "A temporary request names its first day.",
+                field: "targetStartDate");
+        }
+
+        if (end is not { } last)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "A temporary request names its last day.",
+                field: "temporaryEndDate");
+        }
+
+        if (last <= first)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The last day of a temporary request must be after its first day.",
+                field: "temporaryEndDate");
+        }
+
+        Kind = RequestKind.Temporary;
+        TargetStartDate = first;
+        TemporaryEndDate = last;
+        ReplacesEmployeeId = null;
+        ExtendsRequestId = null;
+        TerminatesEmployeeId = null;
+        TerminationDate = null;
+        TerminationKind = null;
+    }
+
+    /// <summary>
+    /// V2-042. An extension prolongs an approved temporary request and must end after it. The new
+    /// period starts the day after the extended one, so the request states both dates.
+    /// </summary>
+    public void PlanAsExtension(
+        Guid? extendsRequestId,
+        bool extendsApprovedTemporary,
+        DateOnly? extendedEnd,
+        DateOnly? newEnd)
+    {
+        if (extendsRequestId is not { } id || id == Guid.Empty)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "An extension names the temporary request it prolongs.",
+                field: "extendsRequestId");
+        }
+
+        if (!extendsApprovedTemporary)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "An extension prolongs an approved temporary request.",
+                field: "extendsRequestId");
+        }
+
+        if (extendedEnd is not { } current)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The extended request has no end to prolong.",
+                field: "extendsRequestId");
+        }
+
+        if (newEnd is not { } last || last <= current)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "An extension must end after the request it prolongs.",
+                field: "temporaryEndDate");
+        }
+
+        Kind = RequestKind.Extension;
+        ExtendsRequestId = id;
+        TargetStartDate = current.AddDays(1);
+        TemporaryEndDate = last;
+        ReplacesEmployeeId = null;
+        TerminatesEmployeeId = null;
+        TerminationDate = null;
+        TerminationKind = null;
+    }
+
+    /// <summary>V2-042. A termination names an active employee, the day it takes effect and its kind.</summary>
+    public void PlanAsTermination(
+        Guid? employeeId,
+        bool employeeActive,
+        DateOnly? date,
+        Org.TerminationKind? kind)
+    {
+        if (employeeId is not { } id || id == Guid.Empty)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "A termination names the employee who leaves.",
+                field: "terminatesEmployeeId");
+        }
+
+        if (!employeeActive)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "That employee is no longer on the roster.",
+                field: "terminatesEmployeeId");
+        }
+
+        if (date is not { } effective)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "A termination names the day it takes effect.",
+                field: "terminationDate");
+        }
+
+        if (kind is not { } termination)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "A termination names its kind: voluntary or involuntary.",
+                field: "terminationKind");
+        }
+
+        Kind = RequestKind.Termination;
+        TerminatesEmployeeId = id;
+        TerminationDate = effective;
+        TerminationKind = termination;
+        TargetStartDate = effective;
+        ReplacesEmployeeId = null;
+        ExtendsRequestId = null;
+        TemporaryEndDate = null;
+    }
+
+    /// <summary>
+    /// V2-042. Only a request that opens a seat becomes a vacancy. An extension prolongs a hire and
+    /// a termination ends one; neither is a search, and the schema of the vacancy would misstate it.
+    /// </summary>
+    public void EnsureCanBecomeVacancy()
+    {
+        if (Kind is RequestKind.Extension or RequestKind.Termination)
+        {
+            throw new DomainException(
+                ErrorCodes.RequestStateInvalid,
+                "An extension or a termination does not become a vacancy.",
+                field: "kind");
+        }
+    }
+
     /// <summary>The unit follows the position, exactly as it does for the person who fills it.</summary>
     public void FillPosition(Guid positionId, Guid unitId, Guid templateId)
     {

@@ -147,6 +147,8 @@ public sealed class CreateVacancyHandler(
                 field: "status");
         }
 
+        request.EnsureCanBecomeVacancy();
+
         if (await vacancies.FindByRequestAsync(request.Id, cancellationToken) is not null)
         {
             throw new DomainException(

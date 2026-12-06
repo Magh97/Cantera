@@ -26,6 +26,13 @@ public sealed record RequestView(
     string FundingSource,
     Guid? ReplacesEmployeeId,
     Guid? OnBehalfOfEmployeeId,
+    DateOnly? TemporaryEndDate,
+    Guid? ExtendsRequestId,
+    Guid? TerminatesEmployeeId,
+    DateOnly? TerminationDate,
+    TerminationKind? TerminationKind,
+    DateTimeOffset? ScheduledAt,
+    DateTimeOffset? SentAt,
     short ApprovalRound,
     Guid RequesterId,
     DateTimeOffset CreatedAt)
@@ -44,6 +51,13 @@ public sealed record RequestView(
         request.FundingSource,
         request.ReplacesEmployeeId,
         request.OnBehalfOfEmployeeId,
+        request.TemporaryEndDate,
+        request.ExtendsRequestId,
+        request.TerminatesEmployeeId,
+        request.TerminationDate,
+        request.TerminationKind,
+        request.ScheduledAt,
+        request.SentAt,
         request.ApprovalRound,
         request.RequesterId,
         request.CreatedAt);
@@ -60,7 +74,12 @@ public sealed record CreateRequestCommand(
     decimal? BudgetMonthly,
     string? FundingSource,
     Guid? ReplacesEmployeeId,
-    Guid? OnBehalfOfEmployeeId);
+    Guid? OnBehalfOfEmployeeId,
+    DateOnly? TemporaryEndDate,
+    Guid? ExtendsRequestId,
+    Guid? TerminatesEmployeeId,
+    DateOnly? TerminationDate,
+    string? TerminationKind);
 
 public sealed record DecideRequestCommand(Guid Id, string? Decision, short? Level, string? Reason);
 
@@ -170,79 +189,170 @@ public sealed class CreateRequestHandler(
             ?? throw new InvalidOperationException("A request is raised inside a tenant; none is bound.");
 
         var kind = ParseKind(command.Kind);
+        var allowed = await visible.AllowedAsync(cancellationToken);
 
         Guid positionId;
-        DateOnly? targetStartDate;
+        var templateId = command.TemplateId;
+        DateOnly? targetStartDate = command.TargetStartDate;
+        var extendedApprovedTemporary = false;
+        DateOnly? extendedEnd = null;
+        var terminatedActive = false;
 
-        if (kind == RequestKind.New)
+        switch (kind)
         {
-            if (command.ReplacesEmployeeId is not null)
-            {
-                throw new DomainException(
-                    ErrorCodes.ValidationFailed,
-                    "A new-position request does not replace anybody.",
-                    field: "replacesEmployeeId");
-            }
+            case RequestKind.New:
+                if (command.ReplacesEmployeeId is not null)
+                {
+                    throw new DomainException(
+                        ErrorCodes.ValidationFailed,
+                        "A new-position request does not replace anybody.",
+                        field: "replacesEmployeeId");
+                }
 
-            if (command.PositionId is not { } asked || asked == Guid.Empty)
-            {
-                throw new DomainException(
-                    ErrorCodes.ValidationFailed,
-                    "A new-position request names the position it opens.",
-                    field: "positionId");
-            }
+                if (command.PositionId is not { } asked || asked == Guid.Empty)
+                {
+                    throw new DomainException(
+                        ErrorCodes.ValidationFailed,
+                        "A new-position request names the position it opens.",
+                        field: "positionId");
+                }
 
-            positionId = asked;
-            targetStartDate = command.TargetStartDate;
-        }
-        else
-        {
-            var employee = command.ReplacesEmployeeId is { } id && id != Guid.Empty
-                ? await employees.FindAsync(id, cancellationToken)
-                : null;
+                positionId = asked;
+                break;
 
-            if (employee is null)
-            {
-                throw new DomainException(
-                    ErrorCodes.ReplacementEmployeeRequired,
-                    "A replacement names an employee of this tenant who has left.",
-                    field: "replacesEmployeeId");
-            }
+            case RequestKind.Replacement:
+                var departed = command.ReplacesEmployeeId is { } id && id != Guid.Empty
+                    ? await employees.FindAsync(id, cancellationToken)
+                    : null;
 
-            if (employee.Status != EmployeeStatus.Terminated)
-            {
-                throw new DomainException(
-                    ErrorCodes.ReplacementEmployeeRequired,
-                    "That employee is still on the roster; a replacement needs somebody who has left.",
-                    field: "replacesEmployeeId");
-            }
+                if (departed is null)
+                {
+                    throw new DomainException(
+                        ErrorCodes.ReplacementEmployeeRequired,
+                        "A replacement names an employee of this tenant who has left.",
+                        field: "replacesEmployeeId");
+                }
 
-            if (command.PositionId is { } asked && asked != employee.PositionId)
-            {
-                throw new DomainException(
-                    ErrorCodes.ValidationFailed,
-                    "A replacement inherits the position of the person who left.",
-                    field: "positionId");
-            }
+                if (departed.Status != EmployeeStatus.Terminated)
+                {
+                    throw new DomainException(
+                        ErrorCodes.ReplacementEmployeeRequired,
+                        "That employee is still on the roster; a replacement needs somebody who has left.",
+                        field: "replacesEmployeeId");
+                }
 
-            positionId = employee.PositionId;
-            // ORG-10: the exit date travels with the replacement, so the vacancy it becomes is
-            // dated by what happened, not by what somebody typed months later.
-            targetStartDate = employee.TerminationDate;
+                if (command.PositionId is { } requestedPosition && requestedPosition != departed.PositionId)
+                {
+                    throw new DomainException(
+                        ErrorCodes.ValidationFailed,
+                        "A replacement inherits the position of the person who left.",
+                        field: "positionId");
+                }
+
+                positionId = departed.PositionId;
+                // ORG-10: the exit date travels with the replacement, so the vacancy it becomes is
+                // dated by what happened, not by what somebody typed months later.
+                targetStartDate = departed.TerminationDate;
+                break;
+
+            case RequestKind.Temporary:
+                if (command.ReplacesEmployeeId is not null)
+                {
+                    throw new DomainException(
+                        ErrorCodes.ValidationFailed,
+                        "A temporary request does not replace anybody.",
+                        field: "replacesEmployeeId");
+                }
+
+                if (command.PositionId is not { } temporaryPosition || temporaryPosition == Guid.Empty)
+                {
+                    throw new DomainException(
+                        ErrorCodes.ValidationFailed,
+                        "A temporary request names the position it opens.",
+                        field: "positionId");
+                }
+
+                positionId = temporaryPosition;
+                break;
+
+            case RequestKind.Extension:
+                var extended = command.ExtendsRequestId is { } extendedId && extendedId != Guid.Empty
+                    ? await requests.FindAsync(extendedId, cancellationToken)
+                    : null;
+
+                if (extended is null)
+                {
+                    throw new DomainException(
+                        ErrorCodes.ValidationFailed,
+                        "The temporary request to prolong does not exist.",
+                        field: "extendsRequestId");
+                }
+
+                if (allowed is not null)
+                {
+                    var extendedUnit = await units.FindAsync(extended.UnitId, cancellationToken);
+
+                    if (extendedUnit?.OrganizationId is not { } extendedOrganization
+                        || !allowed.Contains(extendedOrganization))
+                    {
+                        throw new DomainException(
+                            ErrorCodes.NotFound,
+                            "The temporary request to prolong does not exist.",
+                            field: "extendsRequestId");
+                    }
+                }
+
+                positionId = extended.PositionId;
+                templateId = extended.TemplateId;
+                extendedApprovedTemporary = extended.Kind == RequestKind.Temporary
+                    && extended.Status == RequestStatus.Approved;
+                extendedEnd = extended.TemporaryEndDate;
+                targetStartDate = extended.TemporaryEndDate?.AddDays(1);
+                break;
+
+            default:
+                var leaving = command.TerminatesEmployeeId is { } employeeId && employeeId != Guid.Empty
+                    ? await employees.FindAsync(employeeId, cancellationToken)
+                    : null;
+
+                if (leaving is null)
+                {
+                    throw new DomainException(
+                        ErrorCodes.ValidationFailed,
+                        "The employee who leaves does not exist.",
+                        field: "terminatesEmployeeId");
+                }
+
+                positionId = leaving.PositionId;
+                terminatedActive = leaving.Status == EmployeeStatus.Active;
+                targetStartDate = command.TerminationDate;
+
+                if (templateId == Guid.Empty)
+                {
+                    var activeTemplates = await templates.ListActiveAsync(cancellationToken);
+                    templateId = activeTemplates
+                        .FirstOrDefault(candidate => candidate.PositionId == positionId)?.Id
+                        ?? throw new DomainException(
+                            ErrorCodes.ValidationFailed,
+                            "The position has no active template to cite.",
+                            field: "templateId");
+                }
+
+                break;
         }
 
         var position = await positions.FindAsync(positionId, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "The position does not exist.", field: "positionId");
 
-        if (!position.Active)
+        // An extension and a termination read a seat that may have been retired after the hire; they
+        // do not open it again, so the active check belongs to the kinds that start a search.
+        if (!position.Active && kind is RequestKind.New or RequestKind.Replacement or RequestKind.Temporary)
         {
             throw new DomainException(
                 ErrorCodes.ValidationFailed,
                 "The position is retired; a request cannot open it.",
                 field: "positionId");
         }
-
-        var allowed = await visible.AllowedAsync(cancellationToken);
 
         if (allowed is not null)
         {
@@ -254,10 +364,10 @@ public sealed class CreateRequestHandler(
             }
         }
 
-        var template = await templates.FindAsync(command.TemplateId, cancellationToken)
+        var template = await templates.FindAsync(templateId, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "The job template does not exist.", field: "templateId");
 
-        if (!template.Active)
+        if (!template.Active && kind is RequestKind.New or RequestKind.Replacement or RequestKind.Temporary)
         {
             throw new DomainException(
                 ErrorCodes.ValidationFailed,
@@ -293,13 +403,35 @@ public sealed class CreateRequestHandler(
             command.FundingSource,
             targetStartDate);
 
-        if (kind == RequestKind.New)
+        switch (kind)
         {
-            request.PlanAsNew();
-        }
-        else
-        {
-            request.PlanAsReplacement(command.ReplacesEmployeeId);
+            case RequestKind.New:
+                request.PlanAsNew();
+                break;
+
+            case RequestKind.Replacement:
+                request.PlanAsReplacement(command.ReplacesEmployeeId);
+                break;
+
+            case RequestKind.Temporary:
+                request.PlanAsTemporary(command.TargetStartDate, command.TemporaryEndDate);
+                break;
+
+            case RequestKind.Extension:
+                request.PlanAsExtension(
+                    command.ExtendsRequestId,
+                    extendedApprovedTemporary,
+                    extendedEnd,
+                    command.TemporaryEndDate);
+                break;
+
+            default:
+                request.PlanAsTermination(
+                    command.TerminatesEmployeeId,
+                    terminatedActive,
+                    command.TerminationDate,
+                    ParseTerminationKind(command.TerminationKind));
+                break;
         }
 
         request.FillPosition(position.Id, position.UnitId, template.Id);
@@ -318,9 +450,27 @@ public sealed class CreateRequestHandler(
         "termination" => RequestKind.Termination,
         _ => throw new DomainException(
             ErrorCodes.ValidationFailed,
-            "A request is either 'new' or 'replacement'.",
+            "A request is 'new', 'replacement', 'temporary', 'extension' or 'termination'.",
             field: "kind"),
     };
+
+    private static TerminationKind? ParseTerminationKind(string? kind)
+    {
+        if (string.IsNullOrWhiteSpace(kind))
+        {
+            return null;
+        }
+
+        return kind.Trim().ToLowerInvariant() switch
+        {
+            "voluntary" => TerminationKind.Voluntary,
+            "involuntary" => TerminationKind.Involuntary,
+            _ => throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The termination kind is 'voluntary' or 'involuntary'.",
+                field: "terminationKind"),
+        };
+    }
 
     /// <summary>
     /// ORG-09. Asking for somebody means being above them: the signed-in account must be on the
