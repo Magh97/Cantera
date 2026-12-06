@@ -124,6 +124,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IIntakeDirectory, EfIntakeDirectory>();
         services.AddScoped<ICandidateDirectory, EfCandidateDirectory>();
         services.AddScoped<ICandidateProfileDirectory, EfCandidateProfileDirectory>();
+        services.AddScoped<ICandidatePortalIdentityDirectory, EfCandidatePortalIdentityDirectory>();
         services.AddScoped<ICandidateEraser, EfCandidateEraser>();
         services.AddScoped<IRetentionSweepJob, EfRetentionSweepJob>();
         services.AddScoped<IQuestionnaireDirectory, EfQuestionnaireDirectory>();

@@ -84,6 +84,21 @@ public sealed class EfCandidateProfileDirectory(
             profile.Update(data, curpHash, curpCiphertext, nssCiphertext, now);
         }
 
+        // V2-012. The portal compares the same hash the profile just wrote. If the candidate was
+        // created before this release, the identity is born here instead of being left behind.
+        var identity = await db.CandidatePortalIdentities
+            .SingleOrDefaultAsync(row => row.CandidateId == candidateId, cancellationToken);
+
+        if (identity is null)
+        {
+            db.CandidatePortalIdentities.Add(
+                CandidatePortalIdentity.Create(TenantId(), candidateId, curpHash, now));
+        }
+        else
+        {
+            identity.SetCurpHash(curpHash, now);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
 
         await audit.WriteAsync(

@@ -82,6 +82,11 @@ public sealed class EfCandidateDirectory(
 
         db.Candidates.Add(candidate);
 
+        // V2-012. The portal access is born with the candidate; the CURP hash arrives when the
+        // profile does, so the link exists before the person completes the record.
+        db.CandidatePortalIdentities.Add(
+            CandidatePortalIdentity.Create(tenantId, candidate.Id, curpHash: null, acceptedAt));
+
         db.CandidateConsents.Add(new CandidateConsent
         {
             TenantId = tenantId,

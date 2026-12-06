@@ -104,6 +104,13 @@ public sealed class CandidateCreationTests : IClassFixture<PostgresFixture>
         Assert.Equal(seed.ActorId, timeline.ActorId);
         Assert.Equal(intakeId.ToString("D"), timeline.Payload["intakeId"]!.GetValue<string>());
 
+        // V2-012. The portal access is born with the candidate; the CURP hash arrives with the profile.
+        var identity = await read.CandidatePortalIdentities.AsNoTracking()
+            .SingleAsync(candidate => candidate.CandidateId == view.Id);
+        Assert.Null(identity.CurpHash);
+        Assert.True(identity.ExpiresAt > _fixture.Clock.UtcNow);
+        Assert.NotEqual(Guid.Empty, identity.AccessId);
+
         await transaction.CommitAsync();
     }
 

@@ -93,6 +93,8 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
 
     public DbSet<CandidateProfile> CandidateProfiles => Set<CandidateProfile>();
 
+    public DbSet<CandidatePortalIdentity> CandidatePortalIdentities => Set<CandidatePortalIdentity>();
+
     public DbSet<CandidateConsent> CandidateConsents => Set<CandidateConsent>();
 
     public DbSet<CandidateEvent> CandidateEvents => Set<CandidateEvent>();

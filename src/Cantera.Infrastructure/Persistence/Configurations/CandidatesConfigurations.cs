@@ -160,3 +160,38 @@ internal sealed class CandidateProfileConfiguration : IEntityTypeConfiguration<C
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+/// <summary>V2-012. One access per candidate: the public id, the CURP hash and the lock state.</summary>
+internal sealed class CandidatePortalIdentityConfiguration : IEntityTypeConfiguration<CandidatePortalIdentity>
+{
+    public void Configure(EntityTypeBuilder<CandidatePortalIdentity> builder)
+    {
+        builder.ToTable("candidate_portal_identity");
+        builder.HasKey(identity => identity.Id);
+
+        builder.Property(identity => identity.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(identity => identity.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(identity => identity.CandidateId).HasColumnName("candidate_id").IsRequired();
+        builder.Property(identity => identity.AccessId).HasColumnName("access_id").IsRequired();
+        builder.Property(identity => identity.CurpHash).HasColumnName("curp_hash").HasMaxLength(64);
+        builder.Property(identity => identity.ExpiresAt).HasColumnName("expires_at").IsRequired();
+        builder.Property(identity => identity.Attempts).HasColumnName("attempts").IsRequired();
+        builder.Property(identity => identity.LockedUntil).HasColumnName("locked_until");
+        builder.Property(identity => identity.LastAccessAt).HasColumnName("last_access_at");
+        builder.Property(identity => identity.CreatedAt).HasColumnName("created_at").IsRequired();
+        builder.Property(identity => identity.UpdatedAt).HasColumnName("updated_at").IsRequired();
+
+        builder.HasIndex(identity => identity.CandidateId).IsUnique();
+        builder.HasIndex(identity => new { identity.TenantId, identity.AccessId }).IsUnique();
+
+        builder.HasOne<Domain.Tenancy.Tenant>()
+            .WithMany()
+            .HasForeignKey(identity => identity.TenantId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne<Candidate>()
+            .WithMany()
+            .HasForeignKey(identity => identity.CandidateId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
