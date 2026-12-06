@@ -13,14 +13,15 @@ import './styles/tokens.css'
 import './styles/base.css'
 import './styles/app.css'
 import App from './App.tsx'
+import { PortalApp } from './screens/portal/PortalApp'
 
 const root = document.getElementById('root')
 if (!root) {
   throw new Error('The document has no #root element; index.html is out of sync with main.tsx.')
 }
 
-createRoot(root).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// V2-022. The portal is a public surface with its own router and its own token; it never enters the
+// resume-or-sign-in logic of the internal application.
+const surface = window.location.pathname.startsWith('/portal') ? <PortalApp /> : <App />
+
+createRoot(root).render(<StrictMode>{surface}</StrictMode>)

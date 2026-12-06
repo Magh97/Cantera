@@ -1385,3 +1385,67 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------------------------------------------------------------- Portal */
+
+.portal {
+  min-height: 100vh;
+  display: grid;
+  justify-items: center;
+  padding: var(--s8);
+}
+
+.portal__sheet {
+  width: 100%;
+  max-width: 720px;
+  align-self: start;
+  display: grid;
+  gap: var(--s6);
+  padding: var(--s8);
+  background: var(--surface);
+  border: var(--b-rule);
+  border-radius: var(--r-sheet);
+  box-shadow: var(--e-sheet);
+}
+
+.portal__head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+
+.portal__progress {
+  display: grid;
+  gap: var(--s2);
+}
+
+.portal__bar {
+  height: 10px;
+  background: var(--paper);
+  border: var(--b-rule);
+}
+
+.portal__bar span {
+  display: block;
+  height: 100%;
+  background: var(--folio);
+}
+
+.portal__sections {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--b-rule);
+}
+
+.portal__section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s3) 0;
+  border-bottom: var(--b-rule);
+}
