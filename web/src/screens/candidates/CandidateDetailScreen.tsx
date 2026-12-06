@@ -23,6 +23,7 @@ import { CandidatesNav } from './CandidatesNav'
 import { ScreeningDialog } from './ScreeningDialog'
 import { InterviewsDialog } from './InterviewsDialog'
 import { CandidateRecordPanel } from './CandidateRecordPanel'
+import { CandidateHealthPanel } from './CandidateHealthPanel'
 
 /**
  * UI.md section 7, `Candidate detail`. The profile, the applications and the timeline in one read;
@@ -39,7 +40,7 @@ export function CandidateDetailScreen() {
   const [merging, setMerging] = useState(false)
   const [screening, setScreening] = useState<{ applicationId: string; vacancyId: string } | null>(null)
   const [interviewing, setInterviewing] = useState<string | null>(null)
-  const [tab, setTab] = useState<'ficha' | 'expediente'>('ficha')
+  const [tab, setTab] = useState<'ficha' | 'expediente' | 'salud'>('ficha')
 
   useEffect(() => {
     let alive = true
@@ -145,6 +146,15 @@ export function CandidateDetailScreen() {
               onClick={() => setTab('expediente')}
             >
               Expediente
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'salud'}
+              className={tab === 'salud' ? 'tabs__item tabs__item--active' : 'tabs__item'}
+              onClick={() => setTab('salud')}
+            >
+              Salud
             </button>
           </div>
 
@@ -278,8 +288,10 @@ export function CandidateDetailScreen() {
             )}
           </section>
             </>
-          ) : (
+          ) : tab === 'expediente' ? (
             <CandidateRecordPanel candidateId={candidate.id} />
+          ) : (
+            <CandidateHealthPanel candidateId={candidate.id} />
           )}
         </>
       ) : null}

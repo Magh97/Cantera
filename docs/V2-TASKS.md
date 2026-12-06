@@ -2,7 +2,7 @@
 
 **Estado:** `2.0.2` cerrada el 2026-12-06; `2.0.3` abierta el 2026-12-06 con 12 tareas.
 
-**Progreso:** V2-001 a V2-028 cerradas. 2.0.2 completa. 2.0.3 en curso: V2-029 a V2-038 cerradas (modelo, editor, reglas, condiciones, expediente, procedimientos, bitácora, tablero, exportación y cuestionario en el portal); sigue V2-039, salud en RH.
+**Progreso:** V2-001 a V2-028 cerradas. 2.0.2 completa. 2.0.3 en curso: V2-029 a V2-039 cerradas (modelo, editor, reglas, condiciones, expediente, procedimientos, bitácora, tablero, exportación, portal y pantallas de RH); sigue V2-040, pruebas y seguridad de salud.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 

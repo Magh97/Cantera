@@ -38,6 +38,7 @@ import { CandidateSearch } from './screens/candidates/CandidateSearch'
 import { CandidateDetailScreen } from './screens/candidates/CandidateDetailScreen'
 import { AppShell } from './shell/AppShell'
 import { HealthQuestionnaireScreen } from './screens/health/HealthQuestionnaireScreen'
+import { HealthDashboardScreen } from './screens/health/HealthDashboardScreen'
 
 /**
  * Three states: resuming a stored session, anonymous, signed in. The resuming state is a
@@ -115,6 +116,7 @@ export default function App() {
           <Route path="seguridad" element={<SecurityScreen />} />
           <Route path="reportes" element={<ReportScreen />} />
           <Route path="salud" element={<HealthQuestionnaireScreen />} />
+          <Route path="salud/tablero" element={<HealthDashboardScreen />} />
           <Route path="catalogos" element={<TemplateList />} />
           <Route path="catalogos/plantillas/nueva" element={<TemplateEditor />} />
           <Route path="catalogos/plantillas/:id" element={<TemplateEditor />} />
