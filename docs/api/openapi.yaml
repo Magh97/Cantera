@@ -645,12 +645,17 @@ paths:
   /candidates/{id}/health:
     get:
       tags: [Candidates]
-      summary: The candidate's health questionnaire and answers
+      summary: The candidate's health questionnaire and answers; the read is logged
       x-status: v2.0
+      parameters:
+        - name: purpose
+          in: query
+          schema: { type: string, maxLength: 200 }
       responses:
         "200": { description: The health record }
         "403": { description: FORBIDDEN }
         "404": { description: NOT_FOUND }
+        "422": { description: VALIDATION_FAILED, the purpose is too long }
   /portal/photo:
     get:
       tags: [Portal]
@@ -1449,6 +1454,18 @@ paths:
         "404": { description: NOT_FOUND }
         "409": { description: CONFLICT, already attended }
         "422": { description: VALIDATION_FAILED, the note is required }
+  /health/access-log:
+    get:
+      tags: [Health]
+      summary: Who read which health record, why and when
+      x-status: v2.0
+      parameters:
+        - name: candidateId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Read-only access log, newest first }
+        "403": { description: FORBIDDEN }
   /health/questions/{id}/conditions:
     post:
       tags: [Health]

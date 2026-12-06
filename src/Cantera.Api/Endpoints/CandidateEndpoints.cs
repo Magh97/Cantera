@@ -130,12 +130,19 @@ public static class CandidateEndpoints
 
         group.MapGet("/{id:guid}/health", async (
                 Guid id,
+                string? purpose,
                 ReadCandidateHealthHandler handler,
+                Cantera.Application.Abstractions.IAuditContext audit,
                 CancellationToken cancellationToken) =>
-                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            {
+                var actor = audit.ActorId
+                    ?? throw new DomainException(ErrorCodes.Forbidden, "Reading health needs a signed-in account.");
+
+                return Results.Ok(await handler.HandleAsync(id, actor, purpose, cancellationToken));
+            })
             .WithName("candidates.health")
-            .WithSummary("The candidate's health questionnaire and answers")
-            .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Administrator);
+            .WithSummary("The candidate's health questionnaire and answers; the read is logged")
+            .RequireRoles(RoleKeys.RhManager, RoleKeys.Administrator);
 
         group.MapPost("/{id:guid}/documents/{documentId:guid}/review", async (
                 Guid id,

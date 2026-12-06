@@ -258,6 +258,14 @@ public static class HealthEndpoints
             .WithName("health.procedures.attend")
             .WithSummary("Mark the procedure attended with its note");
 
+        group.MapGet("/access-log", async (
+                Guid? candidateId,
+                ReadHealthAccessLogHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(candidateId, cancellationToken)))
+            .WithName("health.access-log")
+            .WithSummary("Who read which health record, why and when");
+
         return endpoints;
     }
 

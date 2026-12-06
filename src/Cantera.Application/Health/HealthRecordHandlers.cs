@@ -60,8 +60,18 @@ public sealed class SavePortalHealthHandler(IHealthRecordDirectory records)
         records.SaveAsync(candidateId, answers, submit, cancellationToken);
 }
 
-public sealed class ReadCandidateHealthHandler(IHealthRecordDirectory records)
+public sealed class ReadCandidateHealthHandler(
+    IHealthRecordDirectory records,
+    IHealthAccessLogDirectory accessLog)
 {
-    public Task<PortalHealthView> HandleAsync(Guid candidateId, CancellationToken cancellationToken) =>
-        records.GetAsync(candidateId, cancellationToken);
+    public async Task<PortalHealthView> HandleAsync(
+        Guid candidateId,
+        Guid actorId,
+        string? purpose,
+        CancellationToken cancellationToken)
+    {
+        var view = await records.GetAsync(candidateId, cancellationToken);
+        await accessLog.RecordAsync(candidateId, actorId, purpose, cancellationToken);
+        return view;
+    }
 }
