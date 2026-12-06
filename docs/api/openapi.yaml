@@ -565,6 +565,24 @@ paths:
       responses:
         "200": { description: Events oldest first, with actor and facts }
         "404": { description: NOT_FOUND, the request is outside the caller's organizations }
+  /portal/documents:
+    post:
+      tags: [Portal]
+      summary: Upload a pending version of a candidate document
+      x-status: v2.0
+      responses:
+        "200": { description: The pending version }
+        "404": { description: NOT_FOUND }
+        "422": { description: FILE_REJECTED or VALIDATION_FAILED, the type is not in the checklist or an approved version needs a reason }
+  /candidates/{id}/documents:
+    post:
+      tags: [Candidates]
+      summary: Upload a pending version of a candidate document for RH
+      x-status: v2.0
+      responses:
+        "200": { description: The pending version }
+        "403": { description: FORBIDDEN }
+        "422": { description: FILE_REJECTED or VALIDATION_FAILED }
   /portal/photo:
     get:
       tags: [Portal]

@@ -75,6 +75,23 @@ public static class FileRules
             throw Rejected($"'{extension}' is not an accepted CV. Use PDF, DOCX or ODT.");
         }
 
+        // V2-018. The extension is a claim; the bytes are the file. A PDF starts with %PDF and a
+        // DOCX or ODT is a ZIP.
+        var isPdf = content.Length >= 4
+            && content[0] == (byte)'%' && content[1] == (byte)'P' && content[2] == (byte)'D' && content[3] == (byte)'F';
+        var isZip = content.Length >= 4
+            && content[0] == (byte)'P' && content[1] == (byte)'K' && content[2] == 3 && content[3] == 4;
+
+        if (extension == ".pdf" && !isPdf)
+        {
+            throw Rejected("The file says PDF but its content is not a PDF.");
+        }
+
+        if (extension is ".docx" or ".odt" && !isZip)
+        {
+            throw Rejected("The file says Word or OpenDocument but its content is not a ZIP document.");
+        }
+
         if (IsEncryptedArchive(content))
         {
             throw Rejected("The file is a password-protected archive.");

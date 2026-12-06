@@ -1,6 +1,7 @@
 using Cantera.Api.Security;
 using Cantera.Application.Candidates;
 using Cantera.Domain.Common;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Cantera.Api.Endpoints;
 /// <summary>
@@ -34,6 +35,38 @@ public static class PortalEndpoints
             .WithTags("Portal")
             .RequireRateLimiting("portal")
             .AllowAnonymous();
+
+        endpoints.MapPost("/documents", async (
+                [FromForm] Guid documentTypeId,
+                [FromForm] string? reason,
+                IFormFile? file,
+                CurrentPortalSession session,
+                UploadCandidateDocumentHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                if (file is null || file.Length == 0)
+                {
+                    throw new DomainException(ErrorCodes.ValidationFailed, "The upload is empty.", field: "file");
+                }
+
+                await using var content = file.OpenReadStream();
+                var document = await handler.HandleAsync(
+                    session.Require().CandidateId,
+                    documentTypeId,
+                    content,
+                    file.FileName,
+                    file.ContentType,
+                    reason,
+                    uploadedBy: null,
+                    cancellationToken);
+
+                return Results.Ok(document);
+            })
+            .WithName("portal.documents.upload")
+            .WithSummary("Upload a pending version of a candidate document")
+            .WithTags("Portal")
+            .DisableAntiforgery()
+            .RequirePortalSession();
 
         endpoints.MapGet("/record", async (
                 CurrentPortalSession session,

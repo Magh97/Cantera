@@ -1,10 +1,12 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Candidates;
+using Cantera.Application.Storage;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
 using Cantera.Domain.Pipeline;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json.Nodes;
 
 namespace Cantera.Infrastructure.Candidates;
 
@@ -15,8 +17,180 @@ namespace Cantera.Infrastructure.Candidates;
 /// </summary>
 public sealed class EfCandidateDocumentDirectory(
     CanteraDbContext db,
-    ICurrentTenant currentTenant) : ICandidateDocumentDirectory
+    ICurrentTenant currentTenant,
+    IStorage storage,
+    IAuditWriter audit,
+    IProcessEventWriter events,
+    IClock clock) : ICandidateDocumentDirectory
 {
+    public async Task<CandidateDocumentView> UploadAsync(
+        Guid candidateId,
+        Guid documentTypeId,
+        Stream content,
+        string? fileName,
+        string? mime,
+        string? reason,
+        Guid? uploadedBy,
+        CancellationToken cancellationToken)
+    {
+        if (documentTypeId == Guid.Empty)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The upload names its document type.", field: "documentTypeId");
+        }
+
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            throw new DomainException(ErrorCodes.ValidationFailed, "The upload needs a file name.", field: "file");
+        }
+
+        var checklist = await ChecklistAsync(candidateId, cancellationToken);
+
+        if (checklist.Items.All(item => item.DocumentTypeId != documentTypeId))
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The candidate checklist does not ask for that document type.",
+                field: "documentTypeId");
+        }
+
+        var blob = await storage.PutAsync(
+            content,
+            fileName,
+            string.IsNullOrWhiteSpace(mime) ? "application/octet-stream" : mime,
+            cancellationToken);
+
+        var now = clock.UtcNow;
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var candidate = await RequireCandidateAsync(candidateId, cancellationToken);
+        var type = await db.DocumentTypes.AsNoTracking()
+            .SingleAsync(row => row.Id == documentTypeId, cancellationToken);
+
+        var current = await db.CandidateDocuments
+            .SingleOrDefaultAsync(row => row.CandidateId == candidateId
+                && row.DocumentTypeId == documentTypeId
+                && row.Current, cancellationToken);
+
+        if (current?.Status == CandidateDocumentStatus.Approved && string.IsNullOrWhiteSpace(reason))
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "Replacing an approved document needs a reason.",
+                field: "reason");
+        }
+
+        var version = (short)((await db.CandidateDocuments
+            .Where(row => row.CandidateId == candidateId && row.DocumentTypeId == documentTypeId)
+            .MaxAsync(row => (short?)row.Version, cancellationToken) ?? 0) + 1);
+
+        current?.Supersede();
+
+        var file = await db.StoredFiles
+            .SingleOrDefaultAsync(row => row.TenantId == TenantId() && row.Sha256 == blob.Sha256, cancellationToken);
+
+        if (file is null)
+        {
+            file = new StoredFile
+            {
+                TenantId = TenantId(),
+                StorageKey = blob.StorageKey,
+                Sha256 = blob.Sha256,
+                SizeBytes = blob.SizeBytes,
+                Mime = blob.Mime,
+                OriginalName = blob.OriginalName,
+                UploadedBy = uploadedBy,
+            };
+
+            db.StoredFiles.Add(file);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var document = CandidateDocument.Create(
+            TenantId(), candidateId, documentTypeId, file.Id, version, now);
+
+        db.CandidateDocuments.Add(document);
+        await db.SaveChangesAsync(cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "candidate_document",
+            entityId: document.Id,
+            action: "upload",
+            before: current is null
+                ? null
+                : new { currentId = current.Id, status = CandidateDocumentWords.ToDatabase(current.Status) },
+            after: new
+            {
+                candidateId,
+                documentTypeId,
+                version,
+                fileId = file.Id,
+                status = CandidateDocumentWords.ToDatabase(document.Status),
+            },
+            reason: reason,
+            cancellationToken);
+
+        db.CandidateEvents.Add(new CandidateEvent
+        {
+            TenantId = TenantId(),
+            CandidateId = candidateId,
+            Kind = "document.uploaded",
+            ActorId = uploadedBy,
+            Payload = new JsonObject
+            {
+                ["documentTypeId"] = documentTypeId.ToString("D"),
+                ["version"] = version,
+                ["fileId"] = file.Id.ToString("D"),
+            },
+        });
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        await events.WriteAsync(
+            entity: "candidate",
+            entityId: candidateId,
+            action: "document.uploaded",
+            organizationId: null,
+            data: new { documentTypeId, version, fileId = file.Id },
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return new CandidateDocumentView(
+            document.Id,
+            candidateId,
+            documentTypeId,
+            type.Key,
+            type.Name,
+            version,
+            CandidateDocumentWords.ToDatabase(document.Status),
+            null,
+            file.Id,
+            file.OriginalName,
+            file.SizeBytes,
+            document.CreatedAt);
+    }
+
+    private async Task<Candidate> RequireCandidateAsync(Guid candidateId, CancellationToken cancellationToken)
+    {
+        var candidate = await db.Candidates
+            .AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == candidateId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The candidate does not exist.", field: "candidateId");
+
+        if (candidate.AnonymizedAt is not null)
+        {
+            throw new DomainException(ErrorCodes.NotFound, "The candidate does not exist.", field: "candidateId");
+        }
+
+        if (candidate.Blocked)
+        {
+            throw new DomainException(ErrorCodes.CandidateBlocked, "The candidate is blocked from contact.");
+        }
+
+        return candidate;
+    }
+
     public async Task<CandidateDocumentChecklist> ChecklistAsync(
         Guid candidateId, CancellationToken cancellationToken)
     {

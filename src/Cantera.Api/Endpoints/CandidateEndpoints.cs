@@ -3,6 +3,7 @@ using Cantera.Application.Candidates;
 using Cantera.Application.Primitives;
 using Cantera.Domain.Common;
 using Cantera.Domain.Iam;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Cantera.Api.Endpoints;
 
@@ -72,6 +73,37 @@ public static class CandidateEndpoints
             .WithName("candidates.get")
             .WithSummary("Candidate with applications and timeline")
             .RequireSignedIn();
+
+        group.MapPost("/{id:guid}/documents", async (
+                Guid id,
+                [FromForm] Guid documentTypeId,
+                [FromForm] string? reason,
+                IFormFile? file,
+                UploadCandidateDocumentHandler handler,
+                Cantera.Application.Abstractions.IAuditContext audit,
+                CancellationToken cancellationToken) =>
+            {
+                if (file is null || file.Length == 0)
+                {
+                    throw new DomainException(
+                        ErrorCodes.ValidationFailed, "The upload is empty.", field: "file");
+                }
+
+                await using var content = file.OpenReadStream();
+                return Results.Ok(await handler.HandleAsync(
+                    id,
+                    documentTypeId,
+                    content,
+                    file.FileName,
+                    file.ContentType,
+                    reason,
+                    audit.ActorId,
+                    cancellationToken));
+            })
+            .WithName("candidates.documents.upload")
+            .WithSummary("Upload a pending version of a candidate document")
+            .DisableAntiforgery()
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Administrator);
 
         group.MapPut("/{id:guid}/photo", async (
                 Guid id,

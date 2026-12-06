@@ -1,3 +1,4 @@
+using Cantera.Application.Abstractions;
 using Cantera.Application.Candidates;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Catalogs;
@@ -5,8 +6,10 @@ using Cantera.Domain.Org;
 using Cantera.Domain.Pipeline;
 using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
+using Cantera.Infrastructure.Audit;
 using Cantera.Infrastructure.Candidates;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.IntegrationTests;
@@ -142,7 +145,16 @@ public sealed class CandidateDocumentTests : IClassFixture<PostgresFixture>
     {
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Login.Id);
-        return new EfCandidateDocumentDirectory(db, tenant);
+        var actor = new Actor(Guid.NewGuid());
+        var storage = new LocalFileStorage(Path.Combine(Path.GetTempPath(), $"cantera-docs-{Guid.NewGuid():N}"));
+
+        return new EfCandidateDocumentDirectory(
+            db,
+            tenant,
+            storage,
+            new EfAuditWriter(db, actor, tenant),
+            new EfProcessEventWriter(db, actor, tenant, _fixture.Clock),
+            _fixture.Clock);
     }
 
     private async Task<Guid> CandidateAsync()
@@ -296,4 +308,15 @@ public sealed class CandidateDocumentTests : IClassFixture<PostgresFixture>
     }
 
     private sealed record Seed(Guid CandidateId, Guid RequiredTypeId, Guid OptionalTypeId, Guid ReviewerId);
+
+    private sealed class Actor(Guid actorId) : IAuditContext
+    {
+        public Guid? ActorId => actorId;
+
+        public string? ActorRole => "administrator";
+
+        public string CorrelationId => Guid.NewGuid().ToString("D");
+
+        public string? IpAddress => "127.0.0.1";
+    }
 }

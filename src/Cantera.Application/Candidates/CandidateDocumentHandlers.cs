@@ -25,13 +25,52 @@ public sealed record CandidateDocumentChecklist(
     int Pending,
     IReadOnlyList<CandidateDocumentItem> Items);
 
+/// <summary>V2-018. The version an upload answers with.</summary>
+public sealed record CandidateDocumentView(
+    Guid Id,
+    Guid CandidateId,
+    Guid DocumentTypeId,
+    string DocumentTypeKey,
+    string DocumentTypeName,
+    short Version,
+    string Status,
+    string? Reason,
+    Guid FileId,
+    string FileName,
+    long SizeBytes,
+    DateTimeOffset UploadedAt);
+
 /// <summary>
-/// V2-017. The required types come from the template of the candidate's latest active application;
-/// without an application, every active builtin type except `otro` is required. The current rows
-/// are the versions the review acts on.
+/// V2-017 and V2-018. The checklist reads the required types and the upload adds a pending version
+/// of a type the checklist asks for. An approved version is replaced only with a reason.
 /// </summary>
 public interface ICandidateDocumentDirectory
 {
     Task<CandidateDocumentChecklist> ChecklistAsync(
         Guid candidateId, CancellationToken cancellationToken);
+
+    Task<CandidateDocumentView> UploadAsync(
+        Guid candidateId,
+        Guid documentTypeId,
+        Stream content,
+        string? fileName,
+        string? mime,
+        string? reason,
+        Guid? uploadedBy,
+        CancellationToken cancellationToken);
+}
+
+public sealed class UploadCandidateDocumentHandler(ICandidateDocumentDirectory documents)
+{
+    public Task<CandidateDocumentView> HandleAsync(
+        Guid candidateId,
+        Guid documentTypeId,
+        Stream content,
+        string? fileName,
+        string? mime,
+        string? reason,
+        Guid? uploadedBy,
+        CancellationToken cancellationToken) =>
+        documents.UploadAsync(
+            candidateId, documentTypeId, content, fileName, mime, reason, uploadedBy, cancellationToken);
 }
