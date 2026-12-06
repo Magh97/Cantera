@@ -1397,6 +1397,58 @@ paths:
       responses:
         "200": { description: Matching active rules }
         "403": { description: FORBIDDEN }
+  /health/procedures:
+    get:
+      tags: [Health]
+      summary: The open and attended procedures of the queue
+      x-status: v2.0
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, attended] }
+        - name: priority
+          in: query
+          schema: { type: string, enum: [low, medium, high] }
+        - name: candidateId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: ruleId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Procedures with candidate, rule, priority and state }
+        "403": { description: FORBIDDEN }
+        "422": { description: VALIDATION_FAILED }
+  /health/procedures/{id}:
+    get:
+      tags: [Health]
+      summary: One procedure with its consultation log
+      x-status: v2.0
+      responses:
+        "200": { description: Procedure and log }
+        "403": { description: FORBIDDEN }
+        "404": { description: NOT_FOUND }
+    patch:
+      tags: [Health]
+      summary: Set the priority, the responsible or a note of an open procedure
+      x-status: v2.0
+      responses:
+        "200": { description: The updated procedure and log }
+        "403": { description: FORBIDDEN }
+        "404": { description: NOT_FOUND }
+        "409": { description: CONFLICT, already attended }
+        "422": { description: VALIDATION_FAILED }
+  /health/procedures/{id}/attend:
+    post:
+      tags: [Health]
+      summary: Mark the procedure attended with its note
+      x-status: v2.0
+      responses:
+        "200": { description: The attended procedure and log }
+        "403": { description: FORBIDDEN }
+        "404": { description: NOT_FOUND }
+        "409": { description: CONFLICT, already attended }
+        "422": { description: VALIDATION_FAILED, the note is required }
   /health/questions/{id}/conditions:
     post:
       tags: [Health]

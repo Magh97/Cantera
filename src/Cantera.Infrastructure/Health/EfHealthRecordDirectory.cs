@@ -133,10 +133,84 @@ public sealed class EfHealthRecordDirectory(
             });
         }
 
+        if (submit)
+        {
+            await OpenProceduresAsync(candidateId, kept, states, now, cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return await GetAsync(candidateId, cancellationToken);
+    }
+
+    /// <summary>
+    /// V2-034. A submitted answer opens one procedure per active rule that matches it. An open
+    /// procedure for the same rule is left alone, so a resubmission does not duplicate the queue.
+    /// </summary>
+    private async Task OpenProceduresAsync(
+        Guid candidateId,
+        IReadOnlyList<HealthAnswerInput> answers,
+        Dictionary<Guid, HealthQuestionState> states,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var answered = answers
+            .Where(answer => answer.OptionId is not null
+                && states.TryGetValue(answer.QuestionId, out var state) && state.Visible)
+            .GroupBy(answer => answer.QuestionId)
+            .ToDictionary(group => group.Key, group => group.Last().OptionId!.Value);
+
+        if (answered.Count == 0)
+        {
+            return;
+        }
+
+        var questionIds = answered.Keys.ToList();
+        var rules = await db.HealthRules.AsNoTracking()
+            .Where(rule => rule.Active && questionIds.Contains(rule.QuestionId))
+            .ToListAsync(cancellationToken);
+
+        var matches = rules
+            .Where(rule => answered.TryGetValue(rule.QuestionId, out var option) && option == rule.OptionId)
+            .ToList();
+
+        if (matches.Count == 0)
+        {
+            return;
+        }
+
+        var ruleIds = matches.Select(rule => rule.Id).ToList();
+        var open = await db.HealthProcedures.AsNoTracking()
+            .Where(row => row.CandidateId == candidateId
+                && row.Status == HealthProcedureStatus.Open
+                && ruleIds.Contains(row.RuleId))
+            .Select(row => row.RuleId)
+            .ToListAsync(cancellationToken);
+
+        foreach (var rule in matches.Where(rule => !open.Contains(rule.Id)))
+        {
+            var procedure = new HealthProcedure
+            {
+                TenantId = TenantId(),
+                CandidateId = candidateId,
+                RuleId = rule.Id,
+                Status = HealthProcedureStatus.Open,
+                Priority = rule.Priority,
+                OpenedAt = now,
+            };
+
+            db.HealthProcedures.Add(procedure);
+            db.HealthProcedureLogs.Add(new HealthProcedureLog
+            {
+                TenantId = TenantId(),
+                ProcedureId = procedure.Id,
+                ActorId = null,
+                Action = "opened",
+                Note = "Abierto por el envío del cuestionario de salud.",
+                OccurredAt = now,
+            });
+        }
     }
 
     private async Task<List<HealthAnswer>> ReadAnswersAsync(

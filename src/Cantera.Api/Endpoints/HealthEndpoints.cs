@@ -50,6 +50,13 @@ public static class HealthEndpoints
         decimal? NumberValue,
         bool? BooleanValue);
 
+    private sealed record ProcedureUpdateRequest(
+        string? Priority,
+        string? Notes,
+        Guid? AssignedTo);
+
+    private sealed record ProcedureAttendRequest(string? Note);
+
     public static IEndpointRouteBuilder MapHealthEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/health")
@@ -206,8 +213,57 @@ public static class HealthEndpoints
             .WithName("health.questionnaires.resolve")
             .WithSummary("Visibility, requirement and missing answers for a set of answers");
 
+        group.MapGet("/procedures", async (
+                string? status,
+                string? priority,
+                Guid? candidateId,
+                Guid? ruleId,
+                ListHealthProceduresHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(
+                    status, priority, candidateId, ruleId, cancellationToken)))
+            .WithName("health.procedures")
+            .WithSummary("The open and attended procedures of the queue");
+
+        group.MapGet("/procedures/{id:guid}", async (
+                Guid id,
+                ReadHealthProcedureHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            .WithName("health.procedures.read")
+            .WithSummary("One procedure with its consultation log");
+
+        group.MapPatch("/procedures/{id:guid}", async (
+                Guid id,
+                ProcedureUpdateRequest request,
+                UpdateHealthProcedureHandler handler,
+                IAuditContext audit,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(
+                    id,
+                    new HealthProcedureUpdateCommand(request.Priority, request.Notes, request.AssignedTo),
+                    Actor(audit),
+                    cancellationToken)))
+            .WithName("health.procedures.update")
+            .WithSummary("Set the priority, the responsible or a note of an open procedure");
+
+        group.MapPost("/procedures/{id:guid}/attend", async (
+                Guid id,
+                ProcedureAttendRequest request,
+                AttendHealthProcedureHandler handler,
+                IAuditContext audit,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(
+                    id, request.Note, Actor(audit), cancellationToken)))
+            .WithName("health.procedures.attend")
+            .WithSummary("Mark the procedure attended with its note");
+
         return endpoints;
     }
+
+    private static Guid Actor(IAuditContext audit) =>
+        audit.ActorId
+        ?? throw new DomainException(ErrorCodes.Forbidden, "This action needs a signed-in account.");
 
     private static HealthRuleCommand Command(RuleRequest request) => new(
         request.Key, request.Name, request.QuestionId, request.OptionId,
