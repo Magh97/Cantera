@@ -1,4 +1,5 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Health;
 using Cantera.Application.Org;
 using Cantera.Application.Iam.Users;
 using Cantera.Application.Iam.Invitations;
@@ -16,6 +17,7 @@ using Cantera.Application.Questionnaires;
 using Cantera.Infrastructure.Questionnaires;
 using Cantera.Application.Candidates;
 using Cantera.Infrastructure.Candidates;
+using Cantera.Infrastructure.Health;
 using Cantera.Application.Pipeline;
 using Cantera.Infrastructure.Pipeline;
 using Cantera.Infrastructure.Exports;
@@ -135,6 +137,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IPortalRecordDirectory, EfPortalRecordDirectory>();
         services.AddScoped<ICandidatePhotoDirectory, EfCandidatePhotoDirectory>();
         services.AddScoped<ICandidateDocumentDirectory, EfCandidateDocumentDirectory>();
+        services.AddScoped<IHealthQuestionnaireDirectory, EfHealthQuestionnaireDirectory>();
         services.AddSingleton<IPortalAccessLink, PortalAccessLink>();
         services.AddScoped<ICandidateEraser, EfCandidateEraser>();
         services.AddScoped<IRetentionSweepJob, EfRetentionSweepJob>();

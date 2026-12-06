@@ -1484,3 +1484,41 @@
     flex-direction: column;
   }
 }
+
+.health-questions {
+  display: grid;
+  gap: var(--s4);
+  margin: var(--s4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.health-question {
+  display: grid;
+  gap: var(--s3);
+}
+
+.health-question__head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.health-options {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.health-option {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.health-option .field__input {
+  max-width: 280px;
+}

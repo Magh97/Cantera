@@ -399,6 +399,7 @@ api.MapCandidateEndpoints();
 api.MapQuestionnaireEndpoints();
 api.MapApplicationEndpoints();
 api.MapVacancyPipelineEndpoints();
+api.MapHealthEndpoints();
 
 // V2-013. The portal has its own group and its own guard: a portal token authenticates here and
 // nowhere else, and an internal token is not a portal session.

@@ -1,6 +1,6 @@
 # API
 
-One contract, one version prefix, one error envelope. 153 operations, all declared in [`api/openapi.yaml`](api/openapi.yaml) before implementation.
+One contract, one version prefix, one error envelope. 162 operations, all declared in [`api/openapi.yaml`](api/openapi.yaml) before implementation.
 
 **Related:** [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`SCHEMA.md`](SCHEMA.md) · [`SECURITY.md`](SECURITY.md) · [`SPEC.md`](SPEC.md)
 
@@ -105,6 +105,15 @@ One contract, one version prefix, one error envelope. 153 operations, all declar
 | `GET /candidates/{id}/photo` | 2.0.2 | Current candidate photo for RH |
 | `PUT /candidates/{id}/photo` | 2.0.2 | Upload or replace the candidate photo for RH |
 | `POST /portal/documents` | 2.0.2 | Upload a pending document version |
+| `GET /health/questionnaires` | 2.0.3 | Questionnaire versions |
+| `GET /health/questionnaires/{id}` | 2.0.3 | One questionnaire version |
+| `POST /health/questionnaires` | 2.0.3 | Create the next draft version |
+| `POST /health/questionnaires/{id}/publish` | 2.0.3 | Publish a draft |
+| `POST /health/questionnaires/{id}/retire` | 2.0.3 | Retire the published version |
+| `POST /health/questionnaires/{id}/questions` | 2.0.3 | Add a question to the draft |
+| `PATCH /health/questions/{id}` | 2.0.3 | Update a question of the draft |
+| `POST /health/questions/{id}/options` | 2.0.3 | Add an option to a question |
+| `PATCH /health/options/{id}` | 2.0.3 | Update an option of the draft |
 | `GET /portal/documents` | 2.0.2 | Document checklist of the candidate |
 | `POST /candidates/{id}/documents` | 2.0.2 | Upload a pending document version for RH |
 | `GET /candidates/{id}/documents` | 2.0.2 | Document checklist of the candidate |

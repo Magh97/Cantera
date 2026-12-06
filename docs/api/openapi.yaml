@@ -1245,6 +1245,89 @@ paths:
       x-status: v0.1
       responses:
         "200": { description: Version }
+  /health/questionnaires:
+    get:
+      tags: [Health]
+      summary: The questionnaire versions
+      x-status: v2.0
+      responses:
+        "200": { description: Versions newest first }
+        "403": { description: FORBIDDEN }
+    post:
+      tags: [Health]
+      summary: Create the next draft version
+      x-status: v2.0
+      responses:
+        "200": { description: The draft }
+        "403": { description: FORBIDDEN }
+  /health/questionnaires/{id}:
+    get:
+      tags: [Health]
+      summary: One questionnaire version with its questions and options
+      x-status: v2.0
+      responses:
+        "200": { description: The questionnaire }
+        "403": { description: FORBIDDEN }
+        "404": { description: NOT_FOUND }
+  /health/questionnaires/{id}/publish:
+    post:
+      tags: [Health]
+      summary: Publish a draft and retire the previous published version
+      x-status: v2.0
+      responses:
+        "200": { description: The published questionnaire }
+        "403": { description: FORBIDDEN }
+        "409": { description: CONFLICT, the version is not a draft }
+        "422": { description: VALIDATION_FAILED, no active question }
+  /health/questionnaires/{id}/retire:
+    post:
+      tags: [Health]
+      summary: Retire the published version
+      x-status: v2.0
+      responses:
+        "200": { description: The retired questionnaire }
+        "403": { description: FORBIDDEN }
+        "409": { description: CONFLICT, the version is not published }
+  /health/questionnaires/{id}/questions:
+    post:
+      tags: [Health]
+      summary: Add a question to the draft
+      x-status: v2.0
+      responses:
+        "200": { description: The questionnaire with the new question }
+        "403": { description: FORBIDDEN }
+        "409": { description: CONFLICT, the version is published }
+        "422": { description: VALIDATION_FAILED }
+  /health/questions/{id}:
+    patch:
+      tags: [Health]
+      summary: Update a question of the draft
+      x-status: v2.0
+      responses:
+        "200": { description: The questionnaire with the updated question }
+        "403": { description: FORBIDDEN }
+        "409": { description: CONFLICT, the version is published }
+        "422": { description: VALIDATION_FAILED }
+  /health/questions/{id}/options:
+    post:
+      tags: [Health]
+      summary: Add an option to a question of the draft
+      x-status: v2.0
+      responses:
+        "200": { description: The questionnaire with the new option }
+        "403": { description: FORBIDDEN }
+        "409": { description: CONFLICT, the version is published }
+        "422": { description: VALIDATION_FAILED }
+  /health/options/{id}:
+    patch:
+      tags: [Health]
+      summary: Update an option of the draft
+      x-status: v2.0
+      responses:
+        "200": { description: The questionnaire with the updated option }
+        "403": { description: FORBIDDEN }
+        "409": { description: CONFLICT, the version is published }
+        "422": { description: VALIDATION_FAILED }
 
 components:
   securitySchemes:
