@@ -275,6 +275,18 @@ public static class HealthEndpoints
             .WithName("health.dashboard")
             .WithSummary("Progress, answer distribution, rules and procedures in one snapshot");
 
+        group.MapGet("/export", async (
+                string? status,
+                Guid? ruleId,
+                ExportHealthHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                var file = await handler.HandleAsync(status, ruleId, cancellationToken);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("health.export")
+            .WithSummary("Excel of the answers and procedures with the dashboard filters");
+
         return endpoints;
     }
 
