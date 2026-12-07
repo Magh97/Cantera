@@ -1,4 +1,5 @@
 using Cantera.Api.Security;
+using Cantera.Application.Candidates;
 using Cantera.Application.Contracts;
 using Cantera.Application.Interviews;
 using Cantera.Application.Offers;
@@ -29,6 +30,8 @@ public static class ApplicationEndpoints
     private sealed record RespondProposalRequest(string? Decision, string? Reason);
 
     private sealed record RecordInterviewResultRequest(string? Result, string? Note);
+
+    private sealed record RejectFinalistRequest(string? Reason);
 
     public static IEndpointRouteBuilder MapApplicationEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -372,6 +375,57 @@ public static class ApplicationEndpoints
             .WithName("interviews.agenda")
             .WithSummary("Scheduled interviews by day, optionally only mine")
             .RequireSignedIn();
+
+        group.MapGet("/{id:guid}/finalist", async (
+                Guid id,
+                ReadFinalistHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            .WithName("applications.finalist")
+            .WithSummary("The finalist of the application, or null")
+            .RequireSignedIn();
+
+        group.MapPost("/{id:guid}/finalist", async (
+                Guid id,
+                CurrentSession session,
+                ProposeFinalistHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, session.Require().Id, cancellationToken)))
+            .WithName("applications.finalist.propose")
+            .WithSummary("Propose the finalist of the application")
+            .RequireSignedIn();
+
+        endpoints.MapPost("/finalists/{id:guid}/confirm", async (
+                Guid id,
+                CurrentSession session,
+                ConfirmFinalistHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, session.Require().Id, cancellationToken)))
+            .WithName("finalists.confirm")
+            .WithSummary("Confirm the proposed finalist")
+            .RequireSignedIn();
+
+        endpoints.MapPost("/finalists/{id:guid}/validate", async (
+                Guid id,
+                CurrentSession session,
+                ValidateFinalistHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, session.Require().Id, cancellationToken)))
+            .WithName("finalists.validate")
+            .WithSummary("Validate the confirmed finalist")
+            .RequireRoles(RoleKeys.RhManager, RoleKeys.Administrator);
+
+        endpoints.MapPost("/finalists/{id:guid}/reject", async (
+                Guid id,
+                RejectFinalistRequest request,
+                CurrentSession session,
+                RejectFinalistHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(
+                    id, request.Reason, session.Require().Id, cancellationToken)))
+            .WithName("finalists.reject")
+            .WithSummary("Reject the finalist with a reason")
+            .RequireRoles(RoleKeys.RhManager, RoleKeys.Administrator);
 
         endpoints.MapPost("/interviews/{id:guid}/result", async (
                 Guid id,

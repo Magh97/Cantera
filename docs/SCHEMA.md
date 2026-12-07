@@ -1,6 +1,6 @@
 # Data model
 
-Sixty-nine tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
+Seventy tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
 
 **Related:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`API.md`](API.md) · [`SPEC.md`](SPEC.md) · ADR [`0002`](adr/0002-tenancy-single-schema-rls.md), [`0007`](adr/0007-uuidv7-money-and-time.md)
 
@@ -23,7 +23,7 @@ TENANT ── IAM ── AUD ── SYS
 | Tenant and identity | 14 | `tenant`, `tenant_setting`, `tenant_host`, `oidc_login`, `organization`, `organization_membership`, `user_invitation`, `license`, `user_account`, `role`, `user_role`, `refresh_token`, `audit_log`, `process_event` |
 | Organization and catalogs | 10 | `org_unit`, `position`, `employee`, `job_template`, `job_template_responsibility`, `job_template_skill`, `publication_channel`, `publication_template`, `document_type`, `job_template_document` |
 | Request and vacancy | 7 | `headcount_request`, `request_approval`, `request_approver`, `request_assignment`, `vacancy`, `vacancy_channel`, `publication_record` |
-| Intake and candidate | 8 | `intake`, `stored_file`, `candidate`, `candidate_profile`, `candidate_portal_identity`, `candidate_document`, `candidate_consent`, `candidate_event` |
+| Intake and candidate | 9 | `intake`, `stored_file`, `candidate`, `candidate_profile`, `candidate_portal_identity`, `candidate_document`, `candidate_consent`, `candidate_event`, `finalist` |
 | Questionnaire and pipeline | 13 | `questionnaire`, `questionnaire_question`, `questionnaire_condition`, `vacancy_questionnaire`, `screening_decision`, `pipeline_stage`, `application`, `stage_transition`, `interview_stage`, `interview`, `interview_panel`, `interview_feedback`, `interview_proposal` |
 | Health | 9 | `health_questionnaire`, `health_question`, `health_option`, `health_answer`, `health_condition`, `health_rule`, `health_procedure`, `health_procedure_log`, `health_access_log` |
 | Closing and messaging | 5 | `offer`, `contract`, `hiring_document`, `notification_template`, `notification_log` |
@@ -658,6 +658,26 @@ create table candidate_event (
   payload       jsonb not null default '{}',
   actor_id      uuid references user_account(id),
   occurred_at   timestamptz not null default now()
+);
+
+-- V2-060. The finalist of one application and the handshakes around it.
+create table finalist (
+  id               uuid primary key,
+  tenant_id        uuid not null references tenant(id),
+  application_id   uuid not null unique references application(id) on delete cascade,
+  status           text not null default 'proposed'
+                   check (status in ('proposed','confirmed','validated','rejected','contracted')),
+  proposed_by      uuid not null references user_account(id),
+  proposed_at      timestamptz not null,
+  confirmed_by     uuid references user_account(id),
+  confirmed_at     timestamptz,
+  validated_by     uuid references user_account(id),
+  validated_at     timestamptz,
+  rejected_by      uuid references user_account(id),
+  rejected_at      timestamptz,
+  rejection_reason text,
+  created_at       timestamptz not null,
+  updated_at       timestamptz not null
 );
 
 -- V2-011. The candidate's personal record. The CURP is stored as a hash for the portal check and

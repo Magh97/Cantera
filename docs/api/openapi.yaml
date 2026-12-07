@@ -1021,6 +1021,48 @@ paths:
         "200": { description: Reopened }
 
   # ------------------------------------------------------------ Interviews
+  /applications/{id}/finalist:
+    get:
+      tags: [Applications]
+      summary: The finalist of the application, or null
+      x-status: v2.0
+      responses:
+        "200": { description: The finalist or null }
+        "403": { description: FORBIDDEN }
+    post:
+      tags: [Applications]
+      summary: Propose the finalist of the application
+      x-status: v2.0
+      responses:
+        "200": { description: The proposed finalist }
+        "409": { description: CONFLICT, the application already has one }
+  /finalists/{id}/confirm:
+    post:
+      tags: [Applications]
+      summary: Confirm the proposed finalist
+      x-status: v2.0
+      responses:
+        "200": { description: The confirmed finalist }
+        "409": { description: REQUEST_STATE_INVALID }
+  /finalists/{id}/validate:
+    post:
+      tags: [Applications]
+      summary: Validate the confirmed finalist
+      x-status: v2.0
+      responses:
+        "200": { description: The validated finalist }
+        "403": { description: FORBIDDEN, only RH or Administration }
+        "409": { description: REQUEST_STATE_INVALID }
+  /finalists/{id}/reject:
+    post:
+      tags: [Applications]
+      summary: Reject the finalist with a reason
+      x-status: v2.0
+      responses:
+        "200": { description: The rejected finalist }
+        "403": { description: FORBIDDEN, only RH or Administration }
+        "409": { description: REQUEST_STATE_INVALID }
+        "422": { description: REJECTION_REASON_REQUIRED }
   /applications/{id}/interviews:
     get:
       tags: [Interviews]

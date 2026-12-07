@@ -146,6 +146,11 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `POST /interviews/{id}/proposals` | 2.0.5 | Offer another date |
 | `POST /interview-proposals/{id}/response` | 2.0.5 | Accept or reject a date |
 | `POST /interviews/{id}/result` | 2.0.5 | Record passed or failed with a note |
+| `GET /applications/{id}/finalist` | 2.0.5 | Finalist of the application |
+| `POST /applications/{id}/finalist` | 2.0.5 | Propose the finalist |
+| `POST /finalists/{id}/confirm` | 2.0.5 | Confirm the finalist |
+| `POST /finalists/{id}/validate` | 2.0.5 | Validate the finalist (RH/Admin) |
+| `POST /finalists/{id}/reject` | 2.0.5 | Reject the finalist with a reason |
 | `GET /portal/documents` | 2.0.2 | Document checklist of the candidate |
 | `POST /candidates/{id}/documents` | 2.0.2 | Upload a pending document version for RH |
 | `GET /candidates/{id}/documents` | 2.0.2 | Document checklist of the candidate |
