@@ -41,6 +41,12 @@ public sealed class EfNotificationValues(
         {
             await ResolveRequestAsync(id, values, cancellationToken);
         }
+        else if (row.TemplateKey is NotificationKeys.InterviewProposalProposed
+            or NotificationKeys.InterviewProposalAccepted
+            or NotificationKeys.InterviewProposalRejected)
+        {
+            await ResolveInterviewProposalAsync(id, values, cancellationToken);
+        }
         else if (row.TemplateKey.StartsWith("interview.", StringComparison.Ordinal))
         {
             await ResolveInterviewAsync(id, values, cancellationToken);
@@ -64,6 +70,10 @@ public sealed class EfNotificationValues(
         else if (row.TemplateKey.StartsWith("candidate.", StringComparison.Ordinal))
         {
             await ResolveCandidateDocumentAsync(id, row.TemplateKey, values, cancellationToken);
+        }
+        else if (row.TemplateKey.StartsWith("finalist.", StringComparison.Ordinal))
+        {
+            await FillApplicationAsync(id, values, cancellationToken);
         }
 
         return values;
@@ -121,6 +131,37 @@ public sealed class EfNotificationValues(
         }
 
         await FillApplicationAsync(interview.ApplicationId, values, cancellationToken);
+    }
+
+    /// <summary>
+    /// V2-067. A proposal notice names the offered instant, not the interview's current one, and
+    /// keeps the rejection reason when there is one.
+    /// </summary>
+    private async Task ResolveInterviewProposalAsync(
+        Guid id, Dictionary<string, string> values, CancellationToken cancellationToken)
+    {
+        var proposal = await db.InterviewProposals.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
+
+        if (proposal is null)
+        {
+            return;
+        }
+
+        values["fecha"] = proposal.ScheduledAt.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+
+        if (!string.IsNullOrWhiteSpace(proposal.Reason))
+        {
+            values["motivo"] = proposal.Reason;
+        }
+
+        var interview = await db.Interviews.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == proposal.InterviewId, cancellationToken);
+
+        if (interview is not null)
+        {
+            await FillApplicationAsync(interview.ApplicationId, values, cancellationToken);
+        }
     }
 
     private async Task ResolveIntakeAsync(

@@ -48,7 +48,7 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
             noneResponse.StatusCode is HttpStatusCode.OK or HttpStatusCode.NoContent,
             $"GET finalist answered {noneResponse.StatusCode}.");
 
-        var proposed = await admin.PostAsJsonAsync(
+        var proposed = await requester.PostAsJsonAsync(
             $"/api/v1/applications/{seed.First}/finalist", new { }, CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, proposed.StatusCode);
         var finalist = await proposed.Content.ReadFromJsonAsync<FinalistBody>(CancellationToken.None);
@@ -78,6 +78,16 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
         Assert.True(checklist.Ready);
         Assert.Equal(9, checklist.Items.Count);
         Assert.All(checklist.Items, item => Assert.True(item.Ready, item.Name));
+
+        await using (var db = _fixture.CreateContext())
+        {
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+            Assert.True(await db.NotificationLog.AsNoTracking()
+                .AnyAsync(row => row.TemplateKey == "finalist.proposed" && row.SubjectRef == seed.First));
+            Assert.True(await db.NotificationLog.AsNoTracking()
+                .AnyAsync(row => row.TemplateKey == "finalist.validated" && row.SubjectRef == seed.First));
+            await transaction.CommitAsync();
+        }
 
         var lateRejection = await admin.PostAsJsonAsync(
             $"/api/v1/finalists/{finalist.Id}/reject",

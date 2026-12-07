@@ -28,7 +28,9 @@ public sealed class InterviewProposalTests : IClassFixture<PostgresFixture>
     [Fact]
     public async Task A_date_is_proposed_superseded_accepted_and_rejected()
     {
-        var seed = await SeedAsync();
+        var responder = await _fixture.CreateUserAsync(
+            $"proposal-response-{Guid.NewGuid():N}@login.test", "Cantera.2026!");
+        var seed = await SeedAsync(responder.Id);
 
         await using var db = _fixture.CreateContext();
         db.Database.SetCommandTimeout(TimeSpan.FromMinutes(1));
@@ -70,6 +72,14 @@ public sealed class InterviewProposalTests : IClassFixture<PostgresFixture>
             await using var transaction = await read.BeginTenantTransactionAsync(_fixture.Login.Id);
             var interview = await read.Interviews.AsNoTracking().SingleAsync(row => row.Id == seed.InterviewId);
             Assert.Equal(seed.NextAt.AddDays(2), interview.ScheduledAt);
+
+            var acceptedNotices = await read.NotificationLog.AsNoTracking()
+                .Where(row => row.SubjectRef == second.Id)
+                .Select(row => row.TemplateKey)
+                .ToListAsync();
+            Assert.Contains("interview.proposal.proposed", acceptedNotices);
+            Assert.Contains("interview.proposal.accepted", acceptedNotices);
+
             await transaction.CommitAsync();
         }
 
@@ -88,10 +98,18 @@ public sealed class InterviewProposalTests : IClassFixture<PostgresFixture>
         await using var afterTransaction = await after.BeginTenantTransactionAsync(_fixture.Login.Id);
         var kept = await after.Interviews.AsNoTracking().SingleAsync(row => row.Id == seed.InterviewId);
         Assert.Equal(seed.NextAt.AddDays(2), kept.ScheduledAt);
+
+        var rejectedNotices = await after.NotificationLog.AsNoTracking()
+            .Where(row => row.SubjectRef == rejectedProposal.Id)
+            .Select(row => row.TemplateKey)
+            .ToListAsync();
+        Assert.Contains("interview.proposal.proposed", rejectedNotices);
+        Assert.Contains("interview.proposal.rejected", rejectedNotices);
+
         await afterTransaction.CommitAsync();
     }
 
-    private async Task<Seed> SeedAsync()
+    private async Task<Seed> SeedAsync(Guid responderId)
     {
         await using var db = _fixture.CreateContext();
         await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
@@ -188,14 +206,24 @@ public sealed class InterviewProposalTests : IClassFixture<PostgresFixture>
             CreatedBy = actor.Id,
         };
         db.Interviews.Add(interview);
+        db.InterviewPanels.AddRange(
+            new InterviewPanel
+            {
+                TenantId = _fixture.Login.Id,
+                InterviewId = interview.Id,
+                UserId = actor.Id,
+            },
+            new InterviewPanel
+            {
+                TenantId = _fixture.Login.Id,
+                InterviewId = interview.Id,
+                UserId = responderId,
+            });
 
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
 
-        var responder = await _fixture.CreateUserAsync(
-            $"proposal-response-{suffix}@login.test", "Cantera.2026!");
-
-        return new Seed(interview.Id, actor.Id, responder.Id, nextAt);
+        return new Seed(interview.Id, actor.Id, responderId, nextAt);
     }
 
     private sealed record Seed(Guid InterviewId, Guid ActorId, Guid ResponderId, DateTimeOffset NextAt);

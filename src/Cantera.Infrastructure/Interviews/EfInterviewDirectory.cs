@@ -479,6 +479,17 @@ public sealed class EfInterviewDirectory(
 
         db.InterviewProposals.Add(proposal);
 
+        var memberEmails = await (
+            from member in db.InterviewPanels.AsNoTracking()
+            join user in db.UserAccounts.AsNoTracking() on member.UserId equals user.Id
+            where member.InterviewId == interviewId && member.UserId != actorId
+            select user.Email).ToListAsync(cancellationToken);
+
+        await notifier.QueueAsync(
+            memberEmails.Select(email => new RequestNotification(
+                NotificationKeys.InterviewProposalProposed, email, proposal.Id)).ToList(),
+            cancellationToken);
+
         if (audit is not null)
         {
             await audit.WriteAsync(
@@ -568,6 +579,20 @@ public sealed class EfInterviewDirectory(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
+        var proposerEmail = await db.UserAccounts.AsNoTracking()
+            .Where(user => user.Id == proposal.ProposedBy)
+            .Select(user => user.Email)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        await notifier.QueueAsync(
+            [new RequestNotification(
+                proposal.Status == InterviewProposalStatus.Accepted
+                    ? NotificationKeys.InterviewProposalAccepted
+                    : NotificationKeys.InterviewProposalRejected,
+                proposerEmail ?? string.Empty,
+                proposal.Id)],
+            cancellationToken);
 
         if (proposal.Status == InterviewProposalStatus.Accepted)
         {

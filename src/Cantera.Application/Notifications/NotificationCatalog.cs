@@ -15,6 +15,11 @@ public static class NotificationKeys
     public const string InterviewScheduled = "interview.scheduled";
     public const string InterviewCancelled = "interview.cancelled";
     public const string InterviewRescheduled = "interview.rescheduled";
+    public const string InterviewProposalProposed = "interview.proposal.proposed";
+    public const string InterviewProposalAccepted = "interview.proposal.accepted";
+    public const string InterviewProposalRejected = "interview.proposal.rejected";
+    public const string FinalistProposed = "finalist.proposed";
+    public const string FinalistValidated = "finalist.validated";
     public const string OfferExtended = "offer.extended";
     public const string OfferExpired = "offer.expired";
     public const string ContractRegistered = "contract.registered";
@@ -83,6 +88,26 @@ public static class NotificationCatalog
             NotificationKeys.InterviewRescheduled,
             "Entrevista reprogramada",
             "La entrevista para {puesto} se movió a {fecha}.\n\nCantera"),
+        (
+            NotificationKeys.InterviewProposalProposed,
+            "Nueva fecha propuesta para {puesto}",
+            "Hola,\n\nHay una fecha propuesta para tu entrevista de {puesto}: {fecha}. Responde desde la agenda.\n\nCantera"),
+        (
+            NotificationKeys.InterviewProposalAccepted,
+            "Fecha aceptada para {puesto}",
+            "La fecha propuesta para {puesto} fue aceptada: {fecha}.\n\nCantera"),
+        (
+            NotificationKeys.InterviewProposalRejected,
+            "Fecha rechazada para {puesto}",
+            "La fecha propuesta para {puesto} fue rechazada: {motivo}.\n\nCantera"),
+        (
+            NotificationKeys.FinalistProposed,
+            "Finalista propuesto",
+            "Hola,\n\n{candidato} quedó propuesto como finalista para {puesto}. Confírmalo o recházalo desde la ficha.\n\nCantera"),
+        (
+            NotificationKeys.FinalistValidated,
+            "Tu postulación avanza",
+            "Hola {candidato},\n\nTu postulación a {puesto} quedó validada como finalista.\n\nCantera"),
         (
             NotificationKeys.OfferExtended,
             "Tu oferta para {puesto}",

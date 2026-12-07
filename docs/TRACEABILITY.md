@@ -206,7 +206,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | Requirement | Endpoints | Tables | Test |
 | :--- | :--- | :--- | :--- |
 | NOT-01 | `GET /notification-templates` `POST /notification-templates` `PATCH /notification-templates/{id}` | notification_template | integration: missing variable renders visibly |
-| NOT-02 | internal — outbox events | notification_log | integration: five events, one mail each |
+| NOT-02 | internal - outbox events | notification_log | integration: five events, one mail each; V2-067 adds proposals, reschedules and finalist proposed/validated |
 | NOT-03 | `GET /settings` `PATCH /settings` `POST /settings/smtp/test` | tenant_setting | integration: test send reports the SMTP code |
 | NOT-04 | `GET /notifications/log` | notification_log | integration: status filter |
 | NOT-05 | `POST /notifications/{id}/retry` | notification_log | unit: capped at three |

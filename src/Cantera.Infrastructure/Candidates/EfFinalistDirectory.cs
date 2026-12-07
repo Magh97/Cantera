@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Candidates;
+using Cantera.Application.Notifications;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
 using Cantera.Domain.Pipeline;
@@ -19,6 +20,7 @@ public sealed class EfFinalistDirectory(
     ICurrentTenant currentTenant,
     IAuditWriter audit,
     IFinalistChecklistDirectory checklist,
+    INotifier notifier,
     IClock clock) : IFinalistDirectory
 {
     public async Task<FinalistView?> GetAsync(Guid applicationId, CancellationToken cancellationToken)
@@ -73,6 +75,23 @@ public sealed class EfFinalistDirectory(
                 ErrorCodes.Conflict, "The application already has a finalist.", field: "applicationId");
         }
 
+        // V2-067. The requester is the one who confirms, so the proposal notice goes to them;
+        // proposing one's own finalist does not send a notice to oneself.
+        var requester = await (
+            from row in db.Applications.AsNoTracking()
+            join vacancy in db.Vacancies.AsNoTracking() on row.VacancyId equals vacancy.Id
+            join request in db.HeadcountRequests.AsNoTracking() on vacancy.RequestId equals request.Id
+            join user in db.UserAccounts.AsNoTracking() on request.RequesterId equals user.Id
+            where row.Id == applicationId
+            select new { user.Id, user.Email }).SingleOrDefaultAsync(cancellationToken);
+
+        if (requester is not null && requester.Id != actorId)
+        {
+            await notifier.QueueAsync(
+                [new RequestNotification(NotificationKeys.FinalistProposed, requester.Email, applicationId)],
+                cancellationToken);
+        }
+
         await audit.WriteAsync(
             entity: "finalist",
             entityId: finalist.Id,
@@ -115,7 +134,13 @@ public sealed class EfFinalistDirectory(
                 field: "checklist");
         }
 
-        return await TransitionAsync(id, finalist => finalist.Validate(actorId, clock.UtcNow), "validate", cancellationToken);
+        return await TransitionAsync(
+            id,
+            finalist => finalist.Validate(actorId, clock.UtcNow),
+            "validate",
+            cancellationToken,
+            notify: (finalist, token) => NotifyCandidateAsync(
+                finalist.ApplicationId, NotificationKeys.FinalistValidated, token));
     }
 
     /// <summary>
@@ -223,7 +248,8 @@ public sealed class EfFinalistDirectory(
         Action<Finalist> change,
         string action,
         CancellationToken cancellationToken,
-        string? reason = null)
+        string? reason = null,
+        Func<Finalist, CancellationToken, Task>? notify = null)
     {
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
 
@@ -233,6 +259,11 @@ public sealed class EfFinalistDirectory(
 
         var before = Finalist.WordOf(finalist.Status);
         change(finalist);
+
+        if (notify is not null)
+        {
+            await notify(finalist, cancellationToken);
+        }
 
         await audit.WriteAsync(
             entity: "finalist",
@@ -245,6 +276,20 @@ public sealed class EfFinalistDirectory(
 
         await transaction.CommitAsync(cancellationToken);
         return ToView(finalist);
+    }
+
+    private async Task NotifyCandidateAsync(
+        Guid applicationId, string template, CancellationToken cancellationToken)
+    {
+        var email = await (
+            from application in db.Applications.AsNoTracking()
+            join candidate in db.Candidates.AsNoTracking() on application.CandidateId equals candidate.Id
+            where application.Id == applicationId
+            select candidate.Email).SingleOrDefaultAsync(cancellationToken);
+
+        await notifier.QueueAsync(
+            [new RequestNotification(template, email ?? string.Empty, applicationId)],
+            cancellationToken);
     }
 
     private static FinalistView ToView(Finalist finalist) => new(
