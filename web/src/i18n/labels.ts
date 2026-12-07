@@ -40,6 +40,19 @@ export function requestState(key: string): string {
   return requestStates[key] ?? key
 }
 
+/** V2-050. The five request kinds in the screen's words. */
+const requestKinds: Record<string, string> = {
+  new: 'Plaza nueva',
+  replacement: 'Reemplazo',
+  temporary: 'Temporal',
+  extension: 'Extensión',
+  termination: 'Baja',
+}
+
+export function requestKind(key: string): string {
+  return requestKinds[key] ?? key
+}
+
 /** The vacancy states, in the screen's words. "closed_filled" is two words for a reason. */
 const vacancyStates: Record<string, string> = {
   open: 'Abierta',

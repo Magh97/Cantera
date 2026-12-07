@@ -1,6 +1,6 @@
 import { apiRequest } from './client'
 
-export type RequestKind = 'new' | 'replacement'
+export type RequestKind = 'new' | 'replacement' | 'temporary' | 'extension' | 'termination'
 
 export interface RequestView {
   id: string
@@ -16,6 +16,13 @@ export interface RequestView {
   fundingSource: string
   replacesEmployeeId: string | null
   onBehalfOfEmployeeId: string | null
+  temporaryEndDate: string | null
+  extendsRequestId: string | null
+  terminatesEmployeeId: string | null
+  terminationDate: string | null
+  terminationKind: string | null
+  scheduledAt: string | null
+  sentAt: string | null
   approvalRound: number
   requesterId: string
   createdAt: string
@@ -39,18 +46,19 @@ export interface ApprovalView {
   level: number
   decision: 'approved' | 'rejected'
   reason: string | null
-  actorId: string
-  actorName: string
+  actorId: string | null
+  actorName: string | null
   roleAtDecision: string
   decidedAt: string
 }
 
 export interface ExpectedApprover {
   level: number
-  basis: 'manager' | 'approver' | 'direction'
+  basis: 'manager' | 'approver' | 'direction' | 'fixed' | 'automatic'
   employeeId: string | null
   email: string | null
   name: string
+  userId: string | null
 }
 
 export interface OnBehalfOfView {
@@ -93,8 +101,16 @@ export function createRequest(token: string, body: CreateRequest): Promise<Reque
   return apiRequest<RequestView>('/requests', { method: 'POST', body, token })
 }
 
-export function submitRequest(token: string, id: string): Promise<RequestView> {
-  return apiRequest<RequestView>(`/requests/${id}/submit`, { method: 'POST', body: {}, token })
+export function submitRequest(token: string, id: string, sendAt?: string): Promise<RequestView> {
+  return apiRequest<RequestView>(`/requests/${id}/submit`, {
+    method: 'POST',
+    body: sendAt ? { sendAt } : {},
+    token,
+  })
+}
+
+export function cancelRequestSchedule(token: string, id: string): Promise<RequestView> {
+  return apiRequest<RequestView>(`/requests/${id}/schedule`, { method: 'DELETE', token })
 }
 
 export function getRequest(token: string, id: string): Promise<RequestDetail> {

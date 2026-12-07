@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiFailure } from '../../api/client'
-import { getRequest, type RequestDetail } from '../../api/requests'
+import { getRequest, cancelRequestSchedule, type RequestDetail } from '../../api/requests'
 import { createVacancyFromRequest } from '../../api/vacancies'
 import { listActivePositions, type PositionOption } from '../../api/catalogs'
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
-import { folio, money, requestState, roleLabel } from '../../i18n/labels'
+import { folio, money, requestKind, requestState, roleLabel } from '../../i18n/labels'
 
 function day(value: string | null | undefined): string {
   if (!value) {
@@ -47,6 +47,7 @@ export function RequestDetailScreen() {
   const [positions, setPositions] = useState<PositionOption[]>([])
   const [loading, setLoading] = useState(true)
   const [converting, setConverting] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
 
   useEffect(() => {
@@ -137,6 +138,22 @@ export function RequestDetailScreen() {
     }
   }
 
+  async function cancelSchedule() {
+    setSaving(true)
+    setFailure(null)
+
+    try {
+      await cancelRequestSchedule(currentToken(), request.id)
+      setDetail(await getRequest(currentToken(), request.id))
+    } catch (error) {
+      if (error instanceof ApiFailure) {
+        setFailure(error)
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <article className="page">
       <header className="page__head">
@@ -145,13 +162,22 @@ export function RequestDetailScreen() {
             Solicitud <span className="mono">{folio(request.id)}</span>
           </h1>
           <p className="meta">
-            {request.kind === 'new' ? 'Plaza nueva' : 'Reemplazo'} · creada el {day(request.createdAt)}
+            {requestKind(request.kind)} · creada el {day(request.createdAt)}
           </p>
         </div>
         <Link className="link" to="/solicitudes">
           Volver a la bandeja
         </Link>
       </header>
+
+      {request.scheduledAt ? (
+        <p className="note">
+          Programada para {instant(request.scheduledAt)}.{' '}
+          <button type="button" className="link" disabled={saving} onClick={() => void cancelSchedule()}>
+            Cancelar programación
+          </button>
+        </p>
+      ) : null}
 
       <div className="detail-layout">
         <div>

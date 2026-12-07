@@ -3,12 +3,12 @@ import { Link } from 'react-router'
 import { ApiFailure } from '../../api/client'
 import { listActivePositions, listTemplates, type JobTemplate, type PositionOption } from '../../api/catalogs'
 import { listEmployees, type Employee } from '../../api/employees'
-import { createRequest, submitRequest, type CreateRequest, type RequestView } from '../../api/requests'
+import { createRequest, cancelRequestSchedule, submitRequest, type CreateRequest, type RequestView } from '../../api/requests'
 import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
-import { folio, money } from '../../i18n/labels'
+import { dateTime, folio, money } from '../../i18n/labels'
 
 type Kind = 'new' | 'replacement'
 
@@ -102,6 +102,10 @@ export function RequestWizard() {
   const [stepError, setStepError] = useState<string | null>(null)
   const [created, setCreated] = useState<RequestView | null>(null)
   const [submitted, setSubmitted] = useState(false)
+  const [scheduled, setScheduled] = useState(false)
+  const [sendMode, setSendMode] = useState<'now' | 'date' | 'endOfDay'>('now')
+  const [sendDate, setSendDate] = useState('')
+  const [sendTime, setSendTime] = useState('09:00')
 
   useEffect(() => {
     let alive = true
@@ -200,6 +204,10 @@ export function RequestWizard() {
     sessionStorage.removeItem(draftKey())
     setCreated(null)
     setSubmitted(false)
+    setScheduled(false)
+    setSendMode('now')
+    setSendDate('')
+    setSendTime('09:00')
     setRestored(false)
     setStepError(null)
     setDraft(EMPTY)
@@ -228,7 +236,50 @@ export function RequestWizard() {
     }
   }
 
-  async function submit() {
+  async function submit(forceNow = false) {
+    if (!created) {
+      return
+    }
+
+    let sendAt: string | undefined
+
+    if (!forceNow && sendMode === 'endOfDay') {
+      const end = new Date()
+      end.setHours(18, 0, 0, 0)
+
+      if (end.getTime() <= Date.now()) {
+        end.setDate(end.getDate() + 1)
+      }
+
+      sendAt = end.toISOString()
+    } else if (!forceNow && sendMode === 'date') {
+      if (!sendDate) {
+        setStepError('Elige la fecha en que se enviará la solicitud.')
+        return
+      }
+
+      sendAt = new Date(`${sendDate}T${sendTime || '09:00'}:00`).toISOString()
+    }
+
+    setSaving(true)
+    setFailure(null)
+    setStepError(null)
+
+    try {
+      const updated = await submitRequest(currentToken(), created.id, sendAt)
+      setCreated(updated)
+      setSubmitted(updated.status === 'pending_approval')
+      setScheduled(Boolean(updated.scheduledAt))
+    } catch (error) {
+      if (error instanceof ApiFailure) {
+        setFailure(error)
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function cancelSchedule() {
     if (!created) {
       return
     }
@@ -237,9 +288,10 @@ export function RequestWizard() {
     setFailure(null)
 
     try {
-      const updated = await submitRequest(currentToken(), created.id)
+      const updated = await cancelRequestSchedule(currentToken(), created.id)
       setCreated(updated)
-      setSubmitted(true)
+      setScheduled(false)
+      setSubmitted(false)
     } catch (error) {
       if (error instanceof ApiFailure) {
         setFailure(error)
@@ -265,11 +317,13 @@ export function RequestWizard() {
       <article className="page">
         <header className="page__head">
           <div>
-            <h1>{submitted ? 'Solicitud enviada' : 'Solicitud creada'}</h1>
+            <h1>{scheduled ? 'Solicitud programada' : submitted ? 'Solicitud enviada' : 'Solicitud creada'}</h1>
             <p className="meta">
-              {submitted
-                ? 'Quedó pendiente de aprobación. La bandeja de quien debe decidir ya la tiene.'
-                : 'Quedó en borrador. Enviarla la pone en la bandeja de aprobación.'}
+              {scheduled && created.scheduledAt
+                ? `Se enviará el ${dateTime(created.scheduledAt)}. Puedes cancelar la programación antes de esa fecha.`
+                : submitted
+                  ? 'Quedó pendiente de aprobación. La bandeja de quien debe decidir ya la tiene.'
+                  : 'Quedó en borrador. Enviarla la pone en la bandeja de aprobación.'}
             </p>
           </div>
         </header>
@@ -301,14 +355,87 @@ export function RequestWizard() {
           </div>
         </dl>
 
+        {!submitted ? (
+          <fieldset className="choice">
+            <legend className="field__label">Envío</legend>
+            <div className="choice__options">
+              {[
+                { value: 'now', label: 'Enviar ahora', help: 'La bandeja recibe la solicitud en este momento.' },
+                { value: 'date', label: 'Elegir fecha y hora', help: 'Se envía en la fecha que elijas.' },
+                { value: 'endOfDay', label: 'Al final del día', help: 'A las 18:00 de hoy; si ya pasó, mañana.' },
+              ].map((option) => (
+                <label
+                  key={option.value}
+                  className={`choice__option${sendMode === option.value ? ' choice__option--chosen' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name="envio"
+                    value={option.value}
+                    checked={sendMode === option.value}
+                    onChange={() => setSendMode(option.value as 'now' | 'date' | 'endOfDay')}
+                  />
+                  <span>{option.label}</span>
+                  <span className="meta">{option.help}</span>
+                </label>
+              ))}
+            </div>
+
+            {sendMode === 'date' ? (
+              <div className="inline-fields">
+                <div className="field">
+                  <label className="field__label" htmlFor="envio-fecha">
+                    Fecha de envío
+                  </label>
+                  <input
+                    id="envio-fecha"
+                    className="field__input"
+                    type="date"
+                    value={sendDate}
+                    onChange={(event) => setSendDate(event.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label className="field__label" htmlFor="envio-hora">
+                    Hora de envío
+                  </label>
+                  <input
+                    id="envio-hora"
+                    className="field__input"
+                    type="time"
+                    value={sendTime}
+                    onChange={(event) => setSendTime(event.target.value)}
+                  />
+                </div>
+              </div>
+            ) : null}
+          </fieldset>
+        ) : null}
+
+        {stepError ? (
+          <p className="field__error" role="alert">
+            {stepError}
+          </p>
+        ) : null}
+
         {failure ? <ErrorNotice failure={failure} message="No se pudo enviar la solicitud." /> : null}
 
         <div className="actions">
-          {submitted ? null : (
+          {!submitted && !scheduled ? (
             <Button loading={saving} onClick={() => void submit()}>
-              Enviar a aprobación
+              {sendMode === 'now' ? 'Enviar a aprobación' : 'Programar envío'}
             </Button>
-          )}
+          ) : null}
+          {scheduled ? (
+            <>
+              <Button loading={saving} onClick={() => void submit(true)}>
+                Enviar ahora
+              </Button>
+              <Button variant="quiet" loading={saving} onClick={() => void cancelSchedule()}>
+                Cancelar programación
+              </Button>
+            </>
+          ) : null}
           <Button variant="quiet" onClick={reset}>
             Empezar otra
           </Button>
