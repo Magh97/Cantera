@@ -20,6 +20,7 @@ export interface InterviewFeedback {
 export interface InterviewView {
   id: string
   applicationId: string
+  stageName: string | null
   scheduledAt: string
   durationMin: number
   mode: 'in_person' | 'phone' | 'video'
@@ -42,6 +43,18 @@ export interface Competency {
   name: string
   weight: string
   position: number
+}
+
+export interface InterviewProposal {
+  id: string
+  interviewId: string
+  scheduledAt: string
+  status: 'pending' | 'accepted' | 'rejected' | 'superseded'
+  reason: string | null
+  proposedBy: string
+  proposedByName: string | null
+  createdAt: string
+  respondedAt: string | null
 }
 
 export interface AgendaEntry {
@@ -116,6 +129,39 @@ export function submitFeedback(
   return apiRequest<InterviewFeedback>(`/interviews/${interviewId}/feedback`, {
     method: 'POST',
     body: { scores, recommendation, comment },
+    token,
+  })
+}
+
+export function interviewProposals(
+  token: string,
+  interviewId: string,
+): Promise<InterviewProposal[]> {
+  return apiRequest<InterviewProposal[]>(`/interviews/${interviewId}/proposals`, { token })
+}
+
+export function proposeInterviewDate(
+  token: string,
+  interviewId: string,
+  scheduledAt: string,
+  note?: string,
+): Promise<InterviewProposal> {
+  return apiRequest<InterviewProposal>(`/interviews/${interviewId}/proposals`, {
+    method: 'POST',
+    body: { scheduledAt, note },
+    token,
+  })
+}
+
+export function respondInterviewProposal(
+  token: string,
+  proposalId: string,
+  decision: 'accepted' | 'rejected',
+  reason?: string,
+): Promise<InterviewProposal> {
+  return apiRequest<InterviewProposal>(`/interview-proposals/${proposalId}/response`, {
+    method: 'POST',
+    body: { decision, reason },
     token,
   })
 }

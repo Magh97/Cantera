@@ -4,6 +4,7 @@ import { ApiFailure } from '../../api/client'
 import { interviewAgenda, type AgendaEntry } from '../../api/interviews'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { InterviewProposalPanel } from './InterviewProposalPanel'
 
 /**
  * UI.md section 8, `Interview agenda`. Upcoming interviews by day, read from one call; the day is
@@ -37,6 +38,12 @@ export function InterviewAgenda() {
   }, [])
 
   const days = groupByDay(entries)
+
+  function reload() {
+    interviewAgenda(currentToken())
+      .then(setEntries)
+      .catch((error) => setFailure(error instanceof ApiFailure ? error : null))
+  }
 
   return (
     <article className="page">
@@ -91,6 +98,7 @@ export function InterviewAgenda() {
                       {modeLabel(entry.mode)} · {entry.durationMin} min · {entry.panelCount}{' '}
                       {entry.panelCount === 1 ? 'entrevistador' : 'entrevistadores'}
                     </span>
+                    <InterviewProposalPanel interviewId={entry.id} onChanged={reload} />
                   </li>
                 ))}
               </ol>
