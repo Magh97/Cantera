@@ -19,7 +19,11 @@ namespace Cantera.Infrastructure.Requests;
 /// the evidence AUD-01 asks for is not a second request that could fail on its own.
 /// </summary>
 public sealed class EfRequestDirectory(
-    CanteraDbContext db, ICurrentTenant currentTenant, IAuditWriter audit, INotifier notifier) : IRequestDirectory
+    CanteraDbContext db,
+    ICurrentTenant currentTenant,
+    IAuditWriter audit,
+    INotifier notifier,
+    IClock clock) : IRequestDirectory
 {
     public async Task<RequestView> AddAsync(HeadcountRequest request, CancellationToken cancellationToken)
     {
@@ -281,8 +285,57 @@ public sealed class EfRequestDirectory(
 
         await notifier.QueueAsync(notifications, cancellationToken);
 
+        await TerminateEmployeeAsync(request, cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
         return RequestView.From(request);
+    }
+
+    /// <summary>
+    /// V2-052. The final approval of a termination ends the employee with its date and kind when
+    /// the date has arrived. An employee already terminated is left alone, and a future date waits
+    /// for 2.0.6 to close the contract on its day.
+    /// </summary>
+    private async Task TerminateEmployeeAsync(HeadcountRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Status != RequestStatus.Approved
+            || request.Kind != RequestKind.Termination
+            || request.TerminatesEmployeeId is not { } employeeId
+            || request.TerminationDate is not { } date)
+        {
+            return;
+        }
+
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+
+        if (date > today)
+        {
+            return;
+        }
+
+        var employee = await db.Employees.SingleOrDefaultAsync(candidate => candidate.Id == employeeId, cancellationToken);
+
+        if (employee is null || employee.Status != Domain.Org.EmployeeStatus.Active)
+        {
+            return;
+        }
+
+        var kind = request.TerminationKind ?? Domain.Org.TerminationKind.Voluntary;
+        employee.Terminate(kind, date, $"Baja aprobada por la solicitud {request.Id}.", today);
+
+        await audit.WriteAsync(
+            entity: "employee",
+            entityId: employee.Id,
+            action: "terminate",
+            before: new { status = "active" },
+            after: new
+            {
+                status = "terminated",
+                date,
+                kind = kind == Domain.Org.TerminationKind.Voluntary ? "voluntary" : "involuntary",
+            },
+            reason: $"Baja aprobada por la solicitud {request.Id}.",
+            cancellationToken);
     }
 
     private async Task<IDbContextTransaction> BeginAsync(CancellationToken cancellationToken)
