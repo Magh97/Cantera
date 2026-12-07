@@ -6,6 +6,7 @@ using Cantera.Application.Iam.Invitations;
 using Cantera.Application.Org.Chart;
 using Cantera.Application.Org.Employees;
 using Cantera.Application.Org.Organizations;
+using Cantera.Application.Org.Calendar;
 using Cantera.Application.Org.Import;
 using Cantera.Application.Requests;
 using Cantera.Application.Storage;
@@ -157,6 +158,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IInAppNotificationDirectory, EfInAppNotificationDirectory>();
         services.AddScoped<INotificationEventDirectory, EfNotificationEventDirectory>();
         services.AddScoped<IPurgeNotificationsJob, EfPurgeNotificationsJob>();
+        services.AddScoped<IBusinessCalendarDirectory, EfBusinessCalendarDirectory>();
         services.AddScoped<IHealthExportDirectory, EfHealthExportDirectory>();
         services.AddSingleton<IPortalAccessLink, PortalAccessLink>();
         services.AddScoped<ICandidateEraser, EfCandidateEraser>();

@@ -51,6 +51,8 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `GET /roles` | 0.1.1 | The five seeded roles |
 | `GET /organizations` | 2.0.1 | Organizations the signed-in account can see |
 | `POST /organizations/{id}/import` | 2.0.1 | Import units, positions and employees of one organization |
+| `GET /organizations/{id}/business-calendar` | 2.0.8 | The working calendar of the organization |
+| `PUT /organizations/{id}/business-calendar` | 2.0.8 | Replace the holidays of the organization |
 | `GET /settings` | 0.1.1 | Tenant settings |
 | `PATCH /settings` | 0.1.1 | Update settings |
 | `POST /settings/smtp/test` | 0.4.1 | Test the SMTP settings |

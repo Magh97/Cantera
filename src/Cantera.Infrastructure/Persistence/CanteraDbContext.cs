@@ -108,6 +108,10 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
 
     public DbSet<NotificationEvent> NotificationEvents => Set<NotificationEvent>();
 
+    public DbSet<BusinessCalendar> BusinessCalendars => Set<BusinessCalendar>();
+
+    public DbSet<BusinessHoliday> BusinessHolidays => Set<BusinessHoliday>();
+
     public DbSet<SigningAppointment> SigningAppointments => Set<SigningAppointment>();
 
     public DbSet<HealthQuestionnaire> HealthQuestionnaires => Set<HealthQuestionnaire>();

@@ -208,6 +208,22 @@ paths:
       x-status: v2.0
       responses:
         "200": { description: Organizations in scope, empty when the account has no membership }
+  /organizations/{id}/business-calendar:
+    get:
+      tags: [Organizations]
+      summary: The organization's holidays; weekends are fixed
+      x-status: v2.0
+      responses:
+        "200": { description: Holidays }
+        "403": { description: FORBIDDEN, only RH or Administration }
+    put:
+      tags: [Organizations]
+      summary: Replace the organization's holidays
+      x-status: v2.0
+      responses:
+        "200": { description: The replaced calendar }
+        "403": { description: FORBIDDEN, only RH or Administration }
+        "422": { description: VALIDATION_FAILED }
   /organizations/{id}/import:
     post:
       tags: [Tenant]
