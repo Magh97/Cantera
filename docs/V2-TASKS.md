@@ -2,7 +2,7 @@
 
 **Estado:** `2.0.7` cerrada el 2026-12-07 con 7 tareas.
 
-**Progreso:** V2-001 a V2-089 cerradas. 2.0.1 a 2.0.7 completas. Sigue la descomposición de 2.0.8, tiempos y reportes.
+**Progreso:** V2-001 a V2-089 cerradas. 2.0.1 a 2.0.7 completas. 2.0.8 desglosada en 19 tareas; empieza V2-090, eventos del proceso completos.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 
@@ -263,7 +263,44 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 
 **Totales 2.0.7:** 45 h · 20 puntos.
 
-## 11. Decisiones abiertas de 2.0.8 en adelante
+## 11. 2.0.8 - Tiempos y reportes, desglosada
+
+**Criterio de done:** el Gerente de RH ve respuesta, aging, etapa, time-to-fill y SLA por reclutador.
+
+**Decisiones tomadas al abrir 2.0.8:**
+
+- **Un solo flujo de eventos:** `process_event` es la fuente de los tiempos; cada acción del proceso escribe el suyo en la misma transacción que la cambia, y el backfill reconstruye lo que falte desde `stage_transition`, entrevistas, ofertas, contratos y bajas.
+- **Calendario hábil por organización:** sábado y domingo no cuentan; los días feriados se capturan por organización y un calendario ausente usa solo fines de semana. Los SLA y el time-to-fill se miden en días hábiles.
+- **Definiciones:** respuesta es la creación de la postulación hasta el primer movimiento o filtro; aging son los días hábiles en la etapa actual; duración de etapa es el promedio y la mediana por etapa; time-to-fill es el envío de la solicitud hasta el contrato; SLA compara la estancia con el objetivo de la etapa.
+- **Dashboards por rol:** Gerencia de RH ve la organización y el equipo; el reclutador ve lo suyo; Dirección ve el tenant; un alcance fuera de la membresía no se ve.
+- **Exportación:** el mismo cálculo alimenta la pantalla y el XLSX; no hay un exportador por módulo.
+- **Rango y filtros:** un periodo `from`/`to`, organización y reclutador; el mismo rango alimenta todas las métricas.
+
+| ID | Tarea | Descripción | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | ---: | ---: | :--- | :--- |
+| V2-090 | Eventos del proceso completos | `process_event` en movimiento, filtro, entrevista, oferta, contrato, finalista y baja; misma transacción | 8 | 3 | V2-082 | Cada acción deja su evento; la bitácora y el evento coinciden |
+| V2-091 | Calendario hábil, modelo y API | `business_calendar` y `business_holiday` por organización; leer y reemplazar feriados; RH/Admin | 8 | 3 | V2-090 | Un feriado capturado deja de contar; sin calendario solo fines de semana |
+| V2-092 | Días hábiles en los cálculos | Una sola función de días hábiles para SLA, aging y time-to-fill | 6 | 3 | V2-091 | Dos fechas con un feriado cuentan un día menos en todas las métricas |
+| V2-093 | Métricas de tiempo | Respuesta, aging, duración por etapa y time-to-fill por rango y organización | 8 | 3 | V2-092 | Las cifras cuadran con los eventos y el calendario |
+| V2-094 | SLA por etapa y reclutador | Cumplimiento por etapa y por reclutador con el objetivo vigente | 8 | 3 | V2-093 | El SLA por reclutador cambia con el filtro y cuadra con la etapa |
+| V2-095 | Dashboard de Gerencia de RH | Respuesta, aging, etapa, time-to-fill y SLA del equipo, con organización y periodo | 8 | 3 | V2-093, V2-094 | Gerencia ve el equipo y el filtro mueve las cifras |
+| V2-096 | Dashboard del reclutador | Su carga, respuesta, aging, etapa y SLA en el mismo rango | 6 | 3 | V2-094 | El reclutador ve solo lo suyo y su carga coincide con la asignación |
+| V2-097 | Backfill de eventos | Comando que reconstruye los eventos faltantes sin duplicar | 6 | 3 | V2-090 | Una base sin eventos queda completa y repetir el comando no duplica |
+| V2-098 | Exportar los dashboards | XLSX con las mismas tablas del periodo y sus filtros | 6 | 3 | V2-095, V2-096 | El archivo repite lo de pantalla y deja auditoría |
+| V2-099 | Aging y alertas | Aging por etapa contra el objetivo y avisos de vencidas | 6 | 3 | V2-093 | Una postulación vencida aparece y avisa |
+| V2-100 | Respuesta por primera acción | Definición única de respuesta y primer contacto por canal | 6 | 3 | V2-093 | La respuesta usa la primera acción y no la última |
+| V2-101 | Filtro por organización | Alcance por membresía en todas las métricas y dashboards | 6 | 3 | V2-095 | Una organización ajena no aparece ni en pantalla ni en export |
+| V2-102 | Filtro por reclutador y periodo | Reclutador y rango compartidos por las métricas | 6 | 3 | V2-096 | Cambiar el reclutador o el rango mueve todas las tablas |
+| V2-103 | Pruebas de métricas | Respuesta, aging, etapa, time-to-fill y SLA con eventos y calendario | 8 | 3 | V2-093, V2-094 | Cada cifra tiene su prueba y una base vacía no falla |
+| V2-104 | Pruebas de calendario | Feriados, fin de semana y calendario ausente | 4 | 2 | V2-092 | Los tres casos cuadran en días hábiles |
+| V2-105 | Pruebas de alcance y roles | Gerencia, reclutador, Dirección y organización ajena | 6 | 3 | V2-101 | Un rol sin permiso recibe 403 y el alcance no cruza |
+| V2-106 | Export en pruebas | El XLSX repite pantalla y deja auditoría | 6 | 3 | V2-098 | El archivo y la pantalla coinciden |
+| V2-107 | Backfill en pruebas | Base sin eventos, comando y repetición | 4 | 2 | V2-097 | Reconstruye una vez y no duplica |
+| V2-108 | e2e de dashboards | Gerencia y reclutador abren su tablero y mueven filtros | 6 | 3 | V2-095, V2-096, V2-098 | El e2e recorre los dos tableros |
+
+**Totales 2.0.8:** 124 h · 55 puntos.
+
+## 12. Decisiones abiertas de 2.1.0 en adelante
 
 | Decisión | Default propuesto |
 | :--- | :--- |
@@ -274,7 +311,7 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 | Import del cliente | El Admin cliente importa su organización; el Admin de agencia, cualquiera de sus clientes |
 | Nombre del estado | “Finalista propuesto”, “Finalista confirmado”, “Finalista validado”, “Contratado” |
 
-## 12. Reglas de ejecución
+## 13. Reglas de ejecución
 
 - Cada release se desglosa al abrirse, no antes: 2.0.1 a 2.0.4 están finas; 2.0.5 se desglosa al cerrar 2.0.4.
 - Cada tarea tiene prueba de aceptación; una pantalla sin axe y teclado no se cierra.
