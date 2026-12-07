@@ -164,7 +164,7 @@ public sealed class InterviewSchedulingTests : IClassFixture<PostgresFixture>
                 [seed.ActorId, seed.SecondId]),
             CancellationToken.None);
 
-        var agenda = await handler.AgendaAsync(null, null, CancellationToken.None);
+        var agenda = await handler.AgendaAsync(null, null, null, false, CancellationToken.None);
 
         var entry = Assert.Single(agenda, row => row.Id == interview.Id);
         Assert.Equal("Persona Agendada", entry.CandidateName);

@@ -1108,6 +1108,15 @@ paths:
         "403": { description: FORBIDDEN }
         "409": { description: CONFLICT, the interview is not scheduled }
         "422": { description: VALIDATION_FAILED }
+  /interviews/{id}/result:
+    post:
+      tags: [Interviews]
+      summary: Record passed or failed with the note of the stage
+      x-status: v2.0
+      responses:
+        "200": { description: The interview with its result }
+        "403": { description: FORBIDDEN, only a panel member }
+        "409": { description: CONFLICT, already recorded }
   /interview-proposals/{id}/response:
     post:
       tags: [Interviews]

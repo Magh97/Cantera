@@ -1901,6 +1901,22 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("mode");
 
+                    b.Property<string>("Result")
+                        .HasColumnType("text")
+                        .HasColumnName("result");
+
+                    b.Property<string>("ResultNote")
+                        .HasColumnType("text")
+                        .HasColumnName("result_note");
+
+                    b.Property<DateTimeOffset?>("ResultedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resulted_at");
+
+                    b.Property<Guid?>("ResultedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resulted_by");
+
                     b.Property<DateTimeOffset>("ScheduledAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("scheduled_at");
@@ -1930,6 +1946,8 @@ namespace Cantera.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CreatedBy");
 
+                    b.HasIndex("ResultedBy");
+
                     b.HasIndex("StageId");
 
                     b.HasIndex("TenantId", "ApplicationId", "ScheduledAt")
@@ -1940,6 +1958,8 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("interview_duration_check", "duration_min between 15 and 480");
 
                             t.HasCheckConstraint("interview_mode_check", "mode in ('in_person','phone','video')");
+
+                            t.HasCheckConstraint("interview_result_check", "result is null or result in ('passed','failed')");
 
                             t.HasCheckConstraint("interview_status_check", "status in ('scheduled','completed','cancelled','no_show')");
                         });
@@ -4587,6 +4607,11 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Iam.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ResultedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Cantera.Domain.Interviews.InterviewStage", null)
                         .WithMany()

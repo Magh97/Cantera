@@ -56,6 +56,28 @@ public sealed class EfApplicationDecisionDirectory(
                 field: "toStageId");
         }
 
+        // V2-059. A required interview without a result holds the application where it is; a
+        // rejected destination is the way out, so it does not ask for the pending stages.
+        if (to.Kind != Cantera.Domain.Pipeline.StageKind.Rejected)
+        {
+            var pendingInterviews = await (
+                from interview in db.Interviews.AsNoTracking()
+                join stage in db.InterviewStages.AsNoTracking() on interview.StageId equals stage.Id into stages
+                from stage in stages.DefaultIfEmpty()
+                where interview.ApplicationId == applicationId
+                    && interview.Status == Cantera.Domain.Interviews.InterviewStatus.Scheduled
+                    && (stage == null || stage.Required)
+                select interview.ScheduledAt).ToListAsync(cancellationToken);
+
+            if (pendingInterviews.Count > 0)
+            {
+                throw new DomainException(
+                    ErrorCodes.StageTransitionInvalid,
+                    $"The application has {pendingInterviews.Count} pending interview stage(s); record their result first.",
+                    field: "toStageId");
+            }
+        }
+
         string? code = null;
 
         if (!string.IsNullOrWhiteSpace(reasonCode) || to.Kind == StageKind.Rejected)

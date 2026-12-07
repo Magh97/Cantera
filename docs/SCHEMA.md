@@ -866,6 +866,10 @@ create table interview (
   status        text not null default 'scheduled'
                 check (status in ('scheduled','completed','cancelled','no_show')),
   cancel_reason text,
+  result        text check (result is null or result in ('passed','failed')),
+  result_note   text,
+  resulted_at   timestamptz,
+  resulted_by   uuid references user_account(id),
   created_by    uuid not null references user_account(id)
 );
 

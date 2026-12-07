@@ -75,6 +75,14 @@ internal sealed class InterviewConfiguration : IEntityTypeConfiguration<Intervie
         builder.Property(interview => interview.DurationMin).HasColumnName("duration_min").HasDefaultValue((short)45);
         builder.Property(interview => interview.Location).HasColumnName("location");
         builder.Property(interview => interview.CancelReason).HasColumnName("cancel_reason");
+        builder.Property(interview => interview.ResultedAt).HasColumnName("resulted_at");
+        builder.Property(interview => interview.ResultNote).HasColumnName("result_note");
+        builder.Property(interview => interview.ResultedBy).HasColumnName("resulted_by");
+        builder.Property(interview => interview.Result)
+            .HasColumnName("result")
+            .HasConversion(
+                result => result == null ? null : result == InterviewResult.Passed ? "passed" : "failed",
+                value => value == null ? null : value == "passed" ? InterviewResult.Passed : InterviewResult.Failed);
         builder.Property(interview => interview.CreatedBy).HasColumnName("created_by").IsRequired();
 
         builder.Property(interview => interview.Mode)
@@ -99,6 +107,7 @@ internal sealed class InterviewConfiguration : IEntityTypeConfiguration<Intervie
             table.HasCheckConstraint(
                 "interview_status_check", "status in ('scheduled','completed','cancelled','no_show')");
             table.HasCheckConstraint("interview_duration_check", "duration_min between 15 and 480");
+            table.HasCheckConstraint("interview_result_check", "result is null or result in ('passed','failed')");
         });
 
         builder.HasOne<Domain.Pipeline.CandidateApplication>()
@@ -114,6 +123,11 @@ internal sealed class InterviewConfiguration : IEntityTypeConfiguration<Intervie
         builder.HasOne<InterviewStage>()
             .WithMany()
             .HasForeignKey(interview => interview.StageId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Domain.Iam.UserAccount>()
+            .WithMany()
+            .HasForeignKey(interview => interview.ResultedBy)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

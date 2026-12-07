@@ -175,7 +175,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | ITV-03 | `POST /interviews/{id}/feedback` `GET /competencies` | interview_feedback, competency | integration: version replaces |
 | ITV-04 | `POST /interviews/{id}/feedback` `GET /competencies` | interview_feedback, competency | unit: weighted mean |
 | ITV-05 | `GET /interviews/{id}/ics` | interview | unit: valid calendar file |
-| ITV-06 | `PATCH /interviews/{id}` `GET /interviews` | interview, interview_history, notification_log | integration: history kept |
+| ITV-06 | `PATCH /interviews/{id}` `GET /interviews` `POST /interviews/{id}/result` | interview, interview_history, interview_stage, notification_log | integration: history kept; V2-059 result gates the move |
 | ITV-07 | `GET /vacancies/{id}/finalists` | application, interview_feedback | integration: comparison payload |
 
 ### OFF — Offer

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiFailure } from '../../api/client'
 import { interviewAgenda, type AgendaEntry } from '../../api/interviews'
-import { currentToken } from '../../api/session'
+import { currentToken, signedInProfile } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { InterviewProposalPanel } from './InterviewProposalPanel'
 
@@ -13,12 +13,19 @@ import { InterviewProposalPanel } from './InterviewProposalPanel'
 export function InterviewAgenda() {
   const [entries, setEntries] = useState<AgendaEntry[]>([])
   const [loading, setLoading] = useState(true)
+  const [mine, setMine] = useState(false)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
 
   useEffect(() => {
     let alive = true
 
-    interviewAgenda(currentToken())
+    interviewAgenda(
+      currentToken(),
+      undefined,
+      undefined,
+      mine ? signedInProfile()?.id : undefined,
+      mine,
+    )
       .then((rows) => {
         if (alive) {
           setEntries(rows)
@@ -35,12 +42,18 @@ export function InterviewAgenda() {
     return () => {
       alive = false
     }
-  }, [])
+  }, [mine])
 
   const days = groupByDay(entries)
 
   function reload() {
-    interviewAgenda(currentToken())
+    interviewAgenda(
+      currentToken(),
+      undefined,
+      undefined,
+      mine ? signedInProfile()?.id : undefined,
+      mine,
+    )
       .then(setEntries)
       .catch((error) => setFailure(error instanceof ApiFailure ? error : null))
   }
@@ -53,6 +66,16 @@ export function InterviewAgenda() {
           <p className="meta">
             Lo agendado para los próximos días. Un conflicto se ve al agendar, en la ficha del candidato.
           </p>
+        </div>
+        <div className="row-actions">
+          <label className="portal__choice">
+            <input
+              type="checkbox"
+              checked={mine}
+              onChange={(event) => setMine(event.target.checked)}
+            />
+            <span>Solo mis pendientes</span>
+          </label>
         </div>
       </header>
 

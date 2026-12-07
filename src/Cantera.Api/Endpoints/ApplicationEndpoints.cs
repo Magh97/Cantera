@@ -28,6 +28,8 @@ public static class ApplicationEndpoints
 
     private sealed record RespondProposalRequest(string? Decision, string? Reason);
 
+    private sealed record RecordInterviewResultRequest(string? Result, string? Note);
+
     public static IEndpointRouteBuilder MapApplicationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/applications").WithTags("Applications");
@@ -361,11 +363,25 @@ public static class ApplicationEndpoints
         endpoints.MapGet("/interviews", async (
                 DateTimeOffset? from,
                 DateTimeOffset? to,
+                Guid? interviewerId,
+                bool? pendingOnly,
                 InterviewHandlers handlers,
                 CancellationToken cancellationToken) =>
-                Results.Ok(await handlers.AgendaAsync(from, to, cancellationToken)))
+                Results.Ok(await handlers.AgendaAsync(
+                    from, to, interviewerId, pendingOnly ?? false, cancellationToken)))
             .WithName("interviews.agenda")
-            .WithSummary("Scheduled interviews by day")
+            .WithSummary("Scheduled interviews by day, optionally only mine")
+            .RequireSignedIn();
+
+        endpoints.MapPost("/interviews/{id:guid}/result", async (
+                Guid id,
+                RecordInterviewResultRequest request,
+                InterviewHandlers handlers,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handlers.RecordResultAsync(
+                    id, request.Result ?? string.Empty, request.Note, cancellationToken)))
+            .WithName("interviews.result")
+            .WithSummary("Record passed or failed with the note of the stage")
             .RequireSignedIn();
 
         return endpoints;

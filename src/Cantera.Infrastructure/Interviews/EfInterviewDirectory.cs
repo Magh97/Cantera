@@ -639,8 +639,59 @@ public sealed class EfInterviewDirectory(
         return competencies;
     }
 
+    public async Task<InterviewView> RecordResultAsync(
+        Guid interviewId, string result, string? note, Guid actorId, CancellationToken cancellationToken)
+    {
+        var tenantId = TenantId();
+        var now = clock.UtcNow;
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var interview = await db.Interviews
+            .SingleOrDefaultAsync(candidate => candidate.Id == interviewId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The interview does not exist.");
+
+        var member = await db.InterviewPanels.AsNoTracking()
+            .AnyAsync(panel => panel.InterviewId == interviewId && panel.UserId == actorId, cancellationToken);
+
+        if (!member)
+        {
+            throw new DomainException(
+                ErrorCodes.Forbidden,
+                "Only a member of the panel records the result of the stage.",
+                field: "actor");
+        }
+
+        interview.RecordResult(
+            result == "passed" ? InterviewResult.Passed : InterviewResult.Failed,
+            note,
+            actorId,
+            now);
+
+        if (audit is not null)
+        {
+            await audit.WriteAsync(
+                entity: "interview",
+                entityId: interview.Id,
+                action: "result",
+                before: new { status = "scheduled" },
+                after: new { status = "completed", result, note },
+                reason: null,
+                cancellationToken);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        var list = await ListAsync(interview.ApplicationId, cancellationToken);
+        return list.Single(view => view.Id == interviewId);
+    }
+
     public async Task<IReadOnlyList<AgendaEntry>> AgendaAsync(
-        DateTimeOffset? from, DateTimeOffset? until, CancellationToken cancellationToken)
+        DateTimeOffset? from,
+        DateTimeOffset? until,
+        Guid? interviewerId,
+        bool pendingOnly,
+        CancellationToken cancellationToken)
     {
         var tenantId = TenantId();
         await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
@@ -655,6 +706,9 @@ public sealed class EfInterviewDirectory(
             where interview.Status == InterviewStatus.Scheduled
                 && interview.ScheduledAt >= start
                 && interview.ScheduledAt <= end
+                && (!pendingOnly || interview.Result == null)
+                && (interviewerId == null || db.InterviewPanels.Any(
+                    member => member.InterviewId == interview.Id && member.UserId == interviewerId))
             select new
             {
                 Interview = interview,
@@ -846,6 +900,9 @@ public sealed class EfInterviewDirectory(
                 InterviewWords.ToDatabase(interview.Mode),
                 interview.Location,
                 InterviewWords.ToDatabase(interview.Status),
+                interview.Result == null
+                    ? null
+                    : interview.Result == InterviewResult.Passed ? "passed" : "failed",
                 interview.CreatedBy,
                 PanelScore(interview.Id),
                 panels

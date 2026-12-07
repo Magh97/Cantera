@@ -27,6 +27,7 @@ public sealed record InterviewView(
     string Mode,
     string? Location,
     string Status,
+    string? Result,
     Guid CreatedBy,
     decimal? WeightedScore,
     IReadOnlyList<InterviewPanelMember> Panel,
@@ -116,7 +117,15 @@ public interface IInterviewDirectory
     Task<IReadOnlyList<CompetencyView>> ListCompetenciesAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<AgendaEntry>> AgendaAsync(
-        DateTimeOffset? from, DateTimeOffset? until, CancellationToken cancellationToken);
+        DateTimeOffset? from,
+        DateTimeOffset? until,
+        Guid? interviewerId,
+        bool pendingOnly,
+        CancellationToken cancellationToken);
+
+    /// <summary>V2-059. The panel member closes the stage with passed or failed and a note.</summary>
+    Task<InterviewView> RecordResultAsync(
+        Guid interviewId, string result, string? note, Guid actorId, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -349,6 +358,28 @@ public sealed class InterviewHandlers(IInterviewDirectory interviews, IAuditCont
         interviews.ListCompetenciesAsync(cancellationToken);
 
     public Task<IReadOnlyList<AgendaEntry>> AgendaAsync(
-        DateTimeOffset? from, DateTimeOffset? until, CancellationToken cancellationToken) =>
-        interviews.AgendaAsync(from, until, cancellationToken);
+        DateTimeOffset? from,
+        DateTimeOffset? until,
+        Guid? interviewerId,
+        bool pendingOnly,
+        CancellationToken cancellationToken) =>
+        interviews.AgendaAsync(from, until, interviewerId, pendingOnly, cancellationToken);
+
+    public Task<InterviewView> RecordResultAsync(
+        Guid interviewId, string result, string? note, CancellationToken cancellationToken)
+    {
+        var normalized = (result ?? string.Empty).Trim().ToLowerInvariant();
+
+        if (normalized is not ("passed" or "failed"))
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The result is 'passed' or 'failed'.", field: "result");
+        }
+
+        var actorId = auditContext.ActorId
+            ?? throw new InvalidOperationException("A result has an actor; the endpoint is not guarded.");
+
+        return interviews.RecordResultAsync(
+            interviewId, normalized, string.IsNullOrWhiteSpace(note) ? null : note.Trim(), actorId, cancellationToken);
+    }
 }

@@ -26,6 +26,7 @@ export interface InterviewView {
   mode: 'in_person' | 'phone' | 'video'
   location: string | null
   status: 'scheduled' | 'completed' | 'cancelled' | 'no_show'
+  result: 'passed' | 'failed' | null
   createdBy: string
   weightedScore: string | null
   panel: PanelMember[]
@@ -166,10 +167,25 @@ export function respondInterviewProposal(
   })
 }
 
+export function recordInterviewResult(
+  token: string,
+  interviewId: string,
+  result: 'passed' | 'failed',
+  note?: string,
+): Promise<InterviewView> {
+  return apiRequest<InterviewView>(`/interviews/${interviewId}/result`, {
+    method: 'POST',
+    body: { result, note },
+    token,
+  })
+}
+
 export function interviewAgenda(
   token: string,
   from?: string,
   to?: string,
+  interviewerId?: string,
+  pendingOnly?: boolean,
 ): Promise<AgendaEntry[]> {
   const query = new URLSearchParams()
   if (from) {
@@ -177,6 +193,12 @@ export function interviewAgenda(
   }
   if (to) {
     query.set('to', to)
+  }
+  if (interviewerId) {
+    query.set('interviewerId', interviewerId)
+  }
+  if (pendingOnly) {
+    query.set('pendingOnly', 'true')
   }
   const suffix = query.size > 0 ? `?${query.toString()}` : ''
   return apiRequest<AgendaEntry[]>(`/interviews${suffix}`, { token })

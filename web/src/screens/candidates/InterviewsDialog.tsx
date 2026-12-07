@@ -6,6 +6,7 @@ import {
   listCompetencies,
   listInterviewers,
   listInterviews,
+  recordInterviewResult,
   scheduleInterview,
   submitFeedback,
   type Competency,
@@ -55,6 +56,9 @@ export function InterviewsDialog({
 
   const [cancelling, setCancelling] = useState<string | null>(null)
   const [reason, setReason] = useState('')
+  const [resultFor, setResultFor] = useState<string | null>(null)
+  const [resultValue, setResultValue] = useState<'passed' | 'failed'>('passed')
+  const [resultNote, setResultNote] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -170,6 +174,29 @@ export function InterviewsDialog({
     }
   }
 
+  async function recordResult(interviewId: string) {
+    setBusy(true)
+    setFailure(null)
+
+    try {
+      await recordInterviewResult(
+        currentToken(),
+        interviewId,
+        resultValue,
+        resultNote.trim() || undefined,
+      )
+      setInterviews(await listInterviews(currentToken(), applicationId))
+      setResultFor(null)
+      setResultNote('')
+    } catch (error) {
+      if (error instanceof ApiFailure) {
+        setFailure(error)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function ics(interviewId: string) {
     try {
       await downloadIcs(currentToken(), interviewId)
@@ -260,6 +287,9 @@ export function InterviewsDialog({
                   {interview.panel.map((member) => member.fullName).join(' · ')}
                   {' · '}
                   {interview.status === 'cancelled' ? 'Cancelada' : 'Agendada'}
+                  {interview.result
+                    ? ` · ${interview.result === 'passed' ? 'Aprobada' : 'Rechazada'}`
+                    : ''}
                   {interview.weightedScore ? ` · promedio ${scoreText(interview.weightedScore)}` : ''}
                   {interview.feedback.length > 0 ? ` · ${interview.feedback.length} calificaciones` : ''}
                 </p>
@@ -275,6 +305,19 @@ export function InterviewsDialog({
                       <button type="button" className="link" onClick={() => setCancelling(interview.id)}>
                         Cancelar
                       </button>
+                      {profile && interview.panel.some((member) => member.userId === profile.id) ? (
+                        <button
+                          type="button"
+                          className="link"
+                          onClick={() => {
+                            setResultFor(interview.id)
+                            setResultValue('passed')
+                            setResultNote('')
+                          }}
+                        >
+                          Registrar resultado
+                        </button>
+                      ) : null}
                     </>
                   ) : null}
                 </div>
@@ -293,6 +336,46 @@ export function InterviewsDialog({
                         Cancelar la entrevista
                       </Button>
                       <Button variant="quiet" onClick={resetForm}>
+                        Volver
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+
+                {resultFor === interview.id ? (
+                  <div className="field">
+                    <p className="field__label">Resultado de la etapa</p>
+                    <div className="choice__options">
+                      {(['passed', 'failed'] as const).map((value) => (
+                        <label
+                          key={value}
+                          className={`choice__option${resultValue === value ? ' choice__option--chosen' : ''}`}
+                        >
+                          <input
+                            type="radio"
+                            name={`result-${interview.id}`}
+                            checked={resultValue === value}
+                            onChange={() => setResultValue(value)}
+                          />
+                          <span>{value === 'passed' ? 'Aprobada' : 'Rechazada'}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <label className="field__label" htmlFor={`result-note-${interview.id}`}>
+                      Nota
+                    </label>
+                    <textarea
+                      id={`result-note-${interview.id}`}
+                      className="field__input field__textarea"
+                      rows={3}
+                      value={resultNote}
+                      onChange={(event) => setResultNote(event.target.value)}
+                    />
+                    <div className="form__actions">
+                      <Button loading={busy} onClick={() => void recordResult(interview.id)}>
+                        Guardar resultado
+                      </Button>
+                      <Button variant="quiet" onClick={() => setResultFor(null)}>
                         Volver
                       </Button>
                     </div>

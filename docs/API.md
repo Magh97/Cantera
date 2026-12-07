@@ -145,6 +145,7 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `GET /interviews/{id}/proposals` | 2.0.5 | Dates offered for an interview |
 | `POST /interviews/{id}/proposals` | 2.0.5 | Offer another date |
 | `POST /interview-proposals/{id}/response` | 2.0.5 | Accept or reject a date |
+| `POST /interviews/{id}/result` | 2.0.5 | Record passed or failed with a note |
 | `GET /portal/documents` | 2.0.2 | Document checklist of the candidate |
 | `POST /candidates/{id}/documents` | 2.0.2 | Upload a pending document version for RH |
 | `GET /candidates/{id}/documents` | 2.0.2 | Document checklist of the candidate |
