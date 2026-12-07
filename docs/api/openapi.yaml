@@ -542,6 +542,24 @@ paths:
       x-status: v0.2
       responses:
         "200": { description: Cancelled }
+  /requests/{id}/termination/cancel:
+    post:
+      tags: [Requests]
+      summary: Cancel an approved departure dated ahead
+      x-status: v2.0
+      responses:
+        "200": { description: The request and the employee after the cancel }
+        "409": { description: TERMINATION_INVALID }
+        "422": { description: REJECTION_REASON_REQUIRED }
+  /requests/{id}/termination/reschedule:
+    post:
+      tags: [Requests]
+      summary: Move an approved departure to another day
+      x-status: v2.0
+      responses:
+        "200": { description: The request and the employee after the move }
+        "409": { description: TERMINATION_INVALID }
+        "422": { description: VALIDATION_FAILED or REJECTION_REASON_REQUIRED }
   /requests/{id}/vacancy:
     post:
       tags: [Requests]

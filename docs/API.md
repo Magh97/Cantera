@@ -91,6 +91,8 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `POST /requests/{id}/submit` | 0.1.2 | Submit for approval |
 | `GET /requests/{id}/assignment` | 2.0.1 | Active recruiter assignment |
 | `POST /requests/{id}/assignment` | 2.0.1 | Assign or reassign an approved request |
+| `POST /requests/{id}/termination/cancel` | 2.0.6 | Cancel an approved departure dated ahead |
+| `POST /requests/{id}/termination/reschedule` | 2.0.6 | Move an approved departure to another day |
 | `GET /requests/{id}/timeline` | 2.0.1 | Normalized timeline of the request |
 | `GET /assignments/queue` | 2.0.1 | Approved requests without a recruiter |
 | `GET /assignments/load` | 2.0.1 | Active assignments per recruiter |

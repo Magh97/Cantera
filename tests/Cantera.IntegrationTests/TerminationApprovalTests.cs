@@ -110,6 +110,39 @@ public sealed class TerminationApprovalTests : IClassFixture<PostgresFixture>
             Assert.Equal(futureRequest.TerminationDate, employee.ScheduledTerminationDate);
             await transaction.CommitAsync();
         }
+
+        var moved = today.AddDays(8);
+        await Sent(direction, "POST", $"/api/v1/requests/{futureRequest.Id}/termination/reschedule", new
+        {
+            date = moved.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            reason = "La persona pidió mover su último día.",
+        });
+
+        await using (var db = _fixture.CreateContext())
+        {
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+            var employee = await db.Employees.AsNoTracking().SingleAsync(row => row.Id == future);
+            Assert.Equal(moved, employee.ScheduledTerminationDate);
+            await transaction.CommitAsync();
+        }
+
+        await Sent(direction, "POST", $"/api/v1/requests/{futureRequest.Id}/termination/cancel", new
+        {
+            reason = "La persona decidió quedarse en la empresa.",
+        });
+
+        await using (var db = _fixture.CreateContext())
+        {
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+            var employee = await db.Employees.AsNoTracking().SingleAsync(row => row.Id == future);
+            Assert.Equal(EmployeeStatus.Active, employee.Status);
+            Assert.Null(employee.ScheduledTerminationDate);
+
+            var cancelledRequest = await db.HeadcountRequests.AsNoTracking()
+                .SingleAsync(row => row.Id == futureRequest.Id);
+            Assert.Equal(RequestStatus.Cancelled, cancelledRequest.Status);
+            await transaction.CommitAsync();
+        }
     }
 
     private static async Task<Setup> SetupAsync(HttpClient admin, string suffix)

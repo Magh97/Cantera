@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiFailure } from '../../api/client'
-import { getRequest, cancelRequestSchedule, type RequestDetail } from '../../api/requests'
+import {
+  cancelRequestSchedule,
+  cancelTermination,
+  getRequest,
+  rescheduleTermination,
+  type RequestDetail,
+} from '../../api/requests'
 import { createVacancyFromRequest } from '../../api/vacancies'
 import { listActivePositions, type PositionOption } from '../../api/catalogs'
-import { currentToken } from '../../api/session'
+import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { folio, money, requestKind, requestState, roleLabel } from '../../i18n/labels'
@@ -49,6 +55,9 @@ export function RequestDetailScreen() {
   const [converting, setConverting] = useState(false)
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
+  const [terminationReason, setTerminationReason] = useState('')
+  const [terminationDate, setTerminationDate] = useState('')
+  const [terminationBusy, setTerminationBusy] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -154,6 +163,54 @@ export function RequestDetailScreen() {
     }
   }
 
+  const canChangeTermination =
+    signedInProfile()?.roles.some(
+      (role) => role === 'direction' || role === 'rh_manager' || role === 'administrator',
+    ) ?? false
+  const terminationAhead =
+    request.kind === 'termination' &&
+    request.status === 'approved' &&
+    request.terminationDate !== null &&
+    new Date(request.terminationDate) > new Date()
+
+  async function moveTermination(action: 'cancel' | 'reschedule') {
+    if (terminationReason.trim().length < 10) {
+      setFailure(
+        new ApiFailure({
+          code: 'VALIDATION_FAILED',
+          message: 'El cambio necesita un motivo de al menos 10 caracteres.',
+          correlationId: '',
+        }),
+      )
+      return
+    }
+
+    setTerminationBusy(true)
+    setFailure(null)
+
+    try {
+      if (action === 'cancel') {
+        await cancelTermination(currentToken(), request.id, terminationReason.trim())
+      } else {
+        await rescheduleTermination(
+          currentToken(),
+          request.id,
+          terminationDate,
+          terminationReason.trim(),
+        )
+      }
+
+      setDetail(await getRequest(currentToken(), request.id))
+      setTerminationReason('')
+    } catch (error) {
+      if (error instanceof ApiFailure) {
+        setFailure(error)
+      }
+    } finally {
+      setTerminationBusy(false)
+    }
+  }
+
   return (
     <article className="page">
       <header className="page__head">
@@ -177,6 +234,61 @@ export function RequestDetailScreen() {
             Cancelar programación
           </button>
         </p>
+      ) : null}
+
+      {terminationAhead && canChangeTermination ? (
+        <section className="panel" aria-labelledby="termination-change">
+          <h2 id="termination-change">Baja programada</h2>
+          <p className="meta">
+            La baja surte efecto el {day(request.terminationDate)}. Antes de esa fecha se puede
+            cancelar o mover con su motivo.
+          </p>
+
+          <div className="field">
+            <label className="field__label" htmlFor="termination-reason">
+              Motivo del cambio
+            </label>
+            <textarea
+              id="termination-reason"
+              className="field__input field__textarea"
+              rows={3}
+              value={terminationReason}
+              onChange={(event) => setTerminationReason(event.target.value)}
+            />
+          </div>
+
+          <div className="inline-fields">
+            <div className="field">
+              <label className="field__label" htmlFor="termination-new-date">
+                Nueva fecha
+              </label>
+              <input
+                id="termination-new-date"
+                className="field__input"
+                type="date"
+                value={terminationDate}
+                onChange={(event) => setTerminationDate(event.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="row-actions">
+            <Button
+              loading={terminationBusy}
+              disabled={terminationDate === ''}
+              onClick={() => void moveTermination('reschedule')}
+            >
+              Mover la fecha
+            </Button>
+            <Button
+              variant="quiet"
+              loading={terminationBusy}
+              onClick={() => void moveTermination('cancel')}
+            >
+              Cancelar la baja
+            </Button>
+          </div>
+        </section>
       ) : null}
 
       <div className="detail-layout">

@@ -118,6 +118,33 @@ export function cancelRequestSchedule(token: string, id: string): Promise<Reques
   return apiRequest<RequestView>(`/requests/${id}/schedule`, { method: 'DELETE', token })
 }
 
+/** V2-078. Withdraw an approved departure still ahead. */
+export function cancelTermination(
+  token: string,
+  id: string,
+  reason: string,
+): Promise<{ requestStatus: string }> {
+  return apiRequest(`/requests/${id}/termination/cancel`, {
+    method: 'POST',
+    body: { reason },
+    token,
+  })
+}
+
+/** V2-079. Move an approved departure to another day. */
+export function rescheduleTermination(
+  token: string,
+  id: string,
+  date: string,
+  reason: string,
+): Promise<{ requestStatus: string }> {
+  return apiRequest(`/requests/${id}/termination/reschedule`, {
+    method: 'POST',
+    body: { date, reason },
+    token,
+  })
+}
+
 export function getRequest(token: string, id: string): Promise<RequestDetail> {
   return apiRequest<RequestDetail>(`/requests/${id}`, { token })
 }
