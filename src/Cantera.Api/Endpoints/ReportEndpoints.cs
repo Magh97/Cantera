@@ -63,6 +63,17 @@ public static class ReportEndpoints
             .WithSummary("Stage compliance with the business-day target")
             .RequireSignedIn();
 
+        group.MapGet("/time-metrics", async (
+                DateOnly? from,
+                DateOnly? to,
+                Guid? organizationId,
+                ReportHandlers handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.TimeMetricsAsync(from, to, organizationId, cancellationToken)))
+            .WithName("reports.timeMetrics")
+            .WithSummary("Response, aging, stage duration and time to fill")
+            .RequireSignedIn();
+
         group.MapGet("/rejections", async (
                 DateOnly? from,
                 DateOnly? to,

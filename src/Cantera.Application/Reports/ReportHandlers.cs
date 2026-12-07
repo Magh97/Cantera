@@ -93,6 +93,7 @@ public interface IReportDirectory
 /// </summary>
 public sealed class ReportHandlers(
     IReportDirectory reports,
+    ITimeMetricsDirectory times,
     OrganizationScopeContext visible,
     IClock clock)
 {
@@ -119,6 +120,20 @@ public sealed class ReportHandlers(
     public async Task<RejectionReport> RejectionsAsync(
         DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
         await reports.RejectionsAsync(Range(from, to), await visible.AllowedAsync(cancellationToken), cancellationToken);
+
+    public async Task<TimeMetricsReport> TimeMetricsAsync(
+        DateOnly? from, DateOnly? to, Guid? organizationId, CancellationToken cancellationToken)
+    {
+        var allowed = await visible.AllowedAsync(cancellationToken);
+
+        if (organizationId is { } id && allowed is not null && !allowed.Contains(id))
+        {
+            throw new Cantera.Domain.Common.DomainException(
+                Cantera.Domain.Common.ErrorCodes.NotFound, "The organization does not exist.");
+        }
+
+        return await times.ReadAsync(Range(from, to), organizationId, cancellationToken);
+    }
 
     public async Task<TerminationReport> TerminationsAsync(
         DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>

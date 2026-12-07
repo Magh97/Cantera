@@ -242,6 +242,7 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `GET /reports/time-to-fill` | 0.4.1 | Days from approval to contract |
 | `GET /reports/cost-per-hire` | 0.4.1 | Cost divided by hires |
 | `GET /reports/sources` | 0.4.1 | Effectiveness per channel |
+| `GET /reports/time-metrics` | 2.0.8 | Response, aging, stage duration and time to fill |
 | `GET /reports/sla` | 0.4.1 | Stage compliance |
 | `GET /reports/rejections` | 0.4.1 | Rejections by reason |
 | `GET /reports/terminations` | 0.4.1 | Terminations by type and unit |

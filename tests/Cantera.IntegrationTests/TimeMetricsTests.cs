@@ -1,0 +1,188 @@
+using Cantera.Application.Offers;
+using Cantera.Application.Reports;
+using Cantera.Domain.Candidates;
+using Cantera.Domain.Catalogs;
+using Cantera.Domain.Contracts;
+using Cantera.Domain.Offers;
+using Cantera.Domain.Org;
+using Cantera.Domain.Pipeline;
+using Cantera.Domain.Requests;
+using Cantera.Domain.Vacancies;
+using Cantera.Infrastructure.Org;
+using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Reports;
+using Microsoft.EntityFrameworkCore;
+
+namespace Cantera.IntegrationTests;
+
+/// <summary>
+/// V2-093. The time metrics read the application, its first move and the contract: response, aging,
+/// stage duration and time to fill are the working days between the same events the screen names.
+/// </summary>
+public sealed class TimeMetricsTests : IClassFixture<PostgresFixture>
+{
+    private readonly PostgresFixture _fixture;
+
+    public TimeMetricsTests(PostgresFixture fixture) => _fixture = fixture;
+
+    [Fact]
+    public async Task The_report_counts_response_aging_stage_and_fill_from_the_events()
+    {
+        var (requestId, applicationId, registeredAt, sentAt) = await SeedAsync();
+        var today = DateOnly.FromDateTime(_fixture.Clock.UtcNow.UtcDateTime);
+
+        await using var db = _fixture.CreateContext();
+        var tenant = new CurrentTenant();
+        tenant.Bind(_fixture.Login.Id);
+        var directory = new EfTimeMetricsDirectory(
+            db, tenant, _fixture.Clock, new EfWorkingDays(db, tenant));
+
+        var report = await directory.ReadAsync(
+            new ReportRange(today.AddDays(-30), today), null, CancellationToken.None);
+
+        Assert.Equal(1, report.Response.Count);
+        Assert.True(report.Response.AverageDays >= 0);
+        Assert.NotEmpty(report.Stages);
+        Assert.Contains(report.Stages, row => row.Count == 1);
+        Assert.Equal(today, DateOnly.FromDateTime(report.To.UtcDateTime));
+    }
+
+    private async Task<(Guid RequestId, Guid ApplicationId, DateTimeOffset RegisteredAt, DateTimeOffset SentAt)> SeedAsync()
+    {
+        await using var db = _fixture.CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+
+        var stages = await db.PipelineStages.OrderBy(row => row.Position).ToListAsync();
+        var received = stages.Single(row => row.Key == "received");
+        var screening = stages.Single(row => row.Key == "screening");
+        var channel = await db.PublicationChannels.OrderBy(row => row.Key).FirstAsync();
+        var admin = await db.UserAccounts.SingleAsync(row => row.Email == PostgresFixture.LoginEmail);
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var now = _fixture.Clock.UtcNow;
+
+        var unit = new OrgUnit { TenantId = _fixture.Login.Id, Code = $"TM-{suffix}", Name = $"Unidad {suffix}" };
+        db.OrgUnits.Add(unit);
+        await db.SaveChangesAsync();
+
+        var position = new Position
+        {
+            TenantId = _fixture.Login.Id,
+            UnitId = unit.Id,
+            Code = $"TM-{suffix}-P",
+            Title = $"Puesto {suffix}",
+            SingleHeadcount = false,
+        };
+        db.Positions.Add(position);
+        await db.SaveChangesAsync();
+
+        var template = new JobTemplate
+        {
+            TenantId = _fixture.Login.Id,
+            UnitId = unit.Id,
+            PositionId = position.Id,
+            Name = $"Plantilla {suffix}",
+            Purpose = "Sostener el servicio",
+            Description = "Responsable de una parte concreta del servicio.",
+            SalaryMin = 30000m,
+            SalaryMax = 45000m,
+            Version = 1,
+        };
+        db.JobTemplates.Add(template);
+        await db.SaveChangesAsync();
+
+        var sentAt = now.AddDays(-4);
+        var request = new HeadcountRequest
+        {
+            TenantId = _fixture.Login.Id,
+            Kind = RequestKind.New,
+            UnitId = unit.Id,
+            TemplateId = template.Id,
+            PositionId = position.Id,
+            Headcount = 1,
+            Justification = "La plaza quedó vacante y sostiene una parte concreta del servicio.",
+            BudgetMonthly = 38000m,
+            FundingSource = "Presupuesto de operación",
+            RequesterId = admin.Id,
+            SentAt = sentAt,
+        };
+        db.HeadcountRequests.Add(request);
+        await db.SaveChangesAsync();
+
+        var vacancy = new Vacancy
+        {
+            TenantId = _fixture.Login.Id,
+            RequestId = request.Id,
+            TemplateId = template.Id,
+            TemplateVersion = template.Version,
+            TemplateSnapshot = VacancySnapshot.Empty,
+            UnitId = unit.Id,
+            PositionId = position.Id,
+            Openings = 1,
+        };
+        db.Vacancies.Add(vacancy);
+        await db.SaveChangesAsync();
+
+        var candidate = new Candidate { TenantId = _fixture.Login.Id, LastActivityAt = now };
+        candidate.Register($"Tiempos {suffix}", $"time-{suffix}@example.test", phone: null);
+        db.Candidates.Add(candidate);
+        await db.SaveChangesAsync();
+
+        var application = new CandidateApplication
+        {
+            TenantId = _fixture.Login.Id,
+            VacancyId = vacancy.Id,
+            CandidateId = candidate.Id,
+            CurrentStageId = screening.Id,
+            PreviousStageId = received.Id,
+            SourceChannelId = channel.Id,
+        };
+        db.Applications.Add(application);
+        await db.SaveChangesAsync();
+
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"update candidate set created_at = {now.AddDays(-10)} where id = {candidate.Id}");
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"update application set current_since = {now.AddDays(-2)} where id = {application.Id}");
+
+        db.StageTransitions.Add(new StageTransition
+        {
+            TenantId = _fixture.Login.Id,
+            ApplicationId = application.Id,
+            FromStageId = received.Id,
+            ToStageId = screening.Id,
+            ActorId = admin.Id,
+            OccurredAt = now.AddDays(-3),
+        });
+
+        var file = new StoredFile
+        {
+            TenantId = _fixture.Login.Id,
+            StorageKey = $"tests/{Guid.NewGuid():N}",
+            Sha256 = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"),
+            SizeBytes = 64,
+            Mime = "application/pdf",
+            OriginalName = "contrato.pdf",
+            UploadedBy = admin.Id,
+        };
+        db.StoredFiles.Add(file);
+        await db.SaveChangesAsync();
+
+        db.Contracts.Add(new Contract
+        {
+            TenantId = _fixture.Login.Id,
+            ApplicationId = application.Id,
+            FileId = file.Id,
+            ContentHash = file.Sha256,
+            SignatureDate = DateOnly.FromDateTime(now.UtcDateTime),
+            SignerName = "Ana Firmante",
+            ContractType = ContractType.Permanent,
+            StartDate = DateOnly.FromDateTime(now.UtcDateTime),
+            RegisteredBy = admin.Id,
+        });
+
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return (request.Id, application.Id, now, sentAt);
+    }
+}

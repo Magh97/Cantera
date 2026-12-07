@@ -1521,6 +1521,14 @@ paths:
       x-status: v0.4
       responses:
         "200": { description: Sources }
+  /reports/time-metrics:
+    get:
+      tags: [Reports]
+      summary: Response, aging, stage duration and time to fill
+      x-status: v2.0
+      responses:
+        "200": { description: Time metrics of the range }
+        "403": { description: FORBIDDEN, only RH or Administration }
   /reports/sla:
     get:
       tags: [Reports]

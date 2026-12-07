@@ -160,6 +160,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IPurgeNotificationsJob, EfPurgeNotificationsJob>();
         services.AddScoped<IBusinessCalendarDirectory, EfBusinessCalendarDirectory>();
         services.AddScoped<IWorkingDays, EfWorkingDays>();
+        services.AddScoped<ITimeMetricsDirectory, EfTimeMetricsDirectory>();
         services.AddScoped<IHealthExportDirectory, EfHealthExportDirectory>();
         services.AddSingleton<IPortalAccessLink, PortalAccessLink>();
         services.AddScoped<ICandidateEraser, EfCandidateEraser>();
