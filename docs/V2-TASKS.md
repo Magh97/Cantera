@@ -2,7 +2,7 @@
 
 **Estado:** `2.0.8` cerrada el 2026-12-07 con 19 tareas.
 
-**Progreso:** V2-001 a V2-108 cerradas. 2.0.1 a 2.0.8 completas. Sigue la descomposición de 2.1.0, agencia.
+**Progreso:** V2-001 a V2-108 cerradas. 2.0.1 a 2.0.8 completas. 2.1.0 desglosada en 22 tareas; empieza V2-109, rol cliente.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 
@@ -300,7 +300,48 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 
 **Totales 2.0.8:** 124 h · 55 puntos.
 
-## 12. Decisiones abiertas de 2.1.0 en adelante
+## 12. 2.1.0 - Agencia, desglosada
+
+**Criterio de done:** dos clientes comparten bolsa sin verse entre sí y la agencia ve colocaciones y honorarios.
+
+**Decisiones tomadas al abrir 2.1.0:**
+
+- **Modo agencia en el mismo producto:** el tenant tiene una organización interna (la agencia) y varias organizaciones cliente; la membresía decide qué ve cada cuenta.
+- **Rol cliente:** una cuenta `client` pertenece a una sola organización cliente, ve solo sus solicitudes, vacantes, postulaciones y envíos, y responde el feedback; no administra catálogos ni cuentas.
+- **Envío:** la agencia propone una postulación a una vacante del cliente; un envío activo por cliente y postulación, con estados enviado, aceptado, rechazado y retirado; el rechazo pide motivo.
+- **Colocación:** el contrato de una postulación enviada crea la colocación con fecha de inicio, salario y honorario; una colocación por postulación.
+- **Honorarios:** porcentaje configurable por organización cliente (con default del tenant), guardado como snapshot en la colocación; estado pendiente o pagado.
+- **Reportes por cliente:** envíos, aceptación, colocaciones y honorarios por rango y cliente; el cliente ve solo lo suyo.
+- **Aislamiento:** ninguna lectura cruza la membresía; una organización ajena responde 404.
+
+| ID | Tarea | Descripción | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | ---: | ---: | :--- | :--- |
+| V2-109 | Rol cliente | Rol fijo `client`, semilla y pantalla de roles; una cuenta cliente sin catálogos | 6 | 3 | V2-108 | Una cuenta cliente entra y no administra catálogos |
+| V2-110 | Alcance del cliente | Membresía única por cuenta cliente y filtros por organización en solicitudes, vacantes y postulaciones | 8 | 3 | V2-109 | Un cliente no ve la solicitud ni la vacante de otro |
+| V2-111 | Envío, modelo y API | `client_submission` con estados y un activo por cliente/postulación; enviar, aceptar, rechazar y retirar | 8 | 3 | V2-110 | Enviar crea uno; rechazar pide motivo; un segundo activo falla |
+| V2-112 | Envío, pantalla | La agencia envía desde la postulación y sigue el estado; historial por cliente | 6 | 3 | V2-111 | La agencia envía y lee la respuesta |
+| V2-113 | Bandeja del cliente y feedback | El cliente lista sus envíos y responde con decisión y motivo | 8 | 3 | V2-111 | El cliente ve solo sus envíos y su respuesta queda |
+| V2-114 | Feedback en pantalla | Bandeja cliente con aceptar, rechazar con motivo y detalle del candidato | 6 | 3 | V2-113 | El cliente responde desde su bandeja |
+| V2-115 | Colocación desde el contrato | `placement` al registrar contrato de una postulación enviada; una por postulación | 8 | 3 | V2-111 | El contrato crea la colocación con su fecha y salario |
+| V2-116 | Colocación en pantalla | La agencia y el cliente leen la colocación y su estado | 6 | 3 | V2-115 | Ambos ven la misma colocación sin cruzar clientes |
+| V2-117 | Honorarios, modelo y cálculo | `fee` con porcentaje por cliente, snapshot, monto y estado pendiente/pagado | 8 | 3 | V2-115 | El honorario se calcula al colocar y guarda su porcentaje |
+| V2-118 | Honorarios en pantalla | Configurar el porcentaje por cliente y leer el honorario de la colocación | 6 | 3 | V2-117 | La agencia cambia el porcentaje y el nuevo cálculo lo usa |
+| V2-119 | Tablero de agencia | Colocaciones y honorarios por cliente y periodo | 8 | 3 | V2-117 | La agencia ve totales por cliente |
+| V2-120 | Reportes por cliente | Envíos, aceptación, colocaciones y honorarios con filtros | 8 | 3 | V2-119 | El reporte cuadra con las filas y el filtro mueve las cifras |
+| V2-121 | Cuentas cliente | Alta y edición de una cuenta cliente con su organización y rol | 6 | 3 | V2-109 | La agencia crea una cuenta cliente y no ve otra organización |
+| V2-122 | Configuración del cliente | Nombre, contacto y porcentaje de honorario por organización cliente | 6 | 3 | V2-117 | La agencia configura el cliente y el cálculo lo respeta |
+| V2-123 | Avisos de envío | Enviado, aceptado, rechazado y retirado dejan su aviso al destinatario | 8 | 3 | V2-113 | Cada cambio deja su aviso en la cola |
+| V2-124 | Avisos de colocación y honorario | Colocación y honorario avisan a agencia y cliente | 3 | 2 | V2-117 | Cada evento deja su aviso |
+| V2-125 | Export del reporte cliente | XLSX con las tablas del reporte por cliente y sus filtros | 6 | 3 | V2-120 | El archivo repite la pantalla |
+| V2-126 | Aislamiento de dos clientes | Prueba con dos organizaciones cliente y una bolsa compartida | 8 | 3 | V2-110 | Cada cliente ve solo lo suyo y la agencia ve ambos |
+| V2-127 | Roles de agencia | Cliente, reclutador de agencia y Gerencia: permisos y 403 | 6 | 3 | V2-121 | Un rol sin permiso recibe 403 |
+| V2-128 | Pruebas de honorarios | Porcentaje, snapshot y redondeo | 6 | 3 | V2-117 | El monto cuadra y el cambio no altera lo colocado |
+| V2-129 | Pruebas de envío | Estados, motivo y un activo por cliente | 6 | 3 | V2-111 | Cada transición y su rechazo están probados |
+| V2-130 | e2e de agencia | Un cliente recibe, acepta y ve su colocación; la agencia ve honorarios | 6 | 3 | V2-114, V2-116, V2-119, V2-125 | El e2e recorre envío, feedback, colocación y honorario |
+
+**Totales 2.1.0:** 148 h · 65 puntos.
+
+## 13. Decisiones abiertas de 2.2.0 en adelante
 
 | Decisión | Default propuesto |
 | :--- | :--- |
@@ -311,7 +352,7 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 | Import del cliente | El Admin cliente importa su organización; el Admin de agencia, cualquiera de sus clientes |
 | Nombre del estado | “Finalista propuesto”, “Finalista confirmado”, “Finalista validado”, “Contratado” |
 
-## 13. Reglas de ejecución
+## 14. Reglas de ejecución
 
 - Cada release se desglosa al abrirse, no antes: 2.0.1 a 2.0.4 están finas; 2.0.5 se desglosa al cerrar 2.0.4.
 - Cada tarea tiene prueba de aceptación; una pantalla sin axe y teclado no se cierra.
