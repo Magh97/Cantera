@@ -1,8 +1,8 @@
 # Plan V2 — Paridad funcional
 
-**Estado:** `2.0.3` cerrada el 2026-12-06; `2.0.4` abierta el 2026-12-06 con 14 tareas.
+**Estado:** `2.0.3` cerrada el 2026-12-06; `2.0.4` cerrada el 2026-12-07 con 14 tareas.
 
-**Progreso:** V2-001 a V2-040 cerradas. 2.0.1, 2.0.2 y 2.0.3 completas. 2.0.4 en curso: V2-041 a V2-052 cerradas (modelo, reglas, cadena, autoaprobación, aprobadores, programación, job, asistente, bandeja y baja); sigue V2-053, notificaciones de la cadena.
+**Progreso:** V2-001 a V2-054 cerradas. 2.0.1, 2.0.2, 2.0.3 y 2.0.4 completas. El siguiente bloque es `2.0.5`, entrevistas y finalista; se desglosa al abrirlo.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 
