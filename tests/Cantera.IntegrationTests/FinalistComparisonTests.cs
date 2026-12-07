@@ -66,6 +66,22 @@ public sealed class FinalistComparisonTests : IClassFixture<PostgresFixture>
         Assert.DoesNotContain(comparison.Finalists, column => column.ApplicationId == seed.ScreeningApplicationId);
     }
 
+    [Fact]
+    public async Task A_comparison_belongs_to_its_tenant()
+    {
+        var seed = await SeedAsync("isolation");
+
+        await using var db = _fixture.CreateContext();
+        var other = new CurrentTenant();
+        other.Bind(_fixture.Login.Id);
+
+        var directory = new EfVacancyPipelineDirectory(db, other, _fixture.Clock);
+        var failure = await Assert.ThrowsAsync<Cantera.Domain.Common.DomainException>(
+            () => directory.FinalistsAsync(seed.VacancyId, CancellationToken.None));
+
+        Assert.Equal(Cantera.Domain.Common.ErrorCodes.NotFound, failure.Code);
+    }
+
     private CurrentTenant Tenant()
     {
         var tenant = new CurrentTenant();
@@ -154,10 +170,11 @@ public sealed class FinalistComparisonTests : IClassFixture<PostgresFixture>
         db.Vacancies.Add(vacancy);
         await db.SaveChangesAsync();
 
-        var first = Application(db, vacancy.Id, "Persona Primera", "primera@example.test", stages["finalist"].Id, channel.Id);
+        var emails = Guid.NewGuid().ToString("N")[..8];
+        var first = Application(db, vacancy.Id, "Persona Primera", $"primera-{emails}@example.test", stages["finalist"].Id, channel.Id);
         first.ScreeningResult = ScreeningResult.Passed;
-        var second = Application(db, vacancy.Id, "Persona Segunda", "segunda@example.test", stages["finalist"].Id, channel.Id);
-        var screening = Application(db, vacancy.Id, "Persona Tercera", "tercera@example.test", stages["screening"].Id, channel.Id);
+        var second = Application(db, vacancy.Id, "Persona Segunda", $"segunda-{emails}@example.test", stages["finalist"].Id, channel.Id);
+        var screening = Application(db, vacancy.Id, "Persona Tercera", $"tercera-{emails}@example.test", stages["screening"].Id, channel.Id);
         db.Applications.AddRange(first, second, screening);
         await db.SaveChangesAsync();
 

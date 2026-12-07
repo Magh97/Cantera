@@ -78,6 +78,7 @@ export interface PortalSetup {
   candidateId: string
   accessId: string
   documentTypeName: string
+  vacancyId: string
 }
 
 export async function preparePortalCandidate(
@@ -208,5 +209,10 @@ export async function preparePortalCandidate(
     })
   ).json()) as { accessId: string }
 
-  return { candidateId: candidate.id, accessId: access.accessId, documentTypeName: documentType.name }
+  return {
+    candidateId: candidate.id,
+    accessId: access.accessId,
+    documentTypeName: documentType.name,
+    vacancyId: vacancy.id,
+  }
 }

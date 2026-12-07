@@ -98,6 +98,12 @@ export function ReportScreen() {
   }, [key, from, to])
 
   function choose(next: ReportKey) {
+    // Clicking the tab already read must not leave the panel loading forever: the effect does not
+    // run again when the key does not change.
+    if (next === key) {
+      return
+    }
+
     setLoading(true)
     setKey(next)
   }

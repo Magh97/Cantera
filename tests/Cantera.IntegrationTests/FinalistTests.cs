@@ -67,6 +67,10 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
             $"/api/v1/finalists/{finalist.Id}/validate", new { }, CancellationToken.None);
         Assert.Equal(HttpStatusCode.Forbidden, requesterValidate.StatusCode);
 
+        var requesterChecklist = await requester.GetAsync(
+            $"/api/v1/applications/{seed.First}/finalist/checklist", CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Forbidden, requesterChecklist.StatusCode);
+
         var validated = await admin.PostAsJsonAsync(
             $"/api/v1/finalists/{finalist.Id}/validate", new { }, CancellationToken.None);
         Assert.True(validated.StatusCode == HttpStatusCode.OK, await validated.Content.ReadAsStringAsync(CancellationToken.None));
