@@ -36,6 +36,7 @@ public static class NotificationEventCatalog
         (NotificationKeys.OfferExpired, "Oferta vencida", "Cierre", true, true),
         (NotificationKeys.TerminationCancelled, "Baja cancelada", "Cierre", true, true),
         (NotificationKeys.TerminationRescheduled, "Baja reprogramada", "Cierre", true, true),
+        (NotificationKeys.AgingOverdue, "Postulación vencida", "Tiempos", true, false),
     ];
 
     public static bool EmailByDefault(string key) =>

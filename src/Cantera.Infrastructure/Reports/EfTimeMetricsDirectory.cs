@@ -55,14 +55,36 @@ public sealed class EfTimeMetricsDirectory(
             .Select(group => new { ApplicationId = group.Key, At = group.Min(row => row.OccurredAt) })
             .ToDictionaryAsync(row => row.ApplicationId, row => row.At, cancellationToken);
 
+        // V2-100. The first response is the earliest of the first stage move and the screening
+        // decision, because a recruiter may answer with the filter before moving the card.
+        var firstScreens = await db.ScreeningDecisions.AsNoTracking()
+            .Where(row => createdIds.Contains(row.ApplicationId))
+            .GroupBy(row => row.ApplicationId)
+            .Select(group => new { ApplicationId = group.Key, At = group.Min(row => row.DecidedAt) })
+            .ToDictionaryAsync(row => row.ApplicationId, row => row.At, cancellationToken);
+
         var responseDays = new List<int>();
 
         foreach (var row in created)
         {
-            if (!firstMoves.TryGetValue(row.Id, out var at))
+            var answers = new List<DateTimeOffset>();
+
+            if (firstMoves.TryGetValue(row.Id, out var movedAt))
+            {
+                answers.Add(movedAt);
+            }
+
+            if (firstScreens.TryGetValue(row.Id, out var screenedAt))
+            {
+                answers.Add(screenedAt);
+            }
+
+            if (answers.Count == 0)
             {
                 continue;
             }
+
+            var at = answers.Min();
 
             responseDays.Add(await workingDays.BetweenAsync(
                 DateOnly.FromDateTime(row.CreatedAt.UtcDateTime),

@@ -26,6 +26,7 @@ public static class NotificationKeys
     public const string ContractEnded = "contract.ended";
     public const string TerminationCancelled = "termination.cancelled";
     public const string TerminationRescheduled = "termination.rescheduled";
+    public const string AgingOverdue = "aging.overdue";
     public const string OfferExtended = "offer.extended";
     public const string OfferExpired = "offer.expired";
     public const string ContractRegistered = "contract.registered";
