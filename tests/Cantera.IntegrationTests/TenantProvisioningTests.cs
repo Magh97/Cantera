@@ -45,7 +45,7 @@ public sealed class TenantProvisioningTests : IClassFixture<PostgresFixture>
             var admin = await db.UserAccounts.AsNoTracking()
                 .SingleAsync(account => account.Email == $"{slug}@test.local");
 
-            Assert.Equal(6, await db.Roles.CountAsync());
+            Assert.Equal(7, await db.Roles.CountAsync());
             Assert.Equal(4, await db.PublicationChannels.CountAsync());
             Assert.Equal(6, await db.DocumentTypes.CountAsync());
             Assert.Equal(8, await db.PipelineStages.CountAsync());

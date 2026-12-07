@@ -81,7 +81,7 @@ public sealed class AuthorizationTests : IClassFixture<PostgresFixture>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var roles = await response.Content.ReadFromJsonAsync<List<RoleBody>>(CancellationToken.None);
-        Assert.Equal(6, roles!.Count);
+        Assert.Equal(7, roles!.Count);
     }
 
     [Fact]
