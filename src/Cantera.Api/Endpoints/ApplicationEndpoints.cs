@@ -385,6 +385,15 @@ public static class ApplicationEndpoints
             .WithSummary("The finalist of the application, or null")
             .RequireSignedIn();
 
+        group.MapGet("/{id:guid}/finalist/checklist", async (
+                Guid id,
+                ReadFinalistChecklistHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            .WithName("applications.finalist.checklist")
+            .WithSummary("The nine points that gate the validation")
+            .RequireRoles(RoleKeys.RhManager, RoleKeys.Administrator);
+
         group.MapPost("/{id:guid}/finalist", async (
                 Guid id,
                 CurrentSession session,

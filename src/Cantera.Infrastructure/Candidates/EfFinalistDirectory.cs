@@ -16,6 +16,7 @@ public sealed class EfFinalistDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
     IAuditWriter audit,
+    IFinalistChecklistDirectory checklist,
     IClock clock) : IFinalistDirectory
 {
     public async Task<FinalistView?> GetAsync(Guid applicationId, CancellationToken cancellationToken)
@@ -86,8 +87,34 @@ public sealed class EfFinalistDirectory(
     public Task<FinalistView> ConfirmAsync(Guid id, Guid actorId, CancellationToken cancellationToken) =>
         TransitionAsync(id, finalist => finalist.Confirm(actorId, clock.UtcNow), "confirm", cancellationToken);
 
-    public Task<FinalistView> ValidateAsync(Guid id, Guid actorId, CancellationToken cancellationToken) =>
-        TransitionAsync(id, finalist => finalist.Validate(actorId, clock.UtcNow), "validate", cancellationToken);
+    public async Task<FinalistView> ValidateAsync(Guid id, Guid actorId, CancellationToken cancellationToken)
+    {
+        Guid applicationId;
+
+        await using (var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken))
+        {
+            applicationId = await db.Finalists.AsNoTracking()
+                .Where(finalist => finalist.Id == id)
+                .Select(finalist => (Guid?)finalist.ApplicationId)
+                .SingleOrDefaultAsync(cancellationToken)
+                ?? throw new DomainException(ErrorCodes.NotFound, "The finalist does not exist.");
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        var check = await checklist.GetAsync(applicationId, cancellationToken);
+
+        if (!check.Ready)
+        {
+            var blocked = check.Items.Where(item => !item.Ready).Select(item => item.Name);
+            throw new DomainException(
+                ErrorCodes.RequestIncomplete,
+                $"The finalist checklist is blocked: {string.Join("; ", blocked)}.",
+                field: "checklist");
+        }
+
+        return await TransitionAsync(id, finalist => finalist.Validate(actorId, clock.UtcNow), "validate", cancellationToken);
+    }
 
     public Task<FinalistView> RejectAsync(
         Guid id, string? reason, Guid actorId, CancellationToken cancellationToken) =>

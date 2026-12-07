@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Catalogs;
 using Cantera.Domain.Iam;
+using Cantera.Domain.Interviews;
 using Cantera.Domain.Org;
 using Cantera.Domain.Pipeline;
 using Cantera.Domain.Requests;
@@ -65,8 +66,15 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
 
         var validated = await admin.PostAsJsonAsync(
             $"/api/v1/finalists/{finalist.Id}/validate", new { }, CancellationToken.None);
-        Assert.Equal(HttpStatusCode.OK, validated.StatusCode);
+        Assert.True(validated.StatusCode == HttpStatusCode.OK, await validated.Content.ReadAsStringAsync(CancellationToken.None));
         Assert.Equal("validated", (await Body(validated)).Status);
+
+        var checklist = await admin.GetFromJsonAsync<ChecklistBody>(
+            $"/api/v1/applications/{seed.First}/finalist/checklist", CancellationToken.None);
+        Assert.NotNull(checklist);
+        Assert.True(checklist.Ready);
+        Assert.Equal(9, checklist.Items.Count);
+        Assert.All(checklist.Items, item => Assert.True(item.Ready, item.Name));
 
         var lateRejection = await admin.PostAsJsonAsync(
             $"/api/v1/finalists/{finalist.Id}/reject",
@@ -89,6 +97,43 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
             CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, rejection.StatusCode);
         Assert.Equal("rejected", (await Body(rejection)).Status);
+    }
+
+    [Fact]
+    public async Task A_required_document_without_its_upload_blocks_the_validation()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var admin = await SignedInAsync(factory, PostgresFixture.LoginEmail);
+        var seed = await SeedAsync();
+
+        await using (var db = _fixture.CreateContext())
+        {
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+            var type = await db.DocumentTypes.AsNoTracking().OrderBy(row => row.Key).FirstAsync();
+            db.JobTemplateDocuments.Add(new JobTemplateDocument
+            {
+                TenantId = _fixture.Login.Id,
+                TemplateId = seed.TemplateId,
+                DocumentTypeId = type.Id,
+                Required = true,
+            });
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+
+        var proposed = await admin.PostAsJsonAsync(
+            $"/api/v1/applications/{seed.First}/finalist", new { }, CancellationToken.None);
+        var finalist = await proposed.Content.ReadFromJsonAsync<FinalistBody>(CancellationToken.None);
+        await admin.PostAsJsonAsync($"/api/v1/finalists/{finalist!.Id}/confirm", new { }, CancellationToken.None);
+
+        var blocked = await admin.PostAsJsonAsync(
+            $"/api/v1/finalists/{finalist.Id}/validate", new { }, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, blocked.StatusCode);
+
+        var checklist = await admin.GetFromJsonAsync<ChecklistBody>(
+            $"/api/v1/applications/{seed.First}/finalist/checklist", CancellationToken.None);
+        Assert.False(checklist!.Ready);
+        Assert.False(checklist.Items.Single(item => item.Key == "documents").Ready);
     }
 
     private async Task<Seed> SeedAsync()
@@ -138,6 +183,7 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
             TemplateId = template.Id,
             PositionId = position.Id,
             Headcount = 2,
+            TargetStartDate = DateOnly.FromDateTime(_fixture.Clock.UtcNow.UtcDateTime).AddDays(30),
             Justification = "La plaza quedó vacante y sostiene una parte concreta del servicio.",
             BudgetMonthly = 38000m,
             FundingSource = "Presupuesto de operación",
@@ -181,15 +227,75 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
                 CandidateId = candidate.Id,
                 CurrentStageId = stage.Id,
                 SourceChannelId = channel.Id,
+                ScreeningResult = ScreeningResult.Passed,
             };
             db.Applications.Add(application);
             await db.SaveChangesAsync();
+
+            await SeedChecklistAsync(db, candidate.Id, application.Id, admin.Id);
             applications.Add(application.Id);
         }
 
         await transaction.CommitAsync();
 
-        return new Seed(applications[0], applications[1]);
+        return new Seed(applications[0], applications[1], template.Id);
+    }
+
+    private async Task SeedChecklistAsync(CanteraDbContext db, Guid candidateId, Guid applicationId, Guid actorId)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            insert into candidate_profile (
+                id, tenant_id, candidate_id, curp_hash, curp_ciphertext, nss_ciphertext, birth_date,
+                street, exterior_number, neighborhood, city, state, postal_code,
+                emergency_name, emergency_relationship, emergency_phone, created_at, updated_at)
+            values (
+                gen_random_uuid(), {_fixture.Login.Id}, {candidateId}, 'hash', 'cipher', 'cipher', '1990-05-15',
+                'Calle', '1', 'Centro', 'Ciudad de México', 'Ciudad de México', '01000',
+                'Ana', 'Madre', '5555555555', now(), now())
+            """);
+
+        var questionnaire = await db.HealthQuestionnaires
+            .SingleAsync(row => row.Status == Cantera.Domain.Health.HealthQuestionnaireStatus.Published);
+        var questions = await db.HealthQuestions
+            .Where(row => row.QuestionnaireId == questionnaire.Id && row.Active)
+            .ToListAsync();
+        var questionIds = questions.Select(row => row.Id).ToList();
+        var options = await db.HealthOptions
+            .Where(row => questionIds.Contains(row.QuestionId))
+            .ToListAsync();
+
+        var now = _fixture.Clock.UtcNow;
+
+        foreach (var question in questions)
+        {
+            db.HealthAnswers.Add(new Cantera.Domain.Health.HealthAnswer
+            {
+                TenantId = _fixture.Login.Id,
+                CandidateId = candidateId,
+                QuestionnaireId = questionnaire.Id,
+                QuestionId = question.Id,
+                OptionId = options.First(row => row.QuestionId == question.Id).Id,
+                SubmittedAt = now,
+                CreatedAt = now,
+                UpdatedAt = now,
+            });
+        }
+
+        db.Interviews.Add(new Interview
+        {
+            TenantId = _fixture.Login.Id,
+            ApplicationId = applicationId,
+            ScheduledAt = now.AddDays(-2),
+            DurationMin = 45,
+            Mode = InterviewMode.Video,
+            Status = InterviewStatus.Completed,
+            Result = InterviewResult.Passed,
+            ResultedAt = now.AddDays(-2),
+            ResultedBy = actorId,
+            CreatedBy = actorId,
+        });
+
+        await db.SaveChangesAsync();
     }
 
     private static async Task<FinalistBody> Body(HttpResponseMessage response) =>
@@ -212,7 +318,11 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
         return client;
     }
 
-    private sealed record Seed(Guid First, Guid Second);
+    private sealed record Seed(Guid First, Guid Second, Guid TemplateId);
+
+    private sealed record ChecklistBody(bool Ready, List<CheckBody> Items);
+
+    private sealed record CheckBody(string Key, string Name, bool Ready);
 
     private sealed record FinalistBody(Guid Id, string Status);
 

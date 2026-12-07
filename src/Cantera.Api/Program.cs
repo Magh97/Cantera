@@ -222,6 +222,7 @@ builder.Services.AddScoped<ProposeFinalistHandler>();
 builder.Services.AddScoped<ConfirmFinalistHandler>();
 builder.Services.AddScoped<ValidateFinalistHandler>();
 builder.Services.AddScoped<RejectFinalistHandler>();
+builder.Services.AddScoped<ReadFinalistChecklistHandler>();
 builder.Services.AddScoped<ExportHealthHandler>();
 builder.Services.AddScoped<SendPortalAccessHandler>();
 builder.Services.AddScoped<QuestionnaireHandlers>();

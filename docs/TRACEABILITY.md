@@ -176,7 +176,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | ITV-04 | `POST /interviews/{id}/feedback` `GET /competencies` | interview_feedback, competency | unit: weighted mean |
 | ITV-05 | `GET /interviews/{id}/ics` | interview | unit: valid calendar file |
 | ITV-06 | `PATCH /interviews/{id}` `GET /interviews` `POST /interviews/{id}/result` | interview, interview_history, interview_stage, notification_log | integration: history kept; V2-059 result gates the move |
-| ITV-07 | `GET /vacancies/{id}/finalists` `GET /applications/{id}/finalist` `POST /applications/{id}/finalist` `POST /finalists/{id}/confirm` `POST /finalists/{id}/validate` `POST /finalists/{id}/reject` | application, interview_feedback, finalist | integration: comparison payload; V2-060 finalist states |
+| ITV-07 | `GET /vacancies/{id}/finalists` `GET /applications/{id}/finalist` `GET /applications/{id}/finalist/checklist` `POST /applications/{id}/finalist` `POST /finalists/{id}/confirm` `POST /finalists/{id}/validate` `POST /finalists/{id}/reject` | application, interview_feedback, finalist | integration: comparison payload; V2-060 finalist states and V2-061 checklist gate |
 
 ### OFF — Offer
 
