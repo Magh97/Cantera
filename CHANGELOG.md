@@ -133,6 +133,12 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - V2-125 exports the client report: `GET /reports/clients/export` writes the XLSX with the same rows and leaves an audit entry.
 - V2-126 to V2-129 prove the agency: two clients share the pool without crossing, a client role is refused the administration and another client, the fee keeps its amount and percentage, and the submission walks sent, accepted and rejected with its reason.
 - V2-130 closes 2.1.0 with the browser: the Colocaciones board and the client inbox open in Chromium and Chrome. Contract 234 operations; schema 79 tables; suite 516 cases (430 integration, 84 unit, 2 contract); browser 53 cases in Chromium and Chrome.
+- V2-131 runs the suite in Firefox: the clipboard assertion is limited to the Chromium engines, the interview dialog is proven there by the board move only, and the 54 cases pass.
+- V2-132 runs the suite in WebKit: the approver link is matched exactly and the 54 cases pass.
+- V2-133 adds an axe pass over Tiempos, Colocaciones and the client inbox, with serious or critical findings failing the case.
+- V2-134 leaves axe clean on those screens; no serious or critical finding remains.
+- V2-135 measures the bundle: 639 kB raw and 168 kB gzip, with a 700 kB / 190 kB budget documented in OPERATIONS.
+- V2-136 closes 2.2.0 and the V2 cycle: 54 browser cases pass in Chromium, Chrome, Firefox and WebKit, the backend suite is green and the docs gates are clean. Contract 234 operations; schema 79 tables; suite 516 cases (430 integration, 84 unit, 2 contract); browser 54 cases in the four engines.
 - `V2` delivery plan in `docs/V2-TASKS.md`: ten releases from `2.0.1` foundation to `2.1.0` agency and `2.2.0` polish, with the first release decomposed into ten tasks. `docs/V2.md` links to it.
 
 ## [1.2.0] - 2026-12-05

@@ -145,11 +145,11 @@ The export writes the same zip the administrator downloads: the three CSVs, the 
 
 The administrator sets the issuer, the client id and the secret in Configuración (the secret is write-only). The login screen asks `/auth/oidc/status`, and when it is enabled offers the directory: `/auth/oidc/start` redirects with state, nonce and PKCE, the provider returns to `/auth/oidc/callback`, and the callback leaves a one-time ticket that `/auth/oidc/exchange` turns into a session. The account is linked by the directory subject; a verified email links an existing account the first time. An unknown email is not provisioned. If the linked account has TOTP, the exchange returns an MFA challenge instead of a session and the login screen asks for the code (the same `/auth/mfa/verify` a password sign-in uses); an account without a factor enters directly. State and ticket are single-use and expire; a provider that cannot be reached answers `OIDC_PROVIDER_ERROR`.
 
-The browser suite exercises the whole flow against a real provider, not a stub. The `oidc` compose profile raises Keycloak with the `cantera` realm, the public client `cantera-e2e` (PKCE, callback `http://localhost:4173/api/v1/auth/oidc/callback`) and the user `directorio@acme.test`; `deploy/keycloak/` carries the realm in the image because a bind mount from the host is not available in every Docker Desktop setup. `scripts/e2e.ps1` starts it, waits for discovery, runs the spec and stops it; the spec creates the local account, configures the tenant, signs in on Keycloak's own form and clears the directory in a `finally`. To run it by hand:
+The client bundle is measured at 639 kB raw and 168 kB gzip after `npm run build`; the budget is 700 kB raw and 190 kB gzip, because the SPA ships in one chunk and a new dependency has to justify the growth. The browser suite exercises the whole flow against a real provider, not a stub. The `oidc` compose profile raises Keycloak with the `cantera` realm, the public client `cantera-e2e` (PKCE, callback `http://localhost:4173/api/v1/auth/oidc/callback`) and the user `directorio@acme.test`; `deploy/keycloak/` carries the realm in the image because a bind mount from the host is not available in every Docker Desktop setup. `scripts/e2e.ps1` starts it, waits for discovery, runs the spec and stops it; the spec creates the local account, configures the tenant, signs in on Keycloak's own form and clears the directory in a `finally`. To run it by hand:
 
 ```
 docker compose --profile oidc up -d --build keycloak
-./scripts/e2e.ps1            # 53 browser cases, including the real issuer
+./scripts/e2e.ps1            # 54 browser cases, including the real issuer
 docker compose --profile oidc down
 ```
 

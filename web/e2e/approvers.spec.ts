@@ -30,7 +30,7 @@ test('an approver added to a unit enters the chain and deactivating takes it out
   await signIn(page)
 
   await page.getByRole('link', { name: 'Catálogos' }).click()
-  await page.getByRole('link', { name: 'Aprobadores' }).click()
+  await page.getByRole('link', { name: 'Aprobadores', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Aprobadores de solicitudes' })).toBeVisible()
 
   await page.getByLabel('Ámbito').selectOption('unit')

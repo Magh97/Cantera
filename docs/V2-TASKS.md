@@ -1,8 +1,8 @@
 # Plan V2 — Paridad funcional
 
-**Estado:** `2.1.0` cerrada el 2026-12-07 con 22 tareas.
+**Estado:** `2.2.0` cerrada el 2026-12-07 con 6 tareas.
 
-**Progreso:** V2-001 a V2-130 cerradas. 2.0.1 a 2.1.0 completas. 2.2.0 desglosada en 6 tareas; empieza V2-131, Firefox.
+**Progreso:** V2-001 a V2-136 cerradas. 2.0.1 a 2.2.0 completas: el alcance V2 queda cerrado.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 
