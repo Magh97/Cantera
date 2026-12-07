@@ -3,14 +3,14 @@ import { Link } from 'react-router'
 import { ApiFailure } from '../../api/client'
 import { listActivePositions, listTemplates, type JobTemplate, type PositionOption } from '../../api/catalogs'
 import { listEmployees, type Employee } from '../../api/employees'
-import { createRequest, cancelRequestSchedule, submitRequest, type CreateRequest, type RequestView } from '../../api/requests'
+import { createRequest, cancelRequestSchedule, listRequests, submitRequest, type CreateRequest, type RequestListItem, type RequestView } from '../../api/requests'
 import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
-import { dateTime, folio, money } from '../../i18n/labels'
+import { dateTime, folio, money, requestKind } from '../../i18n/labels'
 
-type Kind = 'new' | 'replacement'
+type Kind = 'new' | 'replacement' | 'temporary' | 'extension' | 'termination'
 
 interface Draft {
   step: number
@@ -23,6 +23,11 @@ interface Draft {
   budgetMonthly: string
   fundingSource: string
   targetStartDate: string
+  temporaryEndDate: string
+  extendsRequestId: string
+  terminatesEmployeeId: string
+  terminationDate: string
+  terminationKind: 'voluntary' | 'involuntary'
   justification: string
 }
 
@@ -37,6 +42,11 @@ const EMPTY: Draft = {
   budgetMonthly: '',
   fundingSource: '',
   targetStartDate: '',
+  temporaryEndDate: '',
+  extendsRequestId: '',
+  terminatesEmployeeId: '',
+  terminationDate: '',
+  terminationKind: 'voluntary',
   justification: '',
 }
 
@@ -95,6 +105,7 @@ export function RequestWizard() {
   const [templates, setTemplates] = useState<JobTemplate[]>([])
   const [departed, setDeparted] = useState<Employee[]>([])
   const [colleagues, setColleagues] = useState<Employee[]>([])
+  const [openRequests, setOpenRequests] = useState<RequestListItem[]>([])
   const [loading, setLoading] = useState(true)
   const [restored, setRestored] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -115,8 +126,9 @@ export function RequestWizard() {
       listTemplates(currentToken()),
       listEmployees(currentToken(), 'terminated'),
       listEmployees(currentToken(), 'active'),
+      listRequests(currentToken(), false),
     ])
-      .then(([available, allTemplates, left, active]) => {
+      .then(([available, allTemplates, left, active, requestRows]) => {
         if (!alive) {
           return
         }
@@ -125,6 +137,7 @@ export function RequestWizard() {
         setTemplates(allTemplates.filter((template) => template.active))
         setDeparted(left)
         setColleagues(active)
+        setOpenRequests(requestRows)
 
         const saved = readDraft()
         if (saved) {
@@ -155,16 +168,40 @@ export function RequestWizard() {
     [departed, draft.replacesEmployeeId],
   )
 
-  const chosenPosition = useMemo(
-    () => (draft.kind === 'new' ? positions.find((candidate) => candidate.id === draft.positionId) : positions.find((candidate) => candidate.id === employee?.positionId)),
-    [positions, draft.kind, draft.positionId, employee],
+  const leaving = useMemo(
+    () => colleagues.find((candidate) => candidate.id === draft.terminatesEmployeeId),
+    [colleagues, draft.terminatesEmployeeId],
   )
+
+  const extended = useMemo(
+    () => openRequests.find((row) => row.request.id === draft.extendsRequestId)?.request ?? null,
+    [openRequests, draft.extendsRequestId],
+  )
+
+  const possibleExtensions = useMemo(
+    () => openRequests.filter((row) => row.request.kind === 'temporary' && row.request.status === 'approved'),
+    [openRequests],
+  )
+
+  const chosenPosition = useMemo(() => {
+    switch (draft.kind) {
+      case 'new':
+      case 'temporary':
+        return positions.find((candidate) => candidate.id === draft.positionId)
+      case 'replacement':
+        return positions.find((candidate) => candidate.id === employee?.positionId)
+      case 'termination':
+        return positions.find((candidate) => candidate.id === leaving?.positionId)
+      default:
+        return positions.find((candidate) => candidate.id === extended?.positionId)
+    }
+  }, [positions, draft.kind, draft.positionId, employee, leaving, extended])
 
   // A template is tied to a chair, so the list follows the chair the request is about.
   const availableTemplates = useMemo(() => {
-    const positionId = draft.kind === 'new' ? draft.positionId : employee?.positionId
+    const positionId = chosenPosition?.id
     return positionId ? templates.filter((template) => template.positionId === positionId) : []
-  }, [templates, draft.kind, draft.positionId, employee])
+  }, [templates, chosenPosition])
 
   const chosenTemplate = availableTemplates.find((template) => template.id === draft.templateId)
 
@@ -172,13 +209,17 @@ export function RequestWizard() {
     setDraft((current) => {
       const next = { ...current, ...patch }
 
-      // Choosing another chair or another person drops a template that no longer belongs.
-      if ((patch.positionId !== undefined || patch.replacesEmployeeId !== undefined || patch.kind !== undefined) && next.templateId) {
-        const positionId = next.kind === 'new' ? next.positionId : departed.find((candidate) => candidate.id === next.replacesEmployeeId)?.positionId
-        const stillThere = templates.some((template) => template.id === next.templateId && template.positionId === positionId)
-        if (!stillThere) {
-          next.templateId = ''
-        }
+      // Choosing another kind drops what belonged to the previous one, so a replacement employee
+      // never travels into a termination or a template into an extension.
+      if (patch.kind !== undefined) {
+        next.templateId = ''
+        next.positionId = ''
+        next.replacesEmployeeId = ''
+        next.extendsRequestId = ''
+        next.terminatesEmployeeId = ''
+        next.temporaryEndDate = ''
+        next.terminationDate = ''
+        next.terminationKind = 'voluntary'
       }
 
       sessionStorage.setItem(draftKey(), JSON.stringify(next))
@@ -190,7 +231,7 @@ export function RequestWizard() {
 
   function goTo(step: number) {
     if (step > draft.step) {
-      const refusal = validate(draft.step, draft, availableTemplates)
+      const refusal = validate(draft.step, draft, availableTemplates, extended)
       if (refusal) {
         setStepError(refusal)
         return
@@ -214,7 +255,7 @@ export function RequestWizard() {
   }
 
   async function send() {
-    const refusal = validate(4, draft, availableTemplates)
+    const refusal = validate(4, draft, availableTemplates, extended)
     if (refusal) {
       setStepError(refusal)
       return
@@ -224,7 +265,7 @@ export function RequestWizard() {
     setFailure(null)
 
     try {
-      const saved = await createRequest(currentToken(), payload(draft))
+      const saved = await createRequest(currentToken(), payload(draft, extended))
       sessionStorage.removeItem(draftKey())
       setCreated(saved)
     } catch (error) {
@@ -331,16 +372,18 @@ export function RequestWizard() {
         <dl className="summary">
           <div>
             <dt>Tipo</dt>
-            <dd>{created.kind === 'new' ? 'Plaza nueva' : 'Reemplazo'}</dd>
+            <dd>{requestKind(created.kind)}</dd>
           </div>
           <div>
             <dt>Puesto</dt>
             <dd>{positionLabel(chosenPosition)}</dd>
           </div>
-          <div>
-            <dt>Personas</dt>
-            <dd className="mono">{created.headcount}</dd>
-          </div>
+          {created.kind === 'new' || created.kind === 'replacement' || created.kind === 'temporary' ? (
+            <div>
+              <dt>Personas</dt>
+              <dd className="mono">{created.headcount}</dd>
+            </div>
+          ) : null}
           <div>
             <dt>Presupuesto mensual</dt>
             <dd className="mono">{money(created.budgetMonthly)}</dd>
@@ -503,6 +546,9 @@ export function RequestWizard() {
                 {([
                   { value: 'new', label: 'Plaza nueva', help: 'Un puesto que todavía no existe o no está ocupado.' },
                   { value: 'replacement', label: 'Reemplazo', help: 'Alguien que salió y deja su puesto vacante.' },
+                  { value: 'temporary', label: 'Temporal', help: 'Una plaza con fecha de inicio y de fin.' },
+                  { value: 'extension', label: 'Extensión', help: 'Prolonga un temporal aprobado.' },
+                  { value: 'termination', label: 'Baja', help: 'Termina la relación de una persona del personal.' },
                 ] as const).map((option) => (
                   <label key={option.value} className={`choice__option${draft.kind === option.value ? ' choice__option--chosen' : ''}`}>
                     <input
@@ -510,7 +556,7 @@ export function RequestWizard() {
                       name="tipo"
                       value={option.value}
                       checked={draft.kind === option.value}
-                      onChange={() => update({ kind: option.value, positionId: option.value === 'new' ? draft.positionId : '', replacesEmployeeId: option.value === 'new' ? '' : draft.replacesEmployeeId })}
+                      onChange={() => update({ kind: option.value })}
                     />
                     <span>{option.label}</span>
                     <span className="meta">{option.help}</span>
@@ -519,7 +565,7 @@ export function RequestWizard() {
               </div>
             </fieldset>
 
-            {draft.kind === 'new' ? (
+            {draft.kind === 'new' || draft.kind === 'temporary' ? (
               <div className="field">
                 <label className="field__label" htmlFor="puesto">
                   Puesto
@@ -539,7 +585,9 @@ export function RequestWizard() {
                   ))}
                 </select>
               </div>
-            ) : (
+            ) : null}
+
+            {draft.kind === 'replacement' ? (
               <>
                 <div className="field">
                   <label className="field__label" htmlFor="salio">
@@ -579,74 +627,213 @@ export function RequestWizard() {
                   </dl>
                 ) : null}
               </>
-            )}
+            ) : null}
 
-            <div className="field">
-              <label className="field__label" htmlFor="plantilla">
-                Plantilla del puesto
-              </label>
-              <select
-                id="plantilla"
-                className="field__input"
-                value={draft.templateId}
-                onChange={(event) => update({ templateId: event.target.value })}
-                required
-                disabled={availableTemplates.length === 0}
-              >
-                <option value="">{availableTemplates.length === 0 ? 'Sin plantillas activas para este puesto' : 'Elige una plantilla'}</option>
-                {availableTemplates.map((template) => (
-                  <option key={template.id} value={template.id}>
-                    {template.name} · versión {template.version}
-                  </option>
-                ))}
-              </select>
-              {availableTemplates.length === 0 ? (
-                <p className="meta">
-                  Un puesto sin plantilla no se puede publicar.{' '}
-                  <Link className="link" to="/catalogos/plantillas/nueva">
-                    Crea una en Plantillas
-                  </Link>
-                  .
-                </p>
-              ) : null}
-            </div>
+            {draft.kind === 'extension' ? (
+              <>
+                <div className="field">
+                  <label className="field__label" htmlFor="extiende">
+                    Temporal aprobado que se prolonga
+                  </label>
+                  <select
+                    id="extiende"
+                    className="field__input"
+                    value={draft.extendsRequestId}
+                    onChange={(event) => update({ extendsRequestId: event.target.value })}
+                    required
+                  >
+                    <option value="">Elige la solicitud temporal</option>
+                    {possibleExtensions.map((row) => (
+                      <option key={row.request.id} value={row.request.id}>
+                        {folio(row.request.id)} · hasta {dateLabel(row.request.temporaryEndDate)}
+                      </option>
+                    ))}
+                  </select>
+                  {possibleExtensions.length === 0 ? (
+                    <p className="field__error">
+                      No hay solicitudes temporales aprobadas. Aprueba una antes de prolongarla.
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="field">
+                  <label className="field__label" htmlFor="nuevo-fin">
+                    Nueva fecha de fin
+                  </label>
+                  <input
+                    id="nuevo-fin"
+                    className="field__input"
+                    type="date"
+                    value={draft.temporaryEndDate}
+                    onChange={(event) => update({ temporaryEndDate: event.target.value })}
+                  />
+                </div>
+              </>
+            ) : null}
+
+            {draft.kind === 'termination' ? (
+              <>
+                <div className="field">
+                  <label className="field__label" htmlFor="baja-persona">
+                    Persona que sale
+                  </label>
+                  <select
+                    id="baja-persona"
+                    className="field__input"
+                    value={draft.terminatesEmployeeId}
+                    onChange={(event) => update({ terminatesEmployeeId: event.target.value })}
+                    required
+                  >
+                    <option value="">Elige a la persona activa</option>
+                    {colleagues.map((person) => (
+                      <option key={person.id} value={person.id}>
+                        {person.employeeNumber} · {person.fullName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="field">
+                  <label className="field__label" htmlFor="baja-fecha">
+                    Fecha efectiva de la baja
+                  </label>
+                  <input
+                    id="baja-fecha"
+                    className="field__input"
+                    type="date"
+                    value={draft.terminationDate}
+                    onChange={(event) => update({ terminationDate: event.target.value })}
+                  />
+                </div>
+
+                <div className="field">
+                  <label className="field__label" htmlFor="baja-tipo">
+                    Tipo de baja
+                  </label>
+                  <select
+                    id="baja-tipo"
+                    className="field__input"
+                    value={draft.terminationKind}
+                    onChange={(event) =>
+                      update({ terminationKind: event.target.value as 'voluntary' | 'involuntary' })
+                    }
+                  >
+                    <option value="voluntary">Voluntaria</option>
+                    <option value="involuntary">Involuntaria</option>
+                  </select>
+                </div>
+              </>
+            ) : null}
+
+            {draft.kind === 'new' || draft.kind === 'replacement' || draft.kind === 'temporary' ? (
+              <div className="field">
+                <label className="field__label" htmlFor="plantilla">
+                  Plantilla del puesto
+                </label>
+                <select
+                  id="plantilla"
+                  className="field__input"
+                  value={draft.templateId}
+                  onChange={(event) => update({ templateId: event.target.value })}
+                  required
+                  disabled={availableTemplates.length === 0}
+                >
+                  <option value="">{availableTemplates.length === 0 ? 'Sin plantillas activas para este puesto' : 'Elige una plantilla'}</option>
+                  {availableTemplates.map((template) => (
+                    <option key={template.id} value={template.id}>
+                      {template.name} · versión {template.version}
+                    </option>
+                  ))}
+                </select>
+                {availableTemplates.length === 0 ? (
+                  <p className="meta">
+                    Un puesto sin plantilla no se puede publicar.{' '}
+                    <Link className="link" to="/catalogos/plantillas/nueva">
+                      Crea una en Plantillas
+                    </Link>
+                    .
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {draft.kind === 'temporary' ? (
+              <div className="inline-fields">
+                <div className="field">
+                  <label className="field__label" htmlFor="temporal-inicio">
+                    Primer día
+                  </label>
+                  <input
+                    id="temporal-inicio"
+                    className="field__input"
+                    type="date"
+                    value={draft.targetStartDate}
+                    onChange={(event) => update({ targetStartDate: event.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label className="field__label" htmlFor="temporal-fin">
+                    Último día
+                  </label>
+                  <input
+                    id="temporal-fin"
+                    className="field__input"
+                    type="date"
+                    value={draft.temporaryEndDate}
+                    onChange={(event) => update({ temporaryEndDate: event.target.value })}
+                  />
+                </div>
+              </div>
+            ) : null}
           </>
         ) : null}
 
         {draft.step === 2 ? (
           <>
-            <Field
-              label="¿Cuántas personas?"
-              type="text"
-              value={draft.headcount}
-              onChange={(headcount) => update({ headcount: headcount.replace(/\D/g, '') })}
-              autoComplete="off"
-            />
-            <p className="meta">Entre 1 y 50. El presupuesto del paso siguiente es el total mensual.</p>
-
-            <div className="field">
-              <label className="field__label" htmlFor="favor">
-                ¿A favor de alguien? (opcional)
-              </label>
-              <select
-                id="favor"
-                className="field__input"
-                value={draft.onBehalfOfEmployeeId}
-                onChange={(event) => update({ onBehalfOfEmployeeId: event.target.value })}
-              >
-                <option value="">No, la solicitud es mía o de mi área</option>
-                {colleagues
-                  .filter((person) => person.id !== draft.replacesEmployeeId)
-                  .map((person) => (
-                    <option key={person.id} value={person.id}>
-                      {person.employeeNumber} · {person.fullName}
-                    </option>
-                  ))}
-              </select>
-              <p className="meta">
-                Solo puedes pedir a favor de alguien que dependa de ti, directa o indirectamente.
+            {draft.kind === 'new' || draft.kind === 'replacement' || draft.kind === 'temporary' ? (
+              <>
+                <Field
+                  label="¿Cuántas personas?"
+                  type="text"
+                  value={draft.headcount}
+                  onChange={(headcount) => update({ headcount: headcount.replace(/\D/g, '') })}
+                  autoComplete="off"
+                />
+                <p className="meta">Entre 1 y 50. El presupuesto del paso siguiente es el total mensual.</p>
+              </>
+            ) : (
+              <p className="note">
+                {draft.kind === 'extension'
+                  ? 'La extensión prolonga una plaza temporal, así que no pide personas.'
+                  : 'La baja se refiere a una persona del personal.'}
               </p>
-            </div>
+            )}
+
+            {draft.kind !== 'termination' ? (
+              <div className="field">
+                <label className="field__label" htmlFor="favor">
+                  ¿A favor de alguien? (opcional)
+                </label>
+                <select
+                  id="favor"
+                  className="field__input"
+                  value={draft.onBehalfOfEmployeeId}
+                  onChange={(event) => update({ onBehalfOfEmployeeId: event.target.value })}
+                >
+                  <option value="">No, la solicitud es mía o de mi área</option>
+                  {colleagues
+                    .filter((person) => person.id !== draft.replacesEmployeeId)
+                    .map((person) => (
+                      <option key={person.id} value={person.id}>
+                        {person.employeeNumber} · {person.fullName}
+                      </option>
+                    ))}
+                </select>
+                <p className="meta">
+                  Solo puedes pedir a favor de alguien que dependa de ti, directa o indirectamente.
+                </p>
+              </div>
+            ) : null}
           </>
         ) : null}
 
@@ -682,8 +869,13 @@ export function RequestWizard() {
               </div>
             ) : (
               <p className="note">
-                La fecha de inicio de un reemplazo es la fecha de salida de la persona: se hereda y no
-                se captura aquí.
+                {draft.kind === 'replacement'
+                  ? 'La fecha de inicio de un reemplazo es la fecha de salida de la persona: se hereda y no se captura aquí.'
+                  : draft.kind === 'temporary'
+                    ? 'La vigencia del temporal se capturó en el primer paso.'
+                    : draft.kind === 'extension'
+                      ? 'La extensión empieza el día siguiente al fin del temporal que prolonga.'
+                      : 'La fecha efectiva de la baja se capturó en el primer paso.'}
               </p>
             )}
           </>
@@ -712,7 +904,7 @@ export function RequestWizard() {
             <dl className="summary">
               <div>
                 <dt>Tipo</dt>
-                <dd>{draft.kind === 'new' ? 'Plaza nueva' : 'Reemplazo'}</dd>
+                <dd>{requestKind(draft.kind)}</dd>
               </div>
               <div>
                 <dt>Puesto</dt>
@@ -722,10 +914,12 @@ export function RequestWizard() {
                 <dt>Plantilla</dt>
                 <dd>{chosenTemplate ? `${chosenTemplate.name} · versión ${chosenTemplate.version}` : '—'}</dd>
               </div>
-              <div>
-                <dt>Personas</dt>
-                <dd className="mono">{draft.headcount || '1'}</dd>
-              </div>
+              {draft.kind === 'new' || draft.kind === 'replacement' || draft.kind === 'temporary' ? (
+                <div>
+                  <dt>Personas</dt>
+                  <dd className="mono">{draft.headcount || '1'}</dd>
+                </div>
+              ) : null}
               <div>
                 <dt>Presupuesto mensual</dt>
                 <dd className="mono">{money(draft.budgetMonthly || '0')}</dd>
@@ -734,6 +928,38 @@ export function RequestWizard() {
                 <dt>Fondeo</dt>
                 <dd>{draft.fundingSource || '—'}</dd>
               </div>
+              {draft.kind === 'temporary' ? (
+                <div>
+                  <dt>Vigencia</dt>
+                  <dd className="mono">
+                    {draft.targetStartDate || '—'} — {draft.temporaryEndDate || '—'}
+                  </dd>
+                </div>
+              ) : null}
+              {draft.kind === 'extension' ? (
+                <div>
+                  <dt>Temporal que prolonga</dt>
+                  <dd>
+                    {extended ? folio(extended.id) : '—'} · hasta {draft.temporaryEndDate || '—'}
+                  </dd>
+                </div>
+              ) : null}
+              {draft.kind === 'termination' ? (
+                <>
+                  <div>
+                    <dt>Persona que sale</dt>
+                    <dd>{leaving ? `${leaving.employeeNumber} · ${leaving.fullName}` : '—'}</dd>
+                  </div>
+                  <div>
+                    <dt>Fecha efectiva</dt>
+                    <dd className="mono">{draft.terminationDate || '—'}</dd>
+                  </div>
+                  <div>
+                    <dt>Tipo de baja</dt>
+                    <dd>{draft.terminationKind === 'voluntary' ? 'Voluntaria' : 'Involuntaria'}</dd>
+                  </div>
+                </>
+              ) : null}
             </dl>
           </>
         ) : null}
@@ -765,14 +991,52 @@ export function RequestWizard() {
 }
 
 /** What each step refuses before it lets the person move on. The API checks the same rules again. */
-function validate(step: number, draft: Draft, templates: JobTemplate[]): string | null {
+function validate(
+  step: number,
+  draft: Draft,
+  templates: JobTemplate[],
+  extended: RequestView | null,
+): string | null {
   if (step === 1) {
-    if (draft.kind === 'new' && !draft.positionId) {
-      return 'Elige el puesto que se abre.'
-    }
+    switch (draft.kind) {
+      case 'new':
+      case 'temporary':
+        if (!draft.positionId) {
+          return 'Elige el puesto que se abre.'
+        }
+        break
 
-    if (draft.kind === 'replacement' && !draft.replacesEmployeeId) {
-      return 'Un reemplazo necesita a la persona que salió.'
+      case 'replacement':
+        if (!draft.replacesEmployeeId) {
+          return 'Un reemplazo necesita a la persona que salió.'
+        }
+        break
+
+      case 'extension':
+        if (!draft.extendsRequestId) {
+          return 'Elige el temporal aprobado que se prolonga.'
+        }
+
+        if (!draft.temporaryEndDate) {
+          return 'Escribe la nueva fecha de fin de la extensión.'
+        }
+
+        if (extended?.temporaryEndDate && draft.temporaryEndDate <= extended.temporaryEndDate) {
+          return 'La extensión tiene que terminar después del temporal que prolonga.'
+        }
+
+        return null
+
+      default:
+        if (!draft.terminatesEmployeeId) {
+          return 'Elige a la persona que sale.'
+        }
+
+        if (!draft.terminationDate) {
+          return 'Escribe la fecha efectiva de la baja.'
+        }
+
+        return null
     }
 
     if (templates.length === 0) {
@@ -782,9 +1046,19 @@ function validate(step: number, draft: Draft, templates: JobTemplate[]): string 
     if (!draft.templateId) {
       return 'Elige la plantilla con la que se describirá el puesto.'
     }
+
+    if (draft.kind === 'temporary') {
+      if (!draft.targetStartDate || !draft.temporaryEndDate) {
+        return 'Un temporal necesita su primer y su último día.'
+      }
+
+      if (draft.temporaryEndDate <= draft.targetStartDate) {
+        return 'El último día del temporal tiene que ser posterior al primero.'
+      }
+    }
   }
 
-  if (step === 2) {
+  if (step === 2 && draft.kind !== 'extension' && draft.kind !== 'termination') {
     const headcount = Number.parseInt(draft.headcount, 10)
     if (!Number.isFinite(headcount) || headcount < 1 || headcount > 50) {
       return 'La solicitud pide entre 1 y 50 personas.'
@@ -809,7 +1083,7 @@ function validate(step: number, draft: Draft, templates: JobTemplate[]): string 
   return null
 }
 
-function payload(draft: Draft): CreateRequest {
+function payload(draft: Draft, extended: RequestView | null): CreateRequest {
   const shared = {
     kind: draft.kind,
     templateId: draft.templateId,
@@ -820,14 +1094,40 @@ function payload(draft: Draft): CreateRequest {
     onBehalfOfEmployeeId: draft.onBehalfOfEmployeeId || undefined,
   }
 
-  if (draft.kind === 'replacement') {
-    return { ...shared, replacesEmployeeId: draft.replacesEmployeeId }
-  }
+  switch (draft.kind) {
+    case 'replacement':
+      return { ...shared, replacesEmployeeId: draft.replacesEmployeeId }
 
-  return {
-    ...shared,
-    positionId: draft.positionId,
-    targetStartDate: draft.targetStartDate || undefined,
-    replacesEmployeeId: undefined,
+    case 'temporary':
+      return {
+        ...shared,
+        positionId: draft.positionId,
+        targetStartDate: draft.targetStartDate,
+        temporaryEndDate: draft.temporaryEndDate,
+      }
+
+    case 'extension':
+      return {
+        ...shared,
+        templateId: extended?.templateId ?? '',
+        extendsRequestId: draft.extendsRequestId,
+        temporaryEndDate: draft.temporaryEndDate,
+      }
+
+    case 'termination':
+      return {
+        ...shared,
+        templateId: '00000000-0000-0000-0000-000000000000',
+        terminatesEmployeeId: draft.terminatesEmployeeId,
+        terminationDate: draft.terminationDate,
+        terminationKind: draft.terminationKind,
+      }
+
+    default:
+      return {
+        ...shared,
+        positionId: draft.positionId,
+        targetStartDate: draft.targetStartDate || undefined,
+      }
   }
 }

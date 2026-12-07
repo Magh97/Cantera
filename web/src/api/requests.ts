@@ -34,6 +34,11 @@ export interface CreateRequest {
   templateId: string
   headcount: number
   targetStartDate?: string
+  temporaryEndDate?: string
+  extendsRequestId?: string
+  terminatesEmployeeId?: string
+  terminationDate?: string
+  terminationKind?: 'voluntary' | 'involuntary'
   justification: string
   budgetMonthly: string
   fundingSource: string
