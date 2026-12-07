@@ -69,6 +69,10 @@ public sealed record InterviewProposalView(
 
 public sealed record CompetencyView(string Key, string Name, decimal Weight, short Position);
 
+/// <summary>
+/// V2-064. One line of the agenda: the date, the candidate, the stage and its result, with the panel
+/// that evaluates it. The result is null until a panel member records it.
+/// </summary>
 public sealed record AgendaEntry(
     Guid Id,
     Guid ApplicationId,
@@ -81,7 +85,10 @@ public sealed record AgendaEntry(
     string Mode,
     string? Location,
     string Status,
-    int PanelCount);
+    int PanelCount,
+    string? Stage,
+    string? Result,
+    IReadOnlyList<string> Panel);
 
 public interface IInterviewDirectory
 {

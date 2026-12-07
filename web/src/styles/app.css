@@ -1504,6 +1504,11 @@
   gap: var(--s3);
 }
 
+.agenda__result {
+  display: block;
+  margin-top: var(--s1);
+}
+
 .agenda__proposal {
   grid-column: 1 / -1;
   display: grid;

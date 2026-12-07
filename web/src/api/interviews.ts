@@ -71,6 +71,9 @@ export interface AgendaEntry {
   location: string | null
   status: 'scheduled' | 'completed' | 'cancelled' | 'no_show'
   panelCount: number
+  stage: string | null
+  result: 'passed' | 'failed' | null
+  panel: string[]
 }
 
 export interface ScheduleInterview {

@@ -1208,7 +1208,7 @@ paths:
   /interviews:
     get:
       tags: [Interviews]
-      summary: Interview agenda by day
+      summary: Interview agenda by day, with stage, result and panel
       x-status: v0.3
       responses:
         "200": { description: Agenda }

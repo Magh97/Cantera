@@ -68,6 +68,19 @@ public sealed class InterviewResultTests : IClassFixture<PostgresFixture>
             $"/api/v1/interviews?interviewerId={seed.InterviewerId}&pendingOnly=true", CancellationToken.None);
         Assert.DoesNotContain(after!, row => row.Id == seed.InterviewId);
 
+        var withResult = await admin.GetFromJsonAsync<List<AgendaBody>>(
+            $"/api/v1/interviews?interviewerId={seed.InterviewerId}", CancellationToken.None);
+        var answered = Assert.Single(withResult!, row => row.Id == seed.InterviewId);
+        Assert.Equal("Entrevista técnica", answered.Stage);
+        Assert.Equal("failed", answered.Result);
+        Assert.Contains("Administrador", answered.Panel);
+
+        var otherDay = Uri.EscapeDataString(_fixture.Clock.UtcNow.AddDays(10).ToString("O"));
+        var later = Uri.EscapeDataString(_fixture.Clock.UtcNow.AddDays(11).ToString("O"));
+        var emptyDay = await admin.GetFromJsonAsync<List<AgendaBody>>(
+            $"/api/v1/interviews?from={otherDay}&to={later}", CancellationToken.None);
+        Assert.DoesNotContain(emptyDay!, row => row.Id == seed.InterviewId);
+
         var moved = await admin.PostAsJsonAsync(
             $"/api/v1/applications/{seed.ApplicationId}/move",
             new { toStageId = seed.ScreeningStageId, reasonCode = (string?)null },
@@ -214,7 +227,8 @@ public sealed class InterviewResultTests : IClassFixture<PostgresFixture>
 
     private sealed record Seed(Guid ApplicationId, Guid InterviewId, Guid ScreeningStageId, Guid InterviewerId);
 
-    private sealed record AgendaBody(Guid Id);
+    private sealed record AgendaBody(
+        Guid Id, string? Stage, string? Result, List<string> Panel);
 
     private sealed record TokenBody(string AccessToken);
 }

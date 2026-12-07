@@ -202,7 +202,7 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `GET /interviews/{id}/ics` | 0.3.1 | Calendar file |
 | `GET /interviewers` | 0.3.1 | Accounts that can sit on a panel |
 | `GET /competencies` | 0.3.1 | Weighted competencies |
-| `GET /interviews` | 0.3.1 | Interview agenda by day |
+| `GET /interviews` | 0.3.1 | Interview agenda by day, with stage, result, panel and the day filter |
 | `POST /applications/{id}/offer` | 0.3.2 | Create an offer |
 | `GET /applications/{id}/offer` | 0.3.2 | Read the offer of an application |
 | `GET /offers/{id}` | 0.3.2 | Read an offer |

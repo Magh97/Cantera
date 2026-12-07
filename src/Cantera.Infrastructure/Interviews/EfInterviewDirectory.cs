@@ -703,7 +703,9 @@ public sealed class EfInterviewDirectory(
             from interview in db.Interviews.AsNoTracking()
             join application in db.Applications.AsNoTracking() on interview.ApplicationId equals application.Id
             join candidate in db.Candidates.AsNoTracking() on application.CandidateId equals candidate.Id
-            where interview.Status == InterviewStatus.Scheduled
+            // V2-064. The day also keeps the interviews already answered: the agenda shows their
+            // result next to the stage where they belong.
+            where (interview.Status == InterviewStatus.Scheduled || interview.Status == InterviewStatus.Completed)
                 && interview.ScheduledAt >= start
                 && interview.ScheduledAt <= end
                 && (!pendingOnly || interview.Result == null)
@@ -725,6 +727,18 @@ public sealed class EfInterviewDirectory(
             .Select(group => new { InterviewId = group.Key, Count = group.Count() })
             .ToDictionaryAsync(row => row.InterviewId, row => row.Count, cancellationToken);
 
+        var panelRows = await (
+            from member in db.InterviewPanels.AsNoTracking()
+            join user in db.UserAccounts.AsNoTracking() on member.UserId equals user.Id
+            where ids.Contains(member.InterviewId)
+            select new { member.InterviewId, user.FullName }).ToListAsync(cancellationToken);
+
+        var panels = panelRows
+            .GroupBy(row => row.InterviewId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<string>)group.Select(row => row.FullName).ToList());
+
         var vacancyIds = rows.Select(row => row.VacancyId).Distinct().ToList();
         var vacancies = await db.Vacancies.AsNoTracking()
             .Where(vacancy => vacancyIds.Contains(vacancy.Id))
@@ -745,7 +759,12 @@ public sealed class EfInterviewDirectory(
                 InterviewWords.ToDatabase(row.Interview.Mode),
                 row.Interview.Location,
                 InterviewWords.ToDatabase(row.Interview.Status),
-                counts.GetValueOrDefault(row.Interview.Id)))
+                counts.GetValueOrDefault(row.Interview.Id),
+                row.Interview.StageName,
+                row.Interview.Result is null
+                    ? null
+                    : row.Interview.Result == InterviewResult.Passed ? "passed" : "failed",
+                panels.GetValueOrDefault(row.Interview.Id) ?? []))
             .OrderBy(entry => entry.ScheduledAt)
             .ToList();
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiFailure } from '../../api/client'
 import { interviewAgenda, type AgendaEntry } from '../../api/interviews'
@@ -9,23 +9,36 @@ import { InterviewProposalPanel } from './InterviewProposalPanel'
 /**
  * UI.md section 8, `Interview agenda`. Upcoming interviews by day, read from one call; the day is
  * the heading and the time is the first column, because an agenda is read by when.
+ *
+ * V2-064. The evaluator filters to their own pending interviews and to one day, and every line keeps
+ * the stage and the result, so a passed or failed interview does not leave the day it belonged to.
  */
 export function InterviewAgenda() {
   const [entries, setEntries] = useState<AgendaEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [mine, setMine] = useState(false)
+  const [day, setDay] = useState('')
   const [failure, setFailure] = useState<ApiFailure | null>(null)
 
-  useEffect(() => {
-    let alive = true
+  const load = useCallback(() => {
+    const from = day ? new Date(`${day}T00:00:00`).toISOString() : undefined
+    const to = day ? new Date(`${day}T23:59:59`).toISOString() : undefined
 
-    interviewAgenda(
+    return interviewAgenda(
       currentToken(),
-      undefined,
-      undefined,
+      from,
+      to,
       mine ? signedInProfile()?.id : undefined,
       mine,
     )
+  }, [day, mine])
+
+  useEffect(() => {
+    let alive = true
+    setLoading(true)
+    setFailure(null)
+
+    load()
       .then((rows) => {
         if (alive) {
           setEntries(rows)
@@ -42,18 +55,12 @@ export function InterviewAgenda() {
     return () => {
       alive = false
     }
-  }, [mine])
+  }, [load])
 
   const days = groupByDay(entries)
 
   function reload() {
-    interviewAgenda(
-      currentToken(),
-      undefined,
-      undefined,
-      mine ? signedInProfile()?.id : undefined,
-      mine,
-    )
+    load()
       .then(setEntries)
       .catch((error) => setFailure(error instanceof ApiFailure ? error : null))
   }
@@ -76,6 +83,20 @@ export function InterviewAgenda() {
             />
             <span>Solo mis pendientes</span>
           </label>
+          <label className="portal__choice">
+            <span>Día</span>
+            <input
+              className="field__input"
+              type="date"
+              value={day}
+              onChange={(event) => setDay(event.target.value)}
+            />
+          </label>
+          {day ? (
+            <button type="button" className="link" onClick={() => setDay('')}>
+              Ver todos los días
+            </button>
+          ) : null}
         </div>
       </header>
 
@@ -99,14 +120,16 @@ export function InterviewAgenda() {
 
       {!loading && entries.length === 0 ? (
         <div className="empty">
-          <p>No hay entrevistas agendadas. La primera se agenda desde la ficha del candidato.</p>
+          <p>
+            No hay entrevistas para este filtro. La primera se agenda desde la ficha del candidato.
+          </p>
         </div>
       ) : null}
 
       {!loading
-        ? days.map(([day, rows]) => (
-            <section className="panel agenda" key={day} aria-label={day}>
-              <h2>{day}</h2>
+        ? days.map(([label, rows]) => (
+            <section className="panel agenda" key={label} aria-label={label}>
+              <h2>{label}</h2>
               <ol className="agenda__list">
                 {rows.map((entry) => (
                   <li className="agenda__item" key={entry.id}>
@@ -116,10 +139,25 @@ export function InterviewAgenda() {
                         {entry.candidateName}
                       </Link>
                       <span className="meta"> · {entry.vacancyTitle}</span>
+                      <span className="meta"> · {entry.stage ?? 'Entrevista'}</span>
                     </span>
-                    <span className="meta">
-                      {modeLabel(entry.mode)} · {entry.durationMin} min · {entry.panelCount}{' '}
-                      {entry.panelCount === 1 ? 'entrevistador' : 'entrevistadores'}
+                    <span>
+                      <span className="meta">
+                        {modeLabel(entry.mode)} · {entry.durationMin} min · {panelText(entry)}
+                      </span>
+                      <span className="agenda__result">
+                        {entry.result ? (
+                          <span
+                            className={
+                              entry.result === 'passed' ? 'chip chip--open' : 'chip chip--paused'
+                            }
+                          >
+                            {entry.result === 'passed' ? 'Aprobada' : 'No aprobada'}
+                          </span>
+                        ) : (
+                          <span className="meta">Pendiente de resultado</span>
+                        )}
+                      </span>
                     </span>
                     <InterviewProposalPanel interviewId={entry.id} onChanged={reload} />
                   </li>
@@ -136,16 +174,24 @@ function groupByDay(entries: AgendaEntry[]): [string, AgendaEntry[]][] {
   const groups = new Map<string, AgendaEntry[]>()
 
   for (const entry of entries) {
-    const day = new Intl.DateTimeFormat('es-MX', {
+    const label = new Intl.DateTimeFormat('es-MX', {
       weekday: 'long',
       day: '2-digit',
       month: 'long',
     }).format(new Date(entry.scheduledAt))
 
-    groups.set(day, [...(groups.get(day) ?? []), entry])
+    groups.set(label, [...(groups.get(label) ?? []), entry])
   }
 
   return [...groups.entries()]
+}
+
+function panelText(entry: AgendaEntry): string {
+  if (entry.panel.length > 0) {
+    return entry.panel.join(', ')
+  }
+
+  return `${entry.panelCount} ${entry.panelCount === 1 ? 'entrevistador' : 'entrevistadores'}`
 }
 
 function timeOf(value: string): string {
