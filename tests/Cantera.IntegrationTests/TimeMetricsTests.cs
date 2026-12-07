@@ -29,7 +29,7 @@ public sealed class TimeMetricsTests : IClassFixture<PostgresFixture>
     [Fact]
     public async Task The_report_counts_response_aging_stage_and_fill_from_the_events()
     {
-        var (requestId, applicationId, registeredAt, sentAt) = await SeedAsync();
+        var (requestId, applicationId, organizationId, recruiterId) = await SeedAsync();
         var today = DateOnly.FromDateTime(_fixture.Clock.UtcNow.UtcDateTime);
 
         await using var db = _fixture.CreateContext();
@@ -47,6 +47,20 @@ public sealed class TimeMetricsTests : IClassFixture<PostgresFixture>
         Assert.Contains(report.Stages, row => row.Count == 1);
         Assert.Contains(report.Recruiters, row => row.Exits == 1);
         Assert.Equal(today, DateOnly.FromDateTime(report.To.UtcDateTime));
+
+        var byRecruiter = await directory.ReadAsync(
+            new ReportRange(today.AddDays(-30), today), organizationId, recruiterId, CancellationToken.None);
+        Assert.Equal(1, byRecruiter.Response.Count);
+        Assert.Contains(byRecruiter.Recruiters, row => row.RecruiterId == recruiterId);
+
+        var otherRecruiter = await directory.ReadAsync(
+            new ReportRange(today.AddDays(-30), today), organizationId, Guid.NewGuid(), CancellationToken.None);
+        Assert.Equal(0, otherRecruiter.Response.Count);
+
+        var otherOrganization = await directory.ReadAsync(
+            new ReportRange(today.AddDays(-30), today), Guid.NewGuid(), null, CancellationToken.None);
+        Assert.Equal(0, otherOrganization.Response.Count);
+        Assert.All(otherOrganization.Aging, row => Assert.Equal(0, row.Count));
     }
 
     [Fact]
@@ -95,7 +109,7 @@ public sealed class TimeMetricsTests : IClassFixture<PostgresFixture>
 
     private sealed record TokenBody(string AccessToken);
 
-    private async Task<(Guid RequestId, Guid ApplicationId, DateTimeOffset RegisteredAt, DateTimeOffset SentAt)> SeedAsync()
+    private async Task<(Guid RequestId, Guid ApplicationId, Guid OrganizationId, Guid RecruiterId)> SeedAsync()
     {
         await using var db = _fixture.CreateContext();
         await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
@@ -108,7 +122,24 @@ public sealed class TimeMetricsTests : IClassFixture<PostgresFixture>
         var suffix = Guid.NewGuid().ToString("N")[..8];
         var now = _fixture.Clock.UtcNow;
 
-        var unit = new OrgUnit { TenantId = _fixture.Login.Id, Code = $"TM-{suffix}", Name = $"Unidad {suffix}" };
+        var organization = new Organization
+        {
+            TenantId = _fixture.Login.Id,
+            Code = $"TM-ORG-{suffix}"[..14],
+            Name = $"Organización {suffix}",
+            LegalName = $"Organización {suffix}, S.A. de C.V.",
+            Kind = OrganizationKinds.Internal,
+        };
+        db.Organizations.Add(organization);
+        await db.SaveChangesAsync();
+
+        var unit = new OrgUnit
+        {
+            TenantId = _fixture.Login.Id,
+            OrganizationId = organization.Id,
+            Code = $"TM-{suffix}",
+            Name = $"Unidad {suffix}",
+        };
         db.OrgUnits.Add(unit);
         await db.SaveChangesAsync();
 
@@ -242,6 +273,6 @@ public sealed class TimeMetricsTests : IClassFixture<PostgresFixture>
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
 
-        return (request.Id, application.Id, now, sentAt);
+        return (request.Id, application.Id, organization.Id, admin.Id);
     }
 }

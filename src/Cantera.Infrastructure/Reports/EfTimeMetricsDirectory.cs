@@ -65,34 +65,6 @@ public sealed class EfTimeMetricsDirectory(
 
         var responseDays = new List<int>();
 
-        foreach (var row in created)
-        {
-            var answers = new List<DateTimeOffset>();
-
-            if (firstMoves.TryGetValue(row.Id, out var movedAt))
-            {
-                answers.Add(movedAt);
-            }
-
-            if (firstScreens.TryGetValue(row.Id, out var screenedAt))
-            {
-                answers.Add(screenedAt);
-            }
-
-            if (answers.Count == 0)
-            {
-                continue;
-            }
-
-            var at = answers.Min();
-
-            responseDays.Add(await workingDays.BetweenAsync(
-                DateOnly.FromDateTime(row.CreatedAt.UtcDateTime),
-                DateOnly.FromDateTime(at.UtcDateTime),
-                row.OrganizationId,
-                cancellationToken));
-        }
-
         var exitsQuery =
             from transition in db.StageTransitions.AsNoTracking()
             join application in db.Applications.AsNoTracking() on transition.ApplicationId equals application.Id
@@ -277,6 +249,34 @@ public sealed class EfTimeMetricsDirectory(
             exits = exits.Where(row => applicationRecruiter.GetValueOrDefault(row.ApplicationId) == wanted).ToList();
             active = active.Where(row => applicationRecruiter.GetValueOrDefault(row.Id) == wanted).ToList();
             contracts = contracts.Where(row => applicationRecruiter.GetValueOrDefault(row.Id) == wanted).ToList();
+        }
+
+        foreach (var row in created)
+        {
+            var answers = new List<DateTimeOffset>();
+
+            if (firstMoves.TryGetValue(row.Id, out var movedAt))
+            {
+                answers.Add(movedAt);
+            }
+
+            if (firstScreens.TryGetValue(row.Id, out var screenedAt))
+            {
+                answers.Add(screenedAt);
+            }
+
+            if (answers.Count == 0)
+            {
+                continue;
+            }
+
+            var at = answers.Min();
+
+            responseDays.Add(await workingDays.BetweenAsync(
+                DateOnly.FromDateTime(row.CreatedAt.UtcDateTime),
+                DateOnly.FromDateTime(at.UtcDateTime),
+                row.OrganizationId,
+                cancellationToken));
         }
 
         var fillDays = new List<int>();

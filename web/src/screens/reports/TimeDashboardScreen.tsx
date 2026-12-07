@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { ApiFailure } from '../../api/client'
+import { recruiterOptions, type RecruiterOption } from '../../api/assignments'
+import { listOrganizations, type OrganizationSummary } from '../../api/org'
 import { timeMetrics, type TimeMetricsReport } from '../../api/reports'
-import { currentToken } from '../../api/session'
+import { currentToken, signedInProfile } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateOnly } from '../../i18n/labels'
 
@@ -13,13 +15,42 @@ export function TimeDashboardScreen() {
   const [report, setReport] = useState<TimeMetricsReport | null>(null)
   const [loading, setLoading] = useState(true)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
+  const [organizations, setOrganizations] = useState<OrganizationSummary[]>([])
+  const [recruiters, setRecruiters] = useState<RecruiterOption[]>([])
+  const [organizationId, setOrganizationId] = useState('')
+  const [recruiterId, setRecruiterId] = useState('')
+
+  const canFilter = signedInProfile()?.roles.some(
+    (role) => role === 'rh_manager' || role === 'direction' || role === 'administrator',
+  ) ?? false
+
+  useEffect(() => {
+    if (!canFilter) {
+      return
+    }
+
+    Promise.all([listOrganizations(currentToken()), recruiterOptions(currentToken())])
+      .then(([loadedOrganizations, loadedRecruiters]) => {
+        setOrganizations(loadedOrganizations)
+        setRecruiters(loadedRecruiters)
+      })
+      .catch(() => {
+        setOrganizations([])
+        setRecruiters([])
+      })
+  }, [canFilter])
 
   useEffect(() => {
     let alive = true
     setLoading(true)
     setFailure(null)
 
-    timeMetrics(currentToken(), { from, to })
+    timeMetrics(
+      currentToken(),
+      { from, to },
+      organizationId || undefined,
+      recruiterId || undefined,
+    )
       .then((loaded) => {
         if (alive) {
           setReport(loaded)
@@ -36,7 +67,7 @@ export function TimeDashboardScreen() {
     return () => {
       alive = false
     }
-  }, [from, to])
+  }, [from, to, organizationId, recruiterId])
 
   return (
     <article className="page">
@@ -48,6 +79,40 @@ export function TimeDashboardScreen() {
           </p>
         </div>
         <div className="row-actions">
+          {canFilter ? (
+            <label className="portal__choice">
+              <span>Organización</span>
+              <select
+                className="field__input"
+                value={organizationId}
+                onChange={(event) => setOrganizationId(event.target.value)}
+              >
+                <option value="">Todas</option>
+                {organizations.map((organization) => (
+                  <option key={organization.id} value={organization.id}>
+                    {organization.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {canFilter ? (
+            <label className="portal__choice">
+              <span>Reclutador</span>
+              <select
+                className="field__input"
+                value={recruiterId}
+                onChange={(event) => setRecruiterId(event.target.value)}
+              >
+                <option value="">Todos</option>
+                {recruiters.map((recruiter) => (
+                  <option key={recruiter.id} value={recruiter.id}>
+                    {recruiter.fullName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label className="portal__choice">
             <span>Desde</span>
             <input
