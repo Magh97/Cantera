@@ -140,6 +140,18 @@ public sealed partial class EfTenantProvisioner(
                 Body = template.Body,
             }));
 
+        db.NotificationEvents.AddRange(NotificationEventCatalog.FixedEvents
+            .Select(row => new Domain.Notifications.NotificationEvent
+            {
+                TenantId = tenant.Id,
+                Key = row.Key,
+                Label = row.Label,
+                GroupName = row.Group,
+                InApp = row.InApp,
+                Email = row.Email,
+                UpdatedAt = DateTimeOffset.UtcNow,
+            }));
+
         var health = HealthCatalog.Default(tenant.Id, DateTimeOffset.UtcNow);
         db.HealthQuestionnaires.Add(health.Questionnaire);
         db.HealthQuestions.AddRange(health.Questions);

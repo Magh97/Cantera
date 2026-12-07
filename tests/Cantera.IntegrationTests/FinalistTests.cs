@@ -86,7 +86,7 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
         await using (var db = _fixture.CreateContext())
         {
             await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
-            Assert.True(await db.NotificationLog.AsNoTracking()
+            Assert.True(await db.InAppNotifications.AsNoTracking()
                 .AnyAsync(row => row.TemplateKey == "finalist.proposed" && row.SubjectRef == seed.First));
             Assert.True(await db.NotificationLog.AsNoTracking()
                 .AnyAsync(row => row.TemplateKey == "finalist.validated" && row.SubjectRef == seed.First));

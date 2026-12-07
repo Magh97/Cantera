@@ -27,7 +27,7 @@ Ola progresiva. `v0.0` a `v1.2` están desglosadas y completas, con dos pendient
 | 1.1.0 | 4 | 4 | 26 h | 12 | completa |
 | 1.2.0 | 3 | 6 | 42 h | 18 | completa (dos pendientes) |
 
-**Totales de la ola:** 145 tareas · 836 h · 422 puntos de techo. La ola cubre 143 IDs de los 143; `1.2.0` no agrega IDs, endurece los existentes.
+**Totales de la ola:** 145 tareas · 836 h · 422 puntos de techo. La ola cubre 143 IDs de los 144; `1.2.0` no agrega IDs, endurece los existentes.
 
 **Nota de calibración.** La primera medición real se toma al cerrar `0.1.3`. Si un cubo duplica su estimación dos veces seguidas, se anota aquí y se corrigen los anclajes del plan, no los puntos en silencio. Las tareas de UI incluyen la corrida de axe y la revisión de teclado, porque una pantalla sin accesibilidad no está terminada.
 

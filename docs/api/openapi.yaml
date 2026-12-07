@@ -1422,6 +1422,52 @@ paths:
       responses:
         "200": { description: Retried }
         "409": { description: RETRY_LIMIT_REACHED }
+  /in-app-notifications:
+    get:
+      tags: [Notifications]
+      summary: The signed-in account's notices, newest first
+      x-status: v2.0
+      responses:
+        "200": { description: Unread count and items }
+  /in-app-notifications/unread-count:
+    get:
+      tags: [Notifications]
+      summary: The unread notices of the signed-in account
+      x-status: v2.0
+      responses:
+        "200": { description: Count }
+  /in-app-notifications/{id}/read:
+    post:
+      tags: [Notifications]
+      summary: Mark one notice as read
+      x-status: v2.0
+      responses:
+        "200": { description: The notice }
+        "404": { description: NOT_FOUND }
+  /in-app-notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Mark every notice as read
+      x-status: v2.0
+      responses:
+        "200": { description: How many were read }
+  /notification-events:
+    get:
+      tags: [Notifications]
+      summary: The event catalogue and its channels
+      x-status: v2.0
+      responses:
+        "200": { description: Events }
+        "403": { description: FORBIDDEN, only RH or Administration }
+  /notification-events/{key}:
+    patch:
+      tags: [Notifications]
+      summary: Change the channels of one event or retire it
+      x-status: v2.0
+      responses:
+        "200": { description: The event }
+        "403": { description: FORBIDDEN, only RH or Administration }
+        "404": { description: NOT_FOUND }
   /exports:
     post:
       tags: [Reports]

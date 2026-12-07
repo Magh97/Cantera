@@ -122,6 +122,8 @@ static async Task RunWorkerAsync(string slug)
                 .RunAsync(stopping.Token);
             var closed = await scope.ServiceProvider.GetRequiredService<ICloseScheduledEmployeesJob>()
                 .RunAsync(stopping.Token);
+            var purged = await scope.ServiceProvider.GetRequiredService<IPurgeNotificationsJob>()
+                .RunAsync(stopping.Token);
             var processed = await outbox.DispatchAsync(stopping.Token);
 
             if (expired > 0 && logger.IsEnabled(LogLevel.Information))
@@ -147,6 +149,11 @@ static async Task RunWorkerAsync(string slug)
             if (processed > 0 && logger.IsEnabled(LogLevel.Information))
             {
                 logger.LogInformation("Dispatched {Count} notification(s).", processed);
+            }
+
+            if (purged > 0 && logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation("Purged {Count} old notification(s).", purged);
             }
         }
         catch (OperationCanceledException)
@@ -244,16 +251,32 @@ static async Task SeedCataloguesAsync(string slug)
         })
         .ToList();
 
+    var eventKeys = await db.NotificationEvents.Select(row => row.Key).ToListAsync();
+    var events = NotificationEventCatalog.FixedEvents
+        .Where(row => !eventKeys.Contains(row.Key))
+        .Select(row => new Cantera.Domain.Notifications.NotificationEvent
+        {
+            TenantId = tenantId,
+            Key = row.Key,
+            Label = row.Label,
+            GroupName = row.Group,
+            InApp = row.InApp,
+            Email = row.Email,
+            UpdatedAt = DateTimeOffset.UtcNow,
+        })
+        .ToList();
+
     db.PublicationChannels.AddRange(channels);
     db.DocumentTypes.AddRange(types);
     db.PipelineStages.AddRange(stages);
     db.RejectionReasons.AddRange(reasons);
     db.Competencies.AddRange(competencies);
     db.NotificationTemplates.AddRange(templates);
+    db.NotificationEvents.AddRange(events);
     await db.SaveChangesAsync();
     await transaction.CommitAsync();
 
-    Console.WriteLine($"Tenant '{slug}': {channels.Count} channels, {types.Count} document types, {stages.Count} pipeline stages, {reasons.Count} rejection reasons, {competencies.Count} competencies and {templates.Count} templates added.");
+    Console.WriteLine($"Tenant '{slug}': {channels.Count} channels, {types.Count} document types, {stages.Count} pipeline stages, {reasons.Count} rejection reasons, {competencies.Count} competencies, {templates.Count} templates and {events.Count} events added.");
 }
 
 static async Task ProvisionAsync(ProvisionOptions provision)

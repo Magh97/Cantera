@@ -228,6 +228,12 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `POST /notification-templates` | 0.4.1 | Create a template |
 | `PATCH /notification-templates/{id}` | 0.4.1 | Edit a template |
 | `GET /notifications/log` | 0.4.1 | Delivery log |
+| `GET /in-app-notifications` | 2.0.7 | The account's notices and unread count |
+| `GET /in-app-notifications/unread-count` | 2.0.7 | Unread notices of the account |
+| `POST /in-app-notifications/{id}/read` | 2.0.7 | Mark one notice as read |
+| `POST /in-app-notifications/read-all` | 2.0.7 | Mark every notice as read |
+| `GET /notification-events` | 2.0.7 | The event catalogue and its channels |
+| `PATCH /notification-events/{key}` | 2.0.7 | Change the channels of an event |
 | `POST /notifications/{id}/retry` | 0.4.1 | Retry a failed send |
 | `POST /exports` | 0.4.1 | Data export with manifest |
 | `GET /reports/funnel` | 0.4.1 | Funnel and conversion |

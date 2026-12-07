@@ -1,8 +1,8 @@
 # Plan V2 — Paridad funcional
 
-**Estado:** `2.0.6` cerrada el 2026-12-07 con 14 tareas.
+**Estado:** `2.0.7` cerrada el 2026-12-07 con 7 tareas.
 
-**Progreso:** V2-001 a V2-082 cerradas. 2.0.1 a 2.0.6 completas. Sigue la descomposición de 2.0.7, notificaciones.
+**Progreso:** V2-001 a V2-089 cerradas. 2.0.1 a 2.0.7 completas. Sigue la descomposición de 2.0.8, tiempos y reportes.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 
@@ -239,7 +239,31 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 
 **Totales 2.0.6:** 90 h · 40 puntos.
 
-## 10. Decisiones abiertas de 2.0.7 en adelante
+## 10. 2.0.7 - Notificaciones, desglosada
+
+**Criterio de done:** cada evento llega a su destinatario en la app y el correo sale cuando toca.
+
+**Decisiones tomadas al abrir 2.0.7:**
+
+- **Centro in-app:** una fila por aviso y cuenta interna; el aviso guarda la clave y el sujeto, y la bandeja muestra la etiqueta y el enlace. Un candidato no tiene cuenta y sigue recibiendo solo su correo y el portal.
+- **Catálogo de eventos:** cada evento declara si viaja en la app, por correo o ambos, y si está activo; un evento sin fila usa los valores por defecto, así un evento nuevo nunca se pierde.
+- **Alta señal por defecto:** la propuesta de fecha y el finalista propuesto esperan en el centro; su respuesta, la entrevista, la cita, el contrato y la baja también salen por correo.
+- **Enlaces:** el aviso de solicitud y de baja abre su solicitud; entrevista abre la agenda; un sujeto sin pantalla se lee sin enlace.
+- **Retención:** el trabajador borra los avisos leídos y los correos entregados pasada la ventana (`Notifications:RetentionDays`, 180 días); un correo pendiente no se borra.
+
+| ID | Tarea | Descripción | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | ---: | ---: | :--- | :--- |
+| V2-083 | Avisos in-app desde la cola | Tabla `in_app_notification`; el notificador escribe la copia para el usuario destinatario y respeta el catálogo | 8 | 3 | V2-082 | Un evento con destinatario interno deja su aviso; un candidato sin cuenta no |
+| V2-084 | API del centro | Listar avisos y no leídos, contar y marcar leído o todos; solo el dueño | 8 | 3 | V2-083 | Otra cuenta no lee ni marca el aviso ajeno; el contador baja |
+| V2-085 | Pantalla del centro | Bandeja con etiqueta, grupo, fecha, enlace y marcar leído; indicador de no leídos en la barra | 6 | 3 | V2-084 | La cuenta lee y marca sus avisos; el contador se refleja en la barra |
+| V2-086 | Catálogo de eventos | Tabla `notification_event` con canales y activo; listar y editar por RH/Admin; la cola respeta la configuración | 8 | 3 | V2-083 | Apagar el correo de un evento deja solo el aviso; retirarlo lo silencia |
+| V2-087 | Alta señal y enlaces | Valores por defecto por evento y enlace al área que lo posee | 6 | 3 | V2-086 | La propuesta y el finalista propuesto quedan en la app; solicitud y baja enlazan su ficha |
+| V2-088 | Retención | El trabajador borra avisos leídos y correos entregados fuera de la ventana; pendientes se quedan | 3 | 2 | V2-083 | Un aviso leído viejo se borra; un correo pendiente no |
+| V2-089 | Pruebas y e2e | Roles, aislamiento, canales y retención; e2e que abre el centro y marca un aviso | 6 | 3 | V2-085, V2-086, V2-088 | Un rol sin permiso recibe 403; el e2e recorre el centro |
+
+**Totales 2.0.7:** 45 h · 20 puntos.
+
+## 11. Decisiones abiertas de 2.0.8 en adelante
 
 | Decisión | Default propuesto |
 | :--- | :--- |
@@ -250,7 +274,7 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 | Import del cliente | El Admin cliente importa su organización; el Admin de agencia, cualquiera de sus clientes |
 | Nombre del estado | “Finalista propuesto”, “Finalista confirmado”, “Finalista validado”, “Contratado” |
 
-## 11. Reglas de ejecución
+## 12. Reglas de ejecución
 
 - Cada release se desglosa al abrirse, no antes: 2.0.1 a 2.0.4 están finas; 2.0.5 se desglosa al cerrar 2.0.4.
 - Cada tarea tiene prueba de aceptación; una pantalla sin axe y teclado no se cierra.

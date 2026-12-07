@@ -32,7 +32,7 @@ Seven themes, eleven delivery slices, from the walking skeleton to a hosted mult
 | **v0.5** | The product | `0.5.1` | 6 | 50 h | One binary, one service, offline licence, tested rollback |
 | **v1.0** | The service | `1.0.0` | 2 | 40 h | A hosted tenant provisioned in minutes |
 
-**Totals:** 143 requirements · 11 slices · 756 h of plan. With 18% integration and rework, about 893 h. At 12 h per week that is 70 weeks; at 20 h, 42 weeks. The ranges in this table are the plan's hours, not guesses: the task plan measures v0.0 and v0.1 and the later themes are estimated from the same module sizes.
+**Totals:** 144 requirements · 11 slices · 756 h of plan. With 18% integration and rework, about 893 h. At 12 h per week that is 70 weeks; at 20 h, 42 weeks. The ranges in this table are the plan's hours, not guesses: the task plan measures v0.0 and v0.1 and the later themes are estimated from the same module sizes.
 
 ### Delivery versions
 

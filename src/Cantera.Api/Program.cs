@@ -227,6 +227,8 @@ builder.Services.AddScoped<ContractTemplateHandlers>();
 builder.Services.AddScoped<SigningAppointmentHandlers>();
 builder.Services.AddScoped<ReadPortalContractHandler>();
 builder.Services.AddScoped<TerminationScheduleHandlers>();
+builder.Services.AddScoped<InAppNotificationHandlers>();
+builder.Services.AddScoped<NotificationEventHandlers>();
 builder.Services.AddScoped<ExportHealthHandler>();
 builder.Services.AddScoped<SendPortalAccessHandler>();
 builder.Services.AddScoped<QuestionnaireHandlers>();

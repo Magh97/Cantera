@@ -1,6 +1,6 @@
 # Data model
 
-Seventy-two tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
+Seventy-four tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
 
 **Related:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`API.md`](API.md) · [`SPEC.md`](SPEC.md) · ADR [`0002`](adr/0002-tenancy-single-schema-rls.md), [`0007`](adr/0007-uuidv7-money-and-time.md)
 
@@ -26,7 +26,7 @@ TENANT ── IAM ── AUD ── SYS
 | Intake and candidate | 9 | `intake`, `stored_file`, `candidate`, `candidate_profile`, `candidate_portal_identity`, `candidate_document`, `candidate_consent`, `candidate_event`, `finalist` |
 | Questionnaire and pipeline | 13 | `questionnaire`, `questionnaire_question`, `questionnaire_condition`, `vacancy_questionnaire`, `screening_decision`, `pipeline_stage`, `application`, `stage_transition`, `interview_stage`, `interview`, `interview_panel`, `interview_feedback`, `interview_proposal` |
 | Health | 9 | `health_questionnaire`, `health_question`, `health_option`, `health_answer`, `health_condition`, `health_rule`, `health_procedure`, `health_procedure_log`, `health_access_log` |
-| Closing and messaging | 7 | `offer`, `contract`, `contract_template`, `signing_appointment`, `hiring_document`, `notification_template`, `notification_log` |
+| Closing and messaging | 9 | `offer`, `contract`, `contract_template`, `signing_appointment`, `hiring_document`, `notification_template`, `notification_log`, `in_app_notification`, `notification_event` |
 
 ---
 
@@ -1076,6 +1076,33 @@ create table notification_log (
   error_detail  text,
   created_at    timestamptz not null default now(),
   sent_at       timestamptz
+);
+
+-- V2-083. One notice in the recipient's application centre; the key and subject render it.
+create table in_app_notification (
+  id            uuid primary key,
+  tenant_id     uuid not null references tenant(id),
+  user_id       uuid not null references user_account(id) on delete cascade,
+  template_key  text not null,
+  subject_ref   uuid,
+  created_at    timestamptz not null default now(),
+  read_at       timestamptz
+);
+
+create index in_app_notification_inbox on in_app_notification (user_id, read_at);
+
+-- V2-086. The tenant's event catalogue and the channels each event uses.
+create table notification_event (
+  id          uuid primary key,
+  tenant_id   uuid not null references tenant(id),
+  key         text not null,
+  label       text not null,
+  group_name  text not null,
+  in_app      boolean not null default true,
+  email       boolean not null default true,
+  active      boolean not null default true,
+  updated_at  timestamptz not null,
+  unique (tenant_id, key)
 );
 ```
 

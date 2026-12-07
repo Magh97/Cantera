@@ -77,8 +77,13 @@ public sealed class InterviewProposalTests : IClassFixture<PostgresFixture>
                 .Where(row => row.SubjectRef == second.Id)
                 .Select(row => row.TemplateKey)
                 .ToListAsync();
-            Assert.Contains("interview.proposal.proposed", acceptedNotices);
             Assert.Contains("interview.proposal.accepted", acceptedNotices);
+
+            var acceptedInApp = await read.InAppNotifications.AsNoTracking()
+                .Where(row => row.SubjectRef == second.Id)
+                .Select(row => row.TemplateKey)
+                .ToListAsync();
+            Assert.Contains("interview.proposal.proposed", acceptedInApp);
 
             await transaction.CommitAsync();
         }
@@ -103,8 +108,13 @@ public sealed class InterviewProposalTests : IClassFixture<PostgresFixture>
             .Where(row => row.SubjectRef == rejectedProposal.Id)
             .Select(row => row.TemplateKey)
             .ToListAsync();
-        Assert.Contains("interview.proposal.proposed", rejectedNotices);
         Assert.Contains("interview.proposal.rejected", rejectedNotices);
+
+        var rejectedInApp = await after.InAppNotifications.AsNoTracking()
+            .Where(row => row.SubjectRef == rejectedProposal.Id)
+            .Select(row => row.TemplateKey)
+            .ToListAsync();
+        Assert.Contains("interview.proposal.proposed", rejectedInApp);
 
         await afterTransaction.CommitAsync();
     }

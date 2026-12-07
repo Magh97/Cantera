@@ -243,6 +243,7 @@ Every functional requirement with a stable ID, a priority, the release that deli
 | NOT-03 | Configure SMTP per tenant | Must | 0.4.1 | Host, port, user, password and sender are stored encrypted per tenant; a test send reports success or the SMTP error code |
 | NOT-04 | Log every send with its status | Should | 0.4.1 | A log row holds template key, recipient, status `sent`, `failed` or `skipped`, attempt count and error detail |
 | NOT-05 | Retry a failed send | Should | 0.4.1 | Retrying increments the attempt count, is capped at three, and a successful retry updates the same log row |
+| NOT-06 | Keep an in-app centre per account | Must | 2.0.7 | An event with an internal recipient leaves one notice; only its owner lists and marks it read; the event catalogue decides whether it also travels by mail, and retention removes read notices and delivered mails |
 
 ## RPT — Reports
 

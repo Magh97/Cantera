@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, Link } from 'react-router'
 import { apiRequest } from '../api/client'
+import { unreadCount } from '../api/notifications'
 import { currentToken, type Profile } from '../api/session'
 import { Button } from '../components/Button'
 import { roleLabel } from '../i18n/labels'
@@ -33,6 +34,7 @@ interface Branding {
 export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedOut: () => void }) {
   const [version, setVersion] = useState<Version | null>(null)
   const [branding, setBranding] = useState<Branding | null>(null)
+  const [unread, setUnread] = useState(0)
 
   useEffect(() => {
     apiRequest<Version>('/health/version')
@@ -44,6 +46,16 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
     apiRequest<Branding>('/settings', { token: currentToken() })
       .then((settings) => setBranding({ legalName: settings.legalName, logoKey: settings.logoKey }))
       .catch(() => setBranding(null))
+
+    const loadUnread = () =>
+      unreadCount(currentToken())
+        .then((body) => setUnread(body.count))
+        .catch(() => setUnread(0))
+
+    void loadUnread()
+    const timer = window.setInterval(() => void loadUnread(), 60_000)
+
+    return () => window.clearInterval(timer)
   }, [])
 
   const isAdministrator = profile.roles.includes('administrator')
@@ -137,6 +149,11 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
               {profile.roles.length > 0 ? ` · ${profile.roles.map(roleLabel).join(', ')}` : ' · sin rol asignado'}
             </p>
           </div>
+          <Link className="button button--quiet" to="/notificaciones">
+            <span className="button__label">
+              Notificaciones{unread > 0 ? ` · ${unread}` : ''}
+            </span>
+          </Link>
           <Link className="button button--quiet" to="/seguridad">
             <span className="button__label">Seguridad</span>
           </Link>

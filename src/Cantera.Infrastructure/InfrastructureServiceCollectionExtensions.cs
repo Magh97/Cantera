@@ -154,6 +154,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IPortalContractDirectory, EfPortalContractDirectory>();
         services.AddScoped<ICloseScheduledEmployeesJob, EfCloseScheduledEmployeesJob>();
         services.AddScoped<ITerminationScheduleDirectory, EfTerminationScheduleDirectory>();
+        services.AddScoped<IInAppNotificationDirectory, EfInAppNotificationDirectory>();
+        services.AddScoped<INotificationEventDirectory, EfNotificationEventDirectory>();
+        services.AddScoped<IPurgeNotificationsJob, EfPurgeNotificationsJob>();
         services.AddScoped<IHealthExportDirectory, EfHealthExportDirectory>();
         services.AddSingleton<IPortalAccessLink, PortalAccessLink>();
         services.AddScoped<ICandidateEraser, EfCandidateEraser>();
