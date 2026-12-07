@@ -1,7 +1,9 @@
+using System.Text.Json.Nodes;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Candidates;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
+using Cantera.Domain.Pipeline;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -116,14 +118,105 @@ public sealed class EfFinalistDirectory(
         return await TransitionAsync(id, finalist => finalist.Validate(actorId, clock.UtcNow), "validate", cancellationToken);
     }
 
-    public Task<FinalistView> RejectAsync(
-        Guid id, string? reason, Guid actorId, CancellationToken cancellationToken) =>
-        TransitionAsync(
-            id,
-            finalist => finalist.Reject(actorId, reason, clock.UtcNow),
-            "reject",
-            cancellationToken,
-            reason);
+    /// <summary>
+    /// V2-062. A rejection is not just a state: the application leaves the finalist stage and returns
+    /// to the stage it came from, so the search keeps living without the person who did not pass.
+    /// </summary>
+    public async Task<FinalistView> RejectAsync(
+        Guid id, string? reason, Guid actorId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var finalist = await db.Finalists
+            .SingleOrDefaultAsync(row => row.Id == id, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The finalist does not exist.");
+
+        var before = Finalist.WordOf(finalist.Status);
+        finalist.Reject(actorId, reason, clock.UtcNow);
+
+        var application = await db.Applications
+            .SingleOrDefaultAsync(row => row.Id == finalist.ApplicationId, cancellationToken);
+
+        var returnedTo = application is null
+            ? null
+            : await ReturnToPreviousStageAsync(application, actorId, finalist.RejectionReason!, cancellationToken);
+
+        await audit.WriteAsync(
+            entity: "finalist",
+            entityId: finalist.Id,
+            action: "reject",
+            before: new { status = before },
+            after: new { status = Finalist.WordOf(finalist.Status), returnedToStageId = returnedTo },
+            reason: finalist.RejectionReason,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return ToView(finalist);
+    }
+
+    /// <summary>
+    /// V2-062. The application only walks back when it is still standing in Finalista; the stage it
+    /// came from is the one the pipeline recorded, or the last active stage before Finalista.
+    /// </summary>
+    private async Task<Guid?> ReturnToPreviousStageAsync(
+        CandidateApplication application, Guid actorId, string reason, CancellationToken cancellationToken)
+    {
+        var finalistStage = await db.PipelineStages.AsNoTracking()
+            .SingleOrDefaultAsync(stage => stage.Key == "finalist", cancellationToken);
+
+        if (finalistStage is null || application.CurrentStageId != finalistStage.Id)
+        {
+            return null;
+        }
+
+        var previous = application.PreviousStageId is { } previousId
+            ? await db.PipelineStages.AsNoTracking()
+                .SingleOrDefaultAsync(stage => stage.Id == previousId, cancellationToken)
+            : null;
+
+        if (previous is null || previous.Kind != StageKind.Active)
+        {
+            previous = await db.PipelineStages.AsNoTracking()
+                .Where(stage => stage.Kind == StageKind.Active && stage.Position < finalistStage.Position)
+                .OrderByDescending(stage => stage.Position)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        if (previous is null || previous.Id == application.CurrentStageId)
+        {
+            return null;
+        }
+
+        var at = clock.UtcNow;
+        var from = application.CurrentStageId;
+        application.MoveTo(previous.Id, at);
+
+        db.StageTransitions.Add(new StageTransition
+        {
+            TenantId = TenantId(),
+            ApplicationId = application.Id,
+            FromStageId = from,
+            ToStageId = previous.Id,
+            ActorId = actorId,
+            OccurredAt = at,
+        });
+
+        db.CandidateEvents.Add(new CandidateEvent
+        {
+            TenantId = TenantId(),
+            CandidateId = application.CandidateId,
+            Kind = "finalist_rejected",
+            ActorId = actorId,
+            Payload = new JsonObject
+            {
+                ["reason"] = reason,
+                ["fromStageId"] = from.ToString("D"),
+                ["toStageId"] = previous.Id.ToString("D"),
+            },
+        });
+
+        return previous.Id;
+    }
 
     private async Task<FinalistView> TransitionAsync(
         Guid id,

@@ -172,7 +172,7 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `GET /vacancies/{id}/pipeline` | 0.2.2 | Applications by stage |
 | `PUT /vacancies/{id}/questionnaires` | 0.2.2 | Attach questionnaire versions |
 | `GET /vacancies/{id}/questionnaires` | 0.2.2 | Effective questionnaires |
-| `GET /vacancies/{id}/finalists` | 0.3.1 | Finalist comparison |
+| `GET /vacancies/{id}/finalists` | 0.3.1 | Finalist comparison, with the state of each finalist |
 | `GET /pipeline-stages` | 0.4.1 | Stage list with SLA |
 | `PATCH /pipeline-stages/{id}` | 0.4.1 | Rename, reorder or set SLA |
 | `GET /intakes` | 0.2.1 | Intake queue |

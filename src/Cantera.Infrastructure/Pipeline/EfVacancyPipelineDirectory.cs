@@ -1,6 +1,7 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Offers;
 using Cantera.Application.Pipeline;
+using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
 using Cantera.Domain.Pipeline;
 using Cantera.Infrastructure.Persistence;
@@ -56,6 +57,13 @@ public sealed class EfVacancyPipelineDirectory(
 
         var ids = rows.Select(row => row.Id).ToList();
 
+        // V2-062. The finalist is a state on the application, so the comparison shows it next to the
+        // attributes and the screen can propose it without a second call.
+        var finalists = await db.Finalists.AsNoTracking()
+            .Where(finalist => ids.Contains(finalist.ApplicationId))
+            .Select(finalist => new { finalist.ApplicationId, finalist.Id, finalist.Status })
+            .ToDictionaryAsync(row => row.ApplicationId, row => row, cancellationToken);
+
         var interviewCounts = await db.Interviews.AsNoTracking()
             .Where(interview => ids.Contains(interview.ApplicationId))
             .GroupBy(interview => interview.ApplicationId)
@@ -99,7 +107,9 @@ public sealed class EfVacancyPipelineDirectory(
                 row.SourceChannelId,
                 row.Channel,
                 interviewCounts.GetValueOrDefault(row.Id),
-                row.NeedsReview))
+                row.NeedsReview,
+                finalists.TryGetValue(row.Id, out var finalist) ? finalist.Id : null,
+                finalists.TryGetValue(row.Id, out var state) ? Finalist.WordOf(state.Status) : null))
             .OrderByDescending(column => column.WeightedScore ?? -1m)
             .ThenBy(column => column.CandidateName)
             .ToList();

@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiFailure } from '../../api/client'
-import { getFinalists, type FinalistComparison } from '../../api/pipeline'
+import { proposeFinalist, rejectFinalist } from '../../api/finalists'
+import { getFinalists, type FinalistColumn, type FinalistComparison } from '../../api/pipeline'
 import { currentToken, signedInProfile } from '../../api/session'
+import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { screeningResult, scoreText } from '../../i18n/labels'
 
@@ -10,14 +12,37 @@ import { screeningResult, scoreText } from '../../i18n/labels'
  * UI.md section 8, `Finalist comparison`. One row per attribute and one column per finalist, because
  * a comparison is read down the columns, not across a list of cards. Fewer than two finalists is a
  * state, not an error: the screen says what is missing and where to move somebody.
+ *
+ * V2-062. The finalist is a state on the application, so the same table proposes it and shows where
+ * it stands. Rejecting from here asks for the reason and returns the application to the stage it
+ * came from, because a candidate who did not pass does not hold the search.
  */
 export function FinalistComparisonScreen() {
   const { id } = useParams()
+  const profile = signedInProfile()
   const canOffer =
-    signedInProfile()?.roles.some((role) => role === 'recruiter' || role === 'administrator') ?? false
+    profile?.roles.some((role) => role === 'recruiter' || role === 'administrator') ?? false
+  const canPropose =
+    profile?.roles.some(
+      (role) => role === 'recruiter' || role === 'rh_manager' || role === 'administrator',
+    ) ?? false
+  const canReject =
+    profile?.roles.some((role) => role === 'rh_manager' || role === 'administrator') ?? false
   const [comparison, setComparison] = useState<FinalistComparison | null>(null)
   const [loading, setLoading] = useState(true)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [rejecting, setRejecting] = useState<FinalistColumn | null>(null)
+  const [reason, setReason] = useState('')
+
+  const load = useCallback(async () => {
+    if (!id) {
+      return
+    }
+
+    setComparison(await getFinalists(currentToken(), id))
+  }, [id])
 
   useEffect(() => {
     let alive = true
@@ -44,6 +69,58 @@ export function FinalistComparisonScreen() {
       alive = false
     }
   }, [id])
+
+  async function run(key: string, action: () => Promise<unknown>, message: string) {
+    setBusy(key)
+    setFailure(null)
+    setNotice(null)
+
+    try {
+      await action()
+      await load()
+      setNotice(message)
+    } catch (error) {
+      setFailure(error instanceof ApiFailure ? error : null)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  function propose(finalist: FinalistColumn) {
+    void run(
+      finalist.applicationId,
+      () => proposeFinalist(currentToken(), finalist.applicationId),
+      `Finalista propuesto: ${finalist.candidateName}.`,
+    )
+  }
+
+  function reject() {
+    if (!rejecting?.finalistId) {
+      return
+    }
+
+    if (reason.trim().length < 10) {
+      setFailure(
+        new ApiFailure({
+          code: 'VALIDATION_FAILED',
+          message: 'El rechazo necesita un motivo de al menos 10 caracteres.',
+          correlationId: '',
+        }),
+      )
+      return
+    }
+
+    const target = rejecting
+    void run(
+      target.applicationId,
+      async () => {
+        await rejectFinalist(currentToken(), target.finalistId!, reason.trim())
+        setRejecting(null)
+        setReason('')
+      },
+      `${target.candidateName} quedó rechazado y su postulación regresó a la etapa anterior.`,
+    )
+  }
 
   return (
     <article className="page">
@@ -74,9 +151,15 @@ export function FinalistComparisonScreen() {
           message={
             failure.code === 'NETWORK_UNREACHABLE'
               ? 'Sin conexión con el servidor.'
-              : 'No se pudo leer la comparación de finalistas.'
+              : failure.message || 'No se pudo completar la acción sobre el finalista.'
           }
         />
+      ) : null}
+
+      {notice ? (
+        <p className="notice" role="status">
+          {notice}
+        </p>
       ) : null}
 
       {loading ? (
@@ -159,6 +242,43 @@ export function FinalistComparisonScreen() {
                 </td>
               ))}
             </tr>
+            <tr>
+              <th scope="row">Finalista</th>
+              {comparison.finalists.map((finalist) => (
+                <td key={finalist.applicationId}>
+                  {finalist.finalistStatus ? (
+                    <div className="row-actions">
+                      <span className={finalistChip(finalist.finalistStatus)}>
+                        {finalistWord(finalist.finalistStatus)}
+                      </span>
+                      {canReject &&
+                      (finalist.finalistStatus === 'proposed' ||
+                        finalist.finalistStatus === 'confirmed') ? (
+                        <button
+                          type="button"
+                          className="link"
+                          onClick={() => {
+                            setReason('')
+                            setRejecting(finalist)
+                          }}
+                        >
+                          Rechazar
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : canPropose ? (
+                    <Button
+                      loading={busy === finalist.applicationId}
+                      onClick={() => propose(finalist)}
+                    >
+                      Proponer finalista
+                    </Button>
+                  ) : (
+                    <span className="meta">Sin proponer</span>
+                  )}
+                </td>
+              ))}
+            </tr>
             {canOffer ? (
               <tr>
                 <th scope="row">Oferta</th>
@@ -192,6 +312,63 @@ export function FinalistComparisonScreen() {
           </tbody>
         </table>
       ) : null}
+
+      {rejecting ? (
+        <section className="portal__form" aria-labelledby="reject-finalist">
+          <h2 id="reject-finalist">Rechazar a {rejecting.candidateName}</h2>
+          <p className="meta">
+            El rechazo devuelve la postulación a la etapa anterior y deja el motivo en la bitácora.
+          </p>
+          <div className="field">
+            <label className="field__label" htmlFor="finalist-reason">
+              Motivo del rechazo
+            </label>
+            <textarea
+              id="finalist-reason"
+              className="field__input field__textarea"
+              rows={3}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </div>
+          <div className="row-actions">
+            <Button loading={busy === rejecting.applicationId} onClick={reject}>
+              Confirmar rechazo
+            </Button>
+            <Button variant="quiet" onClick={() => setRejecting(null)}>
+              Cancelar
+            </Button>
+          </div>
+        </section>
+      ) : null}
     </article>
   )
+}
+
+const finalistWords: Record<string, string> = {
+  proposed: 'Propuesto',
+  confirmed: 'Confirmado',
+  validated: 'Validado',
+  rejected: 'Rechazado',
+  contracted: 'Contratado',
+}
+
+function finalistWord(status: string): string {
+  return finalistWords[status] ?? status
+}
+
+function finalistChip(status: string): string {
+  if (status === 'rejected') {
+    return 'chip chip--paused'
+  }
+
+  if (status === 'validated' || status === 'confirmed') {
+    return 'chip chip--open'
+  }
+
+  if (status === 'contracted') {
+    return 'chip chip--closed_filled'
+  }
+
+  return 'chip'
 }

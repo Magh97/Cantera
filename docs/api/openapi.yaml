@@ -851,7 +851,7 @@ paths:
   /vacancies/{id}/finalists:
     get:
       tags: [Vacancies]
-      summary: Finalist comparison with screening, score, stage days and source
+      summary: Finalist comparison with screening, score, stage days, source and finalist state
       x-status: v0.3
       responses:
         "200": { description: Comparison }

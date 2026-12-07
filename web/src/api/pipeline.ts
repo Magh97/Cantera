@@ -1,4 +1,5 @@
 import { apiRequest } from './client'
+import type { FinalistStatus } from './finalists'
 
 export interface PipelineCard {
   applicationId: string
@@ -51,6 +52,8 @@ export interface FinalistColumn {
   sourceChannelName: string
   interviewCount: number
   needsReview: boolean
+  finalistId: string | null
+  finalistStatus: FinalistStatus | null
 }
 
 export interface FinalistComparison {

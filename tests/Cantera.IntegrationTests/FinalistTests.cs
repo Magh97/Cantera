@@ -100,6 +100,65 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public async Task The_comparison_proposes_the_finalist_and_a_rejection_returns_the_application()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var admin = await SignedInAsync(factory, PostgresFixture.LoginEmail);
+        var seed = await SeedAsync();
+
+        Guid interviewStageId;
+
+        await using (var db = _fixture.CreateContext())
+        {
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+
+            var finalistStage = await db.PipelineStages.SingleAsync(stage => stage.Key == "finalist");
+            var interviewStage = await db.PipelineStages.SingleAsync(stage => stage.Key == "interview");
+            var application = await db.Applications.SingleAsync(row => row.Id == seed.First);
+
+            application.PreviousStageId = interviewStage.Id;
+            application.CurrentStageId = finalistStage.Id;
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            interviewStageId = interviewStage.Id;
+        }
+
+        var before = await admin.GetFromJsonAsync<ComparisonBody>(
+            $"/api/v1/vacancies/{seed.VacancyId}/finalists", CancellationToken.None);
+        var column = Assert.Single(before!.Finalists);
+        Assert.Null(column.FinalistId);
+        Assert.Null(column.FinalistStatus);
+
+        var proposed = await admin.PostAsJsonAsync(
+            $"/api/v1/applications/{seed.First}/finalist", new { }, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, proposed.StatusCode);
+        var finalist = await proposed.Content.ReadFromJsonAsync<FinalistBody>(CancellationToken.None);
+
+        var after = await admin.GetFromJsonAsync<ComparisonBody>(
+            $"/api/v1/vacancies/{seed.VacancyId}/finalists", CancellationToken.None);
+        var proposedColumn = Assert.Single(after!.Finalists);
+        Assert.Equal(finalist!.Id, proposedColumn.FinalistId);
+        Assert.Equal("proposed", proposedColumn.FinalistStatus);
+
+        var rejection = await admin.PostAsJsonAsync(
+            $"/api/v1/finalists/{finalist.Id}/reject",
+            new { reason = "No pasó la última entrevista." },
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, rejection.StatusCode);
+
+        await using (var db = _fixture.CreateContext())
+        {
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+            var application = await db.Applications.AsNoTracking()
+                .SingleAsync(row => row.Id == seed.First);
+
+            Assert.Equal(interviewStageId, application.CurrentStageId);
+            await transaction.CommitAsync();
+        }
+    }
+
+    [Fact]
     public async Task A_required_document_without_its_upload_blocks_the_validation()
     {
         using var factory = new CanteraApiFactory(_fixture);
@@ -238,7 +297,7 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
 
         await transaction.CommitAsync();
 
-        return new Seed(applications[0], applications[1], template.Id);
+        return new Seed(applications[0], applications[1], template.Id, vacancy.Id);
     }
 
     private async Task SeedChecklistAsync(CanteraDbContext db, Guid candidateId, Guid applicationId, Guid actorId)
@@ -318,7 +377,12 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
         return client;
     }
 
-    private sealed record Seed(Guid First, Guid Second, Guid TemplateId);
+    private sealed record Seed(Guid First, Guid Second, Guid TemplateId, Guid VacancyId);
+
+    private sealed record ComparisonBody(int FinalistCount, List<ComparisonColumn> Finalists);
+
+    private sealed record ComparisonColumn(
+        Guid ApplicationId, Guid? FinalistId, string? FinalistStatus);
 
     private sealed record ChecklistBody(bool Ready, List<CheckBody> Items);
 
