@@ -37,9 +37,11 @@ public sealed class InterviewStageTests : IClassFixture<PostgresFixture>
             key = "technical-extra",
             name = "Entrevista técnica extra",
             position = 2,
+            evaluatorLevel = 2,
             required = true,
         });
         Assert.True(created.Configured);
+        Assert.Equal(2, created.EvaluatorLevel);
 
         var own = await admin.GetFromJsonAsync<List<StageBody>>(
             $"/api/v1/job-templates/{templateId}/interview-stages", CancellationToken.None);
@@ -142,6 +144,7 @@ public sealed class InterviewStageTests : IClassFixture<PostgresFixture>
         string Key,
         string Name,
         short Position,
+        short EvaluatorLevel,
         bool Required,
         bool Active,
         bool Configured);

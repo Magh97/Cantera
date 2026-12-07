@@ -18,7 +18,9 @@ public sealed class EfInterviewDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
     IClock clock,
-    INotifier notifier) : IInterviewDirectory
+    INotifier notifier,
+    InterviewEvaluatorResolver? evaluator = null,
+    IAuditWriter? audit = null) : IInterviewDirectory
 {
     public async Task<IReadOnlyList<InterviewView>> ListAsync(Guid applicationId, CancellationToken cancellationToken)
     {
@@ -57,25 +59,47 @@ public sealed class EfInterviewDirectory(
         var panel = (command.Panel ?? []).Distinct().ToList();
 
         InterviewStage? stage = null;
+        InterviewEvaluatorSuggestion? suggestion = null;
 
         if (command.StageId is { } stageId)
         {
-            var vacancyTemplateId = await db.Vacancies.AsNoTracking()
-                .Where(vacancy => vacancy.Id == application.VacancyId)
-                .Select(vacancy => (Guid?)vacancy.TemplateId)
+            var vacancy = await db.Vacancies.AsNoTracking()
+                .Where(candidate => candidate.Id == application.VacancyId)
+                .Select(candidate => new { candidate.TemplateId, candidate.PositionId })
                 .SingleOrDefaultAsync(cancellationToken);
 
             stage = await db.InterviewStages.AsNoTracking()
                 .SingleOrDefaultAsync(candidate => candidate.Id == stageId && candidate.Active, cancellationToken);
 
-            if (stage is null || stage.TemplateId != vacancyTemplateId)
+            if (stage is null || vacancy is null || stage.TemplateId != vacancy.TemplateId)
             {
                 throw new DomainException(
                     ErrorCodes.ValidationFailed,
                     "The stage does not belong to the template of the vacancy.",
                     field: "stageId");
             }
+
+            suggestion = evaluator is null
+                ? null
+                : await evaluator.ResolveAsync(vacancy.PositionId, stage.EvaluatorLevel, cancellationToken);
         }
+
+        if (panel.Count == 0)
+        {
+            if (suggestion?.UserId is { } suggested)
+            {
+                panel = [suggested];
+            }
+            else
+            {
+                throw new DomainException(
+                    ErrorCodes.ValidationFailed,
+                    "The stage has no evaluator in the hierarchy; choose a panel.",
+                    field: "panel");
+            }
+        }
+
+        var manualPanel = suggestion?.UserId is { } expected && !panel.Contains(expected);
 
         var known = await db.UserAccounts.AsNoTracking()
             .Where(user => panel.Contains(user.Id))
@@ -140,6 +164,24 @@ public sealed class EfInterviewDirectory(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
+        if (audit is not null)
+        {
+            await audit.WriteAsync(
+                entity: "interview",
+                entityId: interview.Id,
+                action: "schedule",
+                before: null,
+                after: new
+                {
+                    stage = stage?.Key,
+                    stageName = stage?.Name,
+                    panel,
+                    hierarchy = suggestion?.UserId,
+                },
+                reason: manualPanel ? "manual panel outside the hierarchy" : null,
+                cancellationToken);
+        }
 
         var candidate = await db.Candidates.AsNoTracking()
             .SingleOrDefaultAsync(row => row.Id == application.CandidateId, cancellationToken);
@@ -327,6 +369,42 @@ public sealed class EfInterviewDirectory(
 
         await transaction.CommitAsync(cancellationToken);
         return view;
+    }
+
+    public async Task<InterviewEvaluatorSuggestion?> SuggestEvaluatorAsync(
+        Guid applicationId, Guid stageId, CancellationToken cancellationToken)
+    {
+        var tenantId = TenantId();
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var application = await db.Applications.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == applicationId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The application does not exist.");
+
+        var vacancy = await db.Vacancies.AsNoTracking()
+            .Where(candidate => candidate.Id == application.VacancyId)
+            .Select(candidate => new { candidate.TemplateId, candidate.PositionId })
+            .SingleOrDefaultAsync(cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
+
+        var stage = await db.InterviewStages.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == stageId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The interview stage does not exist.");
+
+        if (stage.TemplateId != vacancy.TemplateId)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "The stage does not belong to the template of the vacancy.",
+                field: "stageId");
+        }
+
+        var suggestion = evaluator is null
+            ? null
+            : await evaluator.ResolveAsync(vacancy.PositionId, stage.EvaluatorLevel, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return suggestion;
     }
 
     public async Task<IReadOnlyList<InterviewerView>> ListInterviewersAsync(CancellationToken cancellationToken)

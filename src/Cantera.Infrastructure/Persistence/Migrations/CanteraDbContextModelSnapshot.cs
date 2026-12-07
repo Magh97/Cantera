@@ -2108,6 +2108,12 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<short>("EvaluatorLevel")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1)
+                        .HasColumnName("evaluator_level");
+
                     b.Property<string>("Key")
                         .IsRequired()
                         .HasColumnType("text")
@@ -2145,6 +2151,8 @@ namespace Cantera.Infrastructure.Persistence.Migrations
 
                     b.ToTable("interview_stage", null, t =>
                         {
+                            t.HasCheckConstraint("interview_stage_evaluator_level_check", "evaluator_level between 1 and 10");
+
                             t.HasCheckConstraint("interview_stage_position_check", "position between 1 and 20");
                         });
                 });

@@ -19,6 +19,9 @@ public sealed class InterviewStage
 
     public short Position { get; set; }
 
+    /// <summary>V2-056. The hierarchy level that evaluates this stage: 1 is the direct manager.</summary>
+    public short EvaluatorLevel { get; set; } = 1;
+
     public bool Required { get; set; } = true;
 
     public bool Active { get; set; } = true;
@@ -29,10 +32,10 @@ public sealed class InterviewStage
 /// <summary>V2-055. The global stages a template without its own configuration offers.</summary>
 public static class InterviewStageCatalog
 {
-    public static readonly IReadOnlyList<(string Key, string Name, short Position, bool Required)> Default =
+    public static readonly IReadOnlyList<(string Key, string Name, short Position, short EvaluatorLevel, bool Required)> Default =
     [
-        ("screening", "Filtro", 1, true),
-        ("technical", "Entrevista técnica", 2, true),
-        ("final", "Entrevista final", 3, true),
+        ("screening", "Filtro", 1, 1, true),
+        ("technical", "Entrevista técnica", 2, 1, true),
+        ("final", "Entrevista final", 3, 2, true),
     ];
 }

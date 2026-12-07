@@ -227,6 +227,7 @@ builder.Services.AddScoped<MoveApplicationHandler>();
 builder.Services.AddScoped<ReopenApplicationHandler>();
 builder.Services.AddScoped<BulkRejectHandler>();
 builder.Services.AddScoped<InterviewHandlers>();
+builder.Services.AddScoped<InterviewEvaluatorResolver>();
 builder.Services.AddScoped<ListInterviewStagesHandler>();
 builder.Services.AddScoped<CreateInterviewStageHandler>();
 builder.Services.AddScoped<UpdateInterviewStageHandler>();

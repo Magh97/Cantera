@@ -6,6 +6,7 @@ public sealed record InterviewStageView(
     string Key,
     string Name,
     short Position,
+    short EvaluatorLevel,
     bool Required,
     bool Active,
     bool Configured);
@@ -14,6 +15,7 @@ public sealed record InterviewStageCommand(
     string? Key,
     string? Name,
     short? Position,
+    short? EvaluatorLevel,
     bool? Required,
     bool? Active);
 

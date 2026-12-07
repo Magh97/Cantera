@@ -32,7 +32,7 @@ public sealed class EfInterviewStageDirectory(
             ? rows
             : InterviewStageCatalog.Default
                 .Select(stage => new InterviewStageView(
-                    null, stage.Key, stage.Name, stage.Position, stage.Required, true, false))
+                    null, stage.Key, stage.Name, stage.Position, stage.EvaluatorLevel, stage.Required, true, false))
                 .ToList();
     }
 
@@ -50,6 +50,7 @@ public sealed class EfInterviewStageDirectory(
             Key = Required(command.Key, "key", 40),
             Name = Required(command.Name, "name", 120),
             Position = Position(command.Position),
+            EvaluatorLevel = EvaluatorLevel(command.EvaluatorLevel),
             Required = command.Required ?? true,
             Active = command.Active ?? true,
             CreatedAt = clock.UtcNow,
@@ -72,7 +73,7 @@ public sealed class EfInterviewStageDirectory(
             entityId: stage.Id,
             action: "create",
             before: null,
-            after: new { stage.Key, stage.Name, stage.Position, stage.Required, stage.Active },
+            after: new { stage.Key, stage.Name, stage.Position, stage.EvaluatorLevel, stage.Required, stage.Active },
             reason: null,
             cancellationToken);
 
@@ -104,6 +105,11 @@ public sealed class EfInterviewStageDirectory(
             stage.Position = Position(command.Position);
         }
 
+        if (command.EvaluatorLevel is not null)
+        {
+            stage.EvaluatorLevel = EvaluatorLevel(command.EvaluatorLevel);
+        }
+
         if (command.Required is { } required)
         {
             stage.Required = required;
@@ -129,7 +135,7 @@ public sealed class EfInterviewStageDirectory(
             entityId: stage.Id,
             action: "update",
             before: null,
-            after: new { stage.Key, stage.Name, stage.Position, stage.Required, stage.Active },
+            after: new { stage.Key, stage.Name, stage.Position, stage.EvaluatorLevel, stage.Required, stage.Active },
             reason: null,
             cancellationToken);
 
@@ -165,7 +171,7 @@ public sealed class EfInterviewStageDirectory(
             .Where(stage => stage.TemplateId == templateId)
             .OrderBy(stage => stage.Position)
             .Select(stage => new InterviewStageView(
-                stage.Id, stage.Key, stage.Name, stage.Position, stage.Required, stage.Active, true))
+                stage.Id, stage.Key, stage.Name, stage.Position, stage.EvaluatorLevel, stage.Required, stage.Active, true))
             .ToListAsync(cancellationToken);
 
     private async Task RequireTemplateAsync(Guid templateId, CancellationToken cancellationToken)
@@ -180,7 +186,7 @@ public sealed class EfInterviewStageDirectory(
     }
 
     private static InterviewStageView ToView(InterviewStage stage) => new(
-        stage.Id, stage.Key, stage.Name, stage.Position, stage.Required, stage.Active, true);
+        stage.Id, stage.Key, stage.Name, stage.Position, stage.EvaluatorLevel, stage.Required, stage.Active, true);
 
     private static string Required(string? value, string field, int maxLength)
     {
@@ -195,6 +201,17 @@ public sealed class EfInterviewStageDirectory(
         }
 
         return trimmed;
+    }
+
+    private static short EvaluatorLevel(short? value)
+    {
+        if (value is not { } level || level is < 1 or > 10)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The evaluator level is between 1 and 10.", field: "evaluatorLevel");
+        }
+
+        return level;
     }
 
     private static short Position(short? value)

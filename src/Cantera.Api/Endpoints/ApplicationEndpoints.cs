@@ -264,6 +264,16 @@ public static class ApplicationEndpoints
             .WithSummary("Schedule an interview with its panel")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
+        group.MapGet("/{id:guid}/interview-evaluator", async (
+                Guid id,
+                Guid stageId,
+                InterviewHandlers handlers,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handlers.SuggestEvaluatorAsync(id, stageId, cancellationToken)))
+            .WithName("applications.interviewEvaluator")
+            .WithSummary("The hierarchy evaluator a stage proposes")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
         endpoints.MapPatch("/interviews/{id:guid}", async (
                 Guid id,
                 ChangeInterviewCommand command,

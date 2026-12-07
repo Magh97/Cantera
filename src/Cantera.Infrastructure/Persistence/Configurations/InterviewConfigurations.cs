@@ -131,6 +131,7 @@ internal sealed class InterviewStageConfiguration : IEntityTypeConfiguration<Int
         builder.Property(stage => stage.Key).HasColumnName("key").IsRequired();
         builder.Property(stage => stage.Name).HasColumnName("name").IsRequired();
         builder.Property(stage => stage.Position).HasColumnName("position").IsRequired();
+        builder.Property(stage => stage.EvaluatorLevel).HasColumnName("evaluator_level").IsRequired().HasDefaultValue((short)1);
         builder.Property(stage => stage.Required).HasColumnName("required").IsRequired().HasDefaultValue(true);
         builder.Property(stage => stage.Active).HasColumnName("active").IsRequired().HasDefaultValue(true);
         builder.Property(stage => stage.CreatedAt).HasColumnName("created_at").IsRequired();
@@ -141,6 +142,7 @@ internal sealed class InterviewStageConfiguration : IEntityTypeConfiguration<Int
         builder.ToTable(table =>
         {
             table.HasCheckConstraint("interview_stage_position_check", "position between 1 and 20");
+            table.HasCheckConstraint("interview_stage_evaluator_level_check", "evaluator_level between 1 and 10");
         });
 
         builder.HasOne<Domain.Tenancy.Tenant>()

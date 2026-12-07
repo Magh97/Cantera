@@ -10,7 +10,7 @@ namespace Cantera.Api.Endpoints;
 /// </summary>
 public static class InterviewStageEndpoints
 {
-    private sealed record StageRequest(string? Key, string? Name, short? Position, bool? Required, bool? Active);
+    private sealed record StageRequest(string? Key, string? Name, short? Position, short? EvaluatorLevel, bool? Required, bool? Active);
 
     public static IEndpointRouteBuilder MapInterviewStageEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -60,5 +60,5 @@ public static class InterviewStageEndpoints
     }
 
     private static InterviewStageCommand Command(StageRequest request) => new(
-        request.Key, request.Name, request.Position, request.Required, request.Active);
+        request.Key, request.Name, request.Position, request.EvaluatorLevel, request.Required, request.Active);
 }

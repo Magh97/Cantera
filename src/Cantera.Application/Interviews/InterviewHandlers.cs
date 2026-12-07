@@ -87,6 +87,10 @@ public interface IInterviewDirectory
 
     Task<IReadOnlyList<InterviewerView>> ListInterviewersAsync(CancellationToken cancellationToken);
 
+    /// <summary>V2-056. The hierarchy suggestion for a stage, or null when nobody holds that level.</summary>
+    Task<InterviewEvaluatorSuggestion?> SuggestEvaluatorAsync(
+        Guid applicationId, Guid stageId, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<CompetencyView>> ListCompetenciesAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<AgendaEntry>> AgendaAsync(
@@ -145,7 +149,7 @@ public sealed class InterviewHandlers(IInterviewDirectory interviews, IAuditCont
 
         var panel = (command.Panel ?? []).Distinct().ToList();
 
-        if (panel.Count == 0)
+        if (panel.Count == 0 && command.StageId is null)
         {
             throw new DomainException(
                 ErrorCodes.ValidationFailed, "An interview needs at least one interviewer.", field: "panel");
@@ -265,6 +269,10 @@ public sealed class InterviewHandlers(IInterviewDirectory interviews, IAuditCont
 
     public Task<IReadOnlyList<InterviewerView>> ListInterviewersAsync(CancellationToken cancellationToken) =>
         interviews.ListInterviewersAsync(cancellationToken);
+
+    public Task<InterviewEvaluatorSuggestion?> SuggestEvaluatorAsync(
+        Guid applicationId, Guid stageId, CancellationToken cancellationToken) =>
+        interviews.SuggestEvaluatorAsync(applicationId, stageId, cancellationToken);
 
     public Task<IReadOnlyList<CompetencyView>> ListCompetenciesAsync(CancellationToken cancellationToken) =>
         interviews.ListCompetenciesAsync(cancellationToken);

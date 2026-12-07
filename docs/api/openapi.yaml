@@ -1035,6 +1035,20 @@ paths:
       responses:
         "201": { description: Interview }
         "409": { description: INTERVIEW_CONFLICT }
+  /applications/{id}/interview-evaluator:
+    get:
+      tags: [Interviews]
+      summary: The hierarchy evaluator a stage proposes
+      x-status: v2.0
+      parameters:
+        - name: stageId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: The suggested evaluator, or null when nobody holds the level }
+        "403": { description: FORBIDDEN }
+        "404": { description: NOT_FOUND }
   /job-templates/{id}/interview-stages:
     get:
       tags: [Interviews]

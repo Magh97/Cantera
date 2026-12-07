@@ -877,6 +877,7 @@ create table interview_stage (
   key         text not null,
   name        text not null,
   position    smallint not null check (position between 1 and 20),
+  evaluator_level smallint not null default 1 check (evaluator_level between 1 and 10),
   required    boolean not null default true,
   active      boolean not null default true,
   created_at  timestamptz not null,
