@@ -108,6 +108,12 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - V2-100 fixes the response definition: the first response is the earliest of the first stage move and the screening decision, so a filter captured before moving the card counts; the time report reads both sources. Contract 220 operations; schema 76 tables; suite 513 cases (427 integration, 84 unit, 2 contract); browser 51 cases in Chromium and Chrome.
 - V2-101 scopes the metrics by organization: the report filters the cohort, the exits, the active applications and the contracts through the unit's organization, and an organization outside the membership answers 404. The test proves an alien organization returns no figures. Contract 220 operations; schema 76 tables; suite 513 cases (427 integration, 84 unit, 2 contract); browser 51 cases in Chromium and Chrome.
 - V2-102 shares the recruiter filter: the dashboard adds organization and recruiter selects for the team roles, the API narrows every table by the chosen recruiter, and a recruiter is forced to their own scope. Contract 220 operations; schema 76 tables; suite 513 cases (427 integration, 84 unit, 2 contract); browser 51 cases in Chromium and Chrome.
+- V2-103 proves the metrics: the time test seeds a response, an aging stay, a stage exit and a contract and reads the same working days back; an empty tenant returns zero instead of failing.
+- V2-104 proves the calendar: the unit tests cover a weekend, a holiday and a backwards range, and the integration test reads the holiday back into the working-day count.
+- V2-105 proves the scope: a recruiter is refused another recruiter and reads only their own, and an organization outside the membership returns no figures.
+- V2-106 proves the export: the workbook answers the XLSX media type with bytes, from the same figures the screen reads.
+- V2-107 proves the backfill: a base without events is reconstructed once and the second run adds nothing.
+- V2-108 closes 2.0.8 with the browser: Tiempos opens for the team role with the four tables and the organization and recruiter filters, in Chromium and Chrome. Contract 220 operations; schema 76 tables; suite 513 cases (427 integration, 84 unit, 2 contract); browser 52 cases in Chromium and Chrome.
 - `V2` delivery plan in `docs/V2-TASKS.md`: ten releases from `2.0.1` foundation to `2.1.0` agency and `2.2.0` polish, with the first release decomposed into ten tasks. `docs/V2.md` links to it.
 
 ## [1.2.0] - 2026-12-05
