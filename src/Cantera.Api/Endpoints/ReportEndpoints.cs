@@ -68,9 +68,29 @@ public static class ReportEndpoints
                 DateOnly? to,
                 Guid? organizationId,
                 Guid? recruiterId,
+                CurrentSession session,
                 ReportHandlers handler,
                 CancellationToken cancellationToken) =>
-                Results.Ok(await handler.TimeMetricsAsync(from, to, organizationId, recruiterId, cancellationToken)))
+            {
+                var user = session.Require();
+                var canSeeTeam = user.Roles.Any(role =>
+                    role is Domain.Iam.RoleKeys.RhManager
+                        or Domain.Iam.RoleKeys.Direction
+                        or Domain.Iam.RoleKeys.Administrator);
+
+                if (!canSeeTeam && recruiterId is { } asked && asked != user.Id)
+                {
+                    throw new Cantera.Domain.Common.DomainException(
+                        Cantera.Domain.Common.ErrorCodes.Forbidden,
+                        "A recruiter reads only their own time metrics.",
+                        "recruiterId");
+                }
+
+                var scope = canSeeTeam ? recruiterId : user.Id;
+
+                return Results.Ok(await handler.TimeMetricsAsync(
+                    from, to, organizationId, scope, cancellationToken));
+            })
             .WithName("reports.timeMetrics")
             .WithSummary("Response, aging, stage duration and time to fill")
             .RequireSignedIn();

@@ -66,7 +66,10 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
     role === 'rh_manager' || role === 'administrator',
   )
   const canTimes = profile.roles.some((role) =>
-    role === 'rh_manager' || role === 'direction' || role === 'administrator',
+    role === 'recruiter' ||
+    role === 'rh_manager' ||
+    role === 'direction' ||
+    role === 'administrator',
   )
 
   return (

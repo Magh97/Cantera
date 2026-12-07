@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Cantera.Application.Offers;
 using Cantera.Application.Reports;
 using Cantera.Domain.Candidates;
@@ -47,6 +48,31 @@ public sealed class TimeMetricsTests : IClassFixture<PostgresFixture>
         Assert.Contains(report.Recruiters, row => row.Exits == 1);
         Assert.Equal(today, DateOnly.FromDateTime(report.To.UtcDateTime));
     }
+
+    [Fact]
+    public async Task A_recruiter_reads_only_their_own_time_metrics()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..6];
+        var email = $"time-recruiter-{suffix}@login.test";
+        await _fixture.CreateUserAsync(email, "Cantera.2026!", Cantera.Domain.Iam.RoleKeys.Recruiter);
+
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = factory.CreateClient();
+        var login = await client.PostAsJsonAsync(
+            "/api/v1/auth/login", new { email, password = "Cantera.2026!" }, CancellationToken.None);
+        login.EnsureSuccessStatusCode();
+        var token = (await login.Content.ReadFromJsonAsync<TokenBody>(CancellationToken.None))!.AccessToken;
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var other = await client.GetAsync(
+            $"/api/v1/reports/time-metrics?recruiterId={Guid.NewGuid()}", CancellationToken.None);
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, other.StatusCode);
+
+        var own = await client.GetAsync("/api/v1/reports/time-metrics", CancellationToken.None);
+        Assert.Equal(System.Net.HttpStatusCode.OK, own.StatusCode);
+    }
+
+    private sealed record TokenBody(string AccessToken);
 
     private async Task<(Guid RequestId, Guid ApplicationId, DateTimeOffset RegisteredAt, DateTimeOffset SentAt)> SeedAsync()
     {
