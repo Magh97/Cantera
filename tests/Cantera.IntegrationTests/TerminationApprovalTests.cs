@@ -70,6 +70,11 @@ public sealed class TerminationApprovalTests : IClassFixture<PostgresFixture>
             Assert.Equal(today.AddDays(-1), employee.TerminationDate);
             Assert.Equal(TerminationKind.Voluntary, employee.TerminationKind);
 
+            Assert.True(await db.ProcessEvents.AsNoTracking()
+                .AnyAsync(row => row.Entity == "request"
+                    && row.EntityId == request.Id
+                    && row.Action == "termination.applied"));
+
             await transaction.CommitAsync();
         }
 
@@ -108,6 +113,12 @@ public sealed class TerminationApprovalTests : IClassFixture<PostgresFixture>
             Assert.Equal(EmployeeStatus.Active, employee.Status);
             Assert.NotNull(employee.ScheduledTerminationDate);
             Assert.Equal(futureRequest.TerminationDate, employee.ScheduledTerminationDate);
+
+            Assert.True(await db.ProcessEvents.AsNoTracking()
+                .AnyAsync(row => row.Entity == "request"
+                    && row.EntityId == futureRequest.Id
+                    && row.Action == "termination.scheduled"));
+
             await transaction.CommitAsync();
         }
 

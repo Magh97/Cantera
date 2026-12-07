@@ -20,7 +20,8 @@ public sealed class EfInterviewDirectory(
     IClock clock,
     INotifier notifier,
     InterviewEvaluatorResolver? evaluator = null,
-    IAuditWriter? audit = null) : IInterviewDirectory
+    IAuditWriter? audit = null,
+    IProcessEventWriter? processEvents = null) : IInterviewDirectory
 {
     public async Task<IReadOnlyList<InterviewView>> ListAsync(Guid applicationId, CancellationToken cancellationToken)
     {
@@ -180,6 +181,24 @@ public sealed class EfInterviewDirectory(
                     hierarchy = suggestion?.UserId,
                 },
                 reason: manualPanel ? "manual panel outside the hierarchy" : null,
+                cancellationToken);
+        }
+
+        if (processEvents is not null)
+        {
+            await processEvents.WriteAsync(
+                entity: "interview",
+                entityId: interview.Id,
+                action: "interview.scheduled",
+                organizationId: null,
+                data: new
+                {
+                    applicationId = interview.ApplicationId,
+                    stageId = interview.StageId,
+                    stageName = interview.StageName,
+                    scheduledAt = interview.ScheduledAt,
+                    panel,
+                },
                 cancellationToken);
         }
 
@@ -701,6 +720,23 @@ public sealed class EfInterviewDirectory(
                 before: new { status = "scheduled" },
                 after: new { status = "completed", result, note },
                 reason: null,
+                cancellationToken);
+        }
+
+        if (processEvents is not null)
+        {
+            await processEvents.WriteAsync(
+                entity: "interview",
+                entityId: interview.Id,
+                action: "interview.result",
+                organizationId: null,
+                data: new
+                {
+                    applicationId = interview.ApplicationId,
+                    stageId = interview.StageId,
+                    result,
+                    note,
+                },
                 cancellationToken);
         }
 

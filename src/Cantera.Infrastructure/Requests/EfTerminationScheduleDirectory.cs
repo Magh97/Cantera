@@ -18,7 +18,8 @@ public sealed class EfTerminationScheduleDirectory(
     ICurrentTenant currentTenant,
     IAuditWriter audit,
     INotifier notifier,
-    IClock clock) : ITerminationScheduleDirectory
+    IClock clock,
+    IProcessEventWriter? processEvents = null) : ITerminationScheduleDirectory
 {
     public async Task<TerminationScheduleView> CancelAsync(
         Guid requestId, string? reason, Guid actorId, CancellationToken cancellationToken)
@@ -54,6 +55,17 @@ public sealed class EfTerminationScheduleDirectory(
             after: new { scheduledDate = (DateOnly?)null },
             reason: reason,
             cancellationToken);
+
+        if (processEvents is not null)
+        {
+            await processEvents.WriteAsync(
+                entity: "request",
+                entityId: request.Id,
+                action: "termination.cancelled",
+                organizationId: null,
+                data: new { employeeId = employee.Id, date },
+                cancellationToken);
+        }
 
         await NotifyAsync(request, NotificationKeys.TerminationCancelled, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
@@ -95,6 +107,17 @@ public sealed class EfTerminationScheduleDirectory(
             after: new { scheduledDate = newDate },
             reason: reason,
             cancellationToken);
+
+        if (processEvents is not null)
+        {
+            await processEvents.WriteAsync(
+                entity: "request",
+                entityId: request.Id,
+                action: "termination.rescheduled",
+                organizationId: null,
+                data: new { employeeId = employee.Id, previous, date = newDate },
+                cancellationToken);
+        }
 
         await NotifyAsync(request, NotificationKeys.TerminationRescheduled, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);

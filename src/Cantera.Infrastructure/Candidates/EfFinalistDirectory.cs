@@ -21,7 +21,8 @@ public sealed class EfFinalistDirectory(
     IAuditWriter audit,
     IFinalistChecklistDirectory checklist,
     INotifier notifier,
-    IClock clock) : IFinalistDirectory
+    IClock clock,
+    IProcessEventWriter? processEvents = null) : IFinalistDirectory
 {
     public async Task<FinalistView?> GetAsync(Guid applicationId, CancellationToken cancellationToken)
     {
@@ -89,6 +90,17 @@ public sealed class EfFinalistDirectory(
         {
             await notifier.QueueAsync(
                 [new RequestNotification(NotificationKeys.FinalistProposed, requester.Email, applicationId)],
+                cancellationToken);
+        }
+
+        if (processEvents is not null)
+        {
+            await processEvents.WriteAsync(
+                entity: "finalist",
+                entityId: finalist.Id,
+                action: "finalist.proposed",
+                organizationId: null,
+                data: new { applicationId, status = "proposed" },
                 cancellationToken);
         }
 
@@ -165,6 +177,17 @@ public sealed class EfFinalistDirectory(
         var returnedTo = application is null
             ? null
             : await ReturnToPreviousStageAsync(application, actorId, finalist.RejectionReason!, cancellationToken);
+
+        if (processEvents is not null)
+        {
+            await processEvents.WriteAsync(
+                entity: "finalist",
+                entityId: finalist.Id,
+                action: "finalist.rejected",
+                organizationId: null,
+                data: new { applicationId = finalist.ApplicationId, status = "rejected", returnedToStageId = returnedTo },
+                cancellationToken);
+        }
 
         await audit.WriteAsync(
             entity: "finalist",
@@ -263,6 +286,17 @@ public sealed class EfFinalistDirectory(
         if (notify is not null)
         {
             await notify(finalist, cancellationToken);
+        }
+
+        if (processEvents is not null)
+        {
+            await processEvents.WriteAsync(
+                entity: "finalist",
+                entityId: finalist.Id,
+                action: $"finalist.{action}",
+                organizationId: null,
+                data: new { applicationId = finalist.ApplicationId, status = Finalist.WordOf(finalist.Status) },
+                cancellationToken);
         }
 
         await audit.WriteAsync(

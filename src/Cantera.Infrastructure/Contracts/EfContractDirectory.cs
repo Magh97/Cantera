@@ -26,7 +26,8 @@ public sealed class EfContractDirectory(
     ICurrentTenant currentTenant,
     IClock clock,
     IStorage storage,
-    INotifier notifier) : IContractDirectory
+    INotifier notifier,
+    IProcessEventWriter? processEvents = null) : IContractDirectory
 {
     public async Task<ContractVerification> VerifyAsync(Guid contractId, CancellationToken cancellationToken)
     {
@@ -303,6 +304,24 @@ public sealed class EfContractDirectory(
                 ["stageId"] = hiredStage.Id.ToString("D"),
             },
         });
+
+        if (processEvents is not null)
+        {
+            await processEvents.WriteAsync(
+                entity: "application",
+                entityId: applicationId,
+                action: "contract.registered",
+                organizationId: null,
+                data: new
+                {
+                    contractId = contract.Id,
+                    contractType,
+                    startDate,
+                    endDate,
+                    vacancyId = vacancy.Id,
+                },
+                cancellationToken);
+        }
 
         try
         {

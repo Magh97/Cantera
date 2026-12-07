@@ -19,7 +19,8 @@ public sealed class EfApplicationDecisionDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
     IClock clock,
-    INotifier notifier) : IApplicationDecisionDirectory
+    INotifier notifier,
+    IProcessEventWriter? processEvents = null) : IApplicationDecisionDirectory
 {
     public async Task<ApplicationDecisionView> MoveAsync(
         Guid applicationId, Guid toStageId, string? reasonCode, Guid actorId, CancellationToken cancellationToken)
@@ -137,6 +138,24 @@ public sealed class EfApplicationDecisionDirectory(
             await QueueRejectionAsync(application, from.Key, cancellationToken);
         }
 
+        if (processEvents is not null)
+        {
+            await processEvents.WriteAsync(
+                entity: "application",
+                entityId: application.Id,
+                action: to.Kind == StageKind.Rejected ? "application.rejected" : "stage.moved",
+                organizationId: null,
+                data: new
+                {
+                    fromStageId = fromStageId,
+                    toStageId = to.Id,
+                    from = from.Name,
+                    to = to.Name,
+                    reasonCode = code,
+                },
+                cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -223,6 +242,17 @@ public sealed class EfApplicationDecisionDirectory(
             },
         });
 
+        if (processEvents is not null)
+        {
+            await processEvents.WriteAsync(
+                entity: "application",
+                entityId: application.Id,
+                action: "application.reopened",
+                organizationId: null,
+                data: new { fromStageId = current.Id, toStageId = previous.Id, reason },
+                cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -291,6 +321,24 @@ public sealed class EfApplicationDecisionDirectory(
         if (fromStage is not null)
         {
             await QueueRejectionAsync(application, fromStage.Key, cancellationToken);
+        }
+
+        if (processEvents is not null)
+        {
+            await processEvents.WriteAsync(
+                entity: "application",
+                entityId: application.Id,
+                action: "application.rejected",
+                organizationId: null,
+                data: new
+                {
+                    fromStageId = from,
+                    toStageId = rejectedStage.Id,
+                    from = fromStage?.Name,
+                    to = rejectedStage.Name,
+                    reasonCode = reason.Key,
+                },
+                cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);

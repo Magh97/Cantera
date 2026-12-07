@@ -24,7 +24,8 @@ public sealed class EfOfferDirectory(
     ICurrentTenant currentTenant,
     IAuditWriter audit,
     IClock clock,
-    INotifier notifier) : IOfferDirectory
+    INotifier notifier,
+    IProcessEventWriter? processEvents = null) : IOfferDirectory
 {
     public async Task<OfferView> CreateAsync(
         Guid applicationId,
@@ -104,6 +105,17 @@ public sealed class EfOfferDirectory(
                 null,
                 new { Salary = offer.SalaryMonthly, BandMin = bandMin, BandMax = bandMax },
                 offer.BandOverrideReason,
+                cancellationToken);
+        }
+
+        if (processEvents is not null)
+        {
+            await processEvents.WriteAsync(
+                entity: "offer",
+                entityId: offer.Id,
+                action: "offer.created",
+                organizationId: null,
+                data: new { applicationId, salary = offer.SalaryMonthly, startDate = offer.StartDate },
                 cancellationToken);
         }
 
@@ -214,6 +226,17 @@ public sealed class EfOfferDirectory(
                 cancellationToken);
         }
 
+        if (processEvents is not null)
+        {
+            await processEvents.WriteAsync(
+                entity: "offer",
+                entityId: offer.Id,
+                action: "offer.extended",
+                organizationId: null,
+                data: new { applicationId = offer.ApplicationId, expiresOn = offer.ExpiresOn },
+                cancellationToken);
+        }
+
         await transaction.CommitAsync(cancellationToken);
 
         return View(offer, vacancy.TemplateSnapshot.SalaryMin, vacancy.TemplateSnapshot.SalaryMax);
@@ -272,6 +295,17 @@ public sealed class EfOfferDirectory(
         offer.Status = response == "accepted" ? OfferStatus.Accepted : OfferStatus.Declined;
         offer.RespondedAt = clock.UtcNow;
         offer.ResponseEvidence = evidence;
+
+        if (processEvents is not null)
+        {
+            await processEvents.WriteAsync(
+                entity: "offer",
+                entityId: offer.Id,
+                action: "offer.responded",
+                organizationId: null,
+                data: new { applicationId = offer.ApplicationId, response, evidence },
+                cancellationToken);
+        }
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

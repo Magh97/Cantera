@@ -23,7 +23,8 @@ public sealed class EfRequestDirectory(
     ICurrentTenant currentTenant,
     IAuditWriter audit,
     INotifier notifier,
-    IClock clock) : IRequestDirectory
+    IClock clock,
+    IProcessEventWriter? processEvents = null) : IRequestDirectory
 {
     public async Task<RequestView> AddAsync(HeadcountRequest request, CancellationToken cancellationToken)
     {
@@ -338,6 +339,22 @@ public sealed class EfRequestDirectory(
                 reason: reason,
                 cancellationToken);
 
+            if (processEvents is not null)
+            {
+                await processEvents.WriteAsync(
+                    entity: "request",
+                    entityId: request.Id,
+                    action: "termination.scheduled",
+                    organizationId: null,
+                    data: new
+                    {
+                        employeeId = employee.Id,
+                        date,
+                        kind = kind == Domain.Org.TerminationKind.Voluntary ? "voluntary" : "involuntary",
+                    },
+                    cancellationToken);
+            }
+
             return;
         }
 
@@ -356,6 +373,22 @@ public sealed class EfRequestDirectory(
             },
             reason: reason,
             cancellationToken);
+
+        if (processEvents is not null)
+        {
+            await processEvents.WriteAsync(
+                entity: "request",
+                entityId: request.Id,
+                action: "termination.applied",
+                organizationId: null,
+                data: new
+                {
+                    employeeId = employee.Id,
+                    date,
+                    kind = kind == Domain.Org.TerminationKind.Voluntary ? "voluntary" : "involuntary",
+                },
+                cancellationToken);
+        }
     }
 
     private async Task<IDbContextTransaction> BeginAsync(CancellationToken cancellationToken)

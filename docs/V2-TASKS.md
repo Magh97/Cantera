@@ -2,7 +2,7 @@
 
 **Estado:** `2.0.7` cerrada el 2026-12-07 con 7 tareas.
 
-**Progreso:** V2-001 a V2-089 cerradas. 2.0.1 a 2.0.7 completas. 2.0.8 desglosada en 19 tareas; empieza V2-090, eventos del proceso completos.
+**Progreso:** V2-001 a V2-090 cerradas. 2.0.1 a 2.0.7 completas. 2.0.8 en curso: V2-090 cerrada (eventos del proceso); sigue V2-091, calendario hábil.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 
