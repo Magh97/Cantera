@@ -308,11 +308,6 @@ public sealed class EfRequestDirectory(
 
         var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
 
-        if (date > today)
-        {
-            return;
-        }
-
         var employee = await db.Employees.SingleOrDefaultAsync(candidate => candidate.Id == employeeId, cancellationToken);
 
         if (employee is null || employee.Status != Domain.Org.EmployeeStatus.Active)
@@ -321,7 +316,32 @@ public sealed class EfRequestDirectory(
         }
 
         var kind = request.TerminationKind ?? Domain.Org.TerminationKind.Voluntary;
-        employee.Terminate(kind, date, $"Baja aprobada por la solicitud {request.Id}.", today);
+        var reason = $"Baja aprobada por la solicitud {request.Id}.";
+
+        // V2-077. A departure dated ahead is scheduled on the employee, not written as a fact yet;
+        // the worker closes it on its day. A departure already due is written now.
+        if (date > today)
+        {
+            employee.ScheduleTermination(kind, date, reason, today);
+
+            await audit.WriteAsync(
+                entity: "employee",
+                entityId: employee.Id,
+                action: "schedule_termination",
+                before: new { status = "active" },
+                after: new
+                {
+                    status = "active",
+                    scheduledDate = date,
+                    kind = kind == Domain.Org.TerminationKind.Voluntary ? "voluntary" : "involuntary",
+                },
+                reason: reason,
+                cancellationToken);
+
+            return;
+        }
+
+        employee.Terminate(kind, date, reason, today);
 
         await audit.WriteAsync(
             entity: "employee",
@@ -334,7 +354,7 @@ public sealed class EfRequestDirectory(
                 date,
                 kind = kind == Domain.Org.TerminationKind.Voluntary ? "voluntary" : "involuntary",
             },
-            reason: $"Baja aprobada por la solicitud {request.Id}.",
+            reason: reason,
             cancellationToken);
     }
 

@@ -2,7 +2,7 @@
 
 **Estado:** `2.0.5` cerrada el 2026-12-07 con 14 tareas.
 
-**Progreso:** V2-001 a V2-075 cerradas. 2.0.1 a 2.0.5 completas. 2.0.6 en curso: V2-069 a V2-075 cerradas (plantillas, cita, contrato, portal y temporal con vigencia); sigue V2-076, cierre automático del temporal.
+**Progreso:** V2-001 a V2-077 cerradas. 2.0.1 a 2.0.5 completas. 2.0.6 en curso: V2-069 a V2-077 cerradas (plantillas, cita, contrato, portal, temporal y cierre programado); sigue V2-078, cancelar la baja.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 

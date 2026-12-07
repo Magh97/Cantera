@@ -106,6 +106,8 @@ public sealed class TerminationApprovalTests : IClassFixture<PostgresFixture>
             await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
             var employee = await db.Employees.AsNoTracking().SingleAsync(row => row.Id == future);
             Assert.Equal(EmployeeStatus.Active, employee.Status);
+            Assert.NotNull(employee.ScheduledTerminationDate);
+            Assert.Equal(futureRequest.TerminationDate, employee.ScheduledTerminationDate);
             await transaction.CommitAsync();
         }
     }
@@ -190,7 +192,7 @@ public sealed class TerminationApprovalTests : IClassFixture<PostgresFixture>
 
     private sealed record IdBody(Guid Id);
 
-    private sealed record RequestBody(Guid Id);
+    private sealed record RequestBody(Guid Id, DateOnly? TerminationDate);
 
     private sealed record TokenBody(string AccessToken);
 }
