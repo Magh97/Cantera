@@ -47,6 +47,7 @@ export interface PortalRecord {
   nextStep: string
   photo: { fileId: string; mime: string; updatedAt: string } | null
   documents: { id: string; typeKey: string; typeName: string; status: string; reason: string | null }[]
+  finalist: { status: string; vacancy: string; updatedAt: string } | null
 }
 
 export interface PortalChecklistItem {

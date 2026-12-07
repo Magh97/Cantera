@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Cantera.Application.Abstractions;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Catalogs;
 using Cantera.Domain.Iam;
@@ -10,7 +11,9 @@ using Cantera.Domain.Pipeline;
 using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Cantera.IntegrationTests;
 
@@ -141,6 +144,20 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
         Assert.Equal(finalist!.Id, proposedColumn.FinalistId);
         Assert.Equal("proposed", proposedColumn.FinalistStatus);
 
+        var tokens = factory.Services.GetRequiredService<ISessionTokens>();
+        var session = tokens.IssuePortal(seed.CandidateId, _fixture.Login.Id);
+        using var portal = factory.CreateClient();
+        portal.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+
+        var recordResponse = await portal.GetAsync("/api/v1/portal/record", CancellationToken.None);
+        var recordText = await recordResponse.Content.ReadAsStringAsync(CancellationToken.None);
+        Assert.True(recordResponse.IsSuccessStatusCode, recordText);
+
+        using var document = System.Text.Json.JsonDocument.Parse(recordText);
+        Assert.Equal(
+            "proposed",
+            document.RootElement.GetProperty("finalist").GetProperty("status").GetString());
+
         var rejection = await admin.PostAsJsonAsync(
             $"/api/v1/finalists/{finalist.Id}/reject",
             new { reason = "No pasó la última entrevista." },
@@ -266,6 +283,7 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
         await db.SaveChangesAsync();
 
         var applications = new List<Guid>();
+        var candidateIds = new List<Guid>();
 
         for (var index = 0; index < 2; index++)
         {
@@ -293,22 +311,28 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
 
             await SeedChecklistAsync(db, candidate.Id, application.Id, admin.Id);
             applications.Add(application.Id);
+            candidateIds.Add(candidate.Id);
         }
 
         await transaction.CommitAsync();
 
-        return new Seed(applications[0], applications[1], template.Id, vacancy.Id);
+        return new Seed(applications[0], applications[1], template.Id, vacancy.Id, candidateIds[0]);
     }
 
     private async Task SeedChecklistAsync(CanteraDbContext db, Guid candidateId, Guid applicationId, Guid actorId)
     {
+        var sensitive = new SensitiveData(new AesSecretProtector(PostgresFixture.SigningKey));
+        const string curp = "GALM900515HDFRZSA1";
+
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             insert into candidate_profile (
                 id, tenant_id, candidate_id, curp_hash, curp_ciphertext, nss_ciphertext, birth_date,
                 street, exterior_number, neighborhood, city, state, postal_code,
                 emergency_name, emergency_relationship, emergency_phone, created_at, updated_at)
             values (
-                gen_random_uuid(), {_fixture.Login.Id}, {candidateId}, 'hash', 'cipher', 'cipher', '1990-05-15',
+                gen_random_uuid(), {_fixture.Login.Id}, {candidateId},
+                {sensitive.Hash(curp)}, {sensitive.Protect(curp)}, {sensitive.Protect("12345678901")},
+                '1990-05-15',
                 'Calle', '1', 'Centro', 'Ciudad de México', 'Ciudad de México', '01000',
                 'Ana', 'Madre', '5555555555', now(), now())
             """);
@@ -377,12 +401,17 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
         return client;
     }
 
-    private sealed record Seed(Guid First, Guid Second, Guid TemplateId, Guid VacancyId);
+    private sealed record Seed(
+        Guid First, Guid Second, Guid TemplateId, Guid VacancyId, Guid CandidateId);
 
     private sealed record ComparisonBody(int FinalistCount, List<ComparisonColumn> Finalists);
 
     private sealed record ComparisonColumn(
         Guid ApplicationId, Guid? FinalistId, string? FinalistStatus);
+
+    private sealed record PortalRecordBody(PortalFinalistBody? Finalist);
+
+    private sealed record PortalFinalistBody(string Status, string Vacancy);
 
     private sealed record ChecklistBody(bool Ready, List<CheckBody> Items);
 

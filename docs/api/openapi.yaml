@@ -699,18 +699,18 @@ paths:
   /portal/progress:
     get:
       tags: [Portal]
-      summary: The record progress and the next step
+      summary: The record progress, the next step and the finalist state
       x-status: v2.0
       responses:
-        "200": { description: Percentage, sections and next step }
+        "200": { description: Percentage, sections, next step and finalist state }
         "404": { description: NOT_FOUND }
   /portal/record:
     get:
       tags: [Portal]
-      summary: The candidate's record with its personal data and progress
+      summary: The candidate's record with its personal data, progress and finalist state
       x-status: v2.0
       responses:
-        "200": { description: The record, masked identifiers and progress }
+        "200": { description: The record, masked identifiers, progress and finalist state }
         "401": { description: UNAUTHORIZED, no portal session or erased candidate }
         "422": { description: CANDIDATE_BLOCKED }
     put:

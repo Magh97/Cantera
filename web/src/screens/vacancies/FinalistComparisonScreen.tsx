@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiFailure } from '../../api/client'
-import { proposeFinalist, rejectFinalist } from '../../api/finalists'
+import { confirmFinalist, proposeFinalist, rejectFinalist } from '../../api/finalists'
 import { getFinalists, type FinalistColumn, type FinalistComparison } from '../../api/pipeline'
 import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
-import { screeningResult, scoreText } from '../../i18n/labels'
+import { finalistState, screeningResult, scoreText } from '../../i18n/labels'
 
 /**
  * UI.md section 8, `Finalist comparison`. One row per attribute and one column per finalist, because
@@ -25,6 +25,14 @@ export function FinalistComparisonScreen() {
   const canPropose =
     profile?.roles.some(
       (role) => role === 'recruiter' || role === 'rh_manager' || role === 'administrator',
+    ) ?? false
+  const canConfirm =
+    profile?.roles.some(
+      (role) =>
+        role === 'requester' ||
+        role === 'recruiter' ||
+        role === 'rh_manager' ||
+        role === 'administrator',
     ) ?? false
   const canReject =
     profile?.roles.some((role) => role === 'rh_manager' || role === 'administrator') ?? false
@@ -91,6 +99,18 @@ export function FinalistComparisonScreen() {
       finalist.applicationId,
       () => proposeFinalist(currentToken(), finalist.applicationId),
       `Finalista propuesto: ${finalist.candidateName}.`,
+    )
+  }
+
+  function confirm(finalist: FinalistColumn) {
+    if (!finalist.finalistId) {
+      return
+    }
+
+    void run(
+      finalist.applicationId,
+      () => confirmFinalist(currentToken(), finalist.finalistId!),
+      `${finalist.candidateName} quedó confirmado como finalista.`,
     )
   }
 
@@ -249,8 +269,18 @@ export function FinalistComparisonScreen() {
                   {finalist.finalistStatus ? (
                     <div className="row-actions">
                       <span className={finalistChip(finalist.finalistStatus)}>
-                        {finalistWord(finalist.finalistStatus)}
+                        {finalistState(finalist.finalistStatus)}
                       </span>
+                      {finalist.finalistStatus === 'proposed' && canConfirm ? (
+                        <button
+                          type="button"
+                          className="link"
+                          disabled={busy === finalist.applicationId}
+                          onClick={() => confirm(finalist)}
+                        >
+                          Confirmar
+                        </button>
+                      ) : null}
                       {canReject &&
                       (finalist.finalistStatus === 'proposed' ||
                         finalist.finalistStatus === 'confirmed') ? (
@@ -343,18 +373,6 @@ export function FinalistComparisonScreen() {
       ) : null}
     </article>
   )
-}
-
-const finalistWords: Record<string, string> = {
-  proposed: 'Propuesto',
-  confirmed: 'Confirmado',
-  validated: 'Validado',
-  rejected: 'Rechazado',
-  contracted: 'Contratado',
-}
-
-function finalistWord(status: string): string {
-  return finalistWords[status] ?? status
 }
 
 function finalistChip(status: string): string {

@@ -80,6 +80,19 @@ export function offerState(key: string): string {
   return offerStates[key] ?? key
 }
 
+/** V2-063. The finalist states, shared by the comparison, the ficha and the portal. */
+const finalistStates: Record<string, string> = {
+  proposed: 'Propuesto',
+  confirmed: 'Confirmado',
+  validated: 'Validado',
+  rejected: 'Rechazado',
+  contracted: 'Contratado',
+}
+
+export function finalistState(key: string): string {
+  return finalistStates[key] ?? key
+}
+
 /** The four contract types the API accepts, in the screen's words. */
 const contractTypes: Record<string, string> = {
   permanent: 'Permanente',

@@ -43,6 +43,7 @@ public sealed class EfPortalRecordDirectory(
 
         var photo = await PhotoAsync(profile, cancellationToken);
         var documents = await DocumentsAsync(candidateId, cancellationToken);
+        var finalist = await FinalistAsync(candidateId, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
 
@@ -50,7 +51,7 @@ public sealed class EfPortalRecordDirectory(
             .ChecklistAsync(candidateId, cancellationToken)).Complete;
         var healthComplete = (await healthRecords.GetAsync(candidateId, cancellationToken)).Submitted;
 
-        return ToView(candidate, profile, photo, documents, documentsComplete, healthComplete);
+        return ToView(candidate, profile, photo, documents, documentsComplete, healthComplete, finalist);
     }
 
     public async Task<PortalRecordView> SavePersonalAsync(
@@ -186,6 +187,8 @@ public sealed class EfPortalRecordDirectory(
             data: new { section = "personal", completed = true },
             cancellationToken);
 
+        var finalist = await FinalistAsync(candidateId, cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
 
         var savedPhoto = await PhotoAsync(profile, cancellationToken);
@@ -193,7 +196,8 @@ public sealed class EfPortalRecordDirectory(
         var documentsComplete = (await documentChecklist
             .ChecklistAsync(candidateId, cancellationToken)).Complete;
         var healthComplete = (await healthRecords.GetAsync(candidateId, cancellationToken)).Submitted;
-        return ToView(candidate, profile, savedPhoto, savedDocuments, documentsComplete, healthComplete);
+        return ToView(
+            candidate, profile, savedPhoto, savedDocuments, documentsComplete, healthComplete, finalist);
     }
 
     private async Task<Candidate> RequireCandidateAsync(
@@ -253,13 +257,43 @@ public sealed class EfPortalRecordDirectory(
             .ToList();
     }
 
+    /// <summary>
+    /// V2-063. The last finalist of the candidate is the state the portal shows, even when it was
+    /// rejected: the person needs to read the answer, not to find the block missing.
+    /// </summary>
+    private async Task<PortalFinalistView?> FinalistAsync(
+        Guid candidateId, CancellationToken cancellationToken)
+    {
+        var row = await (
+            from finalist in db.Finalists.AsNoTracking()
+            join application in db.Applications.AsNoTracking() on finalist.ApplicationId equals application.Id
+            where application.CandidateId == candidateId
+            orderby finalist.UpdatedAt descending, finalist.Id descending
+            select new { finalist.Status, application.VacancyId, finalist.UpdatedAt })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (row is null)
+        {
+            return null;
+        }
+
+        var vacancy = await db.Vacancies.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == row.VacancyId, cancellationToken);
+
+        return new PortalFinalistView(
+            Finalist.WordOf(row.Status),
+            vacancy?.TemplateSnapshot.Name ?? "Vacante",
+            row.UpdatedAt);
+    }
+
     private PortalRecordView ToView(
         Candidate candidate,
         CandidateProfile? profile,
         StoredFile? photo,
         IReadOnlyList<PortalDocumentView> documents,
         bool documentsComplete,
-        bool healthComplete)
+        bool healthComplete,
+        PortalFinalistView? finalist)
     {
         var personal = profile is null
             ? new PortalPersonalView(null, false, null, false, null, null, null, null, null, null, null, null, null, null, null)
@@ -294,7 +328,8 @@ public sealed class EfPortalRecordDirectory(
             Photo: photo is null
                 ? null
                 : new PortalPhotoView(photo.Id, photo.Mime, photo.CreatedAt),
-            Documents: documents);
+            Documents: documents,
+            Finalist: finalist);
     }
 
     private Guid TenantId() =>

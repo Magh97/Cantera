@@ -97,8 +97,8 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `GET /assignments/recruiters` | 2.0.1 | Recruiter options |
 | `GET /portal/session` | 2.0.2 | Candidate behind a portal token |
 | `POST /portal/auth` | 2.0.2 | Portal sign-in with access id and CURP |
-| `GET /portal/record` | 2.0.2 | Candidate record with masked identifiers and progress |
-| `GET /portal/progress` | 2.0.2 | Record progress and next step |
+| `GET /portal/record` | 2.0.2 | Candidate record with masked identifiers, progress and finalist state |
+| `GET /portal/progress` | 2.0.2 | Record progress, next step and finalist state |
 | `PUT /portal/record` | 2.0.2 | Save the personal data of the candidate record |
 | `GET /portal/photo` | 2.0.2 | Current candidate photo |
 | `PUT /portal/photo` | 2.0.2 | Upload or replace the candidate photo |

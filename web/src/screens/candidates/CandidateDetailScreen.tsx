@@ -24,6 +24,7 @@ import { ScreeningDialog } from './ScreeningDialog'
 import { InterviewsDialog } from './InterviewsDialog'
 import { CandidateRecordPanel } from './CandidateRecordPanel'
 import { CandidateHealthPanel } from './CandidateHealthPanel'
+import { FinalistDialog } from './FinalistDialog'
 
 /**
  * UI.md section 7, `Candidate detail`. The profile, the applications and the timeline in one read;
@@ -40,6 +41,7 @@ export function CandidateDetailScreen() {
   const [merging, setMerging] = useState(false)
   const [screening, setScreening] = useState<{ applicationId: string; vacancyId: string } | null>(null)
   const [interviewing, setInterviewing] = useState<string | null>(null)
+  const [finalistFor, setFinalistFor] = useState<string | null>(null)
   const [tab, setTab] = useState<'ficha' | 'expediente' | 'salud'>('ficha')
 
   useEffect(() => {
@@ -255,6 +257,13 @@ export function CandidateDetailScreen() {
                             >
                               Entrevistas
                             </button>
+                            <button
+                              type="button"
+                              className="link"
+                              onClick={() => setFinalistFor(application.id)}
+                            >
+                              Finalista
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -314,6 +323,15 @@ export function CandidateDetailScreen() {
           candidateName={candidate.fullName}
           onClose={() => setScreening(null)}
           onScreened={() => refresh()}
+        />
+      ) : null}
+
+      {finalistFor && candidate ? (
+        <FinalistDialog
+          applicationId={finalistFor}
+          candidateName={candidate.fullName}
+          onClose={() => setFinalistFor(null)}
+          onChanged={() => refresh()}
         />
       ) : null}
 

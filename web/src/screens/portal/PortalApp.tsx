@@ -21,7 +21,7 @@ import {
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
-import { unlockAt } from '../../i18n/labels'
+import { dateTime, finalistState, unlockAt } from '../../i18n/labels'
 import { PortalHealthSection, type HealthAnswerDraft } from './PortalHealthSection'
 
 /**
@@ -443,6 +443,21 @@ function PortalHome() {
               </p>
             </div>
 
+            {record.finalist ? (
+              <section aria-labelledby="portal-finalist-title">
+                <h2 id="portal-finalist-title">Tu proceso</h2>
+                <p>
+                  <span className={finalistChip(record.finalist.status)}>
+                    {finalistState(record.finalist.status)}
+                  </span>{' '}
+                  <span className="meta">en {record.finalist.vacancy}</span>
+                </p>
+                <p className="meta">
+                  Última actualización: {dateTime(record.finalist.updatedAt)}.
+                </p>
+              </section>
+            ) : null}
+
             <section aria-labelledby="portal-personal-title">
               <h2 id="portal-personal-title">Datos personales</h2>
               <form className="portal__form" onSubmit={save} noValidate>
@@ -578,4 +593,20 @@ function PortalHome() {
       </section>
     </main>
   )
+}
+
+function finalistChip(status: string): string {
+  if (status === 'rejected') {
+    return 'chip chip--paused'
+  }
+
+  if (status === 'confirmed' || status === 'validated') {
+    return 'chip chip--open'
+  }
+
+  if (status === 'contracted') {
+    return 'chip chip--closed_filled'
+  }
+
+  return 'chip'
 }

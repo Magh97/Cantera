@@ -46,6 +46,9 @@ public sealed record PortalDocumentView(
 /// <summary>V2-015. The current photo, filled by V2-016.</summary>
 public sealed record PortalPhotoView(Guid FileId, string Mime, DateTimeOffset UpdatedAt);
 
+/// <summary>V2-063. Where the candidate's last finalist stands, as the portal reads it.</summary>
+public sealed record PortalFinalistView(string Status, string Vacancy, DateTimeOffset UpdatedAt);
+
 /// <summary>V2-015. The record the candidate reads and edits. Photo and documents arrive with their tasks.</summary>
 public sealed record PortalRecordView(
     Guid CandidateId,
@@ -56,7 +59,8 @@ public sealed record PortalRecordView(
     PortalProgressView Progress,
     string NextStep,
     PortalPhotoView? Photo,
-    IReadOnlyList<PortalDocumentView> Documents);
+    IReadOnlyList<PortalDocumentView> Documents,
+    PortalFinalistView? Finalist);
 
 /// <summary>V2-015. Only the identifier is optional after the first save; the rest of the block is always replaced.</summary>
 public sealed record PortalRecordCommand(
@@ -105,8 +109,9 @@ public sealed class ReadCandidateRecordHandler(IPortalRecordDirectory records)
         records.ReadForHrAsync(candidateId, cancellationToken);
 }
 
-/// <summary>V2-027. The progress and the next step without the rest of the record.</summary>
-public sealed record PortalProgressResult(PortalProgressView Progress, string NextStep);
+/// <summary>V2-027 and V2-063. The progress, the next step and the finalist state without the rest of the record.</summary>
+public sealed record PortalProgressResult(
+    PortalProgressView Progress, string NextStep, PortalFinalistView? Finalist);
 
 public sealed class ReadPortalProgressHandler(IPortalRecordDirectory records)
 {
@@ -114,7 +119,7 @@ public sealed class ReadPortalProgressHandler(IPortalRecordDirectory records)
         Guid candidateId, CancellationToken cancellationToken)
     {
         var record = await records.ReadAsync(candidateId, cancellationToken);
-        return new PortalProgressResult(record.Progress, record.NextStep);
+        return new PortalProgressResult(record.Progress, record.NextStep, record.Finalist);
     }
 }
 
