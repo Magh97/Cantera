@@ -21,6 +21,7 @@ public sealed record FeedbackView(
 public sealed record InterviewView(
     Guid Id,
     Guid ApplicationId,
+    string? StageName,
     DateTimeOffset ScheduledAt,
     short DurationMin,
     string Mode,
@@ -36,7 +37,8 @@ public sealed record ScheduleInterviewCommand(
     short DurationMin,
     string? Mode,
     string? Location,
-    IReadOnlyList<Guid>? Panel);
+    IReadOnlyList<Guid>? Panel,
+    Guid? StageId = null);
 
 public sealed record ChangeInterviewCommand(
     DateTimeOffset? ScheduledAt,

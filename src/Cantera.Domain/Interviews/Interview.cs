@@ -31,6 +31,12 @@ public sealed class Interview
 
     public Guid ApplicationId { get; set; }
 
+    /// <summary>V2-055. The configured stage, or null when the interview used the global catalog.</summary>
+    public Guid? StageId { get; set; }
+
+    /// <summary>V2-055. The stage name at scheduling time, kept when the configuration changes.</summary>
+    public string? StageName { get; set; }
+
     public DateTimeOffset ScheduledAt { get; set; }
 
     public short DurationMin { get; set; } = 45;

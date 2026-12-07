@@ -56,6 +56,27 @@ public sealed class EfInterviewDirectory(
 
         var panel = (command.Panel ?? []).Distinct().ToList();
 
+        InterviewStage? stage = null;
+
+        if (command.StageId is { } stageId)
+        {
+            var vacancyTemplateId = await db.Vacancies.AsNoTracking()
+                .Where(vacancy => vacancy.Id == application.VacancyId)
+                .Select(vacancy => (Guid?)vacancy.TemplateId)
+                .SingleOrDefaultAsync(cancellationToken);
+
+            stage = await db.InterviewStages.AsNoTracking()
+                .SingleOrDefaultAsync(candidate => candidate.Id == stageId && candidate.Active, cancellationToken);
+
+            if (stage is null || stage.TemplateId != vacancyTemplateId)
+            {
+                throw new DomainException(
+                    ErrorCodes.ValidationFailed,
+                    "The stage does not belong to the template of the vacancy.",
+                    field: "stageId");
+            }
+        }
+
         var known = await db.UserAccounts.AsNoTracking()
             .Where(user => panel.Contains(user.Id))
             .Select(user => user.Id)
@@ -91,6 +112,8 @@ public sealed class EfInterviewDirectory(
         {
             TenantId = tenantId,
             ApplicationId = application.Id,
+            StageId = stage?.Id,
+            StageName = stage?.Name,
             ScheduledAt = start,
             DurationMin = command.DurationMin,
             Mode = command.Mode switch
@@ -538,6 +561,7 @@ public sealed class EfInterviewDirectory(
             .Select(interview => new InterviewView(
                 interview.Id,
                 interview.ApplicationId,
+                interview.StageName,
                 interview.ScheduledAt,
                 interview.DurationMin,
                 InterviewWords.ToDatabase(interview.Mode),

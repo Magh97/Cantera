@@ -1,6 +1,6 @@
 # Data model
 
-Sixty-seven tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
+Sixty-eight tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
 
 **Related:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`API.md`](API.md) · [`SPEC.md`](SPEC.md) · ADR [`0002`](adr/0002-tenancy-single-schema-rls.md), [`0007`](adr/0007-uuidv7-money-and-time.md)
 
@@ -24,7 +24,7 @@ TENANT ── IAM ── AUD ── SYS
 | Organization and catalogs | 10 | `org_unit`, `position`, `employee`, `job_template`, `job_template_responsibility`, `job_template_skill`, `publication_channel`, `publication_template`, `document_type`, `job_template_document` |
 | Request and vacancy | 7 | `headcount_request`, `request_approval`, `request_approver`, `request_assignment`, `vacancy`, `vacancy_channel`, `publication_record` |
 | Intake and candidate | 8 | `intake`, `stored_file`, `candidate`, `candidate_profile`, `candidate_portal_identity`, `candidate_document`, `candidate_consent`, `candidate_event` |
-| Questionnaire and pipeline | 11 | `questionnaire`, `questionnaire_question`, `questionnaire_condition`, `vacancy_questionnaire`, `screening_decision`, `pipeline_stage`, `application`, `stage_transition`, `interview`, `interview_panel`, `interview_feedback` |
+| Questionnaire and pipeline | 12 | `questionnaire`, `questionnaire_question`, `questionnaire_condition`, `vacancy_questionnaire`, `screening_decision`, `pipeline_stage`, `application`, `stage_transition`, `interview_stage`, `interview`, `interview_panel`, `interview_feedback` |
 | Health | 9 | `health_questionnaire`, `health_question`, `health_option`, `health_answer`, `health_condition`, `health_rule`, `health_procedure`, `health_procedure_log`, `health_access_log` |
 | Closing and messaging | 5 | `offer`, `contract`, `hiring_document`, `notification_template`, `notification_log` |
 
@@ -857,6 +857,8 @@ create table interview (
   id            uuid primary key,
   tenant_id     uuid not null references tenant(id),
   application_id uuid not null references application(id),
+  stage_id      uuid references interview_stage(id),
+  stage_name    text,
   scheduled_at  timestamptz not null,
   duration_min  smallint not null default 45,
   mode          text not null check (mode in ('in_person','phone','video')),
@@ -865,6 +867,20 @@ create table interview (
                 check (status in ('scheduled','completed','cancelled','no_show')),
   cancel_reason text,
   created_by    uuid not null references user_account(id)
+);
+
+-- V2-055. Interview stages of one job profile; a template without rows uses the global catalog.
+create table interview_stage (
+  id          uuid primary key,
+  tenant_id   uuid not null references tenant(id),
+  template_id uuid not null references job_template(id),
+  key         text not null,
+  name        text not null,
+  position    smallint not null check (position between 1 and 20),
+  required    boolean not null default true,
+  active      boolean not null default true,
+  created_at  timestamptz not null,
+  unique (template_id, key)
 );
 
 create table interview_panel (
@@ -1108,6 +1124,7 @@ Every index answers a named query. An index without a query is a write cost with
 | `application (tenant_id, vacancy_id, current_stage_id, current_since)` | Pipeline view and overdue flag: applications of a vacancy grouped by stage, oldest first |
 | `application (tenant_id, candidate_id)` | Candidate timeline and duplicate detection before creating an application |
 | `application (tenant_id, source_channel_id)` | Source-effectiveness report |
+| `interview_stage (template_id, key)` unique | The stages of a job profile, in order |
 | `stage_transition (tenant_id, application_id, occurred_at)` | Flow history and time-in-stage calculation |
 | `screening_decision (tenant_id, application_id, decided_at)` | Latest screening decision and the questionnaire answers it was derived from |
 | `headcount_request (tenant_id, status, created_at)` | Approval inbox and requester list |

@@ -137,6 +137,10 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `PATCH /request-approvers/{id}` | 2.0.4 | Change level, account or active flag |
 | `DELETE /request-approvers/{id}` | 2.0.4 | Deactivate a fixed approver |
 | `DELETE /requests/{id}/schedule` | 2.0.4 | Cancel a scheduled send |
+| `GET /job-templates/{id}/interview-stages` | 2.0.5 | Stages of a job profile or the global catalog |
+| `POST /job-templates/{id}/interview-stages` | 2.0.5 | Add a stage to a job profile |
+| `PATCH /interview-stages/{id}` | 2.0.5 | Change a stage |
+| `DELETE /interview-stages/{id}` | 2.0.5 | Deactivate a stage |
 | `GET /portal/documents` | 2.0.2 | Document checklist of the candidate |
 | `POST /candidates/{id}/documents` | 2.0.2 | Upload a pending document version for RH |
 | `GET /candidates/{id}/documents` | 2.0.2 | Document checklist of the candidate |

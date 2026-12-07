@@ -1035,6 +1035,41 @@ paths:
       responses:
         "201": { description: Interview }
         "409": { description: INTERVIEW_CONFLICT }
+  /job-templates/{id}/interview-stages:
+    get:
+      tags: [Interviews]
+      summary: The stages of a job profile, or the global catalog
+      x-status: v2.0
+      responses:
+        "200": { description: Stages with their order and requirement }
+        "403": { description: FORBIDDEN }
+        "404": { description: NOT_FOUND }
+    post:
+      tags: [Interviews]
+      summary: Add a stage to a job profile
+      x-status: v2.0
+      responses:
+        "200": { description: The stage }
+        "403": { description: FORBIDDEN }
+        "422": { description: VALIDATION_FAILED }
+  /interview-stages/{id}:
+    patch:
+      tags: [Interviews]
+      summary: Change a stage of a job profile
+      x-status: v2.0
+      responses:
+        "200": { description: The stage }
+        "403": { description: FORBIDDEN }
+        "404": { description: NOT_FOUND }
+        "422": { description: VALIDATION_FAILED }
+    delete:
+      tags: [Interviews]
+      summary: Deactivate a stage without deleting its row
+      x-status: v2.0
+      responses:
+        "200": { description: The inactive stage }
+        "403": { description: FORBIDDEN }
+        "404": { description: NOT_FOUND }
   /interviews/{id}:
     patch:
       tags: [Interviews]

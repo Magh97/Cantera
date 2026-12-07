@@ -170,7 +170,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 
 | Requirement | Endpoints | Tables | Test |
 | :--- | :--- | :--- | :--- |
-| ITV-01 | `GET /applications/{id}/interviews` `POST /applications/{id}/interviews` `GET /interviewers` | interview, interview_panel | integration: panel stored |
+| ITV-01 | `GET /applications/{id}/interviews` `POST /applications/{id}/interviews` `GET /interviewers` `GET /job-templates/{id}/interview-stages` `POST /job-templates/{id}/interview-stages` `PATCH /interview-stages/{id}` `DELETE /interview-stages/{id}` | interview, interview_panel, interview_stage | integration: panel stored; V2-055 stages per profile |
 | ITV-02 | `POST /applications/{id}/interviews` | interview_panel | unit: overlap rejected |
 | ITV-03 | `POST /interviews/{id}/feedback` `GET /competencies` | interview_feedback, competency | integration: version replaces |
 | ITV-04 | `POST /interviews/{id}/feedback` `GET /competencies` | interview_feedback, competency | unit: weighted mean |

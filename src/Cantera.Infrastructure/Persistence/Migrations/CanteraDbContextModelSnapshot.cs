@@ -1905,6 +1905,14 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("scheduled_at");
 
+                    b.Property<Guid?>("StageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("stage_id");
+
+                    b.Property<string>("StageName")
+                        .HasColumnType("text")
+                        .HasColumnName("stage_name");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1921,6 +1929,8 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.HasIndex("ApplicationId");
 
                     b.HasIndex("CreatedBy");
+
+                    b.HasIndex("StageId");
 
                     b.HasIndex("TenantId", "ApplicationId", "ScheduledAt")
                         .HasDatabaseName("interview_application");
@@ -2080,6 +2090,63 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("interview_panel", (string)null);
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Interviews.InterviewStage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("active");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<short>("Position")
+                        .HasColumnType("smallint")
+                        .HasColumnName("position");
+
+                    b.Property<bool>("Required")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("required");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TemplateId", "Key")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "TemplateId", "Position");
+
+                    b.ToTable("interview_stage", null, t =>
+                        {
+                            t.HasCheckConstraint("interview_stage_position_check", "position between 1 and 20");
+                        });
                 });
 
             modelBuilder.Entity("Cantera.Domain.Notifications.NotificationLog", b =>
@@ -4448,6 +4515,11 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Interviews.InterviewStage", null)
+                        .WithMany()
+                        .HasForeignKey("StageId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Cantera.Domain.Interviews.InterviewFeedback", b =>
@@ -4492,6 +4564,21 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Interviews.InterviewStage", b =>
+                {
+                    b.HasOne("Cantera.Domain.Catalogs.JobTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

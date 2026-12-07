@@ -69,6 +69,8 @@ internal sealed class InterviewConfiguration : IEntityTypeConfiguration<Intervie
         builder.Property(interview => interview.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(interview => interview.TenantId).HasColumnName("tenant_id").IsRequired();
         builder.Property(interview => interview.ApplicationId).HasColumnName("application_id").IsRequired();
+        builder.Property(interview => interview.StageId).HasColumnName("stage_id");
+        builder.Property(interview => interview.StageName).HasColumnName("stage_name");
         builder.Property(interview => interview.ScheduledAt).HasColumnName("scheduled_at").IsRequired();
         builder.Property(interview => interview.DurationMin).HasColumnName("duration_min").HasDefaultValue((short)45);
         builder.Property(interview => interview.Location).HasColumnName("location");
@@ -108,6 +110,47 @@ internal sealed class InterviewConfiguration : IEntityTypeConfiguration<Intervie
             .WithMany()
             .HasForeignKey(interview => interview.CreatedBy)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<InterviewStage>()
+            .WithMany()
+            .HasForeignKey(interview => interview.StageId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class InterviewStageConfiguration : IEntityTypeConfiguration<InterviewStage>
+{
+    public void Configure(EntityTypeBuilder<InterviewStage> builder)
+    {
+        builder.ToTable("interview_stage");
+        builder.HasKey(stage => stage.Id);
+
+        builder.Property(stage => stage.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(stage => stage.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(stage => stage.TemplateId).HasColumnName("template_id").IsRequired();
+        builder.Property(stage => stage.Key).HasColumnName("key").IsRequired();
+        builder.Property(stage => stage.Name).HasColumnName("name").IsRequired();
+        builder.Property(stage => stage.Position).HasColumnName("position").IsRequired();
+        builder.Property(stage => stage.Required).HasColumnName("required").IsRequired().HasDefaultValue(true);
+        builder.Property(stage => stage.Active).HasColumnName("active").IsRequired().HasDefaultValue(true);
+        builder.Property(stage => stage.CreatedAt).HasColumnName("created_at").IsRequired();
+
+        builder.HasIndex(stage => new { stage.TemplateId, stage.Key }).IsUnique();
+        builder.HasIndex(stage => new { stage.TenantId, stage.TemplateId, stage.Position });
+
+        builder.ToTable(table =>
+        {
+            table.HasCheckConstraint("interview_stage_position_check", "position between 1 and 20");
+        });
+
+        builder.HasOne<Domain.Tenancy.Tenant>()
+            .WithMany()
+            .HasForeignKey(stage => stage.TenantId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Domain.Catalogs.JobTemplate>()
+            .WithMany()
+            .HasForeignKey(stage => stage.TemplateId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

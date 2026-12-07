@@ -156,6 +156,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IApplicationDecisionDirectory, EfApplicationDecisionDirectory>();
         services.AddScoped<IVacancyPipelineDirectory, EfVacancyPipelineDirectory>();
         services.AddScoped<IInterviewDirectory, EfInterviewDirectory>();
+        services.AddScoped<IInterviewStageDirectory, EfInterviewStageDirectory>();
         services.AddScoped<IOfferDirectory, EfOfferDirectory>();
         services.AddScoped<IExpireOffersJob, EfExpireOffersJob>();
         services.AddScoped<ISendScheduledRequestsJob, EfSendScheduledRequestsJob>();
