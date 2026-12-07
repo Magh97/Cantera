@@ -122,7 +122,7 @@ public sealed class ReportHandlers(
         await reports.RejectionsAsync(Range(from, to), await visible.AllowedAsync(cancellationToken), cancellationToken);
 
     public async Task<TimeMetricsReport> TimeMetricsAsync(
-        DateOnly? from, DateOnly? to, Guid? organizationId, CancellationToken cancellationToken)
+        DateOnly? from, DateOnly? to, Guid? organizationId, Guid? recruiterId, CancellationToken cancellationToken)
     {
         var allowed = await visible.AllowedAsync(cancellationToken);
 
@@ -132,7 +132,7 @@ public sealed class ReportHandlers(
                 Cantera.Domain.Common.ErrorCodes.NotFound, "The organization does not exist.");
         }
 
-        return await times.ReadAsync(Range(from, to), organizationId, cancellationToken);
+        return await times.ReadAsync(Range(from, to), organizationId, recruiterId, cancellationToken);
     }
 
     public async Task<TerminationReport> TerminationsAsync(

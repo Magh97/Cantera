@@ -15,6 +15,14 @@ public sealed record ResponseTimeMetric(int Count, double AverageDays, int Media
 
 public sealed record TimeToFillMetric(int Hires, double AverageDays);
 
+/// <summary>V2-094. The SLA of one recruiter over the applications of their assigned requests.</summary>
+public sealed record RecruiterSlaRow(
+    Guid RecruiterId,
+    string RecruiterName,
+    int Exits,
+    int WithinSla,
+    int Overdue);
+
 /// <summary>
 /// V2-093. The time metrics of one range and organization: how long the first response took, how
 /// old the active applications are, how long each stage took, and how long a hire took.
@@ -25,10 +33,14 @@ public sealed record TimeMetricsReport(
     ResponseTimeMetric Response,
     IReadOnlyList<StageTimeRow> Aging,
     IReadOnlyList<StageTimeRow> Stages,
-    TimeToFillMetric TimeToFill);
+    TimeToFillMetric TimeToFill,
+    IReadOnlyList<RecruiterSlaRow> Recruiters);
 
 public interface ITimeMetricsDirectory
 {
     Task<TimeMetricsReport> ReadAsync(
-        ReportRange range, Guid? organizationId, CancellationToken cancellationToken);
+        ReportRange range,
+        Guid? organizationId,
+        Guid? recruiterId,
+        CancellationToken cancellationToken);
 }

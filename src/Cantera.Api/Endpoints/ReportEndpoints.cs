@@ -67,9 +67,10 @@ public static class ReportEndpoints
                 DateOnly? from,
                 DateOnly? to,
                 Guid? organizationId,
+                Guid? recruiterId,
                 ReportHandlers handler,
                 CancellationToken cancellationToken) =>
-                Results.Ok(await handler.TimeMetricsAsync(from, to, organizationId, cancellationToken)))
+                Results.Ok(await handler.TimeMetricsAsync(from, to, organizationId, recruiterId, cancellationToken)))
             .WithName("reports.timeMetrics")
             .WithSummary("Response, aging, stage duration and time to fill")
             .RequireSignedIn();

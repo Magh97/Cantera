@@ -20,7 +20,7 @@ public sealed class EfTimeMetricsDirectory(
     IWorkingDays workingDays) : ITimeMetricsDirectory
 {
     public async Task<TimeMetricsReport> ReadAsync(
-        ReportRange range, Guid? organizationId, CancellationToken cancellationToken)
+        ReportRange range, Guid? organizationId, Guid? recruiterId, CancellationToken cancellationToken)
     {
         var start = new DateTimeOffset(range.From.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var end = new DateTimeOffset(range.To.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
@@ -106,6 +106,8 @@ public sealed class EfTimeMetricsDirectory(
             .ToDictionaryAsync(row => row.Id, row => row.CreatedAt, cancellationToken);
 
         var stageRows = new List<StageTimeRow>();
+        var exitStats = new List<(Guid ApplicationId, int Days, int Sla)>();
+        var activeStats = new List<(Guid ApplicationId, int Days, int Sla)>();
 
         foreach (var stage in stages)
         {
@@ -122,11 +124,14 @@ public sealed class EfTimeMetricsDirectory(
                     .FirstOrDefault()
                     ?? entryCreated.GetValueOrDefault(exit.ApplicationId, exit.OccurredAt);
 
-                durations.Add(await workingDays.BetweenAsync(
+                var days = await workingDays.BetweenAsync(
                     DateOnly.FromDateTime(entryAt.UtcDateTime),
                     DateOnly.FromDateTime(exit.OccurredAt.UtcDateTime),
                     exit.OrganizationId,
-                    cancellationToken));
+                    cancellationToken);
+
+                durations.Add(days);
+                exitStats.Add((exit.ApplicationId, days, stage.SlaDays));
             }
 
             var within = durations.Count(days => days <= stage.SlaDays);
@@ -147,7 +152,7 @@ public sealed class EfTimeMetricsDirectory(
             join vacancy in db.Vacancies.AsNoTracking() on application.VacancyId equals vacancy.Id
             join unit in db.OrgUnits.AsNoTracking() on vacancy.UnitId equals unit.Id
             where application.Status == ApplicationStatus.Active
-            select new { application.CurrentStageId, application.CurrentSince, unit.OrganizationId };
+            select new { application.Id, application.CurrentStageId, application.CurrentSince, unit.OrganizationId };
 
         if (organizationId is { } scope)
         {
@@ -163,11 +168,14 @@ public sealed class EfTimeMetricsDirectory(
 
             foreach (var application in active.Where(row => row.CurrentStageId == stage.Id))
             {
-                ages.Add(await workingDays.BetweenAsync(
+                var age = await workingDays.BetweenAsync(
                     DateOnly.FromDateTime(application.CurrentSince.UtcDateTime),
                     today,
                     application.OrganizationId,
-                    cancellationToken));
+                    cancellationToken);
+
+                ages.Add(age);
+                activeStats.Add((application.Id, age, stage.SlaDays));
             }
 
             var overdue = ages.Count(days => days > stage.SlaDays);
@@ -190,7 +198,14 @@ public sealed class EfTimeMetricsDirectory(
             join unit in db.OrgUnits.AsNoTracking() on vacancy.UnitId equals unit.Id
             join request in db.HeadcountRequests.AsNoTracking() on vacancy.RequestId equals request.Id
             where contract.RegisteredAt >= start && contract.RegisteredAt < end
-            select new { contract.RegisteredAt, request.SentAt, request.CreatedAt, unit.OrganizationId };
+            select new
+            {
+                application.Id,
+                contract.RegisteredAt,
+                request.SentAt,
+                request.CreatedAt,
+                unit.OrganizationId,
+            };
 
         if (organizationId is { } filter)
         {
@@ -198,6 +213,50 @@ public sealed class EfTimeMetricsDirectory(
         }
 
         var contracts = await contractsQuery.ToListAsync(cancellationToken);
+
+        var applicationIds = created.Select(row => row.Id)
+            .Concat(exits.Select(row => row.ApplicationId))
+            .Concat(active.Select(row => row.Id))
+            .Concat(contracts.Select(row => row.Id))
+            .Distinct()
+            .ToList();
+
+        var applicationRequests = await (
+            from application in db.Applications.AsNoTracking()
+            join vacancy in db.Vacancies.AsNoTracking() on application.VacancyId equals vacancy.Id
+            where applicationIds.Contains(application.Id)
+            select new { application.Id, vacancy.RequestId })
+            .ToDictionaryAsync(row => row.Id, row => row.RequestId, cancellationToken);
+
+        var requestIds = applicationRequests.Values.Distinct().ToList();
+
+        var assignments = await db.RequestAssignments.AsNoTracking()
+            .Where(row => row.Active && requestIds.Contains(row.RequestId))
+            .OrderByDescending(row => row.AssignedAt)
+            .ToListAsync(cancellationToken);
+
+        var requestRecruiter = assignments
+            .GroupBy(row => row.RequestId)
+            .ToDictionary(group => group.Key, group => (Guid?)group.First().RecruiterUserId);
+
+        var applicationRecruiter = applicationRequests
+            .Where(row => requestRecruiter.ContainsKey(row.Value))
+            .ToDictionary(row => row.Key, row => requestRecruiter[row.Value]!.Value);
+
+        var recruiterIds = applicationRecruiter.Values.Distinct().ToList();
+
+        var recruiterNames = await db.UserAccounts.AsNoTracking()
+            .Where(user => recruiterIds.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id, user => user.FullName, cancellationToken);
+
+        if (recruiterId is { } wanted)
+        {
+            created = created.Where(row => applicationRecruiter.GetValueOrDefault(row.Id) == wanted).ToList();
+            exits = exits.Where(row => applicationRecruiter.GetValueOrDefault(row.ApplicationId) == wanted).ToList();
+            active = active.Where(row => applicationRecruiter.GetValueOrDefault(row.Id) == wanted).ToList();
+            contracts = contracts.Where(row => applicationRecruiter.GetValueOrDefault(row.Id) == wanted).ToList();
+        }
+
         var fillDays = new List<int>();
 
         foreach (var contract in contracts)
@@ -210,6 +269,28 @@ public sealed class EfTimeMetricsDirectory(
                 cancellationToken));
         }
 
+        var recruiterRows = recruiterIds
+            .Select(id =>
+            {
+                var own = exitStats
+                    .Where(row => applicationRecruiter.GetValueOrDefault(row.ApplicationId) == id)
+                    .ToList();
+
+                var overdue = activeStats.Count(row =>
+                    row.Days > row.Sla
+                    && applicationRecruiter.GetValueOrDefault(row.ApplicationId) == id);
+
+                return new RecruiterSlaRow(
+                    id,
+                    recruiterNames.GetValueOrDefault(id, id.ToString()),
+                    own.Count,
+                    own.Count(row => row.Days <= row.Sla),
+                    overdue);
+            })
+            .OrderByDescending(row => row.Exits)
+            .ThenBy(row => row.RecruiterName)
+            .ToList();
+
         await transaction.CommitAsync(cancellationToken);
 
         return new TimeMetricsReport(
@@ -218,7 +299,8 @@ public sealed class EfTimeMetricsDirectory(
             new ResponseTimeMetric(responseDays.Count, responseDays.Count == 0 ? 0 : responseDays.Average(), Median(responseDays)),
             agingRows,
             stageRows,
-            new TimeToFillMetric(fillDays.Count, fillDays.Count == 0 ? 0 : fillDays.Average()));
+            new TimeToFillMetric(fillDays.Count, fillDays.Count == 0 ? 0 : fillDays.Average()),
+            recruiterRows);
     }
 
     private static int Median(List<int> values)

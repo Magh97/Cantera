@@ -38,12 +38,13 @@ public sealed class TimeMetricsTests : IClassFixture<PostgresFixture>
             db, tenant, _fixture.Clock, new EfWorkingDays(db, tenant));
 
         var report = await directory.ReadAsync(
-            new ReportRange(today.AddDays(-30), today), null, CancellationToken.None);
+            new ReportRange(today.AddDays(-30), today), null, null, CancellationToken.None);
 
         Assert.Equal(1, report.Response.Count);
         Assert.True(report.Response.AverageDays >= 0);
         Assert.NotEmpty(report.Stages);
         Assert.Contains(report.Stages, row => row.Count == 1);
+        Assert.Contains(report.Recruiters, row => row.Exits == 1);
         Assert.Equal(today, DateOnly.FromDateTime(report.To.UtcDateTime));
     }
 
@@ -106,6 +107,17 @@ public sealed class TimeMetricsTests : IClassFixture<PostgresFixture>
             SentAt = sentAt,
         };
         db.HeadcountRequests.Add(request);
+        await db.SaveChangesAsync();
+
+        db.RequestAssignments.Add(new RequestAssignment
+        {
+            TenantId = _fixture.Login.Id,
+            RequestId = request.Id,
+            RecruiterUserId = admin.Id,
+            AssignedBy = admin.Id,
+            AssignedAt = now.AddDays(-5),
+            Active = true,
+        });
         await db.SaveChangesAsync();
 
         var vacancy = new Vacancy
