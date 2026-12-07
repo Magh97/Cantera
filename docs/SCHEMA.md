@@ -300,10 +300,14 @@ create table employee (
   termination_type  text check (termination_type in ('voluntary','involuntary')),
   termination_date  date,
   termination_reason text,
+  scheduled_termination_date date,
+  scheduled_termination_type text check (scheduled_termination_type in ('voluntary','involuntary')),
+  scheduled_termination_reason text,
   created_at        timestamptz not null default now(),
   unique (tenant_id, employee_number),
   check ((status = 'terminated') = (termination_type is not null and termination_date is not null)),
-  check (termination_date is null or termination_date >= hire_date)
+  check (termination_date is null or termination_date >= hire_date),
+  check (scheduled_termination_date is null or scheduled_termination_date >= hire_date)
 );
 create index employee_active_by_position
   on employee (tenant_id, position_id) where status = 'active';
@@ -985,16 +989,19 @@ create table contract (
   id              uuid primary key,
   tenant_id       uuid not null references tenant(id),
   application_id  uuid not null references application(id),
+  contract_template_id uuid references contract_template(id),
   file_id         uuid not null references stored_file(id),
   content_hash    char(64) not null,
   signature_date  date not null,
   signer_name     text not null,
   contract_type   text not null check (contract_type in ('permanent','temporary','internship','other')),
   start_date      date not null,
+  end_date        date,
   registered_by   uuid not null references user_account(id),
   registered_at   timestamptz not null default now(),
   unique (application_id),
-  check (start_date >= signature_date)
+  check (start_date >= signature_date),
+  check (end_date is null or (contract_type = 'temporary' and end_date > start_date))
 );
 
 -- V2-069. The tenant's contract templates: one name each, a type and the body RH maintains.

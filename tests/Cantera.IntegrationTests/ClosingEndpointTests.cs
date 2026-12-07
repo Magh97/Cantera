@@ -75,7 +75,7 @@ public sealed class ClosingEndpointTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
-    public async Task Registering_the_contract_closes_the_vacancy_and_verification_proves_the_hash()
+    public async Task Without_a_signing_appointment_the_contract_is_refused()
     {
         using var factory = new CanteraApiFactory(_fixture);
         var (client, seed) = await SignedInAsync(factory);
@@ -83,6 +83,45 @@ public sealed class ClosingEndpointTests : IClassFixture<PostgresFixture>
         await UploadDocumentAsync(client, seed.ApplicationId, seed.DocumentTypeId, Pdf("documento"));
 
         var response = await RegisterContractAsync(client, seed.ApplicationId, Pdf("firmado"));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+
+        var error = await response.Content.ReadFromJsonAsync<ErrorBody>(Json, CancellationToken.None);
+        Assert.Equal(ErrorCodes.SigningAppointmentRequired, error!.Code);
+    }
+
+    [Fact]
+    public async Task Registering_the_contract_closes_the_vacancy_and_verification_proves_the_hash()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        var (client, seed) = await SignedInAsync(factory);
+
+        await UploadDocumentAsync(client, seed.ApplicationId, seed.DocumentTypeId, Pdf("documento"));
+
+        var appointment = await client.PostAsJsonAsync(
+            $"/api/v1/applications/{seed.ApplicationId}/signing-appointments",
+            new { scheduledAt = DateTimeOffset.UtcNow.AddDays(2), durationMin = 30, mode = "phone" },
+            Json,
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, appointment.StatusCode);
+
+        using var admin = factory.CreateClient();
+        var adminLogin = await admin.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new { email = PostgresFixture.LoginEmail, password = Password },
+            CancellationToken.None);
+        adminLogin.EnsureSuccessStatusCode();
+        var adminToken = (await adminLogin.Content.ReadFromJsonAsync<TokenBody>(Json, CancellationToken.None))!.AccessToken;
+        admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+
+        var template = await admin.PostAsJsonAsync(
+            "/api/v1/contract-templates",
+            new { name = $"Permanente {Guid.NewGuid():N}"[..16], contractType = "permanent", body = "Contrato individual de trabajo por tiempo indeterminado." },
+            Json,
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, template.StatusCode);
+        var templateId = (await template.Content.ReadFromJsonAsync<TemplateBody>(Json, CancellationToken.None))!.Id;
+
+        var response = await RegisterContractAsync(client, seed.ApplicationId, Pdf("firmado"), templateId);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var contract = await response.Content.ReadFromJsonAsync<ContractBody>(Json, CancellationToken.None);
         Assert.NotNull(contract);
@@ -91,6 +130,7 @@ public sealed class ClosingEndpointTests : IClassFixture<PostgresFixture>
         Assert.Equal(0, contract.Openings);
         Assert.Equal(1, contract.FilledCount);
         Assert.True(contract.RequestFilled);
+        Assert.Equal(templateId, contract.TemplateId);
 
         var verification = await client.GetFromJsonAsync<VerificationBody>(
             $"/api/v1/contracts/{contract.Id}/verify", Json, CancellationToken.None);
@@ -148,7 +188,7 @@ public sealed class ClosingEndpointTests : IClassFixture<PostgresFixture>
     }
 
     private static Task<HttpResponseMessage> RegisterContractAsync(
-        HttpClient client, Guid applicationId, byte[] bytes)
+        HttpClient client, Guid applicationId, byte[] bytes, Guid? templateId = null, string? endDate = null)
     {
         var form = new MultipartFormDataContent();
         var file = new ByteArrayContent(bytes);
@@ -156,6 +196,16 @@ public sealed class ClosingEndpointTests : IClassFixture<PostgresFixture>
         form.Add(file, "file", "contrato.pdf");
 
         var query = "signatureDate=2026-12-20&signerName=Ana%20Firmante&contractType=permanent&startDate=2027-01-05";
+
+        if (templateId is { } template)
+        {
+            query += $"&templateId={template}";
+        }
+
+        if (!string.IsNullOrWhiteSpace(endDate))
+        {
+            query += $"&endDate={endDate}";
+        }
 
         return client.PostAsync($"/api/v1/applications/{applicationId}/contract?{query}", form, CancellationToken.None);
     }
@@ -315,7 +365,16 @@ public sealed class ClosingEndpointTests : IClassFixture<PostgresFixture>
     private sealed record DocumentBody(Guid Id, Guid DocumentTypeId, short Version, string FileName);
 
     private sealed record ContractBody(
-        Guid Id, string ContentHash, string VacancyStatus, short Openings, short FilledCount, bool RequestFilled);
+        Guid Id,
+        string ContentHash,
+        string VacancyStatus,
+        short Openings,
+        short FilledCount,
+        bool RequestFilled,
+        Guid? TemplateId,
+        DateOnly? EndDate);
+
+    private sealed record TemplateBody(Guid Id);
 
     private sealed record VerificationBody(Guid ContractId, bool Matches, string RegisteredHash, string ComputedHash);
 

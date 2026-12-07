@@ -141,6 +141,8 @@ public static class ApplicationEndpoints
                 string? signerName,
                 string? contractType,
                 string? startDate,
+                Guid? templateId,
+                string? endDate,
                 RegisterContractHandler handler,
                 CancellationToken cancellationToken) =>
             {
@@ -159,6 +161,19 @@ public static class ApplicationEndpoints
                         field: "signatureDate");
                 }
 
+                DateOnly? ends = null;
+
+                if (!string.IsNullOrWhiteSpace(endDate))
+                {
+                    if (!DateOnly.TryParse(endDate, CultureInfo.InvariantCulture, out var parsedEnd))
+                    {
+                        throw new DomainException(
+                            ErrorCodes.ValidationFailed, "The end date is an ISO date.", field: "endDate");
+                    }
+
+                    ends = parsedEnd;
+                }
+
                 await using var content = file.OpenReadStream();
 
                 var contract = await handler.HandleAsync(
@@ -170,6 +185,8 @@ public static class ApplicationEndpoints
                     signerName,
                     contractType,
                     starts,
+                    templateId,
+                    ends,
                     cancellationToken);
 
                 return Results.Created($"/api/v1/contracts/{contract.Id}", contract);

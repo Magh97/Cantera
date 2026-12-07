@@ -218,7 +218,7 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `POST /applications/{id}/signing-appointments` | 2.0.6 | Schedule the signing appointment |
 | `POST /signing-appointments/{id}/reschedule` | 2.0.6 | Move the appointment, keeping the previous one |
 | `POST /signing-appointments/{id}/cancel` | 2.0.6 | Cancel with a reason |
-| `POST /applications/{id}/contract` | 0.3.2 | Register the signed contract |
+| `POST /applications/{id}/contract` | 0.3.2 | Register the signed contract from its appointment, with template and temporary end date |
 | `GET /contracts/{id}` | 0.3.2 | Contract record |
 | `GET /contracts/{id}/verify` | 0.3.2 | Recompute the hash |
 | `GET /notification-templates` | 0.4.1 | Email templates |

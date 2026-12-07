@@ -1092,10 +1092,18 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("content_hash");
 
+                    b.Property<Guid?>("ContractTemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contract_template_id");
+
                     b.Property<string>("ContractType")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("contract_type");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
 
                     b.Property<Guid>("FileId")
                         .HasColumnType("uuid")
@@ -1134,6 +1142,8 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("contract_application");
 
+                    b.HasIndex("ContractTemplateId");
+
                     b.HasIndex("FileId");
 
                     b.HasIndex("RegisteredBy");
@@ -1141,6 +1151,8 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.ToTable("contract", null, t =>
                         {
                             t.HasCheckConstraint("contract_dates_check", "start_date >= signature_date");
+
+                            t.HasCheckConstraint("contract_end_check", "end_date is null or (contract_type = 'temporary' and end_date > start_date)");
 
                             t.HasCheckConstraint("contract_type_check", "contract_type in ('permanent','temporary','internship','other')");
                         });
@@ -2680,6 +2692,18 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("PositionId")
                         .HasColumnType("uuid")
                         .HasColumnName("position_id");
+
+                    b.Property<DateOnly?>("ScheduledTerminationDate")
+                        .HasColumnType("date")
+                        .HasColumnName("scheduled_termination_date");
+
+                    b.Property<string>("ScheduledTerminationKind")
+                        .HasColumnType("text")
+                        .HasColumnName("scheduled_termination_type");
+
+                    b.Property<string>("ScheduledTerminationReason")
+                        .HasColumnType("text")
+                        .HasColumnName("scheduled_termination_reason");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -4566,6 +4590,11 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ApplicationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Contracts.ContractTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("ContractTemplateId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Cantera.Domain.Candidates.StoredFile", null)
                         .WithMany()

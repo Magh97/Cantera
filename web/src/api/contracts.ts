@@ -42,6 +42,8 @@ export interface ContractView {
   signerName: string
   contractType: string
   startDate: string
+  templateId: string | null
+  endDate: string | null
   registeredAt: string
   vacancyStatus: string
   openings: number
@@ -162,6 +164,8 @@ export function registerContract(
     signerName: string
     contractType: string
     startDate: string
+    templateId?: string | null
+    endDate?: string | null
   },
 ): Promise<ContractView> {
   const form = new FormData()
@@ -173,6 +177,14 @@ export function registerContract(
     contractType: body.contractType,
     startDate: body.startDate,
   })
+
+  if (body.templateId) {
+    query.set('templateId', body.templateId)
+  }
+
+  if (body.endDate) {
+    query.set('endDate', body.endDate)
+  }
 
   return apiRequest<ContractView>(`/applications/${applicationId}/contract?${query.toString()}`, {
     method: 'POST',

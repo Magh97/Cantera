@@ -14,6 +14,9 @@ public sealed class Contract
 
     public Guid ApplicationId { get; set; }
 
+    /// <summary>V2-073. The template the signed contract was written against, when the tenant keeps one.</summary>
+    public Guid? ContractTemplateId { get; set; }
+
     public Guid FileId { get; set; }
 
     public string ContentHash { get; set; } = string.Empty;
@@ -25,6 +28,9 @@ public sealed class Contract
     public ContractType ContractType { get; set; } = ContractType.Permanent;
 
     public DateOnly StartDate { get; set; }
+
+    /// <summary>V2-075. The last day of a temporary contract; null for the open-ended types.</summary>
+    public DateOnly? EndDate { get; set; }
 
     public Guid RegisteredBy { get; set; }
 

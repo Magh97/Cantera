@@ -20,6 +20,8 @@ public static class ErrorCatalog
         ErrorCodes.RejectionReasonRequired,
         ErrorCodes.OfferOutOfBand,
         ErrorCodes.HiringDocumentsMissing,
+        ErrorCodes.SigningAppointmentRequired,
+        ErrorCodes.ContractTemplateRequired,
         ErrorCodes.TerminationInvalid,
         ErrorCodes.ReplacementEmployeeRequired,
         ErrorCodes.CsvHeaderInvalid,

@@ -17,6 +17,8 @@ public sealed record ContractView(
     string SignerName,
     string ContractType,
     DateOnly StartDate,
+    Guid? TemplateId,
+    DateOnly? EndDate,
     DateTimeOffset RegisteredAt,
     string VacancyStatus,
     short Openings,
@@ -38,6 +40,8 @@ public interface IContractDirectory
         string signerName,
         string contractType,
         DateOnly startDate,
+        Guid? templateId,
+        DateOnly? endDate,
         Guid registeredBy,
         CancellationToken cancellationToken);
 
@@ -63,6 +67,30 @@ public sealed class RegisterContractHandler(
         "permanent", "temporary", "internship", "other",
     };
 
+    /// <summary>The pre-2.0.6 call site: no template and no end date.</summary>
+    public Task<ContractView> HandleAsync(
+        Guid applicationId,
+        Stream content,
+        string? fileName,
+        string? mime,
+        DateOnly signatureDate,
+        string? signerName,
+        string? contractType,
+        DateOnly startDate,
+        CancellationToken cancellationToken) =>
+        HandleAsync(
+            applicationId,
+            content,
+            fileName,
+            mime,
+            signatureDate,
+            signerName,
+            contractType,
+            startDate,
+            null,
+            null,
+            cancellationToken);
+
     public async Task<ContractView> HandleAsync(
         Guid applicationId,
         Stream content,
@@ -72,6 +100,8 @@ public sealed class RegisterContractHandler(
         string? signerName,
         string? contractType,
         DateOnly startDate,
+        Guid? templateId,
+        DateOnly? endDate,
         CancellationToken cancellationToken)
     {
         if (signatureDate == default || startDate == default)
@@ -102,6 +132,22 @@ public sealed class RegisterContractHandler(
                 ErrorCodes.ValidationFailed,
                 "The contract type is permanent, temporary, internship or other.",
                 field: "contractType");
+        }
+
+        // V2-075. A temporary contract names its last day, and a permanent one cannot carry one.
+        if (contractType == "temporary")
+        {
+            if (endDate is null || endDate <= startDate)
+            {
+                throw new DomainException(
+                    ErrorCodes.ValidationFailed,
+                    "A temporary contract needs its end date after the start.",
+                    field: "endDate");
+            }
+        }
+        else
+        {
+            endDate = null;
         }
 
         if (string.IsNullOrWhiteSpace(fileName))
@@ -148,6 +194,8 @@ public sealed class RegisterContractHandler(
             signer,
             contractType!,
             startDate,
+            templateId,
+            endDate,
             actorId,
             cancellationToken);
     }

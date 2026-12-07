@@ -47,6 +47,13 @@ public sealed partial class Employee
 
     public string? TerminationReason { get; set; }
 
+    /// <summary>V2-075 and V2-077. A departure approved or a temporary end still waiting for its day.</summary>
+    public DateOnly? ScheduledTerminationDate { get; set; }
+
+    public TerminationKind? ScheduledTerminationKind { get; set; }
+
+    public string? ScheduledTerminationReason { get; set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 }
 

@@ -28,6 +28,8 @@ public static class ErrorCodes
     public const string RejectionReasonRequired = "REJECTION_REASON_REQUIRED";
     public const string OfferOutOfBand = "OFFER_OUT_OF_BAND";
     public const string HiringDocumentsMissing = "HIRING_DOCUMENTS_MISSING";
+    public const string SigningAppointmentRequired = "SIGNING_APPOINTMENT_REQUIRED";
+    public const string ContractTemplateRequired = "CONTRACT_TEMPLATE_REQUIRED";
     public const string TerminationInvalid = "TERMINATION_INVALID";
     public const string ReplacementEmployeeRequired = "REPLACEMENT_EMPLOYEE_REQUIRED";
     public const string CsvHeaderInvalid = "CSV_HEADER_INVALID";

@@ -4,6 +4,7 @@ using Cantera.Application.Storage;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Catalogs;
 using Cantera.Domain.Common;
+using Cantera.Domain.Contracts;
 using Cantera.Domain.Org;
 using Cantera.Domain.Pipeline;
 using Cantera.Domain.Requests;
@@ -495,6 +496,18 @@ public sealed class ContractRegistrationTests : IClassFixture<PostgresFixture>, 
             SourceChannelId = channel.Id,
         };
         db.Applications.Add(application);
+        await db.SaveChangesAsync();
+
+        // V2-073. The contract is registered from a scheduled signing appointment.
+        db.SigningAppointments.Add(new SigningAppointment
+        {
+            TenantId = _fixture.Acme.Id,
+            ApplicationId = application.Id,
+            ScheduledAt = _fixture.Clock.UtcNow.AddDays(1),
+            CreatedBy = actor.Id,
+            CreatedAt = _fixture.Clock.UtcNow,
+            UpdatedAt = _fixture.Clock.UtcNow,
+        });
         await db.SaveChangesAsync();
 
         // V2-020. The candidate record is complete, so the contract gate lets these tests reach the

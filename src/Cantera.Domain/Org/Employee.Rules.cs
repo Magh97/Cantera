@@ -85,6 +85,80 @@ public sealed partial class Employee
     /// resignation letter, not a record — and "today" is passed in by the use case, which knows
     /// the tenant's timezone, because the domain does not read a clock.
     /// </summary>
+    /// <summary>
+    /// V2-075 and V2-077. A future departure is not a termination yet: it is a date the worker will
+    /// honor on its day. The employee stays active until then.
+    /// </summary>
+    public void ScheduleTermination(TerminationKind kind, DateOnly date, string? reason, DateOnly today)
+    {
+        if (Status != EmployeeStatus.Active)
+        {
+            throw new DomainException(
+                ErrorCodes.TerminationInvalid,
+                "Only an active employee takes a scheduled termination.",
+                field: "status");
+        }
+
+        if (date == default || date < HireDate)
+        {
+            throw new DomainException(
+                ErrorCodes.TerminationInvalid,
+                "The scheduled termination cannot precede the hire date.",
+                field: "date");
+        }
+
+        if (date < today)
+        {
+            throw new DomainException(
+                ErrorCodes.TerminationInvalid,
+                "A scheduled termination cannot be dated before today.",
+                field: "date");
+        }
+
+        ScheduledTerminationKind = kind;
+        ScheduledTerminationDate = date;
+        ScheduledTerminationReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+    }
+
+    /// <summary>V2-078. The approved departure is withdrawn before its day; the employee stays.</summary>
+    public void CancelScheduledTermination()
+    {
+        if (ScheduledTerminationDate is null)
+        {
+            throw new DomainException(
+                ErrorCodes.TerminationInvalid,
+                "The employee has no scheduled termination.",
+                field: "status");
+        }
+
+        ScheduledTerminationDate = null;
+        ScheduledTerminationKind = null;
+        ScheduledTerminationReason = null;
+    }
+
+    /// <summary>V2-079. The approved departure moves to another day before the current one arrives.</summary>
+    public void RescheduleTermination(DateOnly date, string? reason, DateOnly today)
+    {
+        if (ScheduledTerminationDate is null)
+        {
+            throw new DomainException(
+                ErrorCodes.TerminationInvalid,
+                "The employee has no scheduled termination.",
+                field: "status");
+        }
+
+        if (date == default || date < HireDate || date < today)
+        {
+            throw new DomainException(
+                ErrorCodes.TerminationInvalid,
+                "The new date cannot be before the hire date or today.",
+                field: "date");
+        }
+
+        ScheduledTerminationDate = date;
+        ScheduledTerminationReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+    }
+
     public void Terminate(TerminationKind kind, DateOnly date, string? reason, DateOnly today)
     {
         if (Status == EmployeeStatus.Terminated)

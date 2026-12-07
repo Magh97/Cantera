@@ -22,6 +22,15 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         builder.Property(employee => employee.HireDate).HasColumnName("hire_date").IsRequired();
         builder.Property(employee => employee.TerminationDate).HasColumnName("termination_date");
         builder.Property(employee => employee.TerminationReason).HasColumnName("termination_reason");
+        builder.Property(employee => employee.ScheduledTerminationDate).HasColumnName("scheduled_termination_date");
+        builder.Property(employee => employee.ScheduledTerminationReason).HasColumnName("scheduled_termination_reason");
+        builder.Property(employee => employee.ScheduledTerminationKind)
+            .HasColumnName("scheduled_termination_type")
+            .HasConversion(
+                kind => kind == null ? null : kind == TerminationKind.Voluntary ? "voluntary" : "involuntary",
+                value => value == null
+                    ? (TerminationKind?)null
+                    : value == "voluntary" ? TerminationKind.Voluntary : TerminationKind.Involuntary);
         builder.Property(employee => employee.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()").ValueGeneratedOnAdd();
 
         // The database keeps the words the schema declares, not the enum names.

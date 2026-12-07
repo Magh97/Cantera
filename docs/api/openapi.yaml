@@ -1277,11 +1277,11 @@ paths:
   /applications/{id}/contract:
     post:
       tags: [Contracts]
-      summary: Register the signed contract
+      summary: Register the signed contract from its appointment, with template and temporary end date
       x-status: v0.3
       responses:
         "201": { description: Contract and closed vacancy }
-        "422": { description: HIRING_DOCUMENTS_MISSING }
+        "422": { description: HIRING_DOCUMENTS_MISSING, SIGNING_APPOINTMENT_REQUIRED or CONTRACT_TEMPLATE_REQUIRED }
   /contract-templates:
     get:
       tags: [Contracts]

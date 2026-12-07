@@ -85,6 +85,7 @@ interface ClosingSetup {
   documentTypeId: string
   candidateId: string
   applicationId: string
+  contractTemplateName: string
 }
 
 /**
@@ -123,6 +124,12 @@ async function prepare(
     salaryMax: '40000.0000',
     responsibilities: ['Atender la operación'],
     skills: [],
+  })
+
+  const contractTemplate = await created(request, authorization, '/api/v1/contract-templates', {
+    name: `Contrato ${suffix}`,
+    contractType: 'permanent',
+    body: 'Contrato individual de trabajo por tiempo indeterminado.',
   })
 
   const types = (await (
@@ -235,6 +242,7 @@ async function prepare(
     documentTypeId: documentType.id,
     candidateId: firstCandidate,
     applicationId: firstApplication,
+    contractTemplateName: `Contrato ${suffix}`,
   }
 }
 
@@ -358,6 +366,13 @@ test('the contract blocks registration until the document, then closes the chair
     { decision: 'approve' },
   )
 
+  // V2-073: the contract is registered from a scheduled signing appointment.
+  await sent(request, admin, 'POST', `/api/v1/applications/${setup.applicationId}/signing-appointments`, {
+    scheduledAt: new Date(Date.now() + 2 * 86400000).toISOString(),
+    durationMin: 30,
+    mode: 'phone',
+  })
+
   await signIn(page)
   await openFinalists(page, setup.vacancyId)
 
@@ -388,6 +403,7 @@ test('the contract blocks registration until the document, then closes the chair
   await page.getByLabel('Fecha de firma').fill('2026-12-20')
   await page.getByLabel('Fecha de inicio').fill('2027-01-05')
   await page.getByLabel('Firmante').fill('Ana Firmante')
+  await page.getByLabel('Plantilla de contrato').selectOption({ label: setup.contractTemplateName })
 
   await expect(register).toBeEnabled()
   await register.click()

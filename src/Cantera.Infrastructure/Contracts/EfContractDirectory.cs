@@ -96,6 +96,8 @@ public sealed class EfContractDirectory(
             contract.SignerName,
             ClosingWords.ToDatabase(contract.ContractType),
             contract.StartDate,
+            contract.ContractTemplateId,
+            contract.EndDate,
             contract.RegisteredAt,
             VacancyWord.Of(vacancy.Status),
             vacancy.Openings,
@@ -110,6 +112,8 @@ public sealed class EfContractDirectory(
         string signerName,
         string contractType,
         DateOnly startDate,
+        Guid? templateId,
+        DateOnly? endDate,
         Guid registeredBy,
         CancellationToken cancellationToken)
     {
@@ -125,6 +129,46 @@ public sealed class EfContractDirectory(
         var vacancy = await db.Vacancies
             .SingleOrDefaultAsync(candidate => candidate.Id == application.VacancyId, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
+
+        // V2-073. The contract is registered from the appointment the candidate signed at.
+        var appointment = await db.SigningAppointments
+            .SingleOrDefaultAsync(
+                row => row.ApplicationId == applicationId && row.Status == SigningStatus.Scheduled,
+                cancellationToken)
+            ?? throw new DomainException(
+                ErrorCodes.SigningAppointmentRequired,
+                "The contract is registered from a scheduled signing appointment.",
+                field: "signingAppointment");
+
+        if (templateId is { } wanted)
+        {
+            var template = await db.ContractTemplates.AsNoTracking()
+                .SingleOrDefaultAsync(row => row.Id == wanted, cancellationToken)
+                ?? throw new DomainException(ErrorCodes.NotFound, "The contract template does not exist.");
+
+            if (!template.Active)
+            {
+                throw new DomainException(
+                    ErrorCodes.ValidationFailed, "The contract template is retired.", field: "templateId");
+            }
+
+            if (ClosingWords.ToDatabase(template.ContractType) != contractType)
+            {
+                throw new DomainException(
+                    ErrorCodes.ValidationFailed,
+                    "The contract template must be of the same type as the contract.",
+                    field: "templateId");
+            }
+        }
+        else if (await db.ContractTemplates.AsNoTracking().AnyAsync(
+                     row => row.Active && row.ContractType == ClosingWords.ContractFromDatabase(contractType),
+                     cancellationToken))
+        {
+            throw new DomainException(
+                ErrorCodes.ContractTemplateRequired,
+                "The tenant keeps a contract template of this type; name it when registering.",
+                field: "templateId");
+        }
 
         var alreadyRegistered = await db.Contracts
             .AnyAsync(contract => contract.ApplicationId == applicationId, cancellationToken);
@@ -176,6 +220,8 @@ public sealed class EfContractDirectory(
             SignerName = signerName,
             ContractType = ClosingWords.ContractFromDatabase(contractType),
             StartDate = startDate,
+            ContractTemplateId = templateId,
+            EndDate = endDate,
             RegisteredBy = registeredBy,
         };
 
@@ -183,6 +229,50 @@ public sealed class EfContractDirectory(
 
         var at = clock.UtcNow;
         application.MoveTo(hiredStage.Id, at);
+
+        // V2-073 and V2-075. The contract completes its appointment and the person joins the roster
+        // from the vacancy; a temporary contract leaves its last day scheduled on the employee.
+        appointment.Complete(at);
+
+        var candidateRow = await db.Candidates.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == application.CandidateId, cancellationToken);
+
+        if (candidateRow is not null && !await db.Employees.AnyAsync(
+                row => row.WorkEmail == candidateRow.Email, cancellationToken))
+        {
+            var employee = new Domain.Org.Employee
+            {
+                TenantId = tenantId,
+                EmployeeNumber = $"EMP-{applicationId:N}"[^12..].ToUpperInvariant(),
+                FullName = candidateRow.FullName,
+                WorkEmail = candidateRow.Email,
+                PositionId = vacancy.PositionId,
+                UnitId = vacancy.UnitId,
+                HireDate = startDate,
+            };
+
+            if (endDate is { } ends)
+            {
+                if (ends < DateOnly.FromDateTime(at.UtcDateTime))
+                {
+                    employee.Terminate(
+                        Domain.Org.TerminationKind.Involuntary,
+                        ends,
+                        "Fin del contrato temporal.",
+                        DateOnly.FromDateTime(at.UtcDateTime));
+                }
+                else
+                {
+                    employee.ScheduleTermination(
+                        Domain.Org.TerminationKind.Involuntary,
+                        ends,
+                        "Fin del contrato temporal.",
+                        DateOnly.FromDateTime(at.UtcDateTime));
+                }
+            }
+
+            db.Employees.Add(employee);
+        }
 
         vacancy.RegisterHire();
 
@@ -244,6 +334,8 @@ public sealed class EfContractDirectory(
             contract.SignerName,
             ClosingWords.ToDatabase(contract.ContractType),
             contract.StartDate,
+            contract.ContractTemplateId,
+            contract.EndDate,
             contract.RegisteredAt,
             VacancyWord.Of(vacancy.Status),
             vacancy.Openings,

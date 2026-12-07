@@ -17,6 +17,7 @@ import {
   type DocumentChecklistItem,
   type SigningAppointment,
 } from '../../api/contracts'
+import { listContractTemplates, type ContractTemplate } from '../../api/contractTemplates'
 import { currentToken, signedInProfile } from '../../api/session'
 import { getVacancy, type VacancyDetail } from '../../api/vacancies'
 import { Button } from '../../components/Button'
@@ -56,6 +57,9 @@ export function ContractScreen() {
   const [signerName, setSignerName] = useState('')
   const [contractType, setContractType] = useState('permanent')
   const [startDate, setStartDate] = useState('')
+  const [templates, setTemplates] = useState<ContractTemplate[]>([])
+  const [templateId, setTemplateId] = useState('')
+  const [endDate, setEndDate] = useState('')
 
   // V2-072. The signing appointment is scheduled from this screen, before the documents.
   const [appointments, setAppointments] = useState<SigningAppointment[]>([])
@@ -79,8 +83,9 @@ export function ContractScreen() {
       getVacancy(currentToken(), id),
       getChecklist(currentToken(), applicationId),
       listSigningAppointments(currentToken(), applicationId),
+      listContractTemplates(currentToken()),
     ])
-      .then(async ([loadedVacancy, loadedChecklist, loadedAppointments]) => {
+      .then(async ([loadedVacancy, loadedChecklist, loadedAppointments, loadedTemplates]) => {
         if (!alive) {
           return
         }
@@ -88,6 +93,7 @@ export function ContractScreen() {
         setVacancy(loadedVacancy)
         setChecklist(loadedChecklist)
         setAppointments(loadedAppointments)
+        setTemplates(loadedTemplates.filter((template) => template.active))
 
         // T-098: the checklist names the contract when one was registered, so a reload reopens
         // the record instead of offering the registration form again.
@@ -117,9 +123,16 @@ export function ContractScreen() {
 
   const missing = checklist?.missingRequired ?? []
   const complete = checklist?.complete === true
+  const hasSigning = appointments.some((appointment) => appointment.status === 'scheduled')
+  const typeTemplates = templates.filter((template) => template.contractType === contractType)
+  const templateNeeded = typeTemplates.length > 0 && templateId === ''
+  const endNeeded = contractType === 'temporary' && endDate === ''
   const canRegister =
     canManage &&
     complete &&
+    hasSigning &&
+    !templateNeeded &&
+    !endNeeded &&
     file !== null &&
     signatureDate !== '' &&
     signerName.trim() !== '' &&
@@ -165,6 +178,8 @@ export function ContractScreen() {
         signerName,
         contractType,
         startDate,
+        templateId: templateId || null,
+        endDate: endDate || null,
       })
       setContract(registered)
       setChecklist(await getChecklist(currentToken(), applicationId))
@@ -634,6 +649,12 @@ export function ContractScreen() {
             </p>
           ) : null}
 
+          {!hasSigning ? (
+            <p className="notice__message">
+              El botón está deshabilitado. Agenda la cita de firma para registrar el contrato.
+            </p>
+          ) : null}
+
           <div className="field">
             <label className="field__label" htmlFor="contract-file">
               Archivo del contrato
@@ -689,6 +710,44 @@ export function ContractScreen() {
                 <option value="other">Otro</option>
               </select>
             </div>
+          </div>
+
+          <div className="inline-fields">
+            {typeTemplates.length > 0 ? (
+              <div className="field">
+                <label className="field__label" htmlFor="contract-template">
+                  Plantilla de contrato
+                </label>
+                <select
+                  id="contract-template"
+                  className="field__input"
+                  value={templateId}
+                  onChange={(event) => setTemplateId(event.target.value)}
+                >
+                  <option value="">Elige una plantilla</option>
+                  {typeTemplates.map((template) => (
+                    <option key={template.id} value={template.id}>
+                      {template.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
+            {contractType === 'temporary' ? (
+              <div className="field">
+                <label className="field__label" htmlFor="contract-end">
+                  Fecha de término
+                </label>
+                <input
+                  id="contract-end"
+                  className="field__input"
+                  type="date"
+                  value={endDate}
+                  onChange={(event) => setEndDate(event.target.value)}
+                />
+              </div>
+            ) : null}
           </div>
 
           <div className="field">

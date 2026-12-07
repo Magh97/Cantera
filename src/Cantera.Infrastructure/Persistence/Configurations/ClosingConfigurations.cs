@@ -109,7 +109,9 @@ internal sealed class ContractConfiguration : IEntityTypeConfiguration<Contract>
         builder.Property(contract => contract.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(contract => contract.TenantId).HasColumnName("tenant_id").IsRequired();
         builder.Property(contract => contract.ApplicationId).HasColumnName("application_id").IsRequired();
+        builder.Property(contract => contract.ContractTemplateId).HasColumnName("contract_template_id");
         builder.Property(contract => contract.FileId).HasColumnName("file_id").IsRequired();
+        builder.Property(contract => contract.EndDate).HasColumnName("end_date");
         builder.Property(contract => contract.ContentHash).HasColumnName("content_hash").IsRequired();
         builder.Property(contract => contract.SignatureDate).HasColumnName("signature_date").IsRequired();
         builder.Property(contract => contract.SignerName).HasColumnName("signer_name").IsRequired();
@@ -132,12 +134,20 @@ internal sealed class ContractConfiguration : IEntityTypeConfiguration<Contract>
             table.HasCheckConstraint(
                 "contract_type_check", "contract_type in ('permanent','temporary','internship','other')");
             table.HasCheckConstraint("contract_dates_check", "start_date >= signature_date");
+            table.HasCheckConstraint(
+                "contract_end_check",
+                "end_date is null or (contract_type = 'temporary' and end_date > start_date)");
         });
 
         builder.HasOne<Domain.Pipeline.CandidateApplication>()
             .WithMany()
             .HasForeignKey(contract => contract.ApplicationId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne<ContractTemplate>()
+            .WithMany()
+            .HasForeignKey(contract => contract.ContractTemplateId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<Domain.Candidates.StoredFile>()
             .WithMany()
