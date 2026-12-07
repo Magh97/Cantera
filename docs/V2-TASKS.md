@@ -2,7 +2,7 @@
 
 **Estado:** `2.0.5` cerrada el 2026-12-07 con 14 tareas.
 
-**Progreso:** V2-001 a V2-068 cerradas. 2.0.1 a 2.0.5 completas. Sigue la descomposición de 2.0.6, contrato y ciclo.
+**Progreso:** V2-001 a V2-070 cerradas. 2.0.1 a 2.0.5 completas. 2.0.6 en curso: V2-069 y V2-070 cerradas (plantillas de contrato); sigue V2-071, cita de firma.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 
@@ -206,7 +206,40 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 
 **Totales 2.0.5:** 94 h · 40 puntos.
 
-## 9. Decisiones abiertas de 2.0.6 en adelante
+## 9. 2.0.6 - Contrato y ciclo, desglosada
+
+**Criterio de done:** el contrato se registra desde una cita y un temporal se cierra solo al vencer.
+
+**Decisiones tomadas al abrir 2.0.6:**
+
+- **Plantillas de contrato:** el tenant mantiene un cuerpo por tipo (`permanent`, `temporary`, `internship`, `other`) con nombre único; retirar no borra ni altera los contratos ya registrados.
+- **Cita de firma:** una cita vigente por postulación, con fecha y hora, modalidad y lugar; el contrato se registra desde una cita completada el día de la firma. Reagendar conserva la cita anterior en el historial.
+- **Contrato:** conserva archivo, hash, fecha de firma, firmante, tipo e inicio; añade la plantilla de referencia y, en temporales, la fecha de término.
+- **Temporal con vigencia:** un contrato temporal exige término posterior al inicio; el empleado nace con esa fecha y el trabajador lo cierra el día que vence.
+- **Bajas programadas:** la aprobación final de una baja con fecha futura deja al empleado activo con su fecha; el trabajador la ejecuta el día. Antes de esa fecha se puede cancelar o reprogramar con motivo; después, no.
+- **Portal:** la sección Cita y contrato muestra la cita, su estado y el contrato registrado; el progreso la marca disponible cuando hay cita.
+- **Notificaciones:** cita programada, reprogramada o cancelada; contrato registrado; cierre de temporal; baja cancelada o reprogramada.
+
+| ID | Tarea | Descripción | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | ---: | ---: | :--- | :--- |
+| V2-069 | Plantillas de contrato, API | Tabla `contract_template` con nombre único, tipo, cuerpo, activa y autor; CRUD de RH/Admin con auditoría | 8 | 3 | V2-068 | Crear, listar y retirar una plantilla; un nombre repetido responde conflicto |
+| V2-070 | Plantillas de contrato, pantalla | Catálogo bajo Catálogos: lista, alta y edición con tipo, cuerpo y activa; español y teclado | 6 | 3 | V2-069 | RH crea y edita una plantilla y la lista muestra su estado |
+| V2-071 | Cita de firma, API | Tabla `signing_appointment`: programar, reprogramar y cancelar con motivo; una vigente por postulación; historial | 8 | 3 | V2-069 | Reagendar deja una cita vigente y conserva la anterior; cancelar exige motivo |
+| V2-072 | Cita de firma, pantalla | La pantalla de contrato agenda y reagenda la cita, muestra su estado y el historial | 6 | 3 | V2-071 | RH agenda desde el contrato y lee la cita vigente y su historial |
+| V2-073 | Registrar el contrato desde la cita | El contrato exige cita completada y plantilla del tipo; guarda plantilla, término y hash | 8 | 3 | V2-072 | Sin cita completada no se registra; con ella el contrato queda con su plantilla y término |
+| V2-074 | Contrato en el portal | `GET /portal/contract`: cita vigente, estado, tipo, inicio y término; sección Cita y contrato en el portal | 6 | 3 | V2-071 | El candidato lee su cita y su contrato; el progreso deja de marcarlo pendiente |
+| V2-075 | Temporal con vigencia | El contrato temporal exige término posterior al inicio; el empleado nace con esa fecha de baja | 8 | 3 | V2-073 | Un temporal sin término falla; con término el empleado queda con su fecha |
+| V2-076 | Cierre automático del temporal | El trabajador cierra el contrato temporal vencido: empleado terminado, puesto liberado y aviso | 8 | 3 | V2-075 | Un temporal vencido queda cerrado el día y su puesto se libera |
+| V2-077 | Ejecutar la baja programada | El trabajador termina el empleado el día de una baja aprobada con fecha futura | 6 | 3 | V2-075 | Una baja futura termina al llegar su día; una ya terminada no se toca |
+| V2-078 | Cancelar la baja programada | Cancelar una baja aprobada antes de su fecha con motivo, auditoría y aviso | 3 | 2 | V2-077 | Cancelar conserva al empleado activo y deja el motivo; después de la fecha falla |
+| V2-079 | Reprogramar la baja | Mover la fecha de una baja aprobada antes de su fecha, con motivo e historial | 8 | 3 | V2-077 | La nueva fecha queda vigente y la anterior en el historial |
+| V2-080 | Baja cancelable en pantalla | El detalle de la solicitud permite cancelar o reprogramar la baja vigente con motivo | 6 | 3 | V2-078, V2-079 | RH cancela o mueve la fecha desde la solicitud y el estado se relee |
+| V2-081 | Notificaciones del ciclo | Cita, contrato, cierre de temporal y baja cancelada o reprogramada; cola sin SMTP | 3 | 2 | V2-071, V2-076 | Cada evento deja su aviso con destinatario |
+| V2-082 | Pruebas y e2e | Roles, aislamiento, vigencia y cita; e2e de cita, contrato y temporal cerrado | 6 | 3 | V2-072, V2-074, V2-076, V2-080, V2-081 | Un rol sin permiso recibe 403; el e2e recorre la cita, el contrato y el cierre |
+
+**Totales 2.0.6:** 90 h · 40 puntos.
+
+## 10. Decisiones abiertas de 2.0.7 en adelante
 
 | Decisión | Default propuesto |
 | :--- | :--- |
@@ -217,7 +250,7 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 | Import del cliente | El Admin cliente importa su organización; el Admin de agencia, cualquiera de sus clientes |
 | Nombre del estado | “Finalista propuesto”, “Finalista confirmado”, “Finalista validado”, “Contratado” |
 
-## 10. Reglas de ejecución
+## 11. Reglas de ejecución
 
 - Cada release se desglosa al abrirse, no antes: 2.0.1 a 2.0.4 están finas; 2.0.5 se desglosa al cerrar 2.0.4.
 - Cada tarea tiene prueba de aceptación; una pantalla sin axe y teclado no se cierra.

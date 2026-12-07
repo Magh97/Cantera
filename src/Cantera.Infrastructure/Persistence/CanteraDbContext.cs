@@ -102,6 +102,8 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
 
     public DbSet<Finalist> Finalists => Set<Finalist>();
 
+    public DbSet<ContractTemplate> ContractTemplates => Set<ContractTemplate>();
+
     public DbSet<HealthQuestionnaire> HealthQuestionnaires => Set<HealthQuestionnaire>();
 
     public DbSet<HealthQuestion> HealthQuestions => Set<HealthQuestion>();

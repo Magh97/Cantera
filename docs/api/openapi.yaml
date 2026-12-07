@@ -1282,6 +1282,34 @@ paths:
       responses:
         "201": { description: Contract and closed vacancy }
         "422": { description: HIRING_DOCUMENTS_MISSING }
+  /contract-templates:
+    get:
+      tags: [Contracts]
+      summary: Active and retired contract templates
+      x-status: v2.0
+      responses:
+        "200": { description: Contract templates }
+        "403": { description: FORBIDDEN, only RH or Administration }
+    post:
+      tags: [Contracts]
+      summary: Create a contract template
+      x-status: v2.0
+      responses:
+        "200": { description: The created template }
+        "403": { description: FORBIDDEN, only RH or Administration }
+        "409": { description: CONFLICT, the name already exists }
+        "422": { description: VALIDATION_FAILED }
+  /contract-templates/{id}:
+    patch:
+      tags: [Contracts]
+      summary: Change a contract template or retire it
+      x-status: v2.0
+      responses:
+        "200": { description: The updated template }
+        "403": { description: FORBIDDEN, only RH or Administration }
+        "404": { description: NOT_FOUND }
+        "409": { description: CONFLICT, the name already exists }
+        "422": { description: VALIDATION_FAILED }
   /contracts/{id}:
     get:
       tags: [Contracts]

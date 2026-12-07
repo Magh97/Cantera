@@ -8,6 +8,7 @@ import { TemplateEditor } from './screens/templates/TemplateEditor'
 import { ChannelsScreen } from './screens/catalogs/ChannelsScreen'
 import { PublicationTemplatesScreen } from './screens/catalogs/PublicationTemplatesScreen'
 import { DocumentTypesScreen } from './screens/catalogs/DocumentTypesScreen'
+import { ContractTemplatesScreen } from './screens/catalogs/ContractTemplatesScreen'
 import { QuestionnaireList } from './screens/questionnaires/QuestionnaireList'
 import { QuestionnaireEditor } from './screens/questionnaires/QuestionnaireEditor'
 import { StaffList } from './screens/staff/StaffList'
@@ -124,6 +125,7 @@ export default function App() {
           <Route path="catalogos/canales" element={<ChannelsScreen />} />
           <Route path="catalogos/publicacion" element={<PublicationTemplatesScreen />} />
           <Route path="catalogos/documentos" element={<DocumentTypesScreen />} />
+          <Route path="catalogos/contratos" element={<ContractTemplatesScreen />} />
           <Route path="catalogos/cuestionarios" element={<QuestionnaireList />} />
           <Route path="catalogos/cuestionarios/nuevo" element={<QuestionnaireEditor />} />
           <Route path="catalogos/cuestionarios/:id" element={<QuestionnaireEditor />} />

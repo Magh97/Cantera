@@ -5,6 +5,7 @@ const catalogs = [
   { to: '/catalogos/canales', label: 'Canales', end: false },
   { to: '/catalogos/publicacion', label: 'Publicación', end: false },
   { to: '/catalogos/documentos', label: 'Tipos de documento', end: false },
+  { to: '/catalogos/contratos', label: 'Contratos', end: false },
   { to: '/catalogos/cuestionarios', label: 'Cuestionarios', end: false },
   { to: '/catalogos/personal', label: 'Personal', end: false },
   { to: '/catalogos/organizacion', label: 'Organización', end: false },

@@ -211,6 +211,9 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `GET /offers/{id}/letter` | 0.3.2 | Offer letter PDF |
 | `GET /applications/{id}/documents` | 0.3.2 | Document checklist |
 | `POST /applications/{id}/documents` | 0.3.2 | Upload a hiring document |
+| `GET /contract-templates` | 2.0.6 | Contract templates, active and retired |
+| `POST /contract-templates` | 2.0.6 | Create a contract template |
+| `PATCH /contract-templates/{id}` | 2.0.6 | Change or retire a contract template |
 | `POST /applications/{id}/contract` | 0.3.2 | Register the signed contract |
 | `GET /contracts/{id}` | 0.3.2 | Contract record |
 | `GET /contracts/{id}/verify` | 0.3.2 | Recompute the hash |

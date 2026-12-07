@@ -196,7 +196,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | CTR-01 | `GET /applications/{id}/documents` | job_template_document, hiring_document | integration: required first |
 | CTR-02 | `POST /applications/{id}/documents` | hiring_document, stored_file | integration: versioned upload |
 | CTR-03 | `POST /applications/{id}/contract` | hiring_document, contract | unit: every missing type listed |
-| CTR-04 | `POST /applications/{id}/contract` | contract | integration: hash stored |
+| CTR-04 | `POST /applications/{id}/contract` `GET /contract-templates` `POST /contract-templates` `PATCH /contract-templates/{id}` | contract, contract_template | integration: hash stored; V2-069 templates are RH data with one name each |
 | CTR-05 | `GET /contracts/{id}/verify` | contract | integration: altered file detected |
 | CTR-06 | `POST /applications/{id}/contract` | vacancy, headcount_request | integration: closed at zero openings |
 | CTR-07 | `POST /applications/{id}/contract` `GET /contracts/{id}` | contract | unit: start before signature rejected |

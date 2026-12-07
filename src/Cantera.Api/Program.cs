@@ -223,6 +223,7 @@ builder.Services.AddScoped<ConfirmFinalistHandler>();
 builder.Services.AddScoped<ValidateFinalistHandler>();
 builder.Services.AddScoped<RejectFinalistHandler>();
 builder.Services.AddScoped<ReadFinalistChecklistHandler>();
+builder.Services.AddScoped<ContractTemplateHandlers>();
 builder.Services.AddScoped<ExportHealthHandler>();
 builder.Services.AddScoped<SendPortalAccessHandler>();
 builder.Services.AddScoped<QuestionnaireHandlers>();
@@ -428,6 +429,7 @@ api.MapIntakeEndpoints();
 api.MapCandidateEndpoints();
 api.MapQuestionnaireEndpoints();
 api.MapApplicationEndpoints();
+api.MapContractTemplateEndpoints();
 api.MapVacancyPipelineEndpoints();
 api.MapHealthEndpoints();
 
