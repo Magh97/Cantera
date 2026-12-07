@@ -2,7 +2,7 @@
 
 **Estado:** `2.1.0` cerrada el 2026-12-07 con 22 tareas.
 
-**Progreso:** V2-001 a V2-130 cerradas. 2.0.1 a 2.1.0 completas. Sigue la descomposición de 2.2.0, pulido.
+**Progreso:** V2-001 a V2-130 cerradas. 2.0.1 a 2.1.0 completas. 2.2.0 desglosada en 6 tareas; empieza V2-131, Firefox.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 
@@ -341,7 +341,29 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 
 **Totales 2.1.0:** 148 h · 65 puntos.
 
-## 13. Decisiones abiertas de 2.2.0 en adelante
+## 13. 2.2.0 - Pulido, desglosada
+
+**Criterio de done:** Chromium, Chrome, Firefox y WebKit pasan; axe sin hallazgos graves.
+
+**Decisiones tomadas al abrir 2.2.0:**
+
+- **Cuatro motores:** la misma suite corre en Chromium, Chrome, Firefox y WebKit; una diferencia de motor es un defecto, no una excepción.
+- **Accesibilidad con axe:** las pantallas nuevas de agencia y tiempos se revisan con axe; un hallazgo grave bloquea el cierre.
+- **Presupuesto de peso:** el bundle inicial no crece sin una razón; el reporte queda documentado.
+- **Sin funciones nuevas:** 2.2.0 corrige, mide y cierra.
+
+| ID | Tarea | Descripción | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | ---: | ---: | :--- | :--- |
+| V2-131 | Suite en Firefox | Correr la suite completa en Firefox y corregir lo que el motor destape | 8 | 3 | V2-130 | 53 casos pasan en Firefox |
+| V2-132 | Suite en WebKit | Correr la suite completa en WebKit y corregir lo que el motor destape | 8 | 3 | V2-131 | 53 casos pasan en WebKit |
+| V2-133 | Auditoría axe | axe sobre tableros, agencia, portal y ficha; reporte de hallazgos | 6 | 3 | V2-130 | Cada pantalla nueva tiene su revisión axe |
+| V2-134 | Correcciones de accesibilidad | Corregir los hallazgos graves y repetir axe | 6 | 3 | V2-133 | axe sin hallazgos graves |
+| V2-135 | Presupuesto de peso | Medir el bundle inicial y documentar el presupuesto | 3 | 2 | V2-130 | El peso queda medido y con techo |
+| V2-136 | Cierre 2.x | Gates, suite y e2e de los cuatro motores; CHANGELOG y estado | 3 | 1 | V2-131, V2-132, V2-134, V2-135 | Todo en verde y 2.x cerrado |
+
+**Totales 2.2.0:** 34 h · 15 puntos.
+
+## 14. Decisiones abiertas de 2.3.0 en adelante
 
 | Decisión | Default propuesto |
 | :--- | :--- |
@@ -352,7 +374,7 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 | Import del cliente | El Admin cliente importa su organización; el Admin de agencia, cualquiera de sus clientes |
 | Nombre del estado | “Finalista propuesto”, “Finalista confirmado”, “Finalista validado”, “Contratado” |
 
-## 14. Reglas de ejecución
+## 15. Reglas de ejecución
 
 - Cada release se desglosa al abrirse, no antes: 2.0.1 a 2.0.4 están finas; 2.0.5 se desglosa al cerrar 2.0.4.
 - Cada tarea tiene prueba de aceptación; una pantalla sin axe y teclado no se cierra.
