@@ -1256,6 +1256,85 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.ToTable("hiring_document", (string)null);
                 });
 
+            modelBuilder.Entity("Cantera.Domain.Contracts.SigningAppointment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<string>("CancelReason")
+                        .HasColumnType("text")
+                        .HasColumnName("cancel_reason");
+
+                    b.Property<string>("ChangeReason")
+                        .HasColumnType("text")
+                        .HasColumnName("change_reason");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<short>("DurationMin")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)30)
+                        .HasColumnName("duration_min");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("Place")
+                        .HasColumnType("text")
+                        .HasColumnName("place");
+
+                    b.Property<DateTimeOffset>("ScheduledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("scheduled_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("scheduled")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("ApplicationId", "Status")
+                        .IsUnique()
+                        .HasDatabaseName("signing_appointment_one_scheduled")
+                        .HasFilter("status = 'scheduled'");
+
+                    b.ToTable("signing_appointment", null, t =>
+                        {
+                            t.HasCheckConstraint("signing_appointment_duration_check", "duration_min between 15 and 240");
+
+                            t.HasCheckConstraint("signing_appointment_mode_check", "mode in ('in_person','phone','video')");
+
+                            t.HasCheckConstraint("signing_appointment_status_check", "status in ('scheduled','completed','cancelled','superseded')");
+                        });
+                });
+
             modelBuilder.Entity("Cantera.Domain.Health.HealthAccessLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4539,6 +4618,21 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.HasOne("Cantera.Domain.Iam.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("UploadedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Contracts.SigningAppointment", b =>
+                {
+                    b.HasOne("Cantera.Domain.Pipeline.CandidateApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Iam.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -57,6 +57,70 @@ export interface ContractVerification {
   computedHash: string
 }
 
+/** V2-071. One signing appointment; a reschedule supersedes the previous one. */
+export interface SigningAppointment {
+  id: string
+  applicationId: string
+  scheduledAt: string
+  durationMin: number
+  mode: 'in_person' | 'phone' | 'video'
+  place: string | null
+  status: 'scheduled' | 'completed' | 'cancelled' | 'superseded'
+  reason: string | null
+  createdAt: string
+}
+
+export function listSigningAppointments(
+  token: string,
+  applicationId: string,
+): Promise<SigningAppointment[]> {
+  return apiRequest<SigningAppointment[]>(`/applications/${applicationId}/signing-appointments`, {
+    token,
+  })
+}
+
+export function scheduleSigning(
+  token: string,
+  applicationId: string,
+  body: { scheduledAt: string; durationMin: number; mode: string; place?: string | null },
+): Promise<SigningAppointment> {
+  return apiRequest<SigningAppointment>(`/applications/${applicationId}/signing-appointments`, {
+    method: 'POST',
+    body,
+    token,
+  })
+}
+
+export function rescheduleSigning(
+  token: string,
+  appointmentId: string,
+  body: {
+    scheduledAt: string
+    durationMin: number
+    mode: string
+    place?: string | null
+    reason: string
+  },
+): Promise<SigningAppointment> {
+  return apiRequest<SigningAppointment>(`/signing-appointments/${appointmentId}/reschedule`, {
+    method: 'POST',
+    body,
+    token,
+  })
+}
+
+export function cancelSigning(
+  token: string,
+  appointmentId: string,
+  reason: string,
+): Promise<SigningAppointment> {
+  return apiRequest<SigningAppointment>(`/signing-appointments/${appointmentId}/cancel`, {
+    method: 'POST',
+    body: { reason },
+    token,
+  })
+}
+
 export function getChecklist(token: string, applicationId: string): Promise<DocumentChecklist> {
   return apiRequest<DocumentChecklist>(`/applications/${applicationId}/documents`, { token })
 }

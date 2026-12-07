@@ -199,7 +199,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | CTR-04 | `POST /applications/{id}/contract` `GET /contract-templates` `POST /contract-templates` `PATCH /contract-templates/{id}` | contract, contract_template | integration: hash stored; V2-069 templates are RH data with one name each |
 | CTR-05 | `GET /contracts/{id}/verify` | contract | integration: altered file detected |
 | CTR-06 | `POST /applications/{id}/contract` | vacancy, headcount_request | integration: closed at zero openings |
-| CTR-07 | `POST /applications/{id}/contract` `GET /contracts/{id}` | contract | unit: start before signature rejected |
+| CTR-07 | `POST /applications/{id}/contract` `GET /contracts/{id}` `GET /applications/{id}/signing-appointments` `POST /applications/{id}/signing-appointments` `POST /signing-appointments/{id}/reschedule` `POST /signing-appointments/{id}/cancel` | contract, signing_appointment | unit: start before signature rejected; V2-071 appointment scheduled, moved and cancelled with history |
 
 ### NOT — Notifications
 

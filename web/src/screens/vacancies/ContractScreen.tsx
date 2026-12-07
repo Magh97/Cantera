@@ -2,15 +2,20 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiFailure } from '../../api/client'
 import {
+  cancelSigning,
   getChecklist,
+  listSigningAppointments,
   readContract,
   registerContract,
+  rescheduleSigning,
+  scheduleSigning,
   uploadDocument,
   verifyContract,
   type ContractVerification,
   type ContractView,
   type DocumentChecklist,
   type DocumentChecklistItem,
+  type SigningAppointment,
 } from '../../api/contracts'
 import { currentToken, signedInProfile } from '../../api/session'
 import { getVacancy, type VacancyDetail } from '../../api/vacancies'
@@ -52,6 +57,17 @@ export function ContractScreen() {
   const [contractType, setContractType] = useState('permanent')
   const [startDate, setStartDate] = useState('')
 
+  // V2-072. The signing appointment is scheduled from this screen, before the documents.
+  const [appointments, setAppointments] = useState<SigningAppointment[]>([])
+  const [signingDate, setSigningDate] = useState(isoDay(new Date(Date.now() + 3 * 86400000)))
+  const [signingTime, setSigningTime] = useState('10:00')
+  const [signingMode, setSigningMode] = useState('in_person')
+  const [signingPlace, setSigningPlace] = useState('')
+  const [signingReason, setSigningReason] = useState('')
+  const [rescheduling, setRescheduling] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const [signingBusy, setSigningBusy] = useState(false)
+
   useEffect(() => {
     let alive = true
 
@@ -59,14 +75,19 @@ export function ContractScreen() {
       return
     }
 
-    Promise.all([getVacancy(currentToken(), id), getChecklist(currentToken(), applicationId)])
-      .then(async ([loadedVacancy, loadedChecklist]) => {
+    Promise.all([
+      getVacancy(currentToken(), id),
+      getChecklist(currentToken(), applicationId),
+      listSigningAppointments(currentToken(), applicationId),
+    ])
+      .then(async ([loadedVacancy, loadedChecklist, loadedAppointments]) => {
         if (!alive) {
           return
         }
 
         setVacancy(loadedVacancy)
         setChecklist(loadedChecklist)
+        setAppointments(loadedAppointments)
 
         // T-098: the checklist names the contract when one was registered, so a reload reopens
         // the record instead of offering the registration form again.
@@ -176,6 +197,102 @@ export function ContractScreen() {
     }
   }
 
+  const signing = appointments.find((appointment) => appointment.status === 'scheduled')
+
+  function signingAt(): string {
+    return new Date(`${signingDate}T${signingTime || '10:00'}:00`).toISOString()
+  }
+
+  function reasonMissing(): boolean {
+    if (signingReason.trim().length < 10) {
+      setFailure(
+        new ApiFailure({
+          code: 'VALIDATION_FAILED',
+          message: 'El cambio necesita un motivo de al menos 10 caracteres.',
+          correlationId: '',
+        }),
+      )
+      return true
+    }
+
+    return false
+  }
+
+  async function refreshAppointments() {
+    if (applicationId) {
+      setAppointments(await listSigningAppointments(currentToken(), applicationId))
+    }
+  }
+
+  async function schedule() {
+    if (!applicationId) {
+      return
+    }
+
+    setSigningBusy(true)
+    setFailure(null)
+
+    try {
+      await scheduleSigning(currentToken(), applicationId, {
+        scheduledAt: signingAt(),
+        durationMin: 30,
+        mode: signingMode,
+        place: signingPlace.trim() || null,
+      })
+      await refreshAppointments()
+    } catch (error) {
+      setFailure(error instanceof ApiFailure ? error : null)
+    } finally {
+      setSigningBusy(false)
+    }
+  }
+
+  async function reschedule() {
+    if (!signing || reasonMissing()) {
+      return
+    }
+
+    setSigningBusy(true)
+    setFailure(null)
+
+    try {
+      await rescheduleSigning(currentToken(), signing.id, {
+        scheduledAt: signingAt(),
+        durationMin: signing.durationMin,
+        mode: signingMode,
+        place: signingPlace.trim() || null,
+        reason: signingReason.trim(),
+      })
+      setRescheduling(false)
+      setSigningReason('')
+      await refreshAppointments()
+    } catch (error) {
+      setFailure(error instanceof ApiFailure ? error : null)
+    } finally {
+      setSigningBusy(false)
+    }
+  }
+
+  async function cancel() {
+    if (!signing || reasonMissing()) {
+      return
+    }
+
+    setSigningBusy(true)
+    setFailure(null)
+
+    try {
+      await cancelSigning(currentToken(), signing.id, signingReason.trim())
+      setCancelling(false)
+      setSigningReason('')
+      await refreshAppointments()
+    } catch (error) {
+      setFailure(error instanceof ApiFailure ? error : null)
+    } finally {
+      setSigningBusy(false)
+    }
+  }
+
   return (
     <article className="page">
       <header className="page__head">
@@ -229,6 +346,214 @@ export function ContractScreen() {
         <div className="empty">
           <p>Solo un reclutador o un administrador registra contratos.</p>
         </div>
+      ) : null}
+
+      {!loading && canManage && !contract ? (
+        <section className="panel" aria-labelledby="signing-title">
+          <h2 id="signing-title">Cita de firma</h2>
+
+          {signing ? (
+            <>
+              <p>
+                <span className="chip chip--open">Agendada</span>{' '}
+                <strong className="mono">{dateTime(signing.scheduledAt)}</strong>
+                {signing.place ? <span className="meta"> · {signing.place}</span> : null}
+              </p>
+              <p className="meta">Modalidad {signingModeLabel(signing.mode)}.</p>
+
+              {rescheduling ? (
+                <>
+                  <div className="inline-fields">
+                    <div className="field">
+                      <label className="field__label" htmlFor="signing-date">
+                        Nueva fecha
+                      </label>
+                      <input
+                        id="signing-date"
+                        className="field__input"
+                        type="date"
+                        value={signingDate}
+                        onChange={(event) => setSigningDate(event.target.value)}
+                      />
+                    </div>
+                    <div className="field">
+                      <label className="field__label" htmlFor="signing-time">
+                        Hora
+                      </label>
+                      <input
+                        id="signing-time"
+                        className="field__input"
+                        type="time"
+                        value={signingTime}
+                        onChange={(event) => setSigningTime(event.target.value)}
+                      />
+                    </div>
+                    <div className="field">
+                      <label className="field__label" htmlFor="signing-place">
+                        Lugar o enlace
+                      </label>
+                      <input
+                        id="signing-place"
+                        className="field__input"
+                        value={signingPlace}
+                        onChange={(event) => setSigningPlace(event.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="field">
+                    <label className="field__label" htmlFor="signing-reason">
+                      Motivo del cambio
+                    </label>
+                    <textarea
+                      id="signing-reason"
+                      className="field__input field__textarea"
+                      rows={3}
+                      value={signingReason}
+                      onChange={(event) => setSigningReason(event.target.value)}
+                    />
+                  </div>
+                  <div className="row-actions">
+                    <Button loading={signingBusy} onClick={() => void reschedule()}>
+                      Guardar nueva fecha
+                    </Button>
+                    <Button variant="quiet" onClick={() => setRescheduling(false)}>
+                      Cancelar
+                    </Button>
+                  </div>
+                </>
+              ) : cancelling ? (
+                <div className="field">
+                  <label className="field__label" htmlFor="signing-reason-cancel">
+                    Motivo de la cancelación
+                  </label>
+                  <textarea
+                    id="signing-reason-cancel"
+                    className="field__input field__textarea"
+                    rows={3}
+                    value={signingReason}
+                    onChange={(event) => setSigningReason(event.target.value)}
+                  />
+                  <div className="row-actions">
+                    <Button loading={signingBusy} onClick={() => void cancel()}>
+                      Confirmar cancelación
+                    </Button>
+                    <Button variant="quiet" onClick={() => setCancelling(false)}>
+                      Volver
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="row-actions">
+                  <Button
+                    variant="quiet"
+                    onClick={() => {
+                      setRescheduling(true)
+                      setSigningDate(isoDay(new Date(signing.scheduledAt)))
+                      setSigningTime(isoTime(new Date(signing.scheduledAt)))
+                      setSigningMode(signing.mode)
+                      setSigningPlace(signing.place ?? '')
+                      setSigningReason('')
+                    }}
+                  >
+                    Reagendar
+                  </Button>
+                  <Button
+                    variant="quiet"
+                    onClick={() => {
+                      setCancelling(true)
+                      setSigningReason('')
+                    }}
+                  >
+                    Cancelar cita
+                  </Button>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="meta">
+                El contrato se registra desde una cita de firma. Agenda la cita antes de cargar los
+                documentos.
+              </p>
+              <div className="inline-fields">
+                <div className="field">
+                  <label className="field__label" htmlFor="signing-date-new">
+                    Fecha
+                  </label>
+                  <input
+                    id="signing-date-new"
+                    className="field__input"
+                    type="date"
+                    value={signingDate}
+                    onChange={(event) => setSigningDate(event.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label className="field__label" htmlFor="signing-time-new">
+                    Hora
+                  </label>
+                  <input
+                    id="signing-time-new"
+                    className="field__input"
+                    type="time"
+                    value={signingTime}
+                    onChange={(event) => setSigningTime(event.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label className="field__label" htmlFor="signing-mode">
+                    Modalidad
+                  </label>
+                  <select
+                    id="signing-mode"
+                    className="field__input"
+                    value={signingMode}
+                    onChange={(event) => setSigningMode(event.target.value)}
+                  >
+                    <option value="in_person">Presencial</option>
+                    <option value="video">Videollamada</option>
+                    <option value="phone">Teléfono</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label className="field__label" htmlFor="signing-place-new">
+                    Lugar o enlace
+                  </label>
+                  <input
+                    id="signing-place-new"
+                    className="field__input"
+                    value={signingPlace}
+                    onChange={(event) => setSigningPlace(event.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="row-actions">
+                <Button loading={signingBusy} onClick={() => void schedule()}>
+                  Agendar cita
+                </Button>
+              </div>
+            </>
+          )}
+
+          {appointments.filter((appointment) => appointment.status !== 'scheduled').length > 0 ? (
+            <>
+              <h3>Historial</h3>
+              <ul className="portal__sections">
+                {appointments
+                  .filter((appointment) => appointment.status !== 'scheduled')
+                  .map((appointment) => (
+                    <li className="portal__section" key={appointment.id}>
+                      <div>
+                        <p className="mono">{dateTime(appointment.scheduledAt)}</p>
+                        <p className="meta">{appointment.reason ?? 'Sin motivo registrado.'}</p>
+                      </div>
+                      <span className="tag">{signingState(appointment.status)}</span>
+                    </li>
+                  ))}
+              </ul>
+            </>
+          ) : null}
+        </section>
       ) : null}
 
       {!loading && canManage && checklist ? (
@@ -457,4 +782,22 @@ export function ContractScreen() {
       ) : null}
     </article>
   )
+}
+
+function isoDay(value: Date): string {
+  const month = String(value.getMonth() + 1).padStart(2, '0')
+  const day = String(value.getDate()).padStart(2, '0')
+  return `${value.getFullYear()}-${month}-${day}`
+}
+
+function isoTime(value: Date): string {
+  return `${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`
+}
+
+function signingModeLabel(mode: SigningAppointment['mode']): string {
+  return mode === 'in_person' ? 'presencial' : mode === 'phone' ? 'teléfono' : 'videollamada'
+}
+
+function signingState(status: SigningAppointment['status']): string {
+  return status === 'completed' ? 'Firmada' : status === 'cancelled' ? 'Cancelada' : 'Reagendada'
 }

@@ -150,6 +150,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IFinalistDirectory, EfFinalistDirectory>();
         services.AddScoped<IFinalistChecklistDirectory, EfFinalistChecklistDirectory>();
         services.AddScoped<IContractTemplateDirectory, EfContractTemplateDirectory>();
+        services.AddScoped<ISigningAppointmentDirectory, EfSigningAppointmentDirectory>();
         services.AddScoped<IHealthExportDirectory, EfHealthExportDirectory>();
         services.AddSingleton<IPortalAccessLink, PortalAccessLink>();
         services.AddScoped<ICandidateEraser, EfCandidateEraser>();
