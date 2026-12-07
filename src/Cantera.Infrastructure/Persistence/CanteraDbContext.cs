@@ -1,6 +1,7 @@
 using Cantera.Domain.Audit;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Catalogs;
+using Cantera.Domain.Clients;
 using Cantera.Domain.Health;
 using Cantera.Domain.Contracts;
 using Cantera.Domain.Iam;
@@ -111,6 +112,8 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
     public DbSet<BusinessCalendar> BusinessCalendars => Set<BusinessCalendar>();
 
     public DbSet<BusinessHoliday> BusinessHolidays => Set<BusinessHoliday>();
+
+    public DbSet<ClientSubmission> ClientSubmissions => Set<ClientSubmission>();
 
     public DbSet<SigningAppointment> SigningAppointments => Set<SigningAppointment>();
 

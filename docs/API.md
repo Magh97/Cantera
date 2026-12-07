@@ -219,6 +219,11 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `GET /contract-templates` | 2.0.6 | Contract templates, active and retired |
 | `POST /contract-templates` | 2.0.6 | Create a contract template |
 | `PATCH /contract-templates/{id}` | 2.0.6 | Change or retire a contract template |
+| `GET /applications/{id}/client-submissions` | 2.1.0 | Submissions of the application, newest first |
+| `POST /applications/{id}/client-submissions` | 2.1.0 | Send the application to a client |
+| `POST /client-submissions/{id}/accept` | 2.1.0 | Accept the submission as the client |
+| `POST /client-submissions/{id}/reject` | 2.1.0 | Reject the submission with a reason |
+| `POST /client-submissions/{id}/withdraw` | 2.1.0 | Withdraw the submission from the agency |
 | `GET /applications/{id}/signing-appointments` | 2.0.6 | Signing appointments with their history |
 | `POST /applications/{id}/signing-appointments` | 2.0.6 | Schedule the signing appointment |
 | `POST /signing-appointments/{id}/reschedule` | 2.0.6 | Move the appointment, keeping the previous one |

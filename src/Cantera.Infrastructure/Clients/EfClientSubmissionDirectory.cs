@@ -1,0 +1,223 @@
+using Cantera.Application.Abstractions;
+using Cantera.Application.Clients;
+using Cantera.Domain.Clients;
+using Cantera.Domain.Common;
+using Cantera.Domain.Org;
+using Cantera.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace Cantera.Infrastructure.Clients;
+
+/// <summary>
+/// V2-111. The submission between the agency and one client. The client that owns the row is the
+/// only membership that answers it; an administrator may answer on its behalf.
+/// </summary>
+public sealed class EfClientSubmissionDirectory(
+    CanteraDbContext db,
+    ICurrentTenant currentTenant,
+    IAuditWriter audit,
+    IClock clock) : IClientSubmissionDirectory
+{
+    public async Task<IReadOnlyList<ClientSubmissionView>> ListForApplicationAsync(
+        Guid applicationId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var rows = await (
+            from submission in db.ClientSubmissions.AsNoTracking()
+            join organization in db.Organizations.AsNoTracking()
+                on submission.OrganizationId equals organization.Id
+            where submission.ApplicationId == applicationId
+            orderby submission.CreatedAt descending
+            select new
+            {
+                submission,
+                OrganizationName = organization.Name,
+            }).ToListAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return rows.Select(row => View(row.submission, row.OrganizationName)).ToList();
+    }
+
+    public async Task<IReadOnlyList<ClientSubmissionView>> ListForOrganizationAsync(
+        Guid organizationId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var organization = await db.Organizations.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == organizationId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The organization does not exist.");
+
+        var rows = await db.ClientSubmissions.AsNoTracking()
+            .Where(row => row.OrganizationId == organizationId)
+            .OrderByDescending(row => row.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return rows.Select(row => View(row, organization.Name)).ToList();
+    }
+
+    public async Task<ClientSubmissionView> SendAsync(
+        Guid applicationId, Guid organizationId, Guid actorId, CancellationToken cancellationToken)
+    {
+        var now = clock.UtcNow;
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var application = await db.Applications.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == applicationId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The application does not exist.");
+
+        var organization = await db.Organizations.AsNoTracking()
+            .SingleOrDefaultAsync(row => row.Id == organizationId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The organization does not exist.");
+
+        if (organization.Kind != OrganizationKinds.Client)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "A submission is sent to a client organization.", "organizationId");
+        }
+
+        var submission = new ClientSubmission
+        {
+            TenantId = TenantId(),
+            ApplicationId = application.Id,
+            OrganizationId = organization.Id,
+            SentBy = actorId,
+            SentAt = now,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+
+        db.ClientSubmissions.Add(submission);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException failure)
+            when (failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            throw new DomainException(
+                ErrorCodes.Conflict,
+                "The application already has an active submission to this client.",
+                "applicationId");
+        }
+
+        await audit.WriteAsync(
+            entity: "client_submission",
+            entityId: submission.Id,
+            action: "send",
+            before: null,
+            after: new { applicationId, organizationId, status = "sent" },
+            reason: null,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return View(submission, organization.Name);
+    }
+
+    public Task<ClientSubmissionView> AcceptAsync(
+        Guid id, Guid actorId, CancellationToken cancellationToken) =>
+        TransitionAsync(id, actorId, submission => submission.Accept(actorId, clock.UtcNow), "accept", null, cancellationToken);
+
+    public Task<ClientSubmissionView> RejectAsync(
+        Guid id, string? reason, Guid actorId, CancellationToken cancellationToken) =>
+        TransitionAsync(
+            id,
+            actorId,
+            submission => submission.Reject(actorId, reason, clock.UtcNow),
+            "reject",
+            reason,
+            cancellationToken);
+
+    public Task<ClientSubmissionView> WithdrawAsync(
+        Guid id, string? reason, Guid actorId, CancellationToken cancellationToken) =>
+        TransitionAsync(
+            id,
+            actorId,
+            submission => submission.Withdraw(actorId, reason, clock.UtcNow),
+            "withdraw",
+            reason,
+            cancellationToken);
+
+    private async Task<ClientSubmissionView> TransitionAsync(
+        Guid id,
+        Guid actorId,
+        Action<ClientSubmission> change,
+        string action,
+        string? reason,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var submission = await db.ClientSubmissions
+            .SingleOrDefaultAsync(row => row.Id == id, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The submission does not exist.");
+
+        if (action is "accept" or "reject"
+            && !await CanRespondAsync(actorId, submission.OrganizationId, cancellationToken))
+        {
+            throw new DomainException(
+                ErrorCodes.Forbidden,
+                "Only the client of the submission answers it.",
+                "organizationId");
+        }
+
+        var before = ClientSubmission.WordOf(submission.Status);
+        change(submission);
+
+        await audit.WriteAsync(
+            entity: "client_submission",
+            entityId: submission.Id,
+            action: action,
+            before: new { status = before },
+            after: new { status = ClientSubmission.WordOf(submission.Status) },
+            reason: string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(),
+            cancellationToken);
+
+        var organizationName = await db.Organizations.AsNoTracking()
+            .Where(row => row.Id == submission.OrganizationId)
+            .Select(row => row.Name)
+            .SingleAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return View(submission, organizationName);
+    }
+
+    private async Task<bool> CanRespondAsync(
+        Guid actorId, Guid organizationId, CancellationToken cancellationToken)
+    {
+        var administrator = await (
+            from userRole in db.UserRoles.AsNoTracking()
+            join role in db.Roles.AsNoTracking() on userRole.RoleId equals role.Id
+            where userRole.UserId == actorId && role.Key == Domain.Iam.RoleKeys.Administrator
+            select role.Id).AnyAsync(cancellationToken);
+
+        if (administrator)
+        {
+            return true;
+        }
+
+        return await db.OrganizationMemberships.AsNoTracking()
+            .AnyAsync(
+                row => row.UserId == actorId
+                    && row.OrganizationId == organizationId
+                    && row.Active,
+                cancellationToken);
+    }
+
+    private static ClientSubmissionView View(ClientSubmission submission, string organizationName) => new(
+        submission.Id,
+        submission.ApplicationId,
+        submission.OrganizationId,
+        organizationName,
+        ClientSubmission.WordOf(submission.Status),
+        submission.Reason,
+        submission.SentAt,
+        submission.RespondedAt);
+
+    private Guid TenantId() =>
+        currentTenant.TenantId
+        ?? throw new InvalidOperationException("A submission lives inside a tenant; none is bound.");
+}

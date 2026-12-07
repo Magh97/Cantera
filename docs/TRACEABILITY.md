@@ -213,7 +213,13 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | NOT-04 | `GET /notifications/log` | notification_log | integration: status filter |
 | NOT-05 | `POST /notifications/{id}/retry` | notification_log | unit: capped at three |
 
-### RPT — Reports
+### AGY - Agency
+
+| ID | Endpoints | Tables | Tests |
+| :--- | :--- | :--- | :--- |
+| AGY-01 | `GET /applications/{id}/client-submissions` `POST /applications/{id}/client-submissions` `POST /client-submissions/{id}/accept` `POST /client-submissions/{id}/reject` `POST /client-submissions/{id}/withdraw` | client_submission | integration: one active send; the client answers; a rejection needs its reason; the agency withdraws |
+
+### RPT - Reports
 
 | Requirement | Endpoints | Tables | Test |
 | :--- | :--- | :--- | :--- |

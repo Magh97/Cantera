@@ -1352,6 +1352,48 @@ paths:
         "404": { description: NOT_FOUND }
         "409": { description: CONFLICT, the name already exists }
         "422": { description: VALIDATION_FAILED }
+  /applications/{id}/client-submissions:
+    get:
+      tags: [Agency]
+      summary: The submissions of the application, newest first
+      x-status: v2.0
+      responses:
+        "200": { description: Submissions }
+        "403": { description: FORBIDDEN }
+    post:
+      tags: [Agency]
+      summary: Send the application to a client organization
+      x-status: v2.0
+      responses:
+        "200": { description: The sent submission }
+        "409": { description: CONFLICT, one sent submission already exists }
+        "422": { description: VALIDATION_FAILED, the organization is not a client }
+  /client-submissions/{id}/accept:
+    post:
+      tags: [Agency]
+      summary: Accept the submission as the client
+      x-status: v2.0
+      responses:
+        "200": { description: The accepted submission }
+        "403": { description: FORBIDDEN, only the client answers }
+        "409": { description: CONFLICT }
+  /client-submissions/{id}/reject:
+    post:
+      tags: [Agency]
+      summary: Reject the submission with a reason
+      x-status: v2.0
+      responses:
+        "200": { description: The rejected submission }
+        "403": { description: FORBIDDEN, only the client answers }
+        "422": { description: REJECTION_REASON_REQUIRED }
+  /client-submissions/{id}/withdraw:
+    post:
+      tags: [Agency]
+      summary: Withdraw the submission from the agency side
+      x-status: v2.0
+      responses:
+        "200": { description: The withdrawn submission }
+        "409": { description: CONFLICT }
   /applications/{id}/signing-appointments:
     get:
       tags: [Contracts]

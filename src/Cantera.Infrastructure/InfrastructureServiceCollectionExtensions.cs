@@ -7,6 +7,8 @@ using Cantera.Application.Org.Chart;
 using Cantera.Application.Org.Employees;
 using Cantera.Application.Org.Organizations;
 using Cantera.Application.Org.Calendar;
+using Cantera.Application.Clients;
+using Cantera.Infrastructure.Clients;
 using Cantera.Application.Org.Import;
 using Cantera.Application.Requests;
 using Cantera.Application.Storage;
@@ -164,6 +166,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ITimeMetricsExport, EfTimeMetricsExport>();
         services.AddScoped<IAgingAlertsJob, EfAgingAlertsJob>();
         services.AddScoped<Cantera.Application.Audit.IProcessEventBackfill, EfProcessEventBackfill>();
+        services.AddScoped<IClientSubmissionDirectory, EfClientSubmissionDirectory>();
         services.AddScoped<IHealthExportDirectory, EfHealthExportDirectory>();
         services.AddSingleton<IPortalAccessLink, PortalAccessLink>();
         services.AddScoped<ICandidateEraser, EfCandidateEraser>();
