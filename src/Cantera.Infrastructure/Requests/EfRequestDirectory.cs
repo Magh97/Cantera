@@ -164,6 +164,23 @@ public sealed class EfRequestDirectory(
         await transaction.CommitAsync(cancellationToken);
         return RequestView.From(request);
     }
+    public async Task<IReadOnlyList<HeadcountRequest>> DueScheduledAsync(
+        DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var rows = await db.HeadcountRequests
+            .Where(request => request.Status == RequestStatus.Draft
+                && request.ScheduledAt != null
+                && request.SentAt == null
+                && request.ScheduledAt <= now)
+            .OrderBy(request => request.ScheduledAt)
+            .ToListAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return rows;
+    }
+
     /// <summary>Newest first, optionally filtered by state: the inbox reads pending, the list reads all.</summary>
     public Task<IReadOnlyList<HeadcountRequest>> ListAsync(
         RequestStatus? status, CancellationToken cancellationToken) =>

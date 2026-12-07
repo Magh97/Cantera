@@ -8,6 +8,7 @@ using Cantera.Application.Iam;
 using Cantera.Application.Notifications;
 using Cantera.Application.Offers;
 using Cantera.Application.Pipeline;
+using Cantera.Application.Requests;
 using Cantera.Application.Tenancy;
 using Cantera.Domain.Catalogs;
 using Cantera.Domain.Iam;
@@ -116,6 +117,8 @@ static async Task RunWorkerAsync(string slug)
                 .RunAsync(stopping.Token);
             var swept = await scope.ServiceProvider.GetRequiredService<IRetentionSweepJob>()
                 .RunAsync(stopping.Token);
+            var scheduled = await scope.ServiceProvider.GetRequiredService<ISendScheduledRequestsJob>()
+                .RunAsync(stopping.Token);
             var processed = await outbox.DispatchAsync(stopping.Token);
 
             if (expired > 0 && logger.IsEnabled(LogLevel.Information))
@@ -126,6 +129,11 @@ static async Task RunWorkerAsync(string slug)
             if (swept > 0 && logger.IsEnabled(LogLevel.Information))
             {
                 logger.LogInformation("Anonymized {Count} candidate(s) past retention.", swept);
+            }
+
+            if (scheduled > 0 && logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation("Sent {Count} scheduled request(s).", scheduled);
             }
 
             if (processed > 0 && logger.IsEnabled(LogLevel.Information))

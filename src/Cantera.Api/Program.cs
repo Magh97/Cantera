@@ -169,6 +169,7 @@ builder.Services.AddScoped<ReadAssignmentHandler>();
 builder.Services.AddScoped<AssignmentQueueHandlers>();
 builder.Services.AddScoped<RequestTimelineHandler>();
 builder.Services.AddScoped<SubmitRequestHandler>();
+builder.Services.AddScoped<RequestSendService>();
 builder.Services.AddScoped<CancelScheduleHandler>();
 builder.Services.AddScoped<DecideRequestHandler>();
 builder.Services.AddScoped<CancelRequestHandler>();

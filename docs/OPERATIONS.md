@@ -268,6 +268,7 @@ The application is stateless apart from the storage root; scaling is a bigger ho
 | Mailbox poll | 2 minutes | Worker | No poll in 30 minutes is an alert |
 | Outbox sender | 30 seconds | Worker | `failed` rows above 10 per hour |
 | Offer expiry | Hourly | Worker | One notification per expired offer |
+| Scheduled request send | Every worker pass | Worker | A request past its instant without sending is a log line |
 | Retention sweep | Daily 03:00 | Worker | Report of processed records in the log |
 | Backup | Daily, configured hour | Host scheduler | Missing file for 26 hours |
 

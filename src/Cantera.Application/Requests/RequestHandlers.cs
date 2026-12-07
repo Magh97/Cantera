@@ -155,6 +155,13 @@ public interface IRequestDirectory
 
     Task<RequestView> CancelScheduleAsync(HeadcountRequest request, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// V2-048. The drafts whose scheduled instant has arrived and that have not left yet, oldest
+    /// first. The job sends them through the same path as a manual submission.
+    /// </summary>
+    Task<IReadOnlyList<HeadcountRequest>> DueScheduledAsync(
+        DateTimeOffset now, CancellationToken cancellationToken);
+
     Task<RequestView> CancelAsync(HeadcountRequest request, string reason, CancellationToken cancellationToken);
 
     /// <summary>
@@ -529,9 +536,7 @@ public sealed class CreateRequestHandler(
 /// </summary>
 public sealed class SubmitRequestHandler(
     IRequestDirectory requests,
-    ITemplateDirectory templates,
-    ApprovalChainResolver chain,
-    IUserDirectory users,
+    RequestSendService sender,
     IClock clock)
 {
     public async Task<RequestView> HandleAsync(
@@ -540,6 +545,30 @@ public sealed class SubmitRequestHandler(
         var request = await requests.FindAsync(id, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "The request does not exist.");
 
+        if (sendAt is { } scheduled)
+        {
+            await sender.EnsureCompleteAsync(request, cancellationToken);
+            request.Schedule(scheduled, clock.UtcNow);
+            return await requests.ScheduleAsync(request, cancellationToken);
+        }
+
+        return await sender.SendAsync(request, sentAt: null, cancellationToken);
+    }
+}
+
+/// <summary>
+/// V2-048. The one path that sends a request, shared by the submit route and the scheduled job: the
+/// completeness is checked, the state moves, the automatic level records itself and the notice goes
+/// to the first level a person holds. A scheduled send stamps the instant it left.
+/// </summary>
+public sealed class RequestSendService(
+    IRequestDirectory requests,
+    ITemplateDirectory templates,
+    ApprovalChainResolver chain,
+    IUserDirectory users)
+{
+    public async Task EnsureCompleteAsync(HeadcountRequest request, CancellationToken cancellationToken)
+    {
         if (request.Justification.Trim().Length < HeadcountRequest.MinimumJustificationLength)
         {
             throw new DomainException(
@@ -572,14 +601,15 @@ public sealed class SubmitRequestHandler(
                 "The job template is retired; submit against an active version.",
                 field: "templateId");
         }
+    }
 
-        if (sendAt is { } scheduled)
-        {
-            request.Schedule(scheduled, clock.UtcNow);
-            return await requests.ScheduleAsync(request, cancellationToken);
-        }
+    public async Task<RequestView> SendAsync(
+        HeadcountRequest request, DateTimeOffset? sentAt, CancellationToken cancellationToken)
+    {
+        await EnsureCompleteAsync(request, cancellationToken);
 
         request.Submit();
+        request.SentAt = sentAt;
 
         var expected = await chain.ResolveAsync(request, cancellationToken);
         var first = expected[0];

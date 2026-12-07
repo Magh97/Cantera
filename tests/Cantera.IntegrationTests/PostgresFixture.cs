@@ -80,6 +80,7 @@ public sealed class PostgresFixture : IAsyncLifetime
             .Build();
 
         var services = new ServiceCollection();
+        services.AddLogging();
         services.AddInfrastructure(configuration);
         services.AddSingleton<IClock>(Clock);
         services.AddScoped<Cantera.Application.Iam.Login.LoginHandler>();

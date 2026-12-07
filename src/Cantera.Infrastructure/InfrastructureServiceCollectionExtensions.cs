@@ -112,6 +112,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IRequestDirectory, EfRequestDirectory>();
         services.AddScoped<IRequestApproverDirectory, EfRequestApproverDirectory>();
         services.AddScoped<IRequestApproverAdminDirectory, EfRequestApproverDirectory>();
+        services.AddScoped<RequestSendService>();
+        services.AddScoped<ApprovalChainResolver>();
         services.AddScoped<IAssignmentDirectory, EfAssignmentDirectory>();
         services.AddScoped<INotifier, EfNotifier>();
         services.AddScoped<INotificationTemplateDirectory, EfNotificationTemplateDirectory>();
@@ -156,6 +158,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IInterviewDirectory, EfInterviewDirectory>();
         services.AddScoped<IOfferDirectory, EfOfferDirectory>();
         services.AddScoped<IExpireOffersJob, EfExpireOffersJob>();
+        services.AddScoped<ISendScheduledRequestsJob, EfSendScheduledRequestsJob>();
         services.AddScoped<IReportDirectory, EfReportDirectory>();
         services.AddScoped<IStageDirectory, EfStageDirectory>();
         services.AddScoped<ITenantExport, EfTenantExport>();
