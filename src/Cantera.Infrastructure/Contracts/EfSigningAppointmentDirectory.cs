@@ -1,5 +1,6 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Contracts;
+using Cantera.Application.Notifications;
 using Cantera.Domain.Common;
 using Cantera.Domain.Contracts;
 using Cantera.Infrastructure.Persistence;
@@ -16,6 +17,7 @@ public sealed class EfSigningAppointmentDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
     IAuditWriter audit,
+    INotifier notifier,
     IClock clock) : ISigningAppointmentDirectory
 {
     public async Task<IReadOnlyList<SigningAppointmentView>> ListForApplicationAsync(
@@ -78,6 +80,8 @@ public sealed class EfSigningAppointmentDirectory(
             reason: null,
             cancellationToken);
 
+        await NotifyAsync(applicationId, NotificationKeys.SigningScheduled, appointment.Id, cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
         return ToView(appointment);
     }
@@ -128,6 +132,8 @@ public sealed class EfSigningAppointmentDirectory(
             reason: current.ChangeReason,
             cancellationToken);
 
+        await NotifyAsync(current.ApplicationId, NotificationKeys.SigningRescheduled, next.Id, cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
         return ToView(next);
     }
@@ -152,6 +158,8 @@ public sealed class EfSigningAppointmentDirectory(
             after: new { status = "cancelled" },
             reason: appointment.CancelReason,
             cancellationToken);
+
+        await NotifyAsync(appointment.ApplicationId, NotificationKeys.SigningCancelled, appointment.Id, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return ToView(appointment);
@@ -183,6 +191,20 @@ public sealed class EfSigningAppointmentDirectory(
         SigningAppointment.WordOf(appointment.Status),
         appointment.CancelReason ?? appointment.ChangeReason,
         appointment.CreatedAt);
+
+    private async Task NotifyAsync(
+        Guid applicationId, string template, Guid appointmentId, CancellationToken cancellationToken)
+    {
+        var email = await (
+            from application in db.Applications.AsNoTracking()
+            join candidate in db.Candidates.AsNoTracking() on application.CandidateId equals candidate.Id
+            where application.Id == applicationId
+            select candidate.Email).SingleOrDefaultAsync(cancellationToken);
+
+        await notifier.QueueAsync(
+            [new RequestNotification(template, email ?? string.Empty, appointmentId)],
+            cancellationToken);
+    }
 
     private Guid TenantId() =>
         currentTenant.TenantId

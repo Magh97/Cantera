@@ -1,4 +1,5 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Notifications;
 using Cantera.Application.Requests;
 using Cantera.Domain.Common;
 using Cantera.Domain.Org;
@@ -16,6 +17,7 @@ public sealed class EfTerminationScheduleDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
     IAuditWriter audit,
+    INotifier notifier,
     IClock clock) : ITerminationScheduleDirectory
 {
     public async Task<TerminationScheduleView> CancelAsync(
@@ -53,6 +55,7 @@ public sealed class EfTerminationScheduleDirectory(
             reason: reason,
             cancellationToken);
 
+        await NotifyAsync(request, NotificationKeys.TerminationCancelled, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return View(request, employee);
@@ -93,9 +96,23 @@ public sealed class EfTerminationScheduleDirectory(
             reason: reason,
             cancellationToken);
 
+        await NotifyAsync(request, NotificationKeys.TerminationRescheduled, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return View(request, employee);
+    }
+
+    private async Task NotifyAsync(
+        HeadcountRequest request, string template, CancellationToken cancellationToken)
+    {
+        var email = await db.UserAccounts.AsNoTracking()
+            .Where(user => user.Id == request.RequesterId)
+            .Select(user => user.Email)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        await notifier.QueueAsync(
+            [new RequestNotification(template, email ?? string.Empty, request.Id)],
+            cancellationToken);
     }
 
     private async Task<(HeadcountRequest Request, Employee Employee, DateOnly Today)> LoadAsync(

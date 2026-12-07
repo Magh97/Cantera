@@ -1,4 +1,5 @@
 using Cantera.Application.Abstractions;
+using Cantera.Application.Notifications;
 using Cantera.Application.Org.Employees;
 using Cantera.Domain.Org;
 using Cantera.Infrastructure.Persistence;
@@ -14,6 +15,7 @@ public sealed class EfCloseScheduledEmployeesJob(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
     IAuditWriter audit,
+    INotifier notifier,
     IClock clock) : ICloseScheduledEmployeesJob
 {
     public async Task<int> RunAsync(CancellationToken cancellationToken)
@@ -42,6 +44,24 @@ public sealed class EfCloseScheduledEmployeesJob(
             employee.ScheduledTerminationDate = null;
             employee.ScheduledTerminationKind = null;
             employee.ScheduledTerminationReason = null;
+
+            // V2-081. A temporary hire ends with the notice its contract names.
+            if (!string.IsNullOrWhiteSpace(employee.WorkEmail))
+            {
+                var contractId = await (
+                    from candidate in db.Candidates.AsNoTracking()
+                    join application in db.Applications.AsNoTracking() on candidate.Id equals application.CandidateId
+                    join hiring in db.Contracts.AsNoTracking() on application.Id equals hiring.ApplicationId
+                    where candidate.Email == employee.WorkEmail
+                    select (Guid?)hiring.Id).FirstOrDefaultAsync(cancellationToken);
+
+                if (contractId is { } ended)
+                {
+                    await notifier.QueueAsync(
+                        [new RequestNotification(NotificationKeys.ContractEnded, employee.WorkEmail, ended)],
+                        cancellationToken);
+                }
+            }
 
             await audit.WriteAsync(
                 entity: "employee",

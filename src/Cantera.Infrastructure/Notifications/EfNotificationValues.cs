@@ -37,7 +37,8 @@ public sealed class EfNotificationValues(
             return values;
         }
 
-        if (row.TemplateKey.StartsWith("request.", StringComparison.Ordinal))
+        if (row.TemplateKey.StartsWith("request.", StringComparison.Ordinal)
+            || row.TemplateKey.StartsWith("termination.", StringComparison.Ordinal))
         {
             await ResolveRequestAsync(id, values, cancellationToken);
         }
@@ -58,6 +59,18 @@ public sealed class EfNotificationValues(
         else if (row.TemplateKey.StartsWith("application.", StringComparison.Ordinal))
         {
             await ResolveApplicationAsync(id, values, cancellationToken);
+        }
+        else if (row.TemplateKey.StartsWith("signing.", StringComparison.Ordinal))
+        {
+            await ResolveSigningAsync(id, values, cancellationToken);
+        }
+        else if (row.TemplateKey == NotificationKeys.ContractEnded)
+        {
+            await ResolveContractEndedAsync(id, values, cancellationToken);
+        }
+        else if (row.TemplateKey.StartsWith("employee.", StringComparison.Ordinal))
+        {
+            await ResolveEmployeeAsync(id, values, cancellationToken);
         }
         else if (row.TemplateKey.StartsWith("offer.", StringComparison.Ordinal))
         {
@@ -161,6 +174,75 @@ public sealed class EfNotificationValues(
         if (interview is not null)
         {
             await FillApplicationAsync(interview.ApplicationId, values, cancellationToken);
+        }
+    }
+
+    /// <summary>V2-081. A signing notice names the offered instant and, when cancelled, its reason.</summary>
+    private async Task ResolveSigningAsync(
+        Guid id, Dictionary<string, string> values, CancellationToken cancellationToken)
+    {
+        var appointment = await db.SigningAppointments.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
+
+        if (appointment is null)
+        {
+            return;
+        }
+
+        values["fecha"] = appointment.ScheduledAt.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+
+        var reason = appointment.CancelReason ?? appointment.ChangeReason;
+
+        if (!string.IsNullOrWhiteSpace(reason))
+        {
+            values["motivo"] = reason;
+        }
+
+        await FillApplicationAsync(appointment.ApplicationId, values, cancellationToken);
+    }
+
+    private async Task ResolveContractEndedAsync(
+        Guid id, Dictionary<string, string> values, CancellationToken cancellationToken)
+    {
+        var contract = await db.Contracts.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
+
+        if (contract is null)
+        {
+            return;
+        }
+
+        await FillApplicationAsync(contract.ApplicationId, values, cancellationToken);
+
+        if (contract.EndDate is { } end)
+        {
+            values["fecha"] = end.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+        }
+    }
+
+    private async Task ResolveEmployeeAsync(
+        Guid id, Dictionary<string, string> values, CancellationToken cancellationToken)
+    {
+        var employee = await db.Employees.AsNoTracking()
+            .SingleOrDefaultAsync(candidate => candidate.Id == id, cancellationToken);
+
+        if (employee is null)
+        {
+            return;
+        }
+
+        values["candidato"] = employee.FullName;
+
+        var date = employee.TerminationDate ?? employee.ScheduledTerminationDate;
+
+        if (date is { } day)
+        {
+            values["fecha"] = day.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+        }
+
+        if (!string.IsNullOrWhiteSpace(employee.TerminationReason ?? employee.ScheduledTerminationReason))
+        {
+            values["motivo"] = employee.TerminationReason ?? employee.ScheduledTerminationReason!;
         }
     }
 

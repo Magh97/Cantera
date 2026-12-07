@@ -20,6 +20,12 @@ public static class NotificationKeys
     public const string InterviewProposalRejected = "interview.proposal.rejected";
     public const string FinalistProposed = "finalist.proposed";
     public const string FinalistValidated = "finalist.validated";
+    public const string SigningScheduled = "signing.scheduled";
+    public const string SigningRescheduled = "signing.rescheduled";
+    public const string SigningCancelled = "signing.cancelled";
+    public const string ContractEnded = "contract.ended";
+    public const string TerminationCancelled = "termination.cancelled";
+    public const string TerminationRescheduled = "termination.rescheduled";
     public const string OfferExtended = "offer.extended";
     public const string OfferExpired = "offer.expired";
     public const string ContractRegistered = "contract.registered";
@@ -108,6 +114,30 @@ public static class NotificationCatalog
             NotificationKeys.FinalistValidated,
             "Tu postulación avanza",
             "Hola {candidato},\n\nTu postulación a {puesto} quedó validada como finalista.\n\nCantera"),
+        (
+            NotificationKeys.SigningScheduled,
+            "Cita de firma para {puesto}",
+            "Hola {candidato},\n\nTu cita de firma para {puesto} quedó agendada para {fecha}.\n\nCantera"),
+        (
+            NotificationKeys.SigningRescheduled,
+            "Cita de firma reprogramada",
+            "Hola {candidato},\n\nTu cita de firma para {puesto} se movió a {fecha}.\n\nCantera"),
+        (
+            NotificationKeys.SigningCancelled,
+            "Cita de firma cancelada",
+            "Hola {candidato},\n\nTu cita de firma para {puesto} fue cancelada: {motivo}.\n\nCantera"),
+        (
+            NotificationKeys.ContractEnded,
+            "Fin de tu contrato temporal",
+            "Hola {candidato},\n\nTu contrato temporal terminó el {fecha}. Gracias por tu trabajo.\n\nCantera"),
+        (
+            NotificationKeys.TerminationCancelled,
+            "Baja cancelada",
+            "La baja de la solicitud {folio} fue cancelada: {motivo}.\n\nCantera"),
+        (
+            NotificationKeys.TerminationRescheduled,
+            "Baja reprogramada",
+            "La baja de la solicitud {folio} se movió al {fecha}: {motivo}.\n\nCantera"),
         (
             NotificationKeys.OfferExtended,
             "Tu oferta para {puesto}",

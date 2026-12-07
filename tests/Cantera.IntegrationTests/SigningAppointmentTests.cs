@@ -86,6 +86,17 @@ public sealed class SigningAppointmentTests : IClassFixture<PostgresFixture>
             new { scheduledAt = scheduledAt.AddDays(3), durationMin = 30, mode = "in_person" },
             CancellationToken.None);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, noPlace.StatusCode);
+
+        await using var db = _fixture.CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+        var notices = await db.NotificationLog.AsNoTracking()
+            .Where(row => row.SubjectRef == first.Id || row.SubjectRef == second.Id)
+            .Select(row => row.TemplateKey)
+            .ToListAsync();
+        Assert.Contains("signing.scheduled", notices);
+        Assert.Contains("signing.rescheduled", notices);
+        Assert.Contains("signing.cancelled", notices);
+        await transaction.CommitAsync();
     }
 
     [Fact]

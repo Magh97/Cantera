@@ -141,6 +141,14 @@ public sealed class TerminationApprovalTests : IClassFixture<PostgresFixture>
             var cancelledRequest = await db.HeadcountRequests.AsNoTracking()
                 .SingleAsync(row => row.Id == futureRequest.Id);
             Assert.Equal(RequestStatus.Cancelled, cancelledRequest.Status);
+
+            var notices = await db.NotificationLog.AsNoTracking()
+                .Where(row => row.SubjectRef == futureRequest.Id)
+                .Select(row => row.TemplateKey)
+                .ToListAsync();
+            Assert.Contains("termination.rescheduled", notices);
+            Assert.Contains("termination.cancelled", notices);
+
             await transaction.CommitAsync();
         }
     }

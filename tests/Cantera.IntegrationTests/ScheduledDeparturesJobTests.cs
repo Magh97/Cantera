@@ -1,6 +1,7 @@
 using Cantera.Application.Abstractions;
 using Cantera.Domain.Org;
 using Cantera.Infrastructure.Audit;
+using Cantera.Infrastructure.Notifications;
 using Cantera.Infrastructure.Org;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +28,11 @@ public sealed class ScheduledDeparturesJobTests : IClassFixture<PostgresFixture>
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Login.Id);
         var job = new EfCloseScheduledEmployeesJob(
-            db, tenant, new EfAuditWriter(db, new Actor(Guid.NewGuid()), tenant), _fixture.Clock);
+            db,
+            tenant,
+            new EfAuditWriter(db, new Actor(Guid.NewGuid()), tenant),
+            new EfNotifier(db, tenant),
+            _fixture.Clock);
 
         var closed = await job.RunAsync(CancellationToken.None);
         Assert.Equal(1, closed);
