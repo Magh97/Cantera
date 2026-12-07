@@ -95,6 +95,39 @@ public static class ReportEndpoints
             .WithSummary("Response, aging, stage duration and time to fill")
             .RequireSignedIn();
 
+        group.MapGet("/time-metrics/export", async (
+                DateOnly? from,
+                DateOnly? to,
+                Guid? organizationId,
+                Guid? recruiterId,
+                CurrentSession session,
+                ReportHandlers handler,
+                CancellationToken cancellationToken) =>
+            {
+                var user = session.Require();
+                var canSeeTeam = user.Roles.Any(role =>
+                    role is Domain.Iam.RoleKeys.RhManager
+                        or Domain.Iam.RoleKeys.Direction
+                        or Domain.Iam.RoleKeys.Administrator);
+
+                if (!canSeeTeam && recruiterId is { } asked && asked != user.Id)
+                {
+                    throw new Cantera.Domain.Common.DomainException(
+                        Cantera.Domain.Common.ErrorCodes.Forbidden,
+                        "A recruiter exports only their own time metrics.",
+                        "recruiterId");
+                }
+
+                var scope = canSeeTeam ? recruiterId : user.Id;
+                var file = await handler.ExportTimeMetricsAsync(
+                    from, to, organizationId, scope, cancellationToken);
+
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("reports.timeMetrics.export")
+            .WithSummary("The time dashboard as an XLSX")
+            .RequireSignedIn();
+
         group.MapGet("/rejections", async (
                 DateOnly? from,
                 DateOnly? to,

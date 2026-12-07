@@ -94,6 +94,7 @@ public interface IReportDirectory
 public sealed class ReportHandlers(
     IReportDirectory reports,
     ITimeMetricsDirectory times,
+    ITimeMetricsExport timeExport,
     OrganizationScopeContext visible,
     IClock clock)
 {
@@ -133,6 +134,20 @@ public sealed class ReportHandlers(
         }
 
         return await times.ReadAsync(Range(from, to), organizationId, recruiterId, cancellationToken);
+    }
+
+    public async Task<TimeMetricsReportFile> ExportTimeMetricsAsync(
+        DateOnly? from, DateOnly? to, Guid? organizationId, Guid? recruiterId, CancellationToken cancellationToken)
+    {
+        var allowed = await visible.AllowedAsync(cancellationToken);
+
+        if (organizationId is { } id && allowed is not null && !allowed.Contains(id))
+        {
+            throw new Cantera.Domain.Common.DomainException(
+                Cantera.Domain.Common.ErrorCodes.NotFound, "The organization does not exist.");
+        }
+
+        return await timeExport.ExportAsync(Range(from, to), organizationId, recruiterId, cancellationToken);
     }
 
     public async Task<TerminationReport> TerminationsAsync(

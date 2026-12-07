@@ -221,7 +221,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | RPT-02 | `GET /reports/time-to-fill` | headcount_request, contract | unit: business-day subtraction |
 | RPT-03 | `GET /reports/cost-per-hire` | publication_record, contract | unit: zero-cost hires explicit |
 | RPT-04 | `GET /reports/sources` | application | integration: totals reconcile |
-| RPT-05 | `GET /reports/sla` `GET /reports/time-metrics` | application, pipeline_stage | integration: median and share; V2-093 response, aging, stage and time to fill with the calendar |
+| RPT-05 | `GET /reports/sla` `GET /reports/time-metrics` `GET /reports/time-metrics/export` | application, pipeline_stage | integration: median and share; V2-093 response, aging, stage and time to fill with the calendar; V2-098 the XLSX repeats the same figures |
 | RPT-06 | `GET /reports/rejections` | stage_transition | integration: sums to rejected total |
 | RPT-07 | `GET /reports/terminations` | employee | integration: sums to roster transitions |
 

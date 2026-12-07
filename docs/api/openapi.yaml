@@ -1529,6 +1529,14 @@ paths:
       responses:
         "200": { description: Time metrics of the range }
         "403": { description: FORBIDDEN, only RH or Administration }
+  /reports/time-metrics/export:
+    get:
+      tags: [Reports]
+      summary: The time dashboard as an XLSX
+      x-status: v2.0
+      responses:
+        "200": { description: XLSX with Resumen, Aging, Etapas and Reclutadores }
+        "403": { description: FORBIDDEN }
   /reports/sla:
     get:
       tags: [Reports]

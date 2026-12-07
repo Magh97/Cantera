@@ -161,6 +161,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IBusinessCalendarDirectory, EfBusinessCalendarDirectory>();
         services.AddScoped<IWorkingDays, EfWorkingDays>();
         services.AddScoped<ITimeMetricsDirectory, EfTimeMetricsDirectory>();
+        services.AddScoped<ITimeMetricsExport, EfTimeMetricsExport>();
         services.AddScoped<Cantera.Application.Audit.IProcessEventBackfill, EfProcessEventBackfill>();
         services.AddScoped<IHealthExportDirectory, EfHealthExportDirectory>();
         services.AddSingleton<IPortalAccessLink, PortalAccessLink>();

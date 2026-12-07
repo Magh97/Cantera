@@ -50,6 +50,27 @@ public sealed class TimeMetricsTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public async Task The_dashboard_exports_a_workbook()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var client = factory.CreateClient();
+        var login = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new { email = PostgresFixture.LoginEmail, password = "Cantera.2026!" },
+            CancellationToken.None);
+        login.EnsureSuccessStatusCode();
+        var token = (await login.Content.ReadFromJsonAsync<TokenBody>(CancellationToken.None))!.AccessToken;
+        client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var response = await client.GetAsync("/api/v1/reports/time-metrics/export", CancellationToken.None);
+        Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            response.Content.Headers.ContentType?.MediaType);
+        Assert.True((await response.Content.ReadAsByteArrayAsync(CancellationToken.None)).Length > 0);
+    }
+
+    [Fact]
     public async Task A_recruiter_reads_only_their_own_time_metrics()
     {
         var suffix = Guid.NewGuid().ToString("N")[..6];

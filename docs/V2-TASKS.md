@@ -2,7 +2,7 @@
 
 **Estado:** `2.0.7` cerrada el 2026-12-07 con 7 tareas.
 
-**Progreso:** V2-001 a V2-097 cerradas. 2.0.1 a 2.0.7 completas. 2.0.8 en curso: V2-090 a V2-097 cerradas (eventos, calendario, días, métricas, SLA, tableros y backfill); sigue V2-098, exportar los tableros.
+**Progreso:** V2-001 a V2-098 cerradas. 2.0.1 a 2.0.7 completas. 2.0.8 en curso: V2-090 a V2-098 cerradas (eventos, calendario, días, métricas, SLA, tableros, backfill y export); sigue V2-099, aging y alertas.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 
