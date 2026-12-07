@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Cantera.Domain.Iam;
 using Cantera.Domain.Org;
+using Cantera.Infrastructure.Org;
+using Cantera.Infrastructure.Persistence;
 
 namespace Cantera.IntegrationTests;
 
@@ -67,6 +69,18 @@ public sealed class BusinessCalendarTests : IClassFixture<PostgresFixture>
             $"/api/v1/organizations/{organizationId}/business-calendar", CancellationToken.None);
         var only = Assert.Single(read!.Holidays);
         Assert.Equal("2027-02-05", only.Date);
+
+        await using var db = _fixture.CreateContext();
+        await using var workingTransaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+        var tenant = new CurrentTenant();
+        tenant.Bind(_fixture.Login.Id);
+        var working = new EfWorkingDays(db, tenant);
+
+        Assert.Equal(1, await working.BetweenAsync(
+            new DateOnly(2027, 2, 4),
+            new DateOnly(2027, 2, 8),
+            organizationId,
+            CancellationToken.None));
     }
 
     [Fact]

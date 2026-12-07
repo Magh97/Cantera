@@ -2,7 +2,7 @@
 
 **Estado:** `2.0.7` cerrada el 2026-12-07 con 7 tareas.
 
-**Progreso:** V2-001 a V2-091 cerradas. 2.0.1 a 2.0.7 completas. 2.0.8 en curso: V2-090 y V2-091 cerradas (eventos y calendario); sigue V2-092, días hábiles en los cálculos.
+**Progreso:** V2-001 a V2-092 cerradas. 2.0.1 a 2.0.7 completas. 2.0.8 en curso: V2-090 a V2-092 cerradas (eventos, calendario y días hábiles); sigue V2-093, métricas de tiempo.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 

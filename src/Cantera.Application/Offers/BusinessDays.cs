@@ -32,7 +32,10 @@ public static class BusinessDays
     /// The days that passed between two dates, counting the weekdays after the first and up to the
     /// second. The same day is zero, which is what a same-day approval and contract means.
     /// </summary>
-    public static int Between(DateOnly from, DateOnly to)
+    public static int Between(DateOnly from, DateOnly to) => Between(from, to, null);
+
+    /// <summary>V2-092. The same count with the organization's holidays taken out.</summary>
+    public static int Between(DateOnly from, DateOnly to, IReadOnlySet<DateOnly>? holidays)
     {
         if (to < from)
         {
@@ -46,7 +49,8 @@ public static class BusinessDays
         {
             date = date.AddDays(1);
 
-            if (date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
+            if (date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)
+                && (holidays is null || !holidays.Contains(date)))
             {
                 days++;
             }

@@ -20,7 +20,8 @@ namespace Cantera.Infrastructure.Reports;
 public sealed class EfReportDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
-    IClock clock) : IReportDirectory
+    IClock clock,
+    Cantera.Application.Org.Calendar.IWorkingDays? workingDays = null) : IReportDirectory
 {
     public async Task<FunnelReport> FunnelAsync(
         ReportRange range, IReadOnlySet<Guid>? organizations, CancellationToken cancellationToken)
@@ -75,6 +76,13 @@ public sealed class EfReportDirectory(
             .ToListAsync(cancellationToken);
 
         var context = await ContractContextAsync(contracts, organizations, cancellationToken);
+
+        var unitIds = context.Vacancies.Values.Select(vacancy => vacancy.UnitId).Distinct().ToList();
+        var units = await db.OrgUnits.AsNoTracking()
+            .Where(unit => unitIds.Contains(unit.Id))
+            .Select(unit => new { unit.Id, unit.OrganizationId })
+            .ToDictionaryAsync(unit => unit.Id, unit => unit.OrganizationId, cancellationToken);
+
         var entries = new List<(Guid VacancyId, string Title, int Days)>();
 
         foreach (var contract in contracts)
@@ -86,9 +94,12 @@ public sealed class EfReportDirectory(
                 continue;
             }
 
-            var days = BusinessDays.Between(
-                DateOnly.FromDateTime(approvedAt.UtcDateTime),
-                DateOnly.FromDateTime(contract.RegisteredAt.UtcDateTime));
+            var startDay = DateOnly.FromDateTime(approvedAt.UtcDateTime);
+            var endDay = DateOnly.FromDateTime(contract.RegisteredAt.UtcDateTime);
+            var organizationId = units.GetValueOrDefault(vacancy.UnitId);
+            var days = workingDays is null
+                ? BusinessDays.Between(startDay, endDay)
+                : await workingDays.BetweenAsync(startDay, endDay, organizationId, cancellationToken);
 
             entries.Add((vacancy.Id, vacancy.TemplateSnapshot.PositionTitle, days));
         }
@@ -299,7 +310,7 @@ public sealed class EfReportDirectory(
         }
 
         var active = await activeQuery
-            .Select(row => new { row.CurrentStageId, row.CurrentSince })
+            .Select(row => new { row.CurrentStageId, row.CurrentSince, row.OrganizationId })
             .ToListAsync(cancellationToken);
 
         var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
@@ -322,14 +333,34 @@ public sealed class EfReportDirectory(
                 var entryAt = entry
                     ?? (created.TryGetValue(exit.ApplicationId, out var at) ? at : exit.OccurredAt);
 
-                durations.Add(BusinessDays.Between(
-                    DateOnly.FromDateTime(entryAt.UtcDateTime),
-                    DateOnly.FromDateTime(exit.OccurredAt.UtcDateTime)));
+                var entryDate = DateOnly.FromDateTime(entryAt.UtcDateTime);
+                var exitDate = DateOnly.FromDateTime(exit.OccurredAt.UtcDateTime);
+
+                durations.Add(workingDays is null
+                    ? BusinessDays.Between(entryDate, exitDate)
+                    : await workingDays.BetweenAsync(
+                        entryDate, exitDate, exit.OrganizationId, cancellationToken));
             }
 
             var within = durations.Count(days => days <= stage.SlaDays);
-            var overdue = active.Count(application => application.CurrentStageId == stage.Id
-                && BusinessDays.Between(DateOnly.FromDateTime(application.CurrentSince.UtcDateTime), today) > stage.SlaDays);
+
+            var overdue = 0;
+
+            foreach (var application in active.Where(row => row.CurrentStageId == stage.Id))
+            {
+                var age = workingDays is null
+                    ? BusinessDays.Between(DateOnly.FromDateTime(application.CurrentSince.UtcDateTime), today)
+                    : await workingDays.BetweenAsync(
+                        DateOnly.FromDateTime(application.CurrentSince.UtcDateTime),
+                        today,
+                        application.OrganizationId,
+                        cancellationToken);
+
+                if (age > stage.SlaDays)
+                {
+                    overdue++;
+                }
+            }
 
             rows.Add(new SlaRow(
                 stage.Key,
