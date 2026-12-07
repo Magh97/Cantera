@@ -2,7 +2,7 @@
 
 **Estado:** `2.0.7` cerrada el 2026-12-07 con 7 tareas.
 
-**Progreso:** V2-001 a V2-094 cerradas. 2.0.1 a 2.0.7 completas. 2.0.8 en curso: V2-090 a V2-094 cerradas (eventos, calendario, días, métricas y SLA por reclutador); sigue V2-095, dashboard de Gerencia de RH.
+**Progreso:** V2-001 a V2-095 cerradas. 2.0.1 a 2.0.7 completas. 2.0.8 en curso: V2-090 a V2-095 cerradas (eventos, calendario, días, métricas, SLA y tablero); sigue V2-096, tablero del reclutador.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 

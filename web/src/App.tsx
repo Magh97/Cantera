@@ -10,6 +10,7 @@ import { PublicationTemplatesScreen } from './screens/catalogs/PublicationTempla
 import { DocumentTypesScreen } from './screens/catalogs/DocumentTypesScreen'
 import { ContractTemplatesScreen } from './screens/catalogs/ContractTemplatesScreen'
 import { NotificationCenterScreen } from './screens/notifications/NotificationCenterScreen'
+import { TimeDashboardScreen } from './screens/reports/TimeDashboardScreen'
 import { QuestionnaireList } from './screens/questionnaires/QuestionnaireList'
 import { QuestionnaireEditor } from './screens/questionnaires/QuestionnaireEditor'
 import { StaffList } from './screens/staff/StaffList'
@@ -117,6 +118,7 @@ export default function App() {
           <Route path="candidatos/:id" element={<CandidateDetailScreen />} />
           <Route path="entrevistas" element={<InterviewAgenda />} />
           <Route path="notificaciones" element={<NotificationCenterScreen />} />
+          <Route path="tiempos" element={<TimeDashboardScreen />} />
           <Route path="seguridad" element={<SecurityScreen />} />
           <Route path="reportes" element={<ReportScreen />} />
           <Route path="salud" element={<HealthQuestionnaireScreen />} />

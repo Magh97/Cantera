@@ -130,6 +130,54 @@ function query(range: ReportRange): string {
   return `?${params.toString()}`
 }
 
+export interface StageTimeRow {
+  stageKey: string
+  stageName: string
+  count: number
+  averageDays: number
+  medianDays: number
+  withinSla: number
+  overdue: number
+  slaDays: number
+}
+
+export interface RecruiterSlaRow {
+  recruiterId: string
+  recruiterName: string
+  exits: number
+  withinSla: number
+  overdue: number
+}
+
+export interface TimeMetricsReport {
+  from: string
+  to: string
+  response: { count: number; averageDays: number; medianDays: number }
+  aging: StageTimeRow[]
+  stages: StageTimeRow[]
+  timeToFill: { hires: number; averageDays: number }
+  recruiters: RecruiterSlaRow[]
+}
+
+export function timeMetrics(
+  token: string,
+  range: ReportRange,
+  organizationId?: string,
+  recruiterId?: string,
+): Promise<TimeMetricsReport> {
+  const params = new URLSearchParams({ from: range.from, to: range.to })
+
+  if (organizationId) {
+    params.set('organizationId', organizationId)
+  }
+
+  if (recruiterId) {
+    params.set('recruiterId', recruiterId)
+  }
+
+  return apiRequest<TimeMetricsReport>(`/reports/time-metrics?${params.toString()}`, { token })
+}
+
 export function funnelReport(token: string, range: ReportRange): Promise<FunnelReport> {
   return apiRequest<FunnelReport>(`/reports/funnel${query(range)}`, { token })
 }

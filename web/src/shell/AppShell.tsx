@@ -65,6 +65,9 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
   const canHealth = profile.roles.some((role) =>
     role === 'rh_manager' || role === 'administrator',
   )
+  const canTimes = profile.roles.some((role) =>
+    role === 'rh_manager' || role === 'direction' || role === 'administrator',
+  )
 
   return (
     <div className="shell">
@@ -118,6 +121,20 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
                   09
                 </span>
                 <span>Salud</span>
+              </NavLink>
+            </li>
+          ) : null}
+
+          {canTimes ? (
+            <li>
+              <NavLink
+                to="/tiempos"
+                className={({ isActive }) => (isActive ? 'rail__item rail__item--active' : 'rail__item')}
+              >
+                <span className="rail__folio mono" aria-hidden="true">
+                  11
+                </span>
+                <span>Tiempos</span>
               </NavLink>
             </li>
           ) : null}
