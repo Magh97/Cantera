@@ -79,6 +79,15 @@ public sealed class ClientSubmissionTests : IClassFixture<PostgresFixture>
             CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, rejected.StatusCode);
         Assert.Equal("rejected", (await Body(rejected)).Status);
+
+        var inbox = await client.GetFromJsonAsync<List<InboxBody>>(
+            $"/api/v1/client-submissions?organizationId={seed.OrganizationId}", CancellationToken.None);
+        Assert.Equal(2, inbox!.Count);
+        Assert.Contains(inbox, row => row.Status == "rejected" && row.CandidateName.StartsWith("Envío", StringComparison.Ordinal));
+
+        var foreign = await client.GetAsync(
+            $"/api/v1/client-submissions?organizationId={Guid.NewGuid()}", CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
     }
 
     private async Task<Seed> SeedAsync()
@@ -225,6 +234,8 @@ public sealed class ClientSubmissionTests : IClassFixture<PostgresFixture>
     private sealed record Seed(Guid ApplicationId, Guid OrganizationId, string ClientEmail);
 
     private sealed record SubmissionBody(Guid Id, string Status);
+
+    private sealed record InboxBody(Guid Id, string Status, string CandidateName);
 
     private sealed record TokenBody(string AccessToken);
 }

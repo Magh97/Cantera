@@ -217,7 +217,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 
 | ID | Endpoints | Tables | Tests |
 | :--- | :--- | :--- | :--- |
-| AGY-01 | `GET /applications/{id}/client-submissions` `POST /applications/{id}/client-submissions` `POST /client-submissions/{id}/accept` `POST /client-submissions/{id}/reject` `POST /client-submissions/{id}/withdraw` | client_submission | integration: one active send; the client answers; a rejection needs its reason; the agency withdraws |
+| AGY-01 | `GET /client-submissions` `GET /applications/{id}/client-submissions` `POST /applications/{id}/client-submissions` `POST /client-submissions/{id}/accept` `POST /client-submissions/{id}/reject` `POST /client-submissions/{id}/withdraw` | client_submission | integration: one active send; the client answers; a rejection needs its reason; the agency withdraws |
 
 ### RPT - Reports
 

@@ -7,6 +7,9 @@ namespace Cantera.Application.Clients;
 public sealed record ClientSubmissionView(
     Guid Id,
     Guid ApplicationId,
+    Guid CandidateId,
+    string CandidateName,
+    string VacancyTitle,
     Guid OrganizationId,
     string OrganizationName,
     string Status,

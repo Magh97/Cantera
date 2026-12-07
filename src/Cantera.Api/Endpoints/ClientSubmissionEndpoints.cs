@@ -1,5 +1,7 @@
 using Cantera.Api.Security;
 using Cantera.Application.Clients;
+using Cantera.Application.Org.Organizations;
+using Cantera.Domain.Common;
 using Cantera.Domain.Iam;
 
 namespace Cantera.Api.Endpoints;
@@ -33,6 +35,37 @@ public static class ClientSubmissionEndpoints
             .WithName("client-submissions.send")
             .WithSummary("Send the application to a client organization")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Administrator);
+
+        endpoints.MapGet("/client-submissions", async (
+                Guid? organizationId,
+                CurrentSession session,
+                OrganizationScopeContext allowed,
+                ClientSubmissionHandlers handlers,
+                CancellationToken cancellationToken) =>
+            {
+                _ = session.Require();
+
+                if (organizationId is not { } organization)
+                {
+                    throw new DomainException(
+                        ErrorCodes.ValidationFailed,
+                        "The client organization is required.",
+                        "organizationId");
+                }
+
+                var scope = await allowed.AllowedAsync(cancellationToken);
+
+                if (scope is not null && !scope.Contains(organization))
+                {
+                    throw new DomainException(
+                        ErrorCodes.Forbidden, "The organization belongs to another client.", "organizationId");
+                }
+
+                return Results.Ok(await handlers.ListForOrganizationAsync(organization, cancellationToken));
+            })
+            .WithName("client-submissions.inbox")
+            .WithSummary("The submissions of one client organization")
+            .RequireRoles(RoleKeys.Client, RoleKeys.Administrator);
 
         endpoints.MapPost("/client-submissions/{id:guid}/accept", async (
                 Guid id,

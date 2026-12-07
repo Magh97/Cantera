@@ -219,6 +219,7 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `GET /contract-templates` | 2.0.6 | Contract templates, active and retired |
 | `POST /contract-templates` | 2.0.6 | Create a contract template |
 | `PATCH /contract-templates/{id}` | 2.0.6 | Change or retire a contract template |
+| `GET /client-submissions` | 2.1.0 | The submissions of one client organization |
 | `GET /applications/{id}/client-submissions` | 2.1.0 | Submissions of the application, newest first |
 | `POST /applications/{id}/client-submissions` | 2.1.0 | Send the application to a client |
 | `POST /client-submissions/{id}/accept` | 2.1.0 | Accept the submission as the client |

@@ -28,16 +28,29 @@ public sealed class EfClientSubmissionDirectory(
             from submission in db.ClientSubmissions.AsNoTracking()
             join organization in db.Organizations.AsNoTracking()
                 on submission.OrganizationId equals organization.Id
+            join application in db.Applications.AsNoTracking() on submission.ApplicationId equals application.Id
+            join candidate in db.Candidates.AsNoTracking() on application.CandidateId equals candidate.Id
+            join vacancy in db.Vacancies.AsNoTracking() on application.VacancyId equals vacancy.Id
             where submission.ApplicationId == applicationId
             orderby submission.CreatedAt descending
             select new
             {
                 submission,
                 OrganizationName = organization.Name,
+                application.CandidateId,
+                CandidateName = candidate.FullName,
+                Vacancy = vacancy,
             }).ToListAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
-        return rows.Select(row => View(row.submission, row.OrganizationName)).ToList();
+        return rows
+            .Select(row => View(
+                row.submission,
+                row.CandidateId,
+                row.CandidateName,
+                row.Vacancy.TemplateSnapshot.Name,
+                row.OrganizationName))
+            .ToList();
     }
 
     public async Task<IReadOnlyList<ClientSubmissionView>> ListForOrganizationAsync(
@@ -49,13 +62,30 @@ public sealed class EfClientSubmissionDirectory(
             .SingleOrDefaultAsync(row => row.Id == organizationId, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "The organization does not exist.");
 
-        var rows = await db.ClientSubmissions.AsNoTracking()
-            .Where(row => row.OrganizationId == organizationId)
-            .OrderByDescending(row => row.CreatedAt)
-            .ToListAsync(cancellationToken);
+        var rows = await (
+            from submission in db.ClientSubmissions.AsNoTracking()
+            join application in db.Applications.AsNoTracking() on submission.ApplicationId equals application.Id
+            join candidate in db.Candidates.AsNoTracking() on application.CandidateId equals candidate.Id
+            join vacancy in db.Vacancies.AsNoTracking() on application.VacancyId equals vacancy.Id
+            where submission.OrganizationId == organizationId
+            orderby submission.CreatedAt descending
+            select new
+            {
+                submission,
+                application.CandidateId,
+                CandidateName = candidate.FullName,
+                Vacancy = vacancy,
+            }).ToListAsync(cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
-        return rows.Select(row => View(row, organization.Name)).ToList();
+        return rows
+            .Select(row => View(
+                row.submission,
+                row.CandidateId,
+                row.CandidateName,
+                row.Vacancy.TemplateSnapshot.Name,
+                organization.Name))
+            .ToList();
     }
 
     public async Task<ClientSubmissionView> SendAsync(
@@ -113,8 +143,9 @@ public sealed class EfClientSubmissionDirectory(
             reason: null,
             cancellationToken);
 
+        var names = await NamesAsync(applicationId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return View(submission, organization.Name);
+        return View(submission, names.CandidateId, names.CandidateName, names.VacancyTitle, organization.Name);
     }
 
     public Task<ClientSubmissionView> AcceptAsync(
@@ -181,8 +212,10 @@ public sealed class EfClientSubmissionDirectory(
             .Select(row => row.Name)
             .SingleAsync(cancellationToken);
 
+        var names = await NamesAsync(submission.ApplicationId, cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
-        return View(submission, organizationName);
+        return View(submission, names.CandidateId, names.CandidateName, names.VacancyTitle, organizationName);
     }
 
     private async Task<bool> CanRespondAsync(
@@ -207,9 +240,31 @@ public sealed class EfClientSubmissionDirectory(
                 cancellationToken);
     }
 
-    private static ClientSubmissionView View(ClientSubmission submission, string organizationName) => new(
+    private async Task<(Guid CandidateId, string CandidateName, string VacancyTitle)> NamesAsync(
+        Guid applicationId, CancellationToken cancellationToken)
+    {
+        var row = await (
+            from application in db.Applications.AsNoTracking()
+            join candidate in db.Candidates.AsNoTracking() on application.CandidateId equals candidate.Id
+            join vacancy in db.Vacancies.AsNoTracking() on application.VacancyId equals vacancy.Id
+            where application.Id == applicationId
+            select new { application.CandidateId, CandidateName = candidate.FullName, Vacancy = vacancy })
+            .SingleAsync(cancellationToken);
+
+        return (row.CandidateId, row.CandidateName, row.Vacancy.TemplateSnapshot.Name);
+    }
+
+    private static ClientSubmissionView View(
+        ClientSubmission submission,
+        Guid candidateId,
+        string candidateName,
+        string vacancyTitle,
+        string organizationName) => new(
         submission.Id,
         submission.ApplicationId,
+        candidateId,
+        candidateName,
+        vacancyTitle,
         submission.OrganizationId,
         organizationName,
         ClientSubmission.WordOf(submission.Status),

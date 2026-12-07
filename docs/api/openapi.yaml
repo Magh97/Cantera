@@ -1352,6 +1352,15 @@ paths:
         "404": { description: NOT_FOUND }
         "409": { description: CONFLICT, the name already exists }
         "422": { description: VALIDATION_FAILED }
+  /client-submissions:
+    get:
+      tags: [Agency]
+      summary: The submissions of one client organization
+      x-status: v2.0
+      responses:
+        "200": { description: Submissions with the candidate and its answer }
+        "403": { description: FORBIDDEN, the organization belongs to another client }
+        "422": { description: VALIDATION_FAILED, organizationId is required }
   /applications/{id}/client-submissions:
     get:
       tags: [Agency]
