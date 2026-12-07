@@ -100,6 +100,12 @@ test('the record shows the data, the progress and the document checklist', async
     await route.fulfill({ json: record })
   })
 
+  await page.route('**/api/v1/portal/contract', async (route: Route) => {
+    await route.fulfill({
+      json: { applicationId: null, appointment: null, contract: null },
+    })
+  })
+
   await page.route('**/api/v1/portal/documents', async (route: Route) => {
     if (route.request().method() === 'POST') {
       uploadedDocument = true

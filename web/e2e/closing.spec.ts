@@ -366,13 +366,6 @@ test('the contract blocks registration until the document, then closes the chair
     { decision: 'approve' },
   )
 
-  // V2-073: the contract is registered from a scheduled signing appointment.
-  await sent(request, admin, 'POST', `/api/v1/applications/${setup.applicationId}/signing-appointments`, {
-    scheduledAt: new Date(Date.now() + 2 * 86400000).toISOString(),
-    durationMin: 30,
-    mode: 'phone',
-  })
-
   await signIn(page)
   await openFinalists(page, setup.vacancyId)
 
@@ -384,6 +377,11 @@ test('the contract blocks registration until the document, then closes the chair
 
   await expect(page).toHaveURL(new RegExp(`/vacantes/${setup.vacancyId}/postulaciones/.+/contrato`))
   await expect(page.getByText(/Faltan obligatorios/)).toBeVisible()
+
+  // V2-072: the appointment is scheduled from the contract screen, before the documents.
+  await page.getByLabel('Lugar o enlace').fill('Oficinas centrales')
+  await page.getByRole('button', { name: 'Agendar cita' }).click()
+  await expect(page.getByText('Agendada')).toBeVisible()
 
   const register = page.getByRole('button', { name: 'Registrar el contrato' })
   await expect(register).toBeDisabled()
@@ -410,6 +408,13 @@ test('the contract blocks registration until the document, then closes the chair
 
   await expect(page.getByRole('heading', { name: 'Contrato registrado' })).toBeVisible()
   await expect(page.getByText('1 de 1 plazas')).toBeVisible()
+
+  const appointments = (await (
+    await request.get(`/api/v1/applications/${setup.applicationId}/signing-appointments`, {
+      headers: admin,
+    })
+  ).json()) as { status: string }[]
+  expect(appointments.some((appointment) => appointment.status === 'completed')).toBeTruthy()
 
   await page.getByRole('button', { name: 'Verificar el hash' }).click()
   await expect(page.getByText('El archivo coincide con el hash registrado.')).toBeVisible()
