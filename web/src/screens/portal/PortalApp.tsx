@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useNavigate, useSearchParams } 
 import { ApiFailure } from '../../api/client'
 import {
   clearPortalSession,
+  portalContract,
   portalDocuments,
   portalHealth,
   portalPhotoUrl,
@@ -15,13 +16,14 @@ import {
   uploadPortalPhoto,
   type PortalChecklist,
   type PortalChecklistItem,
+  type PortalContract,
   type PortalHealth,
   type PortalRecord,
 } from '../../api/portal'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
-import { dateTime, finalistState, unlockAt } from '../../i18n/labels'
+import { contractTypeLabel, dateTime, finalistState, unlockAt } from '../../i18n/labels'
 import { PortalHealthSection, type HealthAnswerDraft } from './PortalHealthSection'
 
 /**
@@ -229,6 +231,7 @@ function PortalHome() {
   const [documentBusy, setDocumentBusy] = useState<string | null>(null)
   const [health, setHealth] = useState<PortalHealth | null>(null)
   const [healthAnswers, setHealthAnswers] = useState<Record<string, HealthAnswerDraft>>({})
+  const [contract, setContract] = useState<PortalContract | null>(null)
   const [healthBusy, setHealthBusy] = useState(false)
 
   useEffect(() => {
@@ -265,9 +268,14 @@ function PortalHome() {
   }, [photoUrl])
 
   async function refresh() {
-    const [nextRecord, nextChecklist] = await Promise.all([portalRecord(), portalDocuments()])
+    const [nextRecord, nextChecklist, nextContract] = await Promise.all([
+      portalRecord(),
+      portalDocuments(),
+      portalContract(),
+    ])
     setRecord(nextRecord)
     setChecklist(nextChecklist)
+    setContract(nextContract)
     setForm(FormOf(nextRecord))
     setPhotoUrl(await portalPhotoUrl())
 
@@ -557,6 +565,42 @@ function PortalHome() {
                   </li>
                 ))}
               </ul>
+            </section>
+
+            <section aria-labelledby="portal-contract-title">
+              <h2 id="portal-contract-title">Cita y contrato</h2>
+              {contract?.contract ? (
+                <dl className="facts">
+                  <div className="facts__row">
+                    <dt className="meta">Tipo de contrato</dt>
+                    <dd>{contractTypeLabel(contract.contract.contractType)}</dd>
+                  </div>
+                  <div className="facts__row">
+                    <dt className="meta">Firma</dt>
+                    <dd>{contract.contract.signatureDate}</dd>
+                  </div>
+                  <div className="facts__row">
+                    <dt className="meta">Inicio</dt>
+                    <dd>{contract.contract.startDate}</dd>
+                  </div>
+                  {contract.contract.endDate ? (
+                    <div className="facts__row">
+                      <dt className="meta">Término</dt>
+                      <dd>{contract.contract.endDate}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              ) : contract?.appointment ? (
+                <p>
+                  Tu cita de firma: <strong className="mono">{dateTime(contract.appointment.scheduledAt)}</strong>
+                  <span className="meta">
+                    {' '}
+                    · {contract.appointment.place ?? contract.appointment.mode}
+                  </span>
+                </p>
+              ) : (
+                <p className="meta">Recursos Humanos te avisará cuando agende la cita de firma.</p>
+              )}
             </section>
 
             <section aria-labelledby="portal-health-title">

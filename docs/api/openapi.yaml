@@ -704,6 +704,14 @@ paths:
       responses:
         "200": { description: Percentage, sections, next step and finalist state }
         "404": { description: NOT_FOUND }
+  /portal/contract:
+    get:
+      tags: [Portal]
+      summary: The signing appointment and the registered contract
+      x-status: v2.0
+      responses:
+        "200": { description: Appointment and contract, or nulls when there is none }
+        "401": { description: UNAUTHORIZED }
   /portal/record:
     get:
       tags: [Portal]

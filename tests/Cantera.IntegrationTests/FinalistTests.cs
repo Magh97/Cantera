@@ -203,6 +203,46 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public async Task The_portal_reads_the_signing_appointment_and_the_contract()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        using var admin = await SignedInAsync(factory, PostgresFixture.LoginEmail);
+        var seed = await SeedAsync();
+
+        var appointment = await admin.PostAsJsonAsync(
+            $"/api/v1/applications/{seed.First}/signing-appointments",
+            new { scheduledAt = DateTimeOffset.UtcNow.AddDays(2), durationMin = 30, mode = "phone" },
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, appointment.StatusCode);
+
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent("%PDF-1.7 contrato del portal"u8.ToArray());
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        form.Add(file, "file", "contrato.pdf");
+
+        var registered = await admin.PostAsync(
+            $"/api/v1/applications/{seed.First}/contract?signatureDate=2026-12-20&signerName=Ana%20Firmante&contractType=permanent&startDate=2027-01-05",
+            form,
+            CancellationToken.None);
+        var body = await registered.Content.ReadAsStringAsync(CancellationToken.None);
+        Assert.True(registered.IsSuccessStatusCode, body);
+
+        var tokens = factory.Services.GetRequiredService<ISessionTokens>();
+        var session = tokens.IssuePortal(seed.CandidateId, _fixture.Login.Id);
+        using var portal = factory.CreateClient();
+        portal.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+
+        using var document = System.Text.Json.JsonDocument.Parse(
+            await portal.GetStringAsync("/api/v1/portal/contract", CancellationToken.None));
+        var root = document.RootElement;
+
+        Assert.Equal(seed.First, root.GetProperty("applicationId").GetGuid());
+        Assert.Equal("completed", root.GetProperty("appointment").GetProperty("status").GetString());
+        Assert.Equal("permanent", root.GetProperty("contract").GetProperty("contractType").GetString());
+        Assert.Equal("2027-01-05", root.GetProperty("contract").GetProperty("startDate").GetString());
+    }
+
+    [Fact]
     public async Task A_required_document_without_its_upload_blocks_the_validation()
     {
         using var factory = new CanteraApiFactory(_fixture);

@@ -50,8 +50,18 @@ public sealed class EfPortalRecordDirectory(
         var documentsComplete = (await documentChecklist
             .ChecklistAsync(candidateId, cancellationToken)).Complete;
         var healthComplete = (await healthRecords.GetAsync(candidateId, cancellationToken)).Submitted;
+        var contract = await ContractStateAsync(candidateId, cancellationToken);
 
-        return ToView(candidate, profile, photo, documents, documentsComplete, healthComplete, finalist);
+        return ToView(
+            candidate,
+            profile,
+            photo,
+            documents,
+            documentsComplete,
+            healthComplete,
+            finalist,
+            contract.Scheduled,
+            contract.Registered);
     }
 
     public async Task<PortalRecordView> SavePersonalAsync(
@@ -196,8 +206,17 @@ public sealed class EfPortalRecordDirectory(
         var documentsComplete = (await documentChecklist
             .ChecklistAsync(candidateId, cancellationToken)).Complete;
         var healthComplete = (await healthRecords.GetAsync(candidateId, cancellationToken)).Submitted;
+        var contract = await ContractStateAsync(candidateId, cancellationToken);
         return ToView(
-            candidate, profile, savedPhoto, savedDocuments, documentsComplete, healthComplete, finalist);
+            candidate,
+            profile,
+            savedPhoto,
+            savedDocuments,
+            documentsComplete,
+            healthComplete,
+            finalist,
+            contract.Scheduled,
+            contract.Registered);
     }
 
     private async Task<Candidate> RequireCandidateAsync(
@@ -293,7 +312,9 @@ public sealed class EfPortalRecordDirectory(
         IReadOnlyList<PortalDocumentView> documents,
         bool documentsComplete,
         bool healthComplete,
-        PortalFinalistView? finalist)
+        PortalFinalistView? finalist,
+        bool appointmentScheduled,
+        bool contractRegistered)
     {
         var personal = profile is null
             ? new PortalPersonalView(null, false, null, false, null, null, null, null, null, null, null, null, null, null, null)
@@ -323,13 +344,46 @@ public sealed class EfPortalRecordDirectory(
             candidate.Email,
             candidate.Phone,
             personal,
-            PortalProgress.Compute(personalComplete, photoComplete, documentsComplete, healthComplete),
-            PortalProgress.NextStep(personalComplete, photoComplete, documentsComplete, healthComplete),
+            PortalProgress.Compute(
+                personalComplete,
+                photoComplete,
+                documentsComplete,
+                healthComplete,
+                appointmentScheduled,
+                contractRegistered),
+            PortalProgress.NextStep(
+                personalComplete, photoComplete, documentsComplete, healthComplete, contractRegistered),
             Photo: photo is null
                 ? null
                 : new PortalPhotoView(photo.Id, photo.Mime, photo.CreatedAt),
             Documents: documents,
             Finalist: finalist);
+    }
+
+    /// <summary>V2-074. Whether the candidate has a signing appointment and a registered contract.</summary>
+    private async Task<(bool Scheduled, bool Registered)> ContractStateAsync(
+        Guid candidateId, CancellationToken cancellationToken)
+    {
+        var applicationIds = await db.Applications.AsNoTracking()
+            .Where(application => application.CandidateId == candidateId)
+            .Select(application => application.Id)
+            .ToListAsync(cancellationToken);
+
+        if (applicationIds.Count == 0)
+        {
+            return (false, false);
+        }
+
+        var registered = await db.Contracts.AsNoTracking()
+            .AnyAsync(contract => applicationIds.Contains(contract.ApplicationId), cancellationToken);
+
+        var scheduled = await db.SigningAppointments.AsNoTracking()
+            .AnyAsync(
+                appointment => applicationIds.Contains(appointment.ApplicationId)
+                    && appointment.Status == Domain.Contracts.SigningStatus.Scheduled,
+                cancellationToken);
+
+        return (scheduled, registered);
     }
 
     private Guid TenantId() =>

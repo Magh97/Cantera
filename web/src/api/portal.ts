@@ -139,6 +139,26 @@ export function updatePortalRecord(input: PortalRecordInput): Promise<PortalReco
   })
 }
 
+export interface PortalContract {
+  applicationId: string | null
+  appointment: {
+    scheduledAt: string
+    mode: string
+    place: string | null
+    status: string
+  } | null
+  contract: {
+    contractType: string
+    signatureDate: string
+    startDate: string
+    endDate: string | null
+  } | null
+}
+
+export function portalContract(): Promise<PortalContract> {
+  return apiRequest<PortalContract>('/portal/contract', { token: requireToken() })
+}
+
 export function portalDocuments(): Promise<PortalChecklist> {
   return apiRequest<PortalChecklist>('/portal/documents', { token: requireToken() })
 }

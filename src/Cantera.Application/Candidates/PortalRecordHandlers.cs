@@ -130,7 +130,12 @@ public sealed class ReadPortalProgressHandler(IPortalRecordDirectory records)
 public static class PortalProgress
 {
     public static PortalProgressView Compute(
-        bool personalComplete, bool photoComplete, bool documentsComplete, bool healthComplete)
+        bool personalComplete,
+        bool photoComplete,
+        bool documentsComplete,
+        bool healthComplete,
+        bool appointmentScheduled,
+        bool contractRegistered)
     {
         var sections = new List<PortalSectionView>
         {
@@ -138,7 +143,12 @@ public static class PortalProgress
             new("photo", "Foto del candidato", photoComplete ? "complete" : "pending", true, null),
             new("documents", "Documentos", documentsComplete ? "complete" : "pending", true, null),
             new("health", "Cuestionario de salud", healthComplete ? "complete" : "pending", true, null),
-            new("appointment", "Cita y contrato", "pending", false, "Disponible en 2.0.6"),
+            new(
+                "appointment",
+                "Cita y contrato",
+                contractRegistered ? "complete" : "pending",
+                appointmentScheduled || contractRegistered,
+                contractRegistered ? "Contrato registrado." : appointmentScheduled ? "Cita agendada." : "Aún no hay cita."),
         };
 
         var completed = sections.Count(section => section.Status == "complete");
@@ -151,8 +161,17 @@ public static class PortalProgress
     }
 
     public static string NextStep(
-        bool personalComplete, bool photoComplete, bool documentsComplete, bool healthComplete)
+        bool personalComplete,
+        bool photoComplete,
+        bool documentsComplete,
+        bool healthComplete,
+        bool contractRegistered)
     {
+        if (contractRegistered)
+        {
+            return "Contrato registrado";
+        }
+
         if (!personalComplete)
         {
             return "Datos personales";

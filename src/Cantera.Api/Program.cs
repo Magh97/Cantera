@@ -225,6 +225,7 @@ builder.Services.AddScoped<RejectFinalistHandler>();
 builder.Services.AddScoped<ReadFinalistChecklistHandler>();
 builder.Services.AddScoped<ContractTemplateHandlers>();
 builder.Services.AddScoped<SigningAppointmentHandlers>();
+builder.Services.AddScoped<ReadPortalContractHandler>();
 builder.Services.AddScoped<ExportHealthHandler>();
 builder.Services.AddScoped<SendPortalAccessHandler>();
 builder.Services.AddScoped<QuestionnaireHandlers>();

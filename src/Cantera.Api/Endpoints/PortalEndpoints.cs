@@ -100,6 +100,16 @@ public static class PortalEndpoints
             .WithTags("Portal")
             .RequirePortalSession();
 
+        endpoints.MapGet("/contract", async (
+                CurrentPortalSession session,
+                ReadPortalContractHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.HandleAsync(session.Require().CandidateId, cancellationToken)))
+            .WithName("portal.contract")
+            .WithSummary("The signing appointment and the contract of the candidate")
+            .WithTags("Portal")
+            .RequirePortalSession();
+
         endpoints.MapGet("/health", async (
                 CurrentPortalSession session,
                 ReadPortalHealthHandler handler,
