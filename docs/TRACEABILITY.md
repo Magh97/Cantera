@@ -219,6 +219,9 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 | :--- | :--- | :--- | :--- |
 | AGY-01 | `GET /client-submissions` `GET /applications/{id}/client-submissions` `POST /applications/{id}/client-submissions` `POST /client-submissions/{id}/accept` `POST /client-submissions/{id}/reject` `POST /client-submissions/{id}/withdraw` | client_submission | integration: one active send; the client answers; a rejection needs its reason; the agency withdraws |
 
+| AGY-02 | `GET /placements` `GET /applications/{id}/placement` `GET /organizations/{id}/client-profile` `PUT /organizations/{id}/client-profile` | placement, client_profile | integration: one placement per application; the client reads its own; the percentage is validated |
+| AGY-03 | `GET /placements` `PATCH /placements/{id}/fee` | placement | integration: the amount keeps its percentage and the status moves between pending and paid |
+
 ### RPT - Reports
 
 | Requirement | Endpoints | Tables | Test |

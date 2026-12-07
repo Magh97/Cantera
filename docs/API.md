@@ -220,6 +220,11 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `POST /contract-templates` | 2.0.6 | Create a contract template |
 | `PATCH /contract-templates/{id}` | 2.0.6 | Change or retire a contract template |
 | `GET /client-submissions` | 2.1.0 | The submissions of one client organization |
+| `GET /placements` | 2.1.0 | Placements with client, salary and fee |
+| `GET /applications/{id}/placement` | 2.1.0 | The placement of the application |
+| `PATCH /placements/{id}/fee` | 2.1.0 | Mark the fee pending or paid |
+| `GET /organizations/{id}/client-profile` | 2.1.0 | The client's fee percentage and contact |
+| `PUT /organizations/{id}/client-profile` | 2.1.0 | Change the client's fee percentage or contact |
 | `GET /applications/{id}/client-submissions` | 2.1.0 | Submissions of the application, newest first |
 | `POST /applications/{id}/client-submissions` | 2.1.0 | Send the application to a client |
 | `POST /client-submissions/{id}/accept` | 2.1.0 | Accept the submission as the client |

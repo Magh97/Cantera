@@ -1,6 +1,6 @@
 # Data model
 
-Seventy-seven tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
+Seventy-nine tables in one schema, every one carrying `tenant_id` and a row-level security policy from the first migration. UUIDv7 identifiers, `numeric(19,4)` for money, `timestamptz` for every instant.
 
 **Related:** [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`API.md`](API.md) · [`SPEC.md`](SPEC.md) · ADR [`0002`](adr/0002-tenancy-single-schema-rls.md), [`0007`](adr/0007-uuidv7-money-and-time.md)
 
@@ -26,7 +26,7 @@ TENANT ── IAM ── AUD ── SYS
 | Intake and candidate | 9 | `intake`, `stored_file`, `candidate`, `candidate_profile`, `candidate_portal_identity`, `candidate_document`, `candidate_consent`, `candidate_event`, `finalist` |
 | Questionnaire and pipeline | 13 | `questionnaire`, `questionnaire_question`, `questionnaire_condition`, `vacancy_questionnaire`, `screening_decision`, `pipeline_stage`, `application`, `stage_transition`, `interview_stage`, `interview`, `interview_panel`, `interview_feedback`, `interview_proposal` |
 | Health | 9 | `health_questionnaire`, `health_question`, `health_option`, `health_answer`, `health_condition`, `health_rule`, `health_procedure`, `health_procedure_log`, `health_access_log` |
-| Closing and messaging | 10 | `offer`, `contract`, `contract_template`, `signing_appointment`, `hiring_document`, `client_submission`, `notification_template`, `notification_log`, `in_app_notification`, `notification_event` |
+| Closing and messaging | 12 | `offer`, `contract`, `contract_template`, `signing_appointment`, `hiring_document`, `client_submission`, `placement`, `client_profile`, `notification_template`, `notification_log`, `in_app_notification`, `notification_event` |
 
 ---
 
@@ -1092,6 +1092,34 @@ create table client_submission (
 create unique index client_submission_one_sent
   on client_submission (application_id, organization_id)
   where status = 'sent';
+
+-- V2-115 and V2-117. The hire from a submission, with the fee it was calculated with.
+create table placement (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  application_id  uuid not null unique references application(id),
+  submission_id   uuid not null references client_submission(id),
+  organization_id uuid not null references organization(id),
+  candidate_id    uuid not null references candidate(id),
+  vacancy_id      uuid not null references vacancy(id),
+  start_date      date not null,
+  salary_monthly  numeric(19,4) not null,
+  fee_percentage  numeric(5,2) not null check (fee_percentage between 0 and 100),
+  fee_amount      numeric(19,4) not null,
+  fee_status      text not null default 'pending' check (fee_status in ('pending','paid')),
+  created_at      timestamptz not null
+);
+
+-- V2-122. The client's commercial settings.
+create table client_profile (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  organization_id uuid not null unique references organization(id) on delete cascade,
+  fee_percentage  numeric(5,2) not null default 15 check (fee_percentage between 0 and 100),
+  contact_name    text,
+  contact_email   text,
+  updated_at      timestamptz not null
+);
 
 -- ============================================================ Messaging
 create table notification_template (

@@ -1077,6 +1077,50 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.ToTable("publication_template", (string)null);
                 });
 
+            modelBuilder.Entity("Cantera.Domain.Clients.ClientProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContactEmail")
+                        .HasColumnType("text")
+                        .HasColumnName("contact_email");
+
+                    b.Property<string>("ContactName")
+                        .HasColumnType("text")
+                        .HasColumnName("contact_name");
+
+                    b.Property<decimal>("FeePercentage")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(15m)
+                        .HasColumnName("fee_percentage");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId")
+                        .IsUnique()
+                        .HasDatabaseName("client_profile_organization");
+
+                    b.ToTable("client_profile", null, t =>
+                        {
+                            t.HasCheckConstraint("client_profile_percentage_check", "fee_percentage between 0 and 100");
+                        });
+                });
+
             modelBuilder.Entity("Cantera.Domain.Clients.ClientSubmission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1144,6 +1188,79 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.ToTable("client_submission", null, t =>
                         {
                             t.HasCheckConstraint("client_submission_status_check", "status in ('sent','accepted','rejected','withdrawn')");
+                        });
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Clients.Placement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<Guid>("CandidateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("candidate_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("FeeAmount")
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("fee_amount");
+
+                    b.Property<decimal>("FeePercentage")
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("fee_percentage");
+
+                    b.Property<string>("FeeStatus")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("fee_status");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<decimal>("SalaryMonthly")
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("salary_monthly");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submission_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("VacancyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("vacancy_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicationId")
+                        .IsUnique()
+                        .HasDatabaseName("placement_application");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("SubmissionId");
+
+                    b.ToTable("placement", null, t =>
+                        {
+                            t.HasCheckConstraint("placement_fee_status_check", "fee_status in ('pending','paid')");
+
+                            t.HasCheckConstraint("placement_percentage_check", "fee_percentage between 0 and 100");
                         });
                 });
 
@@ -4813,6 +4930,15 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Cantera.Domain.Clients.ClientProfile", b =>
+                {
+                    b.HasOne("Cantera.Domain.Org.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Cantera.Domain.Clients.ClientSubmission", b =>
                 {
                     b.HasOne("Cantera.Domain.Pipeline.CandidateApplication", null)
@@ -4830,6 +4956,27 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.HasOne("Cantera.Domain.Iam.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("SentBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Clients.Placement", b =>
+                {
+                    b.HasOne("Cantera.Domain.Pipeline.CandidateApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Org.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Clients.ClientSubmission", null)
+                        .WithMany()
+                        .HasForeignKey("SubmissionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

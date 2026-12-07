@@ -167,6 +167,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IAgingAlertsJob, EfAgingAlertsJob>();
         services.AddScoped<Cantera.Application.Audit.IProcessEventBackfill, EfProcessEventBackfill>();
         services.AddScoped<IClientSubmissionDirectory, EfClientSubmissionDirectory>();
+        services.AddScoped<IPlacementDirectory, EfPlacementDirectory>();
+        services.AddScoped<IClientProfileDirectory>(provider =>
+            (EfPlacementDirectory)provider.GetRequiredService<IPlacementDirectory>());
         services.AddScoped<IHealthExportDirectory, EfHealthExportDirectory>();
         services.AddSingleton<IPortalAccessLink, PortalAccessLink>();
         services.AddScoped<ICandidateEraser, EfCandidateEraser>();

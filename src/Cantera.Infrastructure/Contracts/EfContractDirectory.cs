@@ -5,6 +5,7 @@ using Cantera.Application.Contracts;
 using Cantera.Application.Notifications;
 using Cantera.Application.Storage;
 using Cantera.Domain.Candidates;
+using Cantera.Domain.Clients;
 using Cantera.Domain.Common;
 using Cantera.Domain.Contracts;
 using Cantera.Domain.Pipeline;
@@ -304,6 +305,42 @@ public sealed class EfContractDirectory(
                 ["stageId"] = hiredStage.Id.ToString("D"),
             },
         });
+
+        // V2-115 and V2-117. A hire from an accepted submission becomes a placement with its fee,
+        // using the client's percentage or the tenant default and keeping that snapshot.
+        var acceptedSubmission = await db.ClientSubmissions
+            .SingleOrDefaultAsync(
+                row => row.ApplicationId == applicationId && row.Status == ClientSubmissionStatus.Accepted,
+                cancellationToken);
+
+        if (acceptedSubmission is not null)
+        {
+            var profile = await db.ClientProfiles.AsNoTracking()
+                .SingleOrDefaultAsync(
+                    row => row.OrganizationId == acceptedSubmission.OrganizationId, cancellationToken);
+
+            var percentage = profile?.FeePercentage ?? 15m;
+
+            var offer = await db.Offers.AsNoTracking()
+                .SingleOrDefaultAsync(row => row.ApplicationId == applicationId, cancellationToken);
+
+            var salary = offer?.SalaryMonthly ?? 0m;
+
+            db.Placements.Add(new Placement
+            {
+                TenantId = tenantId,
+                ApplicationId = applicationId,
+                SubmissionId = acceptedSubmission.Id,
+                OrganizationId = acceptedSubmission.OrganizationId,
+                CandidateId = application.CandidateId,
+                VacancyId = vacancy.Id,
+                StartDate = startDate,
+                SalaryMonthly = salary,
+                FeePercentage = percentage,
+                FeeAmount = Math.Round(salary * percentage / 100m, 2, MidpointRounding.AwayFromZero),
+                CreatedAt = at,
+            });
+        }
 
         if (processEvents is not null)
         {

@@ -233,6 +233,8 @@ builder.Services.AddScoped<InAppNotificationHandlers>();
 builder.Services.AddScoped<NotificationEventHandlers>();
 builder.Services.AddScoped<BusinessCalendarHandlers>();
 builder.Services.AddScoped<ClientSubmissionHandlers>();
+builder.Services.AddScoped<PlacementHandlers>();
+builder.Services.AddScoped<ClientProfileHandlers>();
 builder.Services.AddScoped<ExportHealthHandler>();
 builder.Services.AddScoped<SendPortalAccessHandler>();
 builder.Services.AddScoped<QuestionnaireHandlers>();
@@ -443,6 +445,7 @@ api.MapSigningAppointmentEndpoints();
 api.MapTerminationScheduleEndpoints();
 api.MapBusinessCalendarEndpoints();
 api.MapClientSubmissionEndpoints();
+api.MapPlacementEndpoints();
 api.MapVacancyPipelineEndpoints();
 api.MapHealthEndpoints();
 

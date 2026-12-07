@@ -71,6 +71,8 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
     role === 'direction' ||
     role === 'administrator',
   )
+  const isClient = profile.roles.includes('client')
+  const canPlace = isClient || canTimes
 
   return (
     <div className="shell">
@@ -138,6 +140,34 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
                   11
                 </span>
                 <span>Tiempos</span>
+              </NavLink>
+            </li>
+          ) : null}
+
+          {isClient ? (
+            <li>
+              <NavLink
+                to="/clientes"
+                className={({ isActive }) => (isActive ? 'rail__item rail__item--active' : 'rail__item')}
+              >
+                <span className="rail__folio mono" aria-hidden="true">
+                  12
+                </span>
+                <span>Envíos</span>
+              </NavLink>
+            </li>
+          ) : null}
+
+          {canPlace ? (
+            <li>
+              <NavLink
+                to="/colocaciones"
+                className={({ isActive }) => (isActive ? 'rail__item rail__item--active' : 'rail__item')}
+              >
+                <span className="rail__folio mono" aria-hidden="true">
+                  13
+                </span>
+                <span>Colocaciones</span>
               </NavLink>
             </li>
           ) : null}

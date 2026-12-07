@@ -11,6 +11,8 @@ import { DocumentTypesScreen } from './screens/catalogs/DocumentTypesScreen'
 import { ContractTemplatesScreen } from './screens/catalogs/ContractTemplatesScreen'
 import { NotificationCenterScreen } from './screens/notifications/NotificationCenterScreen'
 import { TimeDashboardScreen } from './screens/reports/TimeDashboardScreen'
+import { ClientInboxScreen } from './screens/clients/ClientInboxScreen'
+import { PlacementScreen } from './screens/clients/PlacementScreen'
 import { QuestionnaireList } from './screens/questionnaires/QuestionnaireList'
 import { QuestionnaireEditor } from './screens/questionnaires/QuestionnaireEditor'
 import { StaffList } from './screens/staff/StaffList'
@@ -119,6 +121,8 @@ export default function App() {
           <Route path="entrevistas" element={<InterviewAgenda />} />
           <Route path="notificaciones" element={<NotificationCenterScreen />} />
           <Route path="tiempos" element={<TimeDashboardScreen />} />
+          <Route path="clientes" element={<ClientInboxScreen />} />
+          <Route path="colocaciones" element={<PlacementScreen />} />
           <Route path="seguridad" element={<SecurityScreen />} />
           <Route path="reportes" element={<ReportScreen />} />
           <Route path="salud" element={<HealthQuestionnaireScreen />} />

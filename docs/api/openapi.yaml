@@ -1352,6 +1352,44 @@ paths:
         "404": { description: NOT_FOUND }
         "409": { description: CONFLICT, the name already exists }
         "422": { description: VALIDATION_FAILED }
+  /placements:
+    get:
+      tags: [Agency]
+      summary: Placements with client, salary and fee
+      x-status: v2.0
+      responses:
+        "200": { description: Placements }
+        "403": { description: FORBIDDEN, another client's organization }
+  /applications/{id}/placement:
+    get:
+      tags: [Agency]
+      summary: The placement of the application, or null
+      x-status: v2.0
+      responses:
+        "200": { description: Placement or null }
+  /placements/{id}/fee:
+    patch:
+      tags: [Agency]
+      summary: Mark the fee pending or paid
+      x-status: v2.0
+      responses:
+        "200": { description: The placement }
+        "422": { description: VALIDATION_FAILED }
+  /organizations/{id}/client-profile:
+    get:
+      tags: [Agency]
+      summary: The client's fee percentage and contact
+      x-status: v2.0
+      responses:
+        "200": { description: Client profile }
+        "403": { description: FORBIDDEN, only RH or Administration }
+    put:
+      tags: [Agency]
+      summary: Change the client's fee percentage or contact
+      x-status: v2.0
+      responses:
+        "200": { description: Client profile }
+        "422": { description: VALIDATION_FAILED }
   /client-submissions:
     get:
       tags: [Agency]

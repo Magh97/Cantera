@@ -250,6 +250,8 @@ Every functional requirement with a stable ID, a priority, the release that deli
 
 | ID | Requirement | Priority | Release | Acceptance criterion |
 | :--- | :--- | :--- | :--- | :--- |
+| AGY-02 | Place a submitted candidate | Must | 2.1.0 | The contract of an accepted submission creates one placement with its start date and salary, visible to the agency and to the client |
+| AGY-03 | Calculate the client fee | Must | 2.1.0 | The client percentage (15% default) is stored with the placement and the amount is the salary times the percentage, rounded to two decimals; the status is pending or paid |
 | AGY-01 | Submit a candidate to a client | Must | 2.1.0 | One active submission per client and application; the agency sends and withdraws, the client accepts or rejects with a reason, and only the client of the submission answers it |
 
 ## RPT - Reports

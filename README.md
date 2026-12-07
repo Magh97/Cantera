@@ -40,18 +40,18 @@ solicitud ──▶ aprobación ──▶ vacante ──▶ publicación ──�
 
 | Concept | Value |
 | :--- | :--- |
-| Functional requirements | 146 across 18 modules |
+| Functional requirements | 148 across 18 modules |
 | Non-functional targets | 42 in 8 groups |
 | Releases | 7 themes, 11 slices |
-| Data model | 77 tables, every one with a row-level security policy |
-| API contract | 226 operations, specified before implementation |
+| Data model | 79 tables, every one with a row-level security policy |
+| API contract | 231 operations, specified before implementation |
 | Decision records | 9 |
 | Three waves, interviews, closing, the record, the product, the hosted service and its hardening, task-ready | 145 tasks · 836 h · `0.0.1` to `1.2.0` |
 | Build estimate | 756 h, about 893 with integration |
 
 ## Status
 
-Implementation through `1.2.0`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`), the offer-and-contract slice (`0.3.2`), the closing patch (`0.3.3`), the record slice (`0.4.1`), the product slice (`0.5.1`), the hosted service (`1.0.0`), its operational closure (`1.1.0`) and the hardening release (`1.2.0`) are complete. All 146 requirement IDs are traced. `1.2.0` leaves two annotated pendings: the coverage threshold and the rollback/Windows service rehearsal. `V2` is the functional-parity cycle; its scope is in [`docs/V2.md`](docs/V2.md) and its delivery plan in [`docs/V2-TASKS.md`](docs/V2-TASKS.md).
+Implementation through `1.2.0`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`), the offer-and-contract slice (`0.3.2`), the closing patch (`0.3.3`), the record slice (`0.4.1`), the product slice (`0.5.1`), the hosted service (`1.0.0`), its operational closure (`1.1.0`) and the hardening release (`1.2.0`) are complete. All 148 requirement IDs are traced. `1.2.0` leaves two annotated pendings: the coverage threshold and the rollback/Windows service rehearsal. `V2` is the functional-parity cycle; its scope is in [`docs/V2.md`](docs/V2.md) and its delivery plan in [`docs/V2-TASKS.md`](docs/V2-TASKS.md).
 
 Open with a date: the product name (P32), the e-signature provider if a client requires one, and the uptime target for hosted mode. See [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md).
 

@@ -88,6 +88,50 @@ public sealed class ClientSubmissionTests : IClassFixture<PostgresFixture>
         var foreign = await client.GetAsync(
             $"/api/v1/client-submissions?organizationId={Guid.NewGuid()}", CancellationToken.None);
         Assert.Equal(HttpStatusCode.Forbidden, foreign.StatusCode);
+
+        Guid placementId;
+
+        await using (var db = _fixture.CreateContext())
+        {
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+            var application = await db.Applications.SingleAsync(row => row.Id == seed.ApplicationId);
+            var placement = new Domain.Clients.Placement
+            {
+                TenantId = _fixture.Login.Id,
+                ApplicationId = seed.ApplicationId,
+                SubmissionId = pending.Id,
+                OrganizationId = seed.OrganizationId,
+                CandidateId = application.CandidateId,
+                VacancyId = application.VacancyId,
+                StartDate = DateOnly.FromDateTime(_fixture.Clock.UtcNow.UtcDateTime),
+                SalaryMonthly = 30000m,
+                FeePercentage = 15m,
+                FeeAmount = 4500m,
+                CreatedAt = _fixture.Clock.UtcNow,
+            };
+            db.Placements.Add(placement);
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+            placementId = placement.Id;
+        }
+
+        var placements = await client.GetFromJsonAsync<List<PlacementBody>>(
+            $"/api/v1/placements?organizationId={seed.OrganizationId}", CancellationToken.None);
+        Assert.Contains(placements!, row => row.Id == placementId && row.FeeAmount == 4500m);
+
+        using var admin = await SignedInAsync(factory, PostgresFixture.LoginEmail);
+        var paid = await admin.PatchAsJsonAsync(
+            $"/api/v1/placements/{placementId}/fee", new { status = "paid" }, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, paid.StatusCode);
+        Assert.Equal("paid", (await paid.Content.ReadFromJsonAsync<PlacementBody>(CancellationToken.None))!.FeeStatus);
+
+        var profile = await admin.PutAsJsonAsync(
+            $"/api/v1/organizations/{seed.OrganizationId}/client-profile",
+            new { feePercentage = 20m },
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+        var saved = await profile.Content.ReadFromJsonAsync<ProfileBody>(CancellationToken.None);
+        Assert.Equal(20m, saved!.FeePercentage);
     }
 
     private async Task<Seed> SeedAsync()
@@ -236,6 +280,10 @@ public sealed class ClientSubmissionTests : IClassFixture<PostgresFixture>
     private sealed record SubmissionBody(Guid Id, string Status);
 
     private sealed record InboxBody(Guid Id, string Status, string CandidateName);
+
+    private sealed record PlacementBody(Guid Id, decimal FeeAmount, string FeeStatus);
+
+    private sealed record ProfileBody(decimal FeePercentage);
 
     private sealed record TokenBody(string AccessToken);
 }
