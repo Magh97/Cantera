@@ -1,8 +1,8 @@
 # Plan V2 — Paridad funcional
 
-**Estado:** `2.0.3` cerrada el 2026-12-06; `2.0.4` cerrada el 2026-12-07 con 14 tareas.
+**Estado:** `2.0.4` cerrada el 2026-12-07; `2.0.5` abierta el 2026-12-07 con 14 tareas.
 
-**Progreso:** V2-001 a V2-054 cerradas. 2.0.1, 2.0.2, 2.0.3 y 2.0.4 completas. El siguiente bloque es `2.0.5`, entrevistas y finalista; se desglosa al abrirlo.
+**Progreso:** V2-001 a V2-054 cerradas. 2.0.1 a 2.0.4 completas. 2.0.5 en curso: V2-055 a V2-068 planificadas; arranca con V2-055, etapas por perfil.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 
@@ -173,7 +173,40 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 
 **Totales 2.0.4:** 94 h · 40 puntos.
 
-## 8. Decisiones abiertas de 2.0.5 en adelante
+## 8. 2.0.5 - Entrevistas y finalista, desglosada
+
+**Criterio de done:** el solicitante propone, el cliente confirma y RH valida antes de la oferta.
+
+**Decisiones tomadas al abrir 2.0.5:**
+
+- **Etapas por perfil:** cada perfil de puesto (plantilla) declara sus etapas de entrevista con nombre, orden y obligatoriedad; sin configuración se usan las etapas globales actuales.
+- **Evaluador por jerarquía:** el evaluador de una etapa es el encargado de la posición o su superior inmediato, resuelto por la línea de mando; una etapa puede declarar el nivel de jerarquía que la evalúa. El panel manual queda como excepción auditada.
+- **Negociación de fechas:** RH propone fecha y hora; el solicitante acepta, rechaza con motivo o propone otra. Cada propuesta es una fila; la entrevista queda confirmada solo con una aceptación.
+- **Resultado por etapa:** cada etapa registra aprobado o rechazado con nota; la entrevista no avanza con una etapa pendiente, y la agenda del evaluador lista sus entrevistas pendientes.
+- **Finalista:** propuesto por el solicitante o el cliente, confirmado por el mismo actor, validado por RH (o la agencia en modo agencia) y rechazado con motivo devuelve la postulación a la etapa anterior. Contratado lo marca el contrato de 2.0.6.
+- **Lista de validación:** identidad y datos, documentos obligatorios, filtro, retroalimentación de entrevistas, banda salarial, referencias, cuestionario de salud, fecha de inicio y tipo de contrato; cada punto declara listo o bloqueado con su motivo.
+- **Notificaciones:** la propuesta de fecha avisa al solicitante, la aceptación o el rechazo avisan a RH, y el finalista avisa al confirmar y al validar.
+
+| ID | Tarea | Descripción | Horas | Puntos | Depende de | Terminado cuando |
+| :--- | :--- | :--- | ---: | ---: | :--- | :--- |
+| V2-055 | Etapas por perfil | Tabla `interview_stage` por plantilla con nombre, orden y obligatoriedad; CRUD de RH/Admin; sin configuración se usan las etapas globales | 8 | 3 | V2-054 | Una plantilla con etapas propias las ofrece en la entrevista; sin etapas propias usa las globales |
+| V2-056 | Evaluador por jerarquía | Resolución del evaluador por la línea de mando y nivel declarado en la etapa; el panel manual queda como excepción auditada | 8 | 3 | V2-055 | La entrevista propone al encargado correcto; un panel manual fuera de la jerarquía queda auditado |
+| V2-057 | Negociación de fechas, API | `interview_proposal`: proponer, aceptar, rechazar con motivo y reproponer; una sola propuesta vigente; avisos a la cola | 8 | 3 | V2-056 | Aceptar confirma la entrevista; rechazar exige motivo; reproponer reemplaza la vigente |
+| V2-058 | Negociación de fechas, pantalla | La agenda muestra la propuesta vigente y permite aceptar, rechazar o proponer otra fecha; español y móvil primero | 6 | 3 | V2-057 | El solicitante acepta o rechaza desde la agenda y RH ve la respuesta |
+| V2-059 | Resultado por etapa | Resultado aprobado o rechazado con nota por etapa; la entrevista no avanza con una etapa pendiente; pendientes por evaluador | 8 | 3 | V2-057 | Una etapa pendiente bloquea el avance; la agenda del evaluador lista sus pendientes |
+| V2-060 | Estados del finalista | `finalist` con propuesto, confirmado, validado, rechazado y contratado; transiciones por actor y motivo obligatorio al rechazar | 8 | 3 | V2-054 | Proponer, confirmar y validar cambian el estado; un actor sin permiso recibe 403 |
+| V2-061 | Lista de validación del finalista | Los nueve puntos con listo o bloqueado y su motivo; reutiliza documentos, salud, filtro y retroalimentación; valida solo con todo listo | 8 | 3 | V2-060 | Un documento pendiente bloquea la validación y nombra el punto; con todo listo valida |
+| V2-062 | Finalista en la comparación | La pantalla de finalistas propone y muestra el estado; el rechazo devuelve la postulación a la etapa anterior con motivo | 8 | 3 | V2-060 | RH propone desde la comparación; rechazar regresa la postulación y deja el motivo |
+| V2-063 | Confirmación y validación en pantalla | El solicitante o el cliente confirma desde la ficha; RH valida con la lista a la vista; el estado se lee en el portal | 6 | 3 | V2-061, V2-062 | El cliente confirma, RH valida y el portal muestra el estado |
+| V2-064 | Agenda del evaluador | Vista de entrevistas pendientes por evaluador con fecha, candidato, etapa y resultado; filtros por día | 6 | 3 | V2-059 | El evaluador ve solo sus pendientes y el día filtra la agenda |
+| V2-065 | Reagendar desde la agenda | Reagendar una entrevista confirmada con motivo; la propuesta anterior queda en el historial y se avisa | 4 | 2 | V2-064 | Reagendar deja la nueva fecha vigente y conserva la anterior |
+| V2-066 | Rechazo del finalista | El rechazo exige motivo, devuelve la postulación a la etapa anterior y queda en la bitácora | 6 | 3 | V2-061 | Rechazar sin motivo falla; con motivo la postulación regresa y la bitácora lo muestra |
+| V2-067 | Notificaciones de entrevista y finalista | Avisos de propuesta, aceptación, rechazo, cambio de fecha, finalista propuesto y validado; cola sin SMTP | 4 | 2 | V2-057, V2-061 | Cada evento deja su aviso en la cola con su destinatario |
+| V2-068 | Pruebas y e2e | Roles, aislamiento, transiciones y lista; e2e de una entrevista negociada y un finalista propuesto, confirmado y validado | 6 | 3 | V2-058, V2-059, V2-063, V2-065, V2-066, V2-067 | Un rol sin permiso recibe 403; el e2e recorre la negociación y la validación |
+
+**Totales 2.0.5:** 94 h · 40 puntos.
+
+## 9. Decisiones abiertas de 2.0.6 en adelante
 
 | Decisión | Default propuesto |
 | :--- | :--- |
@@ -184,7 +217,7 @@ La fundación no es opcional: sin organización, alcance y membresía, el modo a
 | Import del cliente | El Admin cliente importa su organización; el Admin de agencia, cualquiera de sus clientes |
 | Nombre del estado | “Finalista propuesto”, “Finalista confirmado”, “Finalista validado”, “Contratado” |
 
-## 9. Reglas de ejecución
+## 10. Reglas de ejecución
 
 - Cada release se desglosa al abrirse, no antes: 2.0.1 a 2.0.4 están finas; 2.0.5 se desglosa al cerrar 2.0.4.
 - Cada tarea tiene prueba de aceptación; una pantalla sin axe y teclado no se cierra.
