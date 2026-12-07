@@ -171,6 +171,19 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
                 .SingleAsync(row => row.Id == seed.First);
 
             Assert.Equal(interviewStageId, application.CurrentStageId);
+
+            var timeline = await db.CandidateEvents.AsNoTracking()
+                .SingleAsync(row => row.CandidateId == seed.CandidateId && row.Kind == "finalist_rejected");
+            Assert.Equal(
+                "No pasó la última entrevista.",
+                timeline.Payload["reason"]?.GetValue<string>());
+
+            var audit = await db.AuditLog.AsNoTracking()
+                .SingleAsync(row => row.Entity == "finalist"
+                    && row.EntityId == finalist.Id
+                    && row.Action == "reject");
+            Assert.Equal("No pasó la última entrevista.", audit.Reason);
+
             await transaction.CommitAsync();
         }
     }

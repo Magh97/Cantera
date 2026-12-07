@@ -371,7 +371,12 @@ function eventDetail(kind: string, payload: string): string | null {
   }
 
   try {
-    const parsed = JSON.parse(payload) as { text?: string; result?: string; summary?: string }
+    const parsed = JSON.parse(payload) as {
+      text?: string
+      result?: string
+      summary?: string
+      reason?: string
+    }
 
     if (kind === 'note') {
       return parsed.text ?? null
@@ -380,6 +385,10 @@ function eventDetail(kind: string, payload: string): string | null {
     if (kind === 'screened') {
       const result = screeningResult(parsed.result ?? null)
       return [result, parsed.summary].filter(Boolean).join(' · ') || null
+    }
+
+    if (kind === 'finalist_rejected') {
+      return parsed.reason ?? null
     }
   } catch {
     return null

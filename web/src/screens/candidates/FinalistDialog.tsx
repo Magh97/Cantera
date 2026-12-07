@@ -5,6 +5,7 @@ import {
   getFinalist,
   getFinalistChecklist,
   proposeFinalist,
+  rejectFinalist,
   validateFinalist,
   type Finalist,
   type FinalistChecklist,
@@ -44,11 +45,14 @@ export function FinalistDialog({
     ) ?? false
   const canValidate =
     profile?.roles.some((role) => role === 'rh_manager' || role === 'administrator') ?? false
+  const canReject = canValidate
   const [finalist, setFinalist] = useState<Finalist | null>(null)
   const [checklist, setChecklist] = useState<FinalistChecklist | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
+  const [rejecting, setRejecting] = useState(false)
+  const [reason, setReason] = useState('')
 
   const load = useCallback(async () => {
     const current = await getFinalist(currentToken(), applicationId)
@@ -84,6 +88,30 @@ export function FinalistDialog({
     } finally {
       setBusy(false)
     }
+  }
+
+  function reject() {
+    if (!finalist) {
+      return
+    }
+
+    if (reason.trim().length < 10) {
+      setFailure(
+        new ApiFailure({
+          code: 'VALIDATION_FAILED',
+          message: 'El rechazo necesita un motivo de al menos 10 caracteres.',
+          correlationId: '',
+        }),
+      )
+      return
+    }
+
+    const why = reason.trim()
+    void run(async () => {
+      await rejectFinalist(currentToken(), finalist.id, why)
+      setRejecting(false)
+      setReason('')
+    })
   }
 
   const blocked = checklist?.items.filter((item) => !item.ready) ?? []
@@ -124,6 +152,40 @@ export function FinalistDialog({
           ) : null}
           {finalist.rejectionReason ? (
             <p className="meta">Motivo del rechazo: {finalist.rejectionReason}</p>
+          ) : null}
+
+          {(finalist.status === 'proposed' || finalist.status === 'confirmed') && canReject ? (
+            rejecting ? (
+              <div className="field">
+                <label className="field__label" htmlFor={`finalist-reason-${finalist.id}`}>
+                  Motivo del rechazo
+                </label>
+                <textarea
+                  id={`finalist-reason-${finalist.id}`}
+                  className="field__input field__textarea"
+                  rows={3}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+                <p className="meta">
+                  El rechazo devuelve la postulación a la etapa anterior y queda en la bitácora.
+                </p>
+                <div className="row-actions">
+                  <Button loading={busy} onClick={reject}>
+                    Confirmar rechazo
+                  </Button>
+                  <Button variant="quiet" onClick={() => setRejecting(false)}>
+                    Cancelar
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="row-actions">
+                <button type="button" className="link" onClick={() => setRejecting(true)}>
+                  Rechazar finalista
+                </button>
+              </div>
+            )
           ) : null}
 
           {finalist.status === 'proposed' && canConfirm ? (

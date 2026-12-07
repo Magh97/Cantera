@@ -150,7 +150,7 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `POST /applications/{id}/finalist` | 2.0.5 | Propose the finalist |
 | `POST /finalists/{id}/confirm` | 2.0.5 | Confirm the finalist |
 | `POST /finalists/{id}/validate` | 2.0.5 | Validate the finalist (RH/Admin) |
-| `POST /finalists/{id}/reject` | 2.0.5 | Reject the finalist with a reason |
+| `POST /finalists/{id}/reject` | 2.0.5 | Reject with a reason; returns the application and leaves the bitácora |
 | `GET /applications/{id}/finalist/checklist` | 2.0.5 | Nine validation points with their reason |
 | `GET /portal/documents` | 2.0.2 | Document checklist of the candidate |
 | `POST /candidates/{id}/documents` | 2.0.2 | Upload a pending document version for RH |

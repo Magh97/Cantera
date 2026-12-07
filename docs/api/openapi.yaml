@@ -1064,7 +1064,7 @@ paths:
   /finalists/{id}/reject:
     post:
       tags: [Applications]
-      summary: Reject the finalist with a reason
+      summary: Reject with a reason; the application returns and the bitácora keeps it
       x-status: v2.0
       responses:
         "200": { description: The rejected finalist }

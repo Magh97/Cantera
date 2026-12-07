@@ -127,6 +127,7 @@ const candidateEvents: Record<string, string> = {
   rejected: 'Postulación rechazada',
   reopened: 'Postulación reabierta',
   stage_moved: 'Cambio de etapa',
+  finalist_rejected: 'Finalista rechazado',
 }
 
 export function candidateEventLabel(key: string): string {
