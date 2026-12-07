@@ -2,7 +2,7 @@
 
 **Estado:** `2.0.8` cerrada el 2026-12-07 con 19 tareas.
 
-**Progreso:** V2-001 a V2-111 cerradas. 2.0.1 a 2.0.8 completas. 2.1.0 en curso: V2-109 a V2-111 cerradas (rol, alcance y envío); sigue V2-112, envío en pantalla.
+**Progreso:** V2-001 a V2-112 cerradas. 2.0.1 a 2.0.8 completas. 2.1.0 en curso: V2-109 a V2-112 cerradas (rol, alcance, envío y pantalla); sigue V2-113, bandeja y feedback del cliente.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 
