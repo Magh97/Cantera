@@ -139,6 +139,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - V2-134 leaves axe clean on those screens; no serious or critical finding remains.
 - V2-135 measures the bundle: 639 kB raw and 168 kB gzip, with a 700 kB / 190 kB budget documented in OPERATIONS.
 - V2-136 closes 2.2.0 and the V2 cycle: 54 browser cases pass in Chromium, Chrome, Firefox and WebKit, the backend suite is green and the docs gates are clean. Contract 234 operations; schema 79 tables; suite 516 cases (430 integration, 84 unit, 2 contract); browser 54 cases in the four engines.
+- The documentation replaces the hand-drawn ASCII diagrams with Mermaid: the system context and module graph in `ARCHITECTURE.md`, the hiring, contract, agency and messaging ER diagrams in `SCHEMA.md`, the end-to-end flow in `README.md` and the release dependency map in `V2.md`. The four-engine state and the V2 closure are stated in the README status.
 - `V2` delivery plan in `docs/V2-TASKS.md`: ten releases from `2.0.1` foundation to `2.1.0` agency and `2.2.0` polish, with the first release decomposed into ten tasks. `docs/V2.md` links to it.
 
 ## [1.2.0] - 2026-12-05

@@ -8,27 +8,38 @@ A modular monolith: one deployable, seventeen modules with enforced boundaries, 
 
 ## 1. System context
 
-```
-                        +---------------------------+
-                        |  Solicitante (jefe)       |
-                        |  Aprobador (dirección)    |
-                        |  Reclutador (RRHH)        |
-                        |  Entrevistador            |
-                        |  Administrador            |
-                        +-------------+-------------+
-                                      |
-                                 HTTPS (LAN)
-                                      |
-+---------------------------+   +-----v----------------------+   +---------------------+
-|  Buzón de CVs (IMAP)      |-->|  Cantera                   |-->|  SMTP del cliente    |
-|  cuenta dedicada          |   |  single-tenant on-premise  |   |  correo saliente     |
-+---------------------------+   |  or hosted multi-tenant    |   +---------------------+
-                                +-----+-----------+----------+
-                                      |           |
-                            +---------v--+   +----v-------------+
-                            | PostgreSQL |   | Object storage   |
-                            | 18 + RLS   |   | local disk / S3  |
-                            +------------+   +------------------+
+```mermaid
+flowchart LR
+    subgraph People["Personas de la instalación"]
+        Requester["Solicitante y aprobador"]
+        Recruiter["Reclutador y entrevistador"]
+        Admin["Administración"]
+    end
+
+    subgraph Cantera["Cantera · monolito modular"]
+        direction TB
+        Web["SPA React 19"]
+        Api["API ASP.NET Core 10"]
+        Worker["Worker · mismo binario --worker"]
+        Web --> Api
+        Api --> Worker
+    end
+
+    Mailbox["Buzón IMAP<br/>cuenta dedicada"]
+    Smtp["SMTP del cliente"]
+    Db[("PostgreSQL 18<br/>RLS por tenant")]
+    Storage[("Object storage<br/>disco local o S3")]
+    Candidate["Candidato<br/>sin cuenta ni sesión"]
+
+    People -->|HTTPS LAN| Web
+    Candidate -.->|envía CV| Mailbox
+    Candidate -.->|recibe correo| Smtp
+    Mailbox -->|IMAP| Worker
+    Api -->|correo saliente| Smtp
+    Api --> Db
+    Worker --> Db
+    Api --> Storage
+    Worker --> Storage
 ```
 
 **Candidates are not inside the boundary.** They send a CV to a mailbox and receive email. They hold no account, no session and no route (P27, [`REQUIREMENTS.md`](REQUIREMENTS.md) CAN-09).
@@ -51,54 +62,49 @@ One binary serves the SPA and the API. The worker is the same binary started wit
 
 Arrows read "may call". A module never calls upward, and never reaches another module's tables.
 
-```
-                    +-------------------------------+
-                    |            TEN                |  tenant, settings, license
-                    +---------------+---------------+
-                                    |
-          +-------------------------+--------------------------+
-          |                         |                          |
-       +--v--+                   +--v--+                    +--v--+
-       | IAM |                   | AUD |                    | SYS |
-       +--+--+                   +-----+                    +-----+
-          |
-    +-----+------+-----------------+------------------+
-    |            |                 |                  |
- +--v--+      +--v--+           +--v--+            +--v--+
- | ORG |      | TPL |           | NOT |            | RPT |
- +--+--+      +--+--+           +-----+            +-----+
-    |            |
-    +-----+------+
-          |
-       +--v--+
-       | REQ |  headcount request, approval
-       +--+--+
-          |
-       +--v--+
-       | JOB |  vacancy, publication
-       +--+--+
-          |
-    +-----+------+
-    |            |
- +--v--+      +--v--+
- | CVS |      | PIP |  pipeline, stages, application
- +--+--+      +--+--+
-    |            |
- +--v--+      +--v--+
- | CAN |<-----| SCR |  intake questionnaire + screening
- +--+--+      +--+--+
-    |            |
-    |         +--v--+
-    |         | ITV |  interviews
-    |         +--+--+
-    |            |
-    |         +--v--+
-    |         | OFF |  offer
-    |         +--+--+
-    |            |
-    |         +--v--+
-    +-------->| CTR |  contract, hiring documents
-              +-----+
+```mermaid
+flowchart TD
+    TEN["TEN<br/>tenant, settings, licencia"]
+    IAM["IAM<br/>cuentas, roles, sesiones"]
+    AUD["AUD<br/>auditoría y eventos"]
+    SYS["SYS<br/>operación y diagnóstico"]
+
+    ORG["ORG<br/>organización, unidades, puestos, personal"]
+    TPL["TPL<br/>plantillas de puesto"]
+    NOT["NOT<br/>plantillas y outbox"]
+    RPT["RPT<br/>reportes"]
+
+    REQ["REQ<br/>solicitud y aprobación"]
+    JOB["JOB<br/>vacante y publicación"]
+    CVS["CVS<br/>recepción y enrutamiento"]
+
+    PIP["PIP<br/>embudo y etapas"]
+    SCR["SCR<br/>cuestionario y filtro"]
+    CAN["CAN<br/>candidato y expediente"]
+    ITV["ITV<br/>entrevistas"]
+    OFF["OFF<br/>oferta"]
+    CTR["CTR<br/>contrato y documentos de contratación"]
+
+    TEN --> IAM
+    TEN --> AUD
+    TEN --> SYS
+    IAM --> ORG
+    IAM --> TPL
+    IAM --> NOT
+    IAM --> RPT
+    ORG --> REQ
+    TPL --> REQ
+    REQ --> JOB
+    JOB --> CVS
+    JOB --> PIP
+    CVS --> CAN
+    PIP --> SCR
+    SCR --> CAN
+    PIP --> ITV
+    SCR --> ITV
+    ITV --> OFF
+    OFF --> CTR
+    CAN --> CTR
 ```
 
 Rules enforced by test (NFR-8.5):
@@ -117,6 +123,14 @@ Rules enforced by test (NFR-8.5):
 | `Application` (use cases, validators, ports) | Domain, kernel ports | EF Core, SMTP, file system |
 | `Domain` (entities, state machines, invariants) | Nothing | Everything |
 | `Infrastructure` (EF configuration, adapters) | Domain, Application ports | Api |
+
+```mermaid
+flowchart LR
+    Api["Api<br/>endpoints y DTOs"] --> Application["Application<br/>casos de uso y puertos"]
+    Application --> Domain["Domain<br/>entidades e invariantes"]
+    Infrastructure["Infrastructure<br/>EF Core y adaptadores"] --> Domain
+    Infrastructure --> Application
+```
 
 A use case is one public method on one handler. Handlers are registered in the module's `Add<Module>` extension; there is no generic repository and no unit-of-work abstraction beyond the EF transaction.
 

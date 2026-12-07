@@ -20,16 +20,28 @@ So this design holds three things that the rest follows from:
 
 ## The flow
 
-```
-solicitud ──▶ aprobación ──▶ vacante ──▶ publicación ──▶ CVs ──▶ cuestionario
-   (2 niveles)                 (plantilla)   (LinkedIn,       (buzón)   (dependiente)
-                                              Indeed, FB)
-      │                                                                   │
-      └── baja de un empleado ──▶ reemplazo                               ▼
-                                                                       filtro
-                                                                         │
-   contrato ◀── oferta ◀── finalista ◀── entrevistas ◀───────────────────┘
-   registrado   (banda)     (score)      (panel)
+```mermaid
+flowchart LR
+    Request["Solicitud<br/>nueva, reemplazo, temporal,<br/>extensión o baja"] --> Approval["Aprobación<br/>cadena multinivel"]
+    Approval --> Vacancy["Vacante<br/>plantilla congelada"]
+    Vacancy --> Publication["Publicación<br/>texto + registro"]
+    Publication --> Intake["CVs<br/>buzón dedicado"]
+    Intake --> Questionnaire["Cuestionario<br/>árbol dependiente"]
+    Questionnaire --> Screening["Filtro<br/>knockout / bandera"]
+    Screening --> Interviews["Entrevistas<br/>etapas y panel"]
+    Interviews --> Finalist["Finalista<br/>propuesto, confirmado,<br/>validado"]
+    Finalist --> Offer["Oferta<br/>banda salarial"]
+    Offer --> Contract["Contrato<br/>firma, hash y ciclo"]
+    Contract --> Employee["Empleado<br/>y colocación"]
+
+    Questionnaire -. knockout .-> Rejected["Postulación rechazada"]
+    Screening -. rechazo .-> Rejected
+    Interviews -. rechazo por etapa .-> Rejected
+    Finalist -. rechazo con motivo .-> Interviews
+    Offer -. declina o vence .-> Rejected
+
+    Contract -. temporal .-> Expiry["Cierre automático<br/>al vencer"]
+    Contract -. envío de agencia .-> Placement["Colocación<br/>y honorario"]
 ```
 
 ## Stack
@@ -51,7 +63,7 @@ solicitud ──▶ aprobación ──▶ vacante ──▶ publicación ──�
 
 ## Status
 
-Implementation through `1.2.0`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`), the offer-and-contract slice (`0.3.2`), the closing patch (`0.3.3`), the record slice (`0.4.1`), the product slice (`0.5.1`), the hosted service (`1.0.0`), its operational closure (`1.1.0`) and the hardening release (`1.2.0`) are complete. All 148 requirement IDs are traced. `1.2.0` leaves two annotated pendings: the coverage threshold and the rollback/Windows service rehearsal. `V2` is the functional-parity cycle; its scope is in [`docs/V2.md`](docs/V2.md) and its delivery plan in [`docs/V2-TASKS.md`](docs/V2-TASKS.md).
+Implementation through `2.2.0`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`), the offer-and-contract slice (`0.3.2`), the closing patch (`0.3.3`), the record slice (`0.4.1`), the product slice (`0.5.1`), the hosted service (`1.0.0`), its operational closure (`1.1.0`) and the hardening release (`1.2.0`) are complete. The V2 parity cycle is complete through `2.2.0`: foundation and agency in one product, portal and health, requests, interviews and finalist, contract and cycle, notifications, times and reports, agency, and the four-engine polish. All 148 requirement IDs are traced. `1.2.0` leaves two annotated pendings: the coverage threshold and the rollback/Windows service rehearsal. The scope is in [`docs/V2.md`](docs/V2.md) and its delivery plan in [`docs/V2-TASKS.md`](docs/V2-TASKS.md).
 
 Open with a date: the product name (P32), the e-signature provider if a client requires one, and the uptime target for hosted mode. See [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md).
 

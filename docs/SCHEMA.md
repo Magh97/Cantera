@@ -10,12 +10,26 @@ Seventy-nine tables in one schema, every one carrying `tenant_id` and a row-leve
 
 Six clusters, each owning its tables:
 
-```
-TENANT ── IAM ── AUD ── SYS
-   │
-   └── ORG ── TPL ── REQ ── JOB ── CVS ── CAN ── PIP ── SCR ── ITV ── OFF ── CTR
-                                                     │
-                                                    NOT ── RPT (views)
+```mermaid
+flowchart LR
+    TENANT["TENANT"] --> IAM["IAM"]
+    TENANT --> AUD["AUD"]
+    TENANT --> SYS["SYS"]
+    IAM --> ORG["ORG"]
+    ORG --> TPL["TPL"]
+    TPL --> REQ["REQ"]
+    REQ --> JOB["JOB"]
+    JOB --> CVS["CVS"]
+    JOB --> PIP["PIP"]
+    CVS --> CAN["CAN"]
+    PIP --> SCR["SCR"]
+    SCR --> CAN
+    PIP --> ITV["ITV"]
+    ITV --> OFF["OFF"]
+    OFF --> CTR["CTR"]
+    CAN --> CTR
+    IAM --> NOT["NOT"]
+    IAM --> RPT["RPT<br/>vistas"]
 ```
 
 | Cluster | Tables | Notes |
@@ -27,6 +41,70 @@ TENANT ── IAM ── AUD ── SYS
 | Questionnaire and pipeline | 13 | `questionnaire`, `questionnaire_question`, `questionnaire_condition`, `vacancy_questionnaire`, `screening_decision`, `pipeline_stage`, `application`, `stage_transition`, `interview_stage`, `interview`, `interview_panel`, `interview_feedback`, `interview_proposal` |
 | Health | 9 | `health_questionnaire`, `health_question`, `health_option`, `health_answer`, `health_condition`, `health_rule`, `health_procedure`, `health_procedure_log`, `health_access_log` |
 | Closing and messaging | 12 | `offer`, `contract`, `contract_template`, `signing_appointment`, `hiring_document`, `client_submission`, `placement`, `client_profile`, `notification_template`, `notification_log`, `in_app_notification`, `notification_event` |
+
+### 1.1 Núcleo de contratación
+
+The path from the organization to the signed contract. Every relation is a foreign key with the
+tenant column beside it; `finalist` and `offer` are optional because not every application reaches
+them.
+
+```mermaid
+erDiagram
+    TENANT ||--o{ ORGANIZATION : agrupa
+    ORGANIZATION ||--o{ ORG_UNIT : contiene
+    ORG_UNIT ||--o{ POSITION : define
+    POSITION ||--o{ EMPLOYEE : ocupa
+    ORG_UNIT ||--o{ HEADCOUNT_REQUEST : solicita
+    JOB_TEMPLATE ||--o{ HEADCOUNT_REQUEST : describe
+    HEADCOUNT_REQUEST ||--o| VACANCY : abre
+    VACANCY ||--o{ APPLICATION : recibe
+    CANDIDATE ||--o{ APPLICATION : postula
+    PIPELINE_STAGE ||--o{ APPLICATION : etapa
+    APPLICATION ||--o{ INTERVIEW : agenda
+    APPLICATION ||--o| FINALIST : finaliza
+    APPLICATION ||--o| OFFER : ofrece
+    APPLICATION ||--o| CONTRACT : firma
+```
+
+### 1.2 Contrato, cita y calendario
+
+The signed contract closes the application; a temporary contract keeps its end date and a business
+calendar gives the working days to every SLA.
+
+```mermaid
+erDiagram
+    APPLICATION ||--o| SIGNING_APPOINTMENT : cita
+    CONTRACT_TEMPLATE ||--o{ CONTRACT : plantilla
+    APPLICATION ||--o| CONTRACT : firma
+    ORGANIZATION ||--o| BUSINESS_CALENDAR : calendario
+    BUSINESS_CALENDAR ||--o{ BUSINESS_HOLIDAY : feriados
+    CONTRACT ||--o| PLACEMENT : coloca
+```
+
+### 1.3 Agencia
+
+The agency sends a candidate to a client; an accepted submission becomes a placement with its fee.
+A client account belongs to one organization and sees only its rows through the membership.
+
+```mermaid
+erDiagram
+    ORGANIZATION ||--o{ CLIENT_SUBMISSION : recibe
+    APPLICATION ||--o{ CLIENT_SUBMISSION : propone
+    CLIENT_SUBMISSION ||--o| PLACEMENT : coloca
+    ORGANIZATION ||--o| CLIENT_PROFILE : configura
+    ORGANIZATION ||--o{ PLACEMENT : hospeda
+    PLACEMENT ||--|| APPLICATION : una_por
+```
+
+### 1.4 Mensajería
+
+```mermaid
+erDiagram
+    TENANT ||--o{ NOTIFICATION_TEMPLATE : plantillas
+    TENANT ||--o{ NOTIFICATION_LOG : correos
+    TENANT ||--o{ IN_APP_NOTIFICATION : avisos
+    TENANT ||--o{ NOTIFICATION_EVENT : canales
+```
 
 ---
 
