@@ -12,4 +12,5 @@ public static class RoleKeys
     public const string Direction = "direction";
     public const string Administrator = "administrator";
     public const string RhManager = "rh_manager";
+    public const string Client = "client";
 }

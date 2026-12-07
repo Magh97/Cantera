@@ -17,5 +17,6 @@ public static class RoleCatalog
         (RoleKeys.Direction, "Dirección"),
         (RoleKeys.Administrator, "Administrador"),
         (RoleKeys.RhManager, "Gerente de RH"),
+        (RoleKeys.Client, "Cliente"),
     ];
 }

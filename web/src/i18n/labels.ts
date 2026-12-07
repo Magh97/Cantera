@@ -7,6 +7,7 @@ const roles: Record<string, string> = {
   rh_manager: 'Gerente de RH',
   manager: 'Jefatura directa',
   fixed: 'Aprobador fijo',
+  client: 'Cliente',
   automatic: 'Automático',
 }
 
