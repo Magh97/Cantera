@@ -75,6 +75,50 @@ public sealed class ClosingEndpointTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public async Task A_temporary_contract_names_its_end_and_schedules_the_employee()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        var (client, seed) = await SignedInAsync(factory);
+
+        await UploadDocumentAsync(client, seed.ApplicationId, seed.DocumentTypeId, Pdf("documento"));
+        await ScheduleAppointmentAsync(client, seed.ApplicationId);
+
+        var response = await RegisterContractAsync(
+            client, seed.ApplicationId, Pdf("temporal"), endDate: "2027-06-30", contractType: "temporary");
+        var body = await response.Content.ReadAsStringAsync(CancellationToken.None);
+        Assert.True(response.StatusCode == HttpStatusCode.Created, body);
+        var contract = await response.Content.ReadFromJsonAsync<ContractBody>(Json, CancellationToken.None);
+        Assert.Equal(new DateOnly(2027, 6, 30), contract!.EndDate);
+
+        await using var db = _fixture.CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+        var application = await db.Applications.AsNoTracking()
+            .SingleAsync(row => row.Id == seed.ApplicationId);
+        var candidate = await db.Candidates.AsNoTracking()
+            .SingleAsync(row => row.Id == application.CandidateId);
+        var employee = await db.Employees.AsNoTracking()
+            .SingleAsync(row => row.WorkEmail == candidate.Email);
+
+        Assert.Equal(new DateOnly(2027, 6, 30), employee.ScheduledTerminationDate);
+        Assert.Equal(Cantera.Domain.Org.TerminationKind.Involuntary, employee.ScheduledTerminationKind);
+        await transaction.CommitAsync();
+    }
+
+    [Fact]
+    public async Task A_temporary_contract_without_its_end_is_refused()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        var (client, seed) = await SignedInAsync(factory);
+
+        await UploadDocumentAsync(client, seed.ApplicationId, seed.DocumentTypeId, Pdf("documento"));
+        await ScheduleAppointmentAsync(client, seed.ApplicationId);
+
+        var response = await RegisterContractAsync(
+            client, seed.ApplicationId, Pdf("temporal"), contractType: "temporary");
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Without_a_signing_appointment_the_contract_is_refused()
     {
         using var factory = new CanteraApiFactory(_fixture);
@@ -187,15 +231,31 @@ public sealed class ClosingEndpointTests : IClassFixture<PostgresFixture>
             CancellationToken.None);
     }
 
+    private static async Task ScheduleAppointmentAsync(HttpClient client, Guid applicationId)
+    {
+        var appointment = await client.PostAsJsonAsync(
+            $"/api/v1/applications/{applicationId}/signing-appointments",
+            new { scheduledAt = DateTimeOffset.UtcNow.AddDays(2), durationMin = 30, mode = "phone" },
+            Json,
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, appointment.StatusCode);
+    }
+
     private static Task<HttpResponseMessage> RegisterContractAsync(
-        HttpClient client, Guid applicationId, byte[] bytes, Guid? templateId = null, string? endDate = null)
+        HttpClient client,
+        Guid applicationId,
+        byte[] bytes,
+        Guid? templateId = null,
+        string? endDate = null,
+        string contractType = "permanent")
     {
         var form = new MultipartFormDataContent();
         var file = new ByteArrayContent(bytes);
         file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
         form.Add(file, "file", "contrato.pdf");
 
-        var query = "signatureDate=2026-12-20&signerName=Ana%20Firmante&contractType=permanent&startDate=2027-01-05";
+        var query =
+            $"signatureDate=2026-12-20&signerName=Ana%20Firmante&contractType={contractType}&startDate=2027-01-05";
 
         if (templateId is { } template)
         {
