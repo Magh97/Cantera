@@ -6,6 +6,8 @@ const roles: Record<string, string> = {
   administrator: 'Administrador',
   rh_manager: 'Gerente de RH',
   manager: 'Jefatura directa',
+  fixed: 'Aprobador fijo',
+  automatic: 'Automático',
 }
 
 /** The API stores keys in English; the interface speaks Spanish. One map, one place. */

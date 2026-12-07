@@ -120,7 +120,7 @@ export function RequestDetailScreen() {
 
   const { request, approvals, chain, onBehalfOf, requesterName } = detail
   const position = positions.find((candidate) => candidate.id === request.positionId)
-  const waiting = request.status === 'pending_approval' ? chain.find((approver) => approver.level === nextLevel(approvals, request.approvalRound)) : undefined
+  const waiting = request.status === 'pending_approval' ? chain.find((approver) => approver.level === nextLevel(approvals, request.approvalRound, chain)) : undefined
 
   async function convert() {
     setConverting(true)
@@ -207,6 +207,44 @@ export function RequestDetailScreen() {
               <dt>Ronda de aprobación</dt>
               <dd className="mono">{request.approvalRound}</dd>
             </div>
+            {request.kind === 'temporary' ? (
+              <div>
+                <dt>Vigencia temporal</dt>
+                <dd className="mono">
+                  {day(request.targetStartDate)} — {day(request.temporaryEndDate)}
+                </dd>
+              </div>
+            ) : null}
+            {request.kind === 'extension' ? (
+              <>
+                <div>
+                  <dt>Temporal que prolonga</dt>
+                  <dd className="mono">{request.extendsRequestId ? folio(request.extendsRequestId) : '—'}</dd>
+                </div>
+                <div>
+                  <dt>Nueva fecha de fin</dt>
+                  <dd className="mono">{day(request.temporaryEndDate)}</dd>
+                </div>
+              </>
+            ) : null}
+            {request.kind === 'termination' ? (
+              <>
+                <div>
+                  <dt>Empleado de la baja</dt>
+                  <dd className="mono">
+                    {request.terminatesEmployeeId ? folio(request.terminatesEmployeeId) : '—'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Fecha efectiva</dt>
+                  <dd className="mono">{day(request.terminationDate)}</dd>
+                </div>
+                <div>
+                  <dt>Tipo de baja</dt>
+                  <dd>{request.terminationKind === 'involuntary' ? 'Involuntaria' : 'Voluntaria'}</dd>
+                </div>
+              </>
+            ) : null}
             {onBehalfOf ? (
               <div>
                 <dt>A favor de</dt>
@@ -239,7 +277,8 @@ export function RequestDetailScreen() {
                     </span>
                   </div>
                   <p>
-                    {approval.actorName} <span className="meta">· {roleLabel(approval.roleAtDecision)}</span>
+                    {approval.actorName ?? 'Sistema'}{' '}
+                    <span className="meta">· {roleLabel(approval.roleAtDecision)}</span>
                   </p>
                   {approval.reason ? <p className="pending__body">{approval.reason}</p> : null}
                   <p className="mono meta">{instant(approval.decidedAt)}</p>
@@ -290,8 +329,17 @@ export function RequestDetailScreen() {
 }
 
 /** The level the current round is stopped at: 2 once the first has decided, 1 before. */
-function nextLevel(approvals: RequestDetail['approvals'], round: number): number {
-  const decided = approvals.filter((approval) => approval.round === round).map((approval) => approval.level)
+function nextLevel(
+  approvals: RequestDetail['approvals'],
+  round: number,
+  chain: RequestDetail['chain'],
+): number {
+  const decided = new Set(
+    approvals.filter((approval) => approval.round === round).map((approval) => approval.level),
+  )
+  const pending = chain
+    .filter((approver) => !decided.has(approver.level))
+    .sort((left, right) => left.level - right.level)
 
-  return decided.includes(1) ? 2 : 1
+  return pending[0]?.level ?? chain[chain.length - 1]?.level ?? 1
 }

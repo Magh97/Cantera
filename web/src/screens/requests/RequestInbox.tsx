@@ -6,7 +6,7 @@ import { decideRequest, listRequests, type RequestListItem } from '../../api/req
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
-import { folio, requestState } from '../../i18n/labels'
+import { dateTime, folio, requestKind, requestState } from '../../i18n/labels'
 
 type View = 'mine' | 'all'
 
@@ -153,10 +153,19 @@ export function RequestInbox() {
                     {folio(item.request.id)}
                   </Link>
                 </td>
-                <td>{item.request.kind === 'new' ? 'Plaza nueva' : 'Reemplazo'}</td>
+                <td>{requestKind(item.request.kind)}</td>
                 <td>{positionLabel(item.request.positionId)}</td>
-                <td className="mono">{item.request.headcount}</td>
-                <td>{requestState(item.request.status)}</td>
+                <td className="mono">
+                  {item.request.kind === 'extension' || item.request.kind === 'termination'
+                    ? '—'
+                    : item.request.headcount}
+                </td>
+                <td>
+                  {requestState(item.request.status)}
+                  {item.request.scheduledAt ? (
+                    <p className="meta">Programada: {dateTime(item.request.scheduledAt)}</p>
+                  ) : null}
+                </td>
                 <td>
                   {item.waitingFor ? (
                     <>
@@ -258,7 +267,7 @@ function DecisionDialog({
         Decisión de nivel {item.level} · espera a {item.waitingFor?.name ?? 'la persona resuelta'}
       </h2>
       <p className="meta">
-        Solicitud {folio(item.request.id)} · {item.request.kind === 'new' ? 'plaza nueva' : 'reemplazo'} ·{' '}
+        Solicitud {folio(item.request.id)} · {requestKind(item.request.kind)} ·{' '}
         {item.request.headcount} {item.request.headcount === 1 ? 'persona' : 'personas'}
       </p>
 
