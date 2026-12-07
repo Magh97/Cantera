@@ -40,6 +40,12 @@ if (options.SeedCatalogues is { } catalogues)
     return;
 }
 
+if (options.BackfillEvents)
+{
+    await BackfillEventsAsync(options.Slug);
+    return;
+}
+
 if (options.Worker)
 {
     await RunWorkerAsync(options.Slug);
@@ -279,6 +285,31 @@ static async Task SeedCataloguesAsync(string slug)
     Console.WriteLine($"Tenant '{slug}': {channels.Count} channels, {types.Count} document types, {stages.Count} pipeline stages, {reasons.Count} rejection reasons, {competencies.Count} competencies, {templates.Count} templates and {events.Count} events added.");
 }
 
+/// <summary>
+/// V2-097. Reconstructs the process events the old rows never wrote and prints how many it added.
+/// </summary>
+static async Task BackfillEventsAsync(string slug)
+{
+    var configuration = BuildConfiguration(slug);
+
+    var services = new ServiceCollection();
+    services.AddInfrastructure(configuration);
+    await using var provider = services.BuildServiceProvider();
+
+    await using var scope = provider.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<CanteraDbContext>();
+
+    await using var transaction = await db.Database.BeginTransactionAsync();
+    var tenantId = await db.BindTenantBySlugAsync(slug, CancellationToken.None);
+
+    scope.ServiceProvider.GetRequiredService<ITenantBinder>().Bind(tenantId);
+
+    var added = await scope.ServiceProvider.GetRequiredService<Cantera.Application.Audit.IProcessEventBackfill>()
+        .RunAsync(CancellationToken.None);
+
+    Console.WriteLine($"Tenant '{slug}': {added} process event(s) added.");
+}
+
 static async Task ProvisionAsync(ProvisionOptions provision)
 {
     var baseConfiguration = BuildConfiguration(provision.Slug);
@@ -412,6 +443,11 @@ static WorkerOptions Parse(string[] arguments)
         return new WorkerOptions(null, slug ?? "acme", false, slug ?? "acme");
     }
 
+    if (arguments.Contains("--backfill-events"))
+    {
+        return new WorkerOptions(null, null, false, slug ?? "acme", BackfillEvents: true);
+    }
+
     if (arguments.Contains("--worker"))
     {
         return new WorkerOptions(null, null, true, slug ?? "acme");
@@ -441,7 +477,8 @@ internal sealed record WorkerOptions(
     string? SeedCatalogues,
     bool Worker,
     string Slug,
-    PlatformOptions? Platform = null);
+    PlatformOptions? Platform = null,
+    bool BackfillEvents = false);
 
 internal sealed record PlatformOptions(string Action, string Slug, string? Confirm, string? Output);
 
