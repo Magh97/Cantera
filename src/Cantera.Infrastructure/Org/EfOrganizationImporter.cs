@@ -474,6 +474,19 @@ public sealed class EfOrganizationImporter(
                     db.UserRoles.Add(new UserRole { TenantId = tenantId, UserId = existing.Id, RoleId = role.Id });
                 }
 
+                // V2-110. A client account belongs to one organization only.
+                if (role.Key == Domain.Iam.RoleKeys.Client
+                    && memberships.Any(existingMembership =>
+                        existingMembership.UserId == existing.Id
+                        && existingMembership.Active
+                        && existingMembership.OrganizationId != organizationId))
+                {
+                    throw new DomainException(
+                        ErrorCodes.ValidationFailed,
+                        "A client account belongs to a single organization.",
+                        field: "organization");
+                }
+
                 if (membership is null)
                 {
                     var added = new OrganizationMembership

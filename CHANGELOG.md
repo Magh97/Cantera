@@ -115,6 +115,7 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 - V2-107 proves the backfill: a base without events is reconstructed once and the second run adds nothing.
 - V2-108 closes 2.0.8 with the browser: Tiempos opens for the team role with the four tables and the organization and recruiter filters, in Chromium and Chrome. Contract 220 operations; schema 76 tables; suite 513 cases (427 integration, 84 unit, 2 contract); browser 52 cases in Chromium and Chrome.
 - V2-109 opens 2.1.0 with the client role: the fixed `client` role seeds for new tenants and a migration adds it to the existing ones, the interface names it Cliente, and a client account cannot open the administration surfaces. Contract 220 operations; schema 76 tables; suite 514 cases (428 integration, 84 unit, 2 contract); browser 52 cases in Chromium and Chrome.
+- V2-110 scopes the client: the import refuses a second active membership for a client account, and a client sees only the requests and vacancies of its organization; another organization's vacancy answers 404. Contract 220 operations; schema 76 tables; suite 515 cases (429 integration, 84 unit, 2 contract); browser 52 cases in Chromium and Chrome.
 - `V2` delivery plan in `docs/V2-TASKS.md`: ten releases from `2.0.1` foundation to `2.1.0` agency and `2.2.0` polish, with the first release decomposed into ten tasks. `docs/V2.md` links to it.
 
 ## [1.2.0] - 2026-12-05
