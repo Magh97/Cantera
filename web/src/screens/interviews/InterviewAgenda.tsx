@@ -5,6 +5,7 @@ import { interviewAgenda, type AgendaEntry } from '../../api/interviews'
 import { currentToken, signedInProfile } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { InterviewProposalPanel } from './InterviewProposalPanel'
+import { InterviewReschedulePanel } from './InterviewReschedulePanel'
 
 /**
  * UI.md section 8, `Interview agenda`. Upcoming interviews by day, read from one call; the day is
@@ -160,6 +161,13 @@ export function InterviewAgenda() {
                       </span>
                     </span>
                     <InterviewProposalPanel interviewId={entry.id} onChanged={reload} />
+                    {entry.status === 'scheduled' ? (
+                      <InterviewReschedulePanel
+                        interviewId={entry.id}
+                        scheduledAt={entry.scheduledAt}
+                        onChanged={reload}
+                      />
+                    ) : null}
                   </li>
                 ))}
               </ol>

@@ -1137,7 +1137,7 @@ paths:
   /interviews/{id}:
     patch:
       tags: [Interviews]
-      summary: Reschedule or cancel an interview
+      summary: Reschedule with a reason (previous slot in the history) or cancel
       x-status: v0.3
       responses:
         "200": { description: Updated }

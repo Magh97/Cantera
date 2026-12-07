@@ -197,7 +197,7 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `POST /applications/{id}/reopen` | 0.4.1 | Reopen |
 | `GET /applications/{id}/interviews` | 0.3.1 | Interviews |
 | `POST /applications/{id}/interviews` | 0.3.1 | Schedule with a panel |
-| `PATCH /interviews/{id}` | 0.3.1 | Reschedule or cancel |
+| `PATCH /interviews/{id}` | 0.3.1 | Reschedule with a reason (previous slot in the history) or cancel |
 | `POST /interviews/{id}/feedback` | 0.3.1 | Submit feedback |
 | `GET /interviews/{id}/ics` | 0.3.1 | Calendar file |
 | `GET /interviewers` | 0.3.1 | Accounts that can sit on a panel |
