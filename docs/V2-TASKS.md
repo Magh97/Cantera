@@ -2,7 +2,7 @@
 
 **Estado:** `2.0.4` cerrada el 2026-12-07; `2.0.5` abierta el 2026-12-07 con 14 tareas.
 
-**Progreso:** V2-001 a V2-054 cerradas. 2.0.1 a 2.0.4 completas. 2.0.5 en curso: V2-055 y V2-056 cerradas (etapas y evaluador por jerarquía); sigue V2-057, negociación de fechas.
+**Progreso:** V2-001 a V2-054 cerradas. 2.0.1 a 2.0.4 completas. 2.0.5 en curso: V2-055 a V2-057 cerradas (etapas, evaluador y negociación de fechas); sigue V2-058, negociación en pantalla.
 
 **Relacionados:** [`V2.md`](V2.md) · [`TASKS.md`](TASKS.md) · [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`SCHEMA.md`](SCHEMA.md) · [`API.md`](API.md)
 

@@ -134,6 +134,8 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
 
     public DbSet<InterviewStage> InterviewStages => Set<InterviewStage>();
 
+    public DbSet<InterviewProposal> InterviewProposals => Set<InterviewProposal>();
+
     public DbSet<InterviewPanel> InterviewPanels => Set<InterviewPanel>();
 
     public DbSet<InterviewFeedback> InterviewFeedbacks => Set<InterviewFeedback>();

@@ -170,7 +170,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 
 | Requirement | Endpoints | Tables | Test |
 | :--- | :--- | :--- | :--- |
-| ITV-01 | `GET /applications/{id}/interviews` `POST /applications/{id}/interviews` `GET /interviewers` `GET /job-templates/{id}/interview-stages` `POST /job-templates/{id}/interview-stages` `PATCH /interview-stages/{id}` `DELETE /interview-stages/{id}` `GET /applications/{id}/interview-evaluator` | interview, interview_panel, interview_stage | integration: panel stored; V2-055 stages and V2-056 hierarchy evaluator |
+| ITV-01 | `GET /applications/{id}/interviews` `POST /applications/{id}/interviews` `GET /interviewers` `GET /job-templates/{id}/interview-stages` `POST /job-templates/{id}/interview-stages` `PATCH /interview-stages/{id}` `DELETE /interview-stages/{id}` `GET /applications/{id}/interview-evaluator` `GET /interviews/{id}/proposals` `POST /interviews/{id}/proposals` `POST /interview-proposals/{id}/response` | interview, interview_panel, interview_stage, interview_proposal | integration: panel stored; V2-055 stages, V2-056 hierarchy evaluator and V2-057 date proposals |
 | ITV-02 | `POST /applications/{id}/interviews` | interview_panel | unit: overlap rejected |
 | ITV-03 | `POST /interviews/{id}/feedback` `GET /competencies` | interview_feedback, competency | integration: version replaces |
 | ITV-04 | `POST /interviews/{id}/feedback` `GET /competencies` | interview_feedback, competency | unit: weighted mean |

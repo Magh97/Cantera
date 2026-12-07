@@ -407,6 +407,207 @@ public sealed class EfInterviewDirectory(
         return suggestion;
     }
 
+    public async Task<IReadOnlyList<InterviewProposalView>> ProposalsAsync(
+        Guid interviewId, CancellationToken cancellationToken)
+    {
+        var tenantId = TenantId();
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var rows = await db.InterviewProposals.AsNoTracking()
+            .Where(proposal => proposal.InterviewId == interviewId)
+            .OrderByDescending(proposal => proposal.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        var userIds = rows.Select(proposal => proposal.ProposedBy).Distinct().ToList();
+        var names = await db.UserAccounts.AsNoTracking()
+            .Where(user => userIds.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id, user => user.FullName, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return rows
+            .Select(proposal => ProposalView(proposal, names.GetValueOrDefault(proposal.ProposedBy)))
+            .ToList();
+    }
+
+    public async Task<InterviewProposalView> ProposeAsync(
+        Guid interviewId,
+        DateTimeOffset scheduledAt,
+        string? note,
+        Guid actorId,
+        CancellationToken cancellationToken)
+    {
+        var tenantId = TenantId();
+        var now = clock.UtcNow;
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var interview = await db.Interviews
+            .SingleOrDefaultAsync(candidate => candidate.Id == interviewId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The interview does not exist.");
+
+        if (interview.Status != InterviewStatus.Scheduled)
+        {
+            throw new DomainException(
+                ErrorCodes.Conflict, "Only a scheduled interview takes a new date.", field: "status");
+        }
+
+        if (scheduledAt <= now)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The proposed date must be in the future.", field: "scheduledAt");
+        }
+
+        var pending = await db.InterviewProposals
+            .Where(proposal => proposal.InterviewId == interviewId && proposal.Status == InterviewProposalStatus.Pending)
+            .ToListAsync(cancellationToken);
+
+        foreach (var previous in pending)
+        {
+            previous.Status = InterviewProposalStatus.Superseded;
+        }
+
+        var proposal = new InterviewProposal
+        {
+            TenantId = tenantId,
+            InterviewId = interviewId,
+            ScheduledAt = scheduledAt,
+            Status = InterviewProposalStatus.Pending,
+            Reason = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
+            ProposedBy = actorId,
+            CreatedAt = now,
+        };
+
+        db.InterviewProposals.Add(proposal);
+
+        if (audit is not null)
+        {
+            await audit.WriteAsync(
+                entity: "interview_proposal",
+                entityId: proposal.Id,
+                action: "propose",
+                before: null,
+                after: new { interviewId, scheduledAt },
+                reason: proposal.Reason,
+                cancellationToken);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        var name = await db.UserAccounts.AsNoTracking()
+            .Where(user => user.Id == actorId)
+            .Select(user => user.FullName)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return ProposalView(proposal, name);
+    }
+
+    public async Task<InterviewProposalView> RespondAsync(
+        Guid proposalId,
+        string decision,
+        string? reason,
+        Guid actorId,
+        CancellationToken cancellationToken)
+    {
+        var tenantId = TenantId();
+        var now = clock.UtcNow;
+        await using var transaction = await db.BeginTenantTransactionAsync(tenantId, cancellationToken);
+
+        var proposal = await db.InterviewProposals
+            .SingleOrDefaultAsync(candidate => candidate.Id == proposalId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The proposal does not exist.");
+
+        if (proposal.Status != InterviewProposalStatus.Pending)
+        {
+            throw new DomainException(
+                ErrorCodes.Conflict, "The proposal already has an answer.", field: "status");
+        }
+
+        if (proposal.ProposedBy == actorId)
+        {
+            throw new DomainException(
+                ErrorCodes.Forbidden, "The proposer does not answer their own proposal.", field: "actor");
+        }
+
+        var interview = await db.Interviews
+            .SingleOrDefaultAsync(candidate => candidate.Id == proposal.InterviewId, cancellationToken)
+            ?? throw new DomainException(ErrorCodes.NotFound, "The interview does not exist.");
+
+        proposal.RespondedBy = actorId;
+        proposal.RespondedAt = now;
+
+        if (decision == "accepted")
+        {
+            if (interview.Status != InterviewStatus.Scheduled)
+            {
+                throw new DomainException(
+                    ErrorCodes.Conflict, "Only a scheduled interview takes a new date.", field: "status");
+            }
+
+            db.InterviewHistories.Add(History(
+                interview, InterviewChange.Rescheduled, reason ?? "Proposal accepted", actorId, now));
+            interview.Reschedule(proposal.ScheduledAt, interview.DurationMin, interview.Mode, interview.Location);
+            proposal.Status = InterviewProposalStatus.Accepted;
+        }
+        else
+        {
+            proposal.Status = InterviewProposalStatus.Rejected;
+            proposal.Reason = reason;
+        }
+
+        if (audit is not null)
+        {
+            await audit.WriteAsync(
+                entity: "interview_proposal",
+                entityId: proposal.Id,
+                action: "respond",
+                before: new { status = "pending" },
+                after: new { status = InterviewProposalWords.Status(proposal.Status) },
+                reason: reason,
+                cancellationToken);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        if (proposal.Status == InterviewProposalStatus.Accepted)
+        {
+            var emails = await (
+                from member in db.InterviewPanels.AsNoTracking()
+                join user in db.UserAccounts.AsNoTracking() on member.UserId equals user.Id
+                where member.InterviewId == interview.Id
+                select user.Email).ToListAsync(cancellationToken);
+
+            if (emails.Count > 0)
+            {
+                await notifier.QueueAsync(
+                    emails.Select(email => new RequestNotification(
+                        NotificationKeys.InterviewRescheduled, email, interview.Id)).ToList(),
+                    cancellationToken);
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+
+        var name = await db.UserAccounts.AsNoTracking()
+            .Where(user => user.Id == actorId)
+            .Select(user => user.FullName)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return ProposalView(proposal, name);
+    }
+
+    private static InterviewProposalView ProposalView(InterviewProposal proposal, string? proposedByName) =>
+        new(
+            proposal.Id,
+            proposal.InterviewId,
+            proposal.ScheduledAt,
+            InterviewProposalWords.Status(proposal.Status),
+            proposal.Reason,
+            proposal.ProposedBy,
+            proposedByName,
+            proposal.CreatedAt,
+            proposal.RespondedAt);
+
     public async Task<IReadOnlyList<InterviewerView>> ListInterviewersAsync(CancellationToken cancellationToken)
     {
         var tenantId = TenantId();

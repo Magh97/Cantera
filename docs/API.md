@@ -142,6 +142,9 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `PATCH /interview-stages/{id}` | 2.0.5 | Change a stage |
 | `DELETE /interview-stages/{id}` | 2.0.5 | Deactivate a stage |
 | `GET /applications/{id}/interview-evaluator` | 2.0.5 | Hierarchy evaluator a stage proposes |
+| `GET /interviews/{id}/proposals` | 2.0.5 | Dates offered for an interview |
+| `POST /interviews/{id}/proposals` | 2.0.5 | Offer another date |
+| `POST /interview-proposals/{id}/response` | 2.0.5 | Accept or reject a date |
 | `GET /portal/documents` | 2.0.2 | Document checklist of the candidate |
 | `POST /candidates/{id}/documents` | 2.0.2 | Upload a pending document version for RH |
 | `GET /candidates/{id}/documents` | 2.0.2 | Document checklist of the candidate |

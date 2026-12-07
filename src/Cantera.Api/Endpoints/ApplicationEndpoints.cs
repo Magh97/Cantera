@@ -24,6 +24,10 @@ public static class ApplicationEndpoints
 
     private sealed record ReopenApplicationRequest(string? Reason);
 
+    private sealed record ProposeInterviewRequest(DateTimeOffset ScheduledAt, string? Note);
+
+    private sealed record RespondProposalRequest(string? Decision, string? Reason);
+
     public static IEndpointRouteBuilder MapApplicationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/applications").WithTags("Applications");
@@ -283,6 +287,37 @@ public static class ApplicationEndpoints
             .WithName("interviews.change")
             .WithSummary("Reschedule or cancel an interview")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
+
+        endpoints.MapGet("/interviews/{id:guid}/proposals", async (
+                Guid id,
+                InterviewHandlers handlers,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handlers.ProposalsAsync(id, cancellationToken)))
+            .WithName("interviews.proposals")
+            .WithSummary("The dates offered for an interview, newest first")
+            .RequireSignedIn();
+
+        endpoints.MapPost("/interviews/{id:guid}/proposals", async (
+                Guid id,
+                ProposeInterviewRequest request,
+                InterviewHandlers handlers,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handlers.ProposeAsync(
+                    id, request.ScheduledAt, request.Note, cancellationToken)))
+            .WithName("interviews.proposals.create")
+            .WithSummary("Offer another date for an interview")
+            .RequireSignedIn();
+
+        endpoints.MapPost("/interview-proposals/{id:guid}/response", async (
+                Guid id,
+                RespondProposalRequest request,
+                InterviewHandlers handlers,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handlers.RespondAsync(
+                    id, request.Decision ?? string.Empty, request.Reason, cancellationToken)))
+            .WithName("interview-proposals.respond")
+            .WithSummary("Accept or reject a proposed date")
+            .RequireSignedIn();
 
         endpoints.MapPost("/interviews/{id:guid}/feedback", async (
                 Guid id,

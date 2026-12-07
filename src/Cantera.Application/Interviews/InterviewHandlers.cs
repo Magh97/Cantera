@@ -54,6 +54,18 @@ public sealed record CalendarFile(string Content, string FileName);
 
 public sealed record InterviewerView(Guid UserId, string FullName, string Email);
 
+/// <summary>V2-057. A date offered for an interview and its answer.</summary>
+public sealed record InterviewProposalView(
+    Guid Id,
+    Guid InterviewId,
+    DateTimeOffset ScheduledAt,
+    string Status,
+    string? Reason,
+    Guid ProposedBy,
+    string? ProposedByName,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? RespondedAt);
+
 public sealed record CompetencyView(string Key, string Name, decimal Weight, short Position);
 
 public sealed record AgendaEntry(
@@ -90,6 +102,16 @@ public interface IInterviewDirectory
     /// <summary>V2-056. The hierarchy suggestion for a stage, or null when nobody holds that level.</summary>
     Task<InterviewEvaluatorSuggestion?> SuggestEvaluatorAsync(
         Guid applicationId, Guid stageId, CancellationToken cancellationToken);
+
+    /// <summary>V2-057. The proposals of one interview, newest first, with their answer.</summary>
+    Task<IReadOnlyList<InterviewProposalView>> ProposalsAsync(
+        Guid interviewId, CancellationToken cancellationToken);
+
+    Task<InterviewProposalView> ProposeAsync(
+        Guid interviewId, DateTimeOffset scheduledAt, string? note, Guid actorId, CancellationToken cancellationToken);
+
+    Task<InterviewProposalView> RespondAsync(
+        Guid proposalId, string decision, string? reason, Guid actorId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<CompetencyView>> ListCompetenciesAsync(CancellationToken cancellationToken);
 
@@ -273,6 +295,55 @@ public sealed class InterviewHandlers(IInterviewDirectory interviews, IAuditCont
     public Task<InterviewEvaluatorSuggestion?> SuggestEvaluatorAsync(
         Guid applicationId, Guid stageId, CancellationToken cancellationToken) =>
         interviews.SuggestEvaluatorAsync(applicationId, stageId, cancellationToken);
+
+    public Task<IReadOnlyList<InterviewProposalView>> ProposalsAsync(
+        Guid interviewId, CancellationToken cancellationToken) =>
+        interviews.ProposalsAsync(interviewId, cancellationToken);
+
+    public Task<InterviewProposalView> ProposeAsync(
+        Guid interviewId,
+        DateTimeOffset scheduledAt,
+        string? note,
+        CancellationToken cancellationToken)
+    {
+        if (scheduledAt == default)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The proposal needs a date and time.", field: "scheduledAt");
+        }
+
+        var actorId = auditContext.ActorId
+            ?? throw new InvalidOperationException("Proposing a date has an actor; the endpoint is not guarded.");
+
+        return interviews.ProposeAsync(interviewId, scheduledAt, note, actorId, cancellationToken);
+    }
+
+    public Task<InterviewProposalView> RespondAsync(
+        Guid proposalId, string decision, string? reason, CancellationToken cancellationToken)
+    {
+        var normalized = (decision ?? string.Empty).Trim().ToLowerInvariant();
+
+        if (normalized is not ("accepted" or "rejected"))
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "The answer is 'accepted' or 'rejected'.", field: "decision");
+        }
+
+        var why = (reason ?? string.Empty).Trim();
+
+        if (normalized == "rejected" && why.Length < 10)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                "A rejection needs a reason of at least 10 characters.",
+                field: "reason");
+        }
+
+        var actorId = auditContext.ActorId
+            ?? throw new InvalidOperationException("Answering a proposal has an actor; the endpoint is not guarded.");
+
+        return interviews.RespondAsync(proposalId, normalized, why.Length == 0 ? null : why, actorId, cancellationToken);
+    }
 
     public Task<IReadOnlyList<CompetencyView>> ListCompetenciesAsync(CancellationToken cancellationToken) =>
         interviews.ListCompetenciesAsync(cancellationToken);

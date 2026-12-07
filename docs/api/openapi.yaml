@@ -1091,6 +1091,33 @@ paths:
       x-status: v0.3
       responses:
         "200": { description: Updated }
+  /interviews/{id}/proposals:
+    get:
+      tags: [Interviews]
+      summary: The dates offered for an interview, newest first
+      x-status: v2.0
+      responses:
+        "200": { description: Proposals with their status }
+        "403": { description: FORBIDDEN }
+    post:
+      tags: [Interviews]
+      summary: Offer another date for an interview
+      x-status: v2.0
+      responses:
+        "200": { description: The pending proposal }
+        "403": { description: FORBIDDEN }
+        "409": { description: CONFLICT, the interview is not scheduled }
+        "422": { description: VALIDATION_FAILED }
+  /interview-proposals/{id}/response:
+    post:
+      tags: [Interviews]
+      summary: Accept or reject a proposed date
+      x-status: v2.0
+      responses:
+        "200": { description: The answered proposal }
+        "403": { description: FORBIDDEN, the proposer does not answer their own }
+        "409": { description: CONFLICT, already answered }
+        "422": { description: VALIDATION_FAILED, a rejection needs a reason }
   /interviews/{id}/feedback:
     post:
       tags: [Interviews]

@@ -156,6 +156,62 @@ internal sealed class InterviewStageConfiguration : IEntityTypeConfiguration<Int
     }
 }
 
+internal sealed class InterviewProposalConfiguration : IEntityTypeConfiguration<InterviewProposal>
+{
+    public void Configure(EntityTypeBuilder<InterviewProposal> builder)
+    {
+        builder.ToTable("interview_proposal");
+        builder.HasKey(proposal => proposal.Id);
+
+        builder.Property(proposal => proposal.Id).HasColumnName("id").ValueGeneratedNever();
+        builder.Property(proposal => proposal.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(proposal => proposal.InterviewId).HasColumnName("interview_id").IsRequired();
+        builder.Property(proposal => proposal.ScheduledAt).HasColumnName("scheduled_at").IsRequired();
+        builder.Property(proposal => proposal.Status)
+            .HasColumnName("status")
+            .HasConversion(
+                status => InterviewProposalWords.Status(status),
+                value => InterviewProposalWords.Status(value))
+            .HasDefaultValue(InterviewProposalStatus.Pending);
+        builder.Property(proposal => proposal.Reason).HasColumnName("reason");
+        builder.Property(proposal => proposal.ProposedBy).HasColumnName("proposed_by").IsRequired();
+        builder.Property(proposal => proposal.CreatedAt).HasColumnName("created_at").IsRequired();
+        builder.Property(proposal => proposal.RespondedBy).HasColumnName("responded_by");
+        builder.Property(proposal => proposal.RespondedAt).HasColumnName("responded_at");
+
+        // One pending proposal per interview; the superseded and answered rows keep the history.
+        builder.HasIndex(proposal => proposal.InterviewId)
+            .IsUnique()
+            .HasFilter("status = 'pending'")
+            .HasDatabaseName("interview_proposal_pending");
+        builder.HasIndex(proposal => new { proposal.TenantId, proposal.InterviewId, proposal.CreatedAt });
+
+        builder.ToTable(table =>
+        {
+            table.HasCheckConstraint(
+                "interview_proposal_status_check",
+                "status in ('pending','accepted','rejected','superseded')");
+        });
+
+        builder.HasOne<Domain.Tenancy.Tenant>()
+            .WithMany()
+            .HasForeignKey(proposal => proposal.TenantId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Interview>()
+            .WithMany()
+            .HasForeignKey(proposal => proposal.InterviewId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Domain.Iam.UserAccount>()
+            .WithMany()
+            .HasForeignKey(proposal => proposal.ProposedBy)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Domain.Iam.UserAccount>()
+            .WithMany()
+            .HasForeignKey(proposal => proposal.RespondedBy)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 internal sealed class InterviewPanelConfiguration : IEntityTypeConfiguration<InterviewPanel>
 {
     public void Configure(EntityTypeBuilder<InterviewPanel> builder)
