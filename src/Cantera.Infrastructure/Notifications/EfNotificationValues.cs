@@ -60,6 +60,19 @@ public sealed class EfNotificationValues(
         {
             await ResolveApplicationAsync(id, values, cancellationToken);
         }
+        else if (row.TemplateKey.StartsWith("client.submission.", StringComparison.Ordinal)
+            || row.TemplateKey.StartsWith("placement.", StringComparison.Ordinal))
+        {
+            await FillApplicationAsync(id, values, cancellationToken);
+
+            var submission = await db.ClientSubmissions.AsNoTracking()
+                .SingleOrDefaultAsync(candidate => candidate.ApplicationId == id, cancellationToken);
+
+            if (submission?.Reason is { } reason)
+            {
+                values["motivo"] = reason;
+            }
+        }
         else if (row.TemplateKey.StartsWith("signing.", StringComparison.Ordinal))
         {
             await ResolveSigningAsync(id, values, cancellationToken);

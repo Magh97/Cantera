@@ -1375,6 +1375,29 @@ paths:
       responses:
         "200": { description: The placement }
         "422": { description: VALIDATION_FAILED }
+  /reports/clients:
+    get:
+      tags: [Agency]
+      summary: Submissions, placements and fees per client
+      x-status: v2.0
+      responses:
+        "200": { description: Rows per client }
+        "403": { description: FORBIDDEN }
+  /reports/clients/export:
+    get:
+      tags: [Agency]
+      summary: The client report as an XLSX
+      x-status: v2.0
+      responses:
+        "200": { description: XLSX }
+  /organizations/{id}/client-users:
+    post:
+      tags: [Agency]
+      summary: Create an account for the client organization
+      x-status: v2.0
+      responses:
+        "200": { description: The created account }
+        "422": { description: VALIDATION_FAILED }
   /organizations/{id}/client-profile:
     get:
       tags: [Agency]

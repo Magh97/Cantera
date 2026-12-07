@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react'
 import { ApiFailure } from '../../api/client'
 import { listOrganizations, type OrganizationSummary } from '../../api/org'
 import {
+  clientReport,
+  createClientUser,
   getClientProfile,
   listPlacements,
   saveClientProfile,
   setFeeStatus,
   type ClientProfile,
+  type ClientReportRow,
   type Placement,
 } from '../../api/placements'
 import { currentToken, signedInProfile } from '../../api/session'
@@ -33,7 +36,12 @@ export function PlacementScreen() {
   const [organizationId, setOrganizationId] = useState('')
   const [placements, setPlacements] = useState<Placement[]>([])
   const [clientProfile, setClientProfile] = useState<ClientProfile | null>(null)
+  const [report, setReport] = useState<ClientReportRow[]>([])
   const [feePercentage, setFeePercentage] = useState('')
+  const [newEmail, setNewEmail] = useState('')
+  const [newName, setNewName] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
@@ -76,6 +84,16 @@ export function PlacementScreen() {
   }, [organizationId])
 
   useEffect(() => {
+    if (!isTeam) {
+      return
+    }
+
+    clientReport(currentToken())
+      .then(setReport)
+      .catch(() => setReport([]))
+  }, [isTeam])
+
+  useEffect(() => {
     if (!isTeam || !organizationId) {
       setClientProfile(null)
       return
@@ -100,6 +118,32 @@ export function PlacementScreen() {
     try {
       await setFeeStatus(currentToken(), placement.id, placement.feeStatus === 'paid' ? 'pending' : 'paid')
       await reload()
+    } catch (error) {
+      setFailure(error instanceof ApiFailure ? error : null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function addUser() {
+    if (!organizationId) {
+      return
+    }
+
+    setBusy(true)
+    setFailure(null)
+    setNotice(null)
+
+    try {
+      await createClientUser(currentToken(), organizationId, {
+        email: newEmail.trim(),
+        fullName: newName.trim(),
+        password: newPassword,
+      })
+      setNotice(`Cuenta creada para ${newEmail.trim()}.`)
+      setNewEmail('')
+      setNewName('')
+      setNewPassword('')
     } catch (error) {
       setFailure(error instanceof ApiFailure ? error : null)
     } finally {
@@ -239,6 +283,39 @@ export function PlacementScreen() {
         </table>
       ) : null}
 
+      {isTeam && report.length > 0 ? (
+        <section className="panel" aria-labelledby="client-report-title">
+          <h2 id="client-report-title">Reporte por cliente</h2>
+          <table className="table">
+            <caption className="visually-hidden">Envíos, colocaciones y honorarios por cliente</caption>
+            <thead>
+              <tr>
+                <th scope="col">Cliente</th>
+                <th scope="col">Enviados</th>
+                <th scope="col">Aceptados</th>
+                <th scope="col">Rechazados</th>
+                <th scope="col">Colocaciones</th>
+                <th scope="col">Pendiente</th>
+                <th scope="col">Pagado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report.map((row) => (
+                <tr key={row.organizationId}>
+                  <td>{row.organizationName}</td>
+                  <td className="mono">{row.sent}</td>
+                  <td className="mono">{row.accepted}</td>
+                  <td className="mono">{row.rejected}</td>
+                  <td className="mono">{row.placements}</td>
+                  <td className="mono">{money(String(row.feesPending))}</td>
+                  <td className="mono">{money(String(row.feesPaid))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
+
       {isTeam && organizationId && clientProfile ? (
         <section className="panel" aria-labelledby="client-profile-title">
           <h2 id="client-profile-title">Configuración del cliente</h2>
@@ -266,6 +343,51 @@ export function PlacementScreen() {
           <p className="meta">
             El porcentaje aplica a las colocaciones nuevas; las anteriores conservan el suyo.
           </p>
+
+          <h3>Cuenta del cliente</h3>
+          {notice ? <p className="meta" role="status">{notice}</p> : null}
+          <div className="inline-fields">
+            <div className="field">
+              <label className="field__label" htmlFor="client-user-email">
+                Correo
+              </label>
+              <input
+                id="client-user-email"
+                className="field__input"
+                type="email"
+                value={newEmail}
+                onChange={(event) => setNewEmail(event.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label className="field__label" htmlFor="client-user-name">
+                Nombre
+              </label>
+              <input
+                id="client-user-name"
+                className="field__input"
+                value={newName}
+                onChange={(event) => setNewName(event.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label className="field__label" htmlFor="client-user-password">
+                Contraseña inicial
+              </label>
+              <input
+                id="client-user-password"
+                className="field__input"
+                type="password"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+              />
+            </div>
+            <div className="row-actions">
+              <Button loading={busy} onClick={() => void addUser()}>
+                Crear cuenta
+              </Button>
+            </div>
+          </div>
         </section>
       ) : null}
     </article>

@@ -12,8 +12,54 @@ public sealed class EfPlacementDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
     IAuditWriter audit,
-    IClock clock) : IPlacementDirectory, IClientProfileDirectory
+    IClock clock) : IPlacementDirectory, IClientProfileDirectory, IClientReportDirectory
 {
+    public async Task<IReadOnlyList<ClientReportRow>> ReadAsync(
+        DateOnly? from, DateOnly? toDate, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var submissions = await db.ClientSubmissions.AsNoTracking().ToListAsync(cancellationToken);
+        var placements = await db.Placements.AsNoTracking().ToListAsync(cancellationToken);
+        var organizations = await db.Organizations.AsNoTracking()
+            .Where(row => row.Kind == Domain.Org.OrganizationKinds.Client)
+            .ToDictionaryAsync(row => row.Id, row => row.Name, cancellationToken);
+
+        if (from is { } start)
+        {
+            submissions = submissions.Where(row => DateOnly.FromDateTime(row.SentAt.UtcDateTime) >= start).ToList();
+            placements = placements.Where(row => row.StartDate >= start).ToList();
+        }
+
+        if (toDate is { } end)
+        {
+            submissions = submissions.Where(row => DateOnly.FromDateTime(row.SentAt.UtcDateTime) <= end).ToList();
+            placements = placements.Where(row => row.StartDate <= end).ToList();
+        }
+
+        var rows = organizations.Keys
+            .Select(id =>
+            {
+                var own = submissions.Where(row => row.OrganizationId == id).ToList();
+                var placed = placements.Where(row => row.OrganizationId == id).ToList();
+
+                return new ClientReportRow(
+                    id,
+                    organizations[id],
+                    own.Count,
+                    own.Count(row => row.Status == ClientSubmissionStatus.Accepted),
+                    own.Count(row => row.Status == ClientSubmissionStatus.Rejected),
+                    placed.Count,
+                    placed.Where(row => row.FeeStatus == "pending").Sum(row => row.FeeAmount),
+                    placed.Where(row => row.FeeStatus == "paid").Sum(row => row.FeeAmount));
+            })
+            .OrderByDescending(row => row.Sent)
+            .ThenBy(row => row.OrganizationName)
+            .ToList();
+
+        await transaction.CommitAsync(cancellationToken);
+        return rows;
+    }
     public async Task<IReadOnlyList<PlacementView>> ListAsync(
         Guid? organizationId, DateOnly? from, DateOnly? toDate, CancellationToken cancellationToken)
     {

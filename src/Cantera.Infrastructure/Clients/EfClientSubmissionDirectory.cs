@@ -1,5 +1,6 @@
 using Cantera.Application.Abstractions;
 using Cantera.Application.Clients;
+using Cantera.Application.Notifications;
 using Cantera.Domain.Clients;
 using Cantera.Domain.Common;
 using Cantera.Domain.Org;
@@ -17,6 +18,7 @@ public sealed class EfClientSubmissionDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
     IAuditWriter audit,
+    INotifier notifier,
     IClock clock) : IClientSubmissionDirectory
 {
     public async Task<IReadOnlyList<ClientSubmissionView>> ListForApplicationAsync(
@@ -143,6 +145,13 @@ public sealed class EfClientSubmissionDirectory(
             reason: null,
             cancellationToken);
 
+        var clientEmails = await ClientEmailsAsync(organization.Id, cancellationToken);
+
+        await notifier.QueueAsync(
+            clientEmails.Select(email => new RequestNotification(
+                NotificationKeys.ClientSubmissionSent, email, submission.ApplicationId)).ToList(),
+            cancellationToken);
+
         var names = await NamesAsync(applicationId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return View(submission, names.CandidateId, names.CandidateName, names.VacancyTitle, organization.Name);
@@ -212,11 +221,47 @@ public sealed class EfClientSubmissionDirectory(
             .Select(row => row.Name)
             .SingleAsync(cancellationToken);
 
+        var template = action switch
+        {
+            "accept" => NotificationKeys.ClientSubmissionAccepted,
+            "reject" => NotificationKeys.ClientSubmissionRejected,
+            _ => NotificationKeys.ClientSubmissionWithdrawn,
+        };
+
+        if (action == "withdraw")
+        {
+            var clientEmails = await ClientEmailsAsync(submission.OrganizationId, cancellationToken);
+
+            await notifier.QueueAsync(
+                clientEmails.Select(email => new RequestNotification(
+                    template, email, submission.ApplicationId)).ToList(),
+                cancellationToken);
+        }
+        else
+        {
+            var sentBy = await db.UserAccounts.AsNoTracking()
+                .Where(user => user.Id == submission.SentBy)
+                .Select(user => user.Email)
+                .SingleOrDefaultAsync(cancellationToken);
+
+            await notifier.QueueAsync(
+                [new RequestNotification(template, sentBy ?? string.Empty, submission.ApplicationId)],
+                cancellationToken);
+        }
+
         var names = await NamesAsync(submission.ApplicationId, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
         return View(submission, names.CandidateId, names.CandidateName, names.VacancyTitle, organizationName);
     }
+
+    private async Task<IReadOnlyList<string>> ClientEmailsAsync(
+        Guid organizationId, CancellationToken cancellationToken) =>
+        await (
+            from membership in db.OrganizationMemberships.AsNoTracking()
+            join user in db.UserAccounts.AsNoTracking() on membership.UserId equals user.Id
+            where membership.OrganizationId == organizationId && membership.Active && user.Active
+            select user.Email).Distinct().ToListAsync(cancellationToken);
 
     private async Task<bool> CanRespondAsync(
         Guid actorId, Guid organizationId, CancellationToken cancellationToken)

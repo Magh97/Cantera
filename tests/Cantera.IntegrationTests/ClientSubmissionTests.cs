@@ -132,6 +132,24 @@ public sealed class ClientSubmissionTests : IClassFixture<PostgresFixture>
         Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
         var saved = await profile.Content.ReadFromJsonAsync<ProfileBody>(CancellationToken.None);
         Assert.Equal(20m, saved!.FeePercentage);
+
+        var clientEmail2 = $"client-account-{Guid.NewGuid().ToString("N")[..6]}@login.test";
+        var created = await admin.PostAsJsonAsync(
+            $"/api/v1/organizations/{seed.OrganizationId}/client-users",
+            new { email = clientEmail2, fullName = "Contacto Cliente", password = "Cantera.2026!" },
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+
+        using var newClient = await SignedInAsync(factory, clientEmail2);
+        var me = await newClient.GetFromJsonAsync<MeBody>("/api/v1/auth/me", CancellationToken.None);
+        Assert.Contains("client", me!.Roles);
+
+        var report = await admin.GetFromJsonAsync<List<ReportBody>>(
+            "/api/v1/reports/clients", CancellationToken.None);
+        Assert.Contains(report!, row => row.OrganizationId == seed.OrganizationId && row.Sent == 2);
+
+        var export = await admin.GetAsync("/api/v1/reports/clients/export", CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, export.StatusCode);
     }
 
     private async Task<Seed> SeedAsync()
@@ -284,6 +302,10 @@ public sealed class ClientSubmissionTests : IClassFixture<PostgresFixture>
     private sealed record PlacementBody(Guid Id, decimal FeeAmount, string FeeStatus);
 
     private sealed record ProfileBody(decimal FeePercentage);
+
+    private sealed record ReportBody(Guid OrganizationId, int Sent);
+
+    private sealed record MeBody(Guid Id, List<string> Roles);
 
     private sealed record TokenBody(string AccessToken);
 }

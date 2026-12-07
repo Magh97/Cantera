@@ -27,6 +27,11 @@ public static class NotificationKeys
     public const string TerminationCancelled = "termination.cancelled";
     public const string TerminationRescheduled = "termination.rescheduled";
     public const string AgingOverdue = "aging.overdue";
+    public const string ClientSubmissionSent = "client.submission.sent";
+    public const string ClientSubmissionAccepted = "client.submission.accepted";
+    public const string ClientSubmissionRejected = "client.submission.rejected";
+    public const string ClientSubmissionWithdrawn = "client.submission.withdrawn";
+    public const string PlacementCreated = "placement.created";
     public const string OfferExtended = "offer.extended";
     public const string OfferExpired = "offer.expired";
     public const string ContractRegistered = "contract.registered";
@@ -139,6 +144,26 @@ public static class NotificationCatalog
             NotificationKeys.TerminationRescheduled,
             "Baja reprogramada",
             "La baja de la solicitud {folio} se movió al {fecha}: {motivo}.\n\nCantera"),
+        (
+            NotificationKeys.ClientSubmissionSent,
+            "Nuevo candidato para {puesto}",
+            "Hola,\n\nLa agencia propone a {candidato} para {puesto}. Revisa la propuesta y responde.\n\nCantera"),
+        (
+            NotificationKeys.ClientSubmissionAccepted,
+            "Propuesta aceptada",
+            "El cliente aceptó a {candidato} para {puesto}.\n\nCantera"),
+        (
+            NotificationKeys.ClientSubmissionRejected,
+            "Propuesta rechazada",
+            "El cliente rechazó a {candidato} para {puesto}: {motivo}.\n\nCantera"),
+        (
+            NotificationKeys.ClientSubmissionWithdrawn,
+            "Propuesta retirada",
+            "La agencia retiró la propuesta de {candidato} para {puesto}.\n\nCantera"),
+        (
+            NotificationKeys.PlacementCreated,
+            "Colocación de {candidato}",
+            "La agencia colocó a {candidato} en {puesto}. Revisa la colocación y su honorario.\n\nCantera"),
         (
             NotificationKeys.OfferExtended,
             "Tu oferta para {puesto}",

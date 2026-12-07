@@ -56,6 +56,47 @@ export function setFeeStatus(
   })
 }
 
+export interface ClientReportRow {
+  organizationId: string
+  organizationName: string
+  sent: number
+  accepted: number
+  rejected: number
+  placements: number
+  feesPending: number
+  feesPaid: number
+}
+
+export function clientReport(
+  token: string,
+  range: { from?: string; to?: string } = {},
+): Promise<ClientReportRow[]> {
+  const params = new URLSearchParams()
+
+  if (range.from) {
+    params.set('from', range.from)
+  }
+
+  if (range.to) {
+    params.set('to', range.to)
+  }
+
+  const suffix = params.size > 0 ? `?${params.toString()}` : ''
+  return apiRequest<ClientReportRow[]>(`/reports/clients${suffix}`, { token })
+}
+
+export function createClientUser(
+  token: string,
+  organizationId: string,
+  body: { email: string; fullName: string; password: string },
+): Promise<{ id: string }> {
+  return apiRequest<{ id: string }>(`/organizations/${organizationId}/client-users`, {
+    method: 'POST',
+    body,
+    token,
+  })
+}
+
 export function getClientProfile(token: string, organizationId: string): Promise<ClientProfile> {
   return apiRequest<ClientProfile>(`/organizations/${organizationId}/client-profile`, { token })
 }

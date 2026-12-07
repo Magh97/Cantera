@@ -14,6 +14,8 @@ public static class PlacementEndpoints
     private sealed record ClientProfileRequest(
         decimal? FeePercentage, string? ContactName, string? ContactEmail);
 
+    private sealed record ClientUserRequest(string? Email, string? FullName, string? Password);
+
     public static IEndpointRouteBuilder MapPlacementEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/placements", async (
@@ -92,6 +94,40 @@ public static class PlacementEndpoints
                     cancellationToken)))
             .WithName("client-profile.save")
             .WithSummary("Change the client's fee percentage or contact")
+            .RequireRoles(RoleKeys.RhManager, RoleKeys.Administrator);
+
+        endpoints.MapGet("/reports/clients", async (
+                DateOnly? from,
+                DateOnly? to,
+                ClientReportHandlers handlers,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handlers.ReadAsync(from, to, cancellationToken)))
+            .WithName("reports.clients")
+            .WithSummary("Submissions, placements and fees per client")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Direction, RoleKeys.Administrator);
+
+        endpoints.MapGet("/reports/clients/export", async (
+                DateOnly? from,
+                DateOnly? to,
+                IClientReportExport export,
+                CancellationToken cancellationToken) =>
+            {
+                var file = await export.ExportAsync(from, to, cancellationToken);
+                return Results.File(file.Content, file.ContentType, file.FileName);
+            })
+            .WithName("reports.clients.export")
+            .WithSummary("The client report as an XLSX")
+            .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Direction, RoleKeys.Administrator);
+
+        endpoints.MapPost("/organizations/{id:guid}/client-users", async (
+                Guid id,
+                ClientUserRequest request,
+                ClientUserHandlers handlers,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handlers.CreateAsync(
+                    id, request.Email, request.FullName, request.Password, cancellationToken)))
+            .WithName("client-users.create")
+            .WithSummary("Create an account for the client organization")
             .RequireRoles(RoleKeys.RhManager, RoleKeys.Administrator);
 
         return endpoints;

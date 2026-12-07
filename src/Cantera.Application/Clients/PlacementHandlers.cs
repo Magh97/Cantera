@@ -26,6 +26,23 @@ public sealed record ClientProfileView(
 public sealed record ClientProfileCommand(
     decimal? FeePercentage, string? ContactName, string? ContactEmail);
 
+/// <summary>V2-120. The activity of one client in the period.</summary>
+public sealed record ClientReportRow(
+    Guid OrganizationId,
+    string OrganizationName,
+    int Sent,
+    int Accepted,
+    int Rejected,
+    int Placements,
+    decimal FeesPending,
+    decimal FeesPaid);
+
+public interface IClientReportDirectory
+{
+    Task<IReadOnlyList<ClientReportRow>> ReadAsync(
+        DateOnly? from, DateOnly? toDate, CancellationToken cancellationToken);
+}
+
 public interface IPlacementDirectory
 {
     Task<IReadOnlyList<PlacementView>> ListAsync(
@@ -71,6 +88,13 @@ public sealed class PlacementHandlers(IPlacementDirectory placements)
 
         return placements.SetFeeStatusAsync(id, normalized, cancellationToken);
     }
+}
+
+public sealed class ClientReportHandlers(IClientReportDirectory reports)
+{
+    public Task<IReadOnlyList<ClientReportRow>> ReadAsync(
+        DateOnly? from, DateOnly? toDate, CancellationToken cancellationToken) =>
+        reports.ReadAsync(from, toDate, cancellationToken);
 }
 
 public sealed class ClientProfileHandlers(IClientProfileDirectory profiles)

@@ -235,6 +235,8 @@ builder.Services.AddScoped<BusinessCalendarHandlers>();
 builder.Services.AddScoped<ClientSubmissionHandlers>();
 builder.Services.AddScoped<PlacementHandlers>();
 builder.Services.AddScoped<ClientProfileHandlers>();
+builder.Services.AddScoped<ClientReportHandlers>();
+builder.Services.AddScoped<ClientUserHandlers>();
 builder.Services.AddScoped<ExportHealthHandler>();
 builder.Services.AddScoped<SendPortalAccessHandler>();
 builder.Services.AddScoped<QuestionnaireHandlers>();

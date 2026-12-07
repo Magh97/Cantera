@@ -170,6 +170,10 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IPlacementDirectory, EfPlacementDirectory>();
         services.AddScoped<IClientProfileDirectory>(provider =>
             (EfPlacementDirectory)provider.GetRequiredService<IPlacementDirectory>());
+        services.AddScoped<IClientReportDirectory>(provider =>
+            (EfPlacementDirectory)provider.GetRequiredService<IPlacementDirectory>());
+        services.AddScoped<IClientUserDirectory, EfClientUserDirectory>();
+        services.AddScoped<IClientReportExport, EfClientReportExport>();
         services.AddScoped<IHealthExportDirectory, EfHealthExportDirectory>();
         services.AddSingleton<IPortalAccessLink, PortalAccessLink>();
         services.AddScoped<ICandidateEraser, EfCandidateEraser>();

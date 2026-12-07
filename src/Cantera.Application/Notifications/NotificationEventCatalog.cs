@@ -37,6 +37,11 @@ public static class NotificationEventCatalog
         (NotificationKeys.TerminationCancelled, "Baja cancelada", "Cierre", true, true),
         (NotificationKeys.TerminationRescheduled, "Baja reprogramada", "Cierre", true, true),
         (NotificationKeys.AgingOverdue, "Postulación vencida", "Tiempos", true, false),
+        (NotificationKeys.ClientSubmissionSent, "Candidato enviado al cliente", "Agencia", true, true),
+        (NotificationKeys.ClientSubmissionAccepted, "Propuesta aceptada", "Agencia", true, true),
+        (NotificationKeys.ClientSubmissionRejected, "Propuesta rechazada", "Agencia", true, true),
+        (NotificationKeys.ClientSubmissionWithdrawn, "Propuesta retirada", "Agencia", true, true),
+        (NotificationKeys.PlacementCreated, "Colocación", "Agencia", true, true),
     ];
 
     public static bool EmailByDefault(string key) =>

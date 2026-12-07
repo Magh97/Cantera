@@ -340,6 +340,28 @@ public sealed class EfContractDirectory(
                 FeeAmount = Math.Round(salary * percentage / 100m, 2, MidpointRounding.AwayFromZero),
                 CreatedAt = at,
             });
+
+            var sentBy = await db.UserAccounts.AsNoTracking()
+                .Where(user => user.Id == acceptedSubmission.SentBy)
+                .Select(user => user.Email)
+                .SingleOrDefaultAsync(cancellationToken);
+
+            var clientEmails = await (
+                from membership in db.OrganizationMemberships.AsNoTracking()
+                join user in db.UserAccounts.AsNoTracking() on membership.UserId equals user.Id
+                where membership.OrganizationId == acceptedSubmission.OrganizationId
+                    && membership.Active
+                    && user.Active
+                select user.Email).Distinct().ToListAsync(cancellationToken);
+
+            var recipients = clientEmails
+                .Append(sentBy ?? string.Empty)
+                .Where(email => !string.IsNullOrWhiteSpace(email))
+                .Select(email => new RequestNotification(
+                    NotificationKeys.PlacementCreated, email, applicationId))
+                .ToList();
+
+            await notifier.QueueAsync(recipients, cancellationToken);
         }
 
         if (processEvents is not null)

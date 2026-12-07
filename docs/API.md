@@ -223,6 +223,9 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `GET /placements` | 2.1.0 | Placements with client, salary and fee |
 | `GET /applications/{id}/placement` | 2.1.0 | The placement of the application |
 | `PATCH /placements/{id}/fee` | 2.1.0 | Mark the fee pending or paid |
+| `GET /reports/clients` | 2.1.0 | Submissions, placements and fees per client |
+| `GET /reports/clients/export` | 2.1.0 | The client report as an XLSX |
+| `POST /organizations/{id}/client-users` | 2.1.0 | Create an account for the client organization |
 | `GET /organizations/{id}/client-profile` | 2.1.0 | The client's fee percentage and contact |
 | `PUT /organizations/{id}/client-profile` | 2.1.0 | Change the client's fee percentage or contact |
 | `GET /applications/{id}/client-submissions` | 2.1.0 | Submissions of the application, newest first |
