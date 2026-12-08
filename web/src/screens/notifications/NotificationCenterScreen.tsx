@@ -14,6 +14,7 @@ import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateTime } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 /**
  * V2-085 and V2-086. The centre of the signed-in account and, for RH, the event catalogue: each
@@ -110,20 +111,23 @@ export function NotificationCenterScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Notificaciones</h1>
+          <h1>{t('Notificaciones', 'Notifications')}</h1>
           <p className="meta">
-            Lo que te toca en la aplicación. El catálogo decide qué eventos también salen por correo.
+            {t(
+              'Lo que te toca en la aplicación. El catálogo decide qué eventos también salen por correo.',
+              'What concerns you in the app. The catalogue decides which events also go out by email.',
+            )}
           </p>
         </div>
         <div className="row-actions">
           <Button variant="quiet" loading={busy} onClick={() => void readAll()}>
-            Marcar todo como leído
+            {t('Marcar todo como leído', 'Mark all as read')}
           </Button>
         </div>
       </header>
 
       {failure ? (
-        <ErrorNotice failure={failure} message="No se pudo leer el centro de notificaciones." />
+        <ErrorNotice failure={failure} message={t('No se pudo leer el centro de notificaciones.', 'Could not read the notification center.')} />
       ) : null}
 
       {loading ? (
@@ -136,11 +140,11 @@ export function NotificationCenterScreen() {
       {!loading && inbox ? (
         <section className="panel" aria-labelledby="inbox-title">
           <h2 id="inbox-title">
-            Bandeja {inbox.unread > 0 ? <span className="tag">{inbox.unread} sin leer</span> : null}
+            {t('Bandeja', 'Inbox')} {inbox.unread > 0 ? <span className="tag">{inbox.unread} {t('sin leer', 'unread')}</span> : null}
           </h2>
 
           {inbox.items.length === 0 ? (
-            <p className="meta">No tienes notificaciones.</p>
+            <p className="meta">{t('No tienes notificaciones.', 'You have no notifications.')}</p>
           ) : (
             <ol className="portal__sections">
               {inbox.items.map((notice) => (
@@ -159,7 +163,7 @@ export function NotificationCenterScreen() {
                     <p className="meta">{dateTime(notice.createdAt)}</p>
                   </div>
                   {notice.readAt ? (
-                    <span className="tag">Leída</span>
+                    <span className="tag">{t('Leída', 'Read')}</span>
                   ) : (
                     <button
                       type="button"
@@ -167,7 +171,7 @@ export function NotificationCenterScreen() {
                       disabled={busy}
                       onClick={() => void read(notice.id)}
                     >
-                      Marcar leída
+                      {t('Marcar leída', 'Mark as read')}
                     </button>
                   )}
                 </li>
@@ -179,16 +183,16 @@ export function NotificationCenterScreen() {
 
       {!loading && canManage ? (
         <section className="panel" aria-labelledby="events-title">
-          <h2 id="events-title">Catálogo de eventos</h2>
+          <h2 id="events-title">{t('Catálogo de eventos', 'Event catalogue')}</h2>
           <table className="table">
-            <caption className="visually-hidden">Eventos y sus canales</caption>
+            <caption className="visually-hidden">{t('Eventos y sus canales', 'Events and their channels')}</caption>
             <thead>
               <tr>
-                <th scope="col">Evento</th>
-                <th scope="col">Grupo</th>
-                <th scope="col">En la app</th>
-                <th scope="col">Correo</th>
-                <th scope="col">Activo</th>
+                <th scope="col">{t('Evento', 'Event')}</th>
+                <th scope="col">{t('Grupo', 'Group')}</th>
+                <th scope="col">{t('En la app', 'In the app')}</th>
+                <th scope="col">{t('Correo', 'Email')}</th>
+                <th scope="col">{t('Activo', 'Active')}</th>
               </tr>
             </thead>
             <tbody>
@@ -199,7 +203,7 @@ export function NotificationCenterScreen() {
                   <td>
                     <input
                       type="checkbox"
-                      aria-label={`${event.label} en la app`}
+                      aria-label={t(`${event.label} en la app`, `${event.label} in the app`)}
                       checked={event.inApp}
                       onChange={() => void toggle(event, 'inApp')}
                     />
@@ -207,7 +211,7 @@ export function NotificationCenterScreen() {
                   <td>
                     <input
                       type="checkbox"
-                      aria-label={`${event.label} por correo`}
+                      aria-label={t(`${event.label} por correo`, `${event.label} by email`)}
                       checked={event.email}
                       onChange={() => void toggle(event, 'email')}
                     />
@@ -215,7 +219,7 @@ export function NotificationCenterScreen() {
                   <td>
                     <input
                       type="checkbox"
-                      aria-label={`${event.label} activo`}
+                      aria-label={t(`${event.label} activo`, `${event.label} active`)}
                       checked={event.active}
                       onChange={() => void toggle(event, 'active')}
                     />

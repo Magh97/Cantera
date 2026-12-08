@@ -5,6 +5,7 @@ import { ApiFailure } from '../../api/client'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { applicationState, folio } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 import { CandidatesNav } from './CandidatesNav'
 
 /**
@@ -43,9 +44,12 @@ export function CandidateSearch() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Candidatos</h1>
+          <h1>{t('Candidatos', 'Candidates')}</h1>
           <p className="meta">
-            Quién ya existe en el sistema y en qué proceso está. La búsqueda filtra por nombre o correo.
+            {t(
+              'Quién ya existe en el sistema y en qué proceso está. La búsqueda filtra por nombre o correo.',
+              'Who already exists in the system and where they stand. Search filters by name or email.',
+            )}
           </p>
         </div>
       </header>
@@ -57,8 +61,8 @@ export function CandidateSearch() {
           failure={failure}
           message={
             failure.code === 'NETWORK_UNREACHABLE'
-              ? 'Sin conexión con el servidor.'
-              : 'No se pudo buscar candidatos.'
+              ? t('Sin conexión con el servidor.', 'No connection to the server.')
+              : t('No se pudo buscar candidatos.', 'Could not search candidates.')
           }
         />
       ) : null}
@@ -66,7 +70,7 @@ export function CandidateSearch() {
       <form className="form" onSubmit={(event) => void submit(event)}>
         <div className="field">
           <label className="field__label" htmlFor="candidate-name">
-            Nombre
+            {t('Nombre', 'Name')}
           </label>
           <input
             id="candidate-name"
@@ -79,7 +83,7 @@ export function CandidateSearch() {
 
         <div className="field">
           <label className="field__label" htmlFor="candidate-email">
-            Correo
+            {t('Correo', 'Email')}
           </label>
           <input
             id="candidate-email"
@@ -92,34 +96,36 @@ export function CandidateSearch() {
 
         <div className="form__actions">
           <button className="button button--primary" type="submit" disabled={loading}>
-            <span className="button__label">{loading ? 'Buscando…' : 'Buscar'}</span>
+            <span className="button__label">
+              {loading ? t('Buscando…', 'Searching…') : t('Buscar', 'Search')}
+            </span>
           </button>
         </div>
       </form>
 
       {items === null ? (
         <div className="empty">
-          <p>Escribe un nombre o un correo para encontrar a alguien.</p>
+          <p>{t('Escribe un nombre o un correo para encontrar a alguien.', 'Type a name or email to find someone.')}</p>
         </div>
       ) : null}
 
       {items !== null && items.length === 0 ? (
         <div className="empty">
-          <p>Ningún candidato coincide con lo que buscas.</p>
+          <p>{t('Ningún candidato coincide con lo que buscas.', 'No candidate matches your search.')}</p>
         </div>
       ) : null}
 
       {items !== null && items.length > 0 ? (
         <table className="table">
-          <caption className="visually-hidden">Candidatos y sus postulaciones</caption>
+          <caption className="visually-hidden">{t('Candidatos y sus postulaciones', 'Candidates and their applications')}</caption>
           <thead>
             <tr>
-              <th scope="col">Folio</th>
-              <th scope="col">Nombre</th>
-              <th scope="col">Correo</th>
-              <th scope="col">Postulación</th>
-              <th scope="col">Etapa</th>
-              <th scope="col">Canal</th>
+              <th scope="col">{t('Folio', 'ID')}</th>
+              <th scope="col">{t('Nombre', 'Name')}</th>
+              <th scope="col">{t('Correo', 'Email')}</th>
+              <th scope="col">{t('Postulación', 'Application')}</th>
+              <th scope="col">{t('Etapa', 'Stage')}</th>
+              <th scope="col">{t('Canal', 'Channel')}</th>
             </tr>
           </thead>
           <tbody>
@@ -134,7 +140,7 @@ export function CandidateSearch() {
                 <td className="mono">{candidate.email}</td>
                 <td>
                   {candidate.applications.length === 0 ? (
-                    <span className="meta">Sin postulación</span>
+                    <span className="meta">{t('Sin postulación', 'No application')}</span>
                   ) : (
                     candidate.applications.map((application) => (
                       <div key={application.id}>

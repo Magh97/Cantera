@@ -13,6 +13,7 @@ import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateTime, roleLabel } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 type LoadState =
   | { status: 'loading' }
@@ -114,10 +115,10 @@ export function AuditScreen() {
     return (
       <article className="page">
         <header className="page__head">
-          <h1>Auditoría</h1>
+          <h1>{t('Auditoría', 'Audit')}</h1>
         </header>
         <div className="empty">
-          <p>Solo un administrador consulta la bitácora de la instalación.</p>
+          <p>{t('Solo un administrador consulta la bitácora de la instalación.', 'Only an administrator can view the installation log.')}</p>
         </div>
       </article>
     )
@@ -127,15 +128,14 @@ export function AuditScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Auditoría</h1>
+          <h1>{t('Auditoría', 'Audit')}</h1>
           <p className="meta">
-            Cada cambio que el sistema registra, con quién lo hizo y con qué antes y después. Más
-            nuevo primero; la consulta devuelve hasta 200 entradas.
+            {t('Cada cambio que el sistema registra, con quién lo hizo y con qué antes y después. Más nuevo primero; la consulta devuelve hasta 200 entradas.', 'Every change the system records, with who made it and with what before and after. Newest first; the query returns up to 200 entries.')}
           </p>
         </div>
         <div className="row-actions">
           <Link className="button button--quiet" to="/administracion">
-            <span className="button__label">Volver a la configuración</span>
+            <span className="button__label">{t('Volver a la configuración', 'Back to settings')}</span>
           </Link>
         </div>
       </header>
@@ -151,7 +151,7 @@ export function AuditScreen() {
         <div className="inline-fields">
           <div className="field">
             <label className="field__label" htmlFor="audit-actor">
-              Actor
+              {t('Actor', 'Actor')}
             </label>
             <select
               id="audit-actor"
@@ -159,7 +159,7 @@ export function AuditScreen() {
               value={actorId}
               onChange={(event) => setActorId(event.target.value)}
             >
-              <option value="">Todos</option>
+              <option value="">{t('Todos', 'All')}</option>
               {accounts.map((account) => (
                 <option key={account.id} value={account.id}>
                   {account.fullName} · {account.email}
@@ -170,7 +170,7 @@ export function AuditScreen() {
 
           <div className="field">
             <label className="field__label" htmlFor="audit-entity">
-              Entidad
+              {t('Entidad', 'Entity')}
             </label>
             <input
               id="audit-entity"
@@ -190,7 +190,7 @@ export function AuditScreen() {
 
           <div className="field">
             <label className="field__label" htmlFor="audit-entity-id">
-              Id de la entidad
+              {t('Id de la entidad', 'Entity id')}
             </label>
             <input
               id="audit-entity-id"
@@ -205,7 +205,7 @@ export function AuditScreen() {
         <div className="inline-fields">
           <div className="field">
             <label className="field__label" htmlFor="audit-from">
-              Desde
+              {t('Desde', 'From')}
             </label>
             <input
               id="audit-from"
@@ -218,7 +218,7 @@ export function AuditScreen() {
 
           <div className="field">
             <label className="field__label" htmlFor="audit-to">
-              Hasta
+              {t('Hasta', 'To')}
             </label>
             <input
               id="audit-to"
@@ -231,15 +231,15 @@ export function AuditScreen() {
         </div>
 
         <div className="form__actions">
-          <Button type="submit">Consultar</Button>
+          <Button type="submit">{t('Consultar', 'Query')}</Button>
           <Button type="button" variant="quiet" onClick={clearFilters}>
-            Limpiar los filtros
+            {t('Limpiar los filtros', 'Clear filters')}
           </Button>
         </div>
       </form>
 
       {state.status === 'error' ? (
-        <ErrorNotice failure={state.failure} message="No se pudo leer la bitácora." />
+        <ErrorNotice failure={state.failure} message={t('No se pudo leer la bitácora.', 'The log could not be read.')} />
       ) : null}
 
       {state.status === 'loading' ? (
@@ -253,8 +253,8 @@ export function AuditScreen() {
         <div className="empty">
           <p>
             {filtered
-              ? 'Ninguna entrada coincide con estos filtros. Amplía el rango de fechas, quita la entidad o elige otro actor.'
-              : 'La bitácora todavía no tiene entradas; el primer cambio que registre el sistema aparecerá aquí.'}
+              ? t('Ninguna entrada coincide con estos filtros. Amplía el rango de fechas, quita la entidad o elige otro actor.', 'No entry matches these filters. Widen the date range, remove the entity or choose another actor.')
+              : t('La bitácora todavía no tiene entradas; el primer cambio que registre el sistema aparecerá aquí.', 'The log has no entries yet; the first change the system records will appear here.')}
           </p>
         </div>
       ) : null}
@@ -263,12 +263,12 @@ export function AuditScreen() {
         <table className="table">
           <thead>
             <tr>
-              <th scope="col">Fecha</th>
-              <th scope="col">Actor</th>
-              <th scope="col">Entidad</th>
-              <th scope="col">Acción</th>
-              <th scope="col">Motivo</th>
-              <th scope="col">Entrada</th>
+              <th scope="col">{t('Fecha', 'Date')}</th>
+              <th scope="col">{t('Actor', 'Actor')}</th>
+              <th scope="col">{t('Entidad', 'Entity')}</th>
+              <th scope="col">{t('Acción', 'Action')}</th>
+              <th scope="col">{t('Motivo', 'Reason')}</th>
+              <th scope="col">{t('Entrada', 'Entry')}</th>
             </tr>
           </thead>
           <tbody>
@@ -287,7 +287,7 @@ export function AuditScreen() {
                     ) : entry.actorId ? (
                       <span className="mono">{entry.actorId}</span>
                     ) : (
-                      'Sistema'
+                      t('Sistema', 'System')
                     )}
                     {entry.actorRole ? (
                       <span className="meta">
@@ -302,13 +302,13 @@ export function AuditScreen() {
                   </td>
                   <td className="mono">{entry.entity}</td>
                   <td className="mono">{entry.action}</td>
-                  <td>{entry.reason ?? 'Sin motivo registrado'}</td>
+                  <td>{entry.reason ?? t('Sin motivo registrado', 'No reason recorded')}</td>
                   <td>
                     <Button
                       variant="quiet"
                       onClick={() => navigate(`/administracion/auditoria/${entry.id}`)}
                     >
-                      Abrir
+                      {t('Abrir', 'Open')}
                     </Button>
                   </td>
                 </tr>
@@ -324,7 +324,7 @@ export function AuditScreen() {
 function unexpected(): ApiFailure {
   return new ApiFailure({
     code: 'UNEXPECTED_RESPONSE',
-    message: 'La respuesta de la bitácora no se pudo leer.',
+    message: t('La respuesta de la bitácora no se pudo leer.', 'The log response could not be read.'),
     correlationId: '',
   })
 }

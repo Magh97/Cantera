@@ -6,6 +6,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { money } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
 
 type LoadState =
@@ -38,12 +39,15 @@ export function TemplateList() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Plantillas de puesto</h1>
+          <h1>{t('Plantillas de puesto', 'Job templates')}</h1>
           <p className="meta">
-            Lo que un puesto es, cuánto paga y qué se le pide. Una vacante se publica desde aquí.
+            {t(
+              'Lo que un puesto es, cuánto paga y qué se le pide. Una vacante se publica desde aquí.',
+              'What a job is, what it pays and what it requires. A vacancy is published from here.',
+            )}
           </p>
         </div>
-        <Button onClick={() => navigate('/catalogos/plantillas/nueva')}>Nueva plantilla</Button>
+        <Button onClick={() => navigate('/catalogos/plantillas/nueva')}>{t('Nueva plantilla', 'New template')}</Button>
       </header>
 
       {state.status === 'loading' ? (
@@ -61,8 +65,8 @@ export function TemplateList() {
           failure={state.failure}
           message={
             state.failure.code === 'NETWORK_UNREACHABLE'
-              ? 'Sin conexión con el servidor. Revisa que el servicio esté encendido.'
-              : 'No se pudo leer el catálogo de plantillas.'
+              ? t('Sin conexión con el servidor. Revisa que el servicio esté encendido.', 'No connection to the server. Check that the service is running.')
+              : t('No se pudo leer el catálogo de plantillas.', 'The template catalogue could not be read.')
           }
         />
       ) : null}
@@ -70,25 +74,27 @@ export function TemplateList() {
       {state.status === 'ready' && state.templates.length === 0 ? (
         <div className="empty">
           <p>
-            Todavía no hay plantillas. La primera define un puesto, su banda y sus responsabilidades,
-            y de ella sale el texto que se publica.
+            {t(
+              'Todavía no hay plantillas. La primera define un puesto, su banda y sus responsabilidades, y de ella sale el texto que se publica.',
+              'There are no templates yet. The first one defines a job, its band and its responsibilities, and the published text comes from it.',
+            )}
           </p>
           <Button variant="quiet" onClick={() => navigate('/catalogos/plantillas/nueva')}>
-            Crear la primera plantilla
+            {t('Crear la primera plantilla', 'Create the first template')}
           </Button>
         </div>
       ) : null}
 
       {state.status === 'ready' && state.templates.length > 0 ? (
         <table className="table">
-          <caption className="visually-hidden">Plantillas de puesto vigentes</caption>
+          <caption className="visually-hidden">{t('Plantillas de puesto vigentes', 'Current job templates')}</caption>
           <thead>
             <tr>
-              <th scope="col">Plantilla</th>
-              <th scope="col">Puesto</th>
-              <th scope="col" className="table__number">Banda</th>
-              <th scope="col" className="table__number">Versión</th>
-              <th scope="col" className="table__number">Documentos</th>
+              <th scope="col">{t('Plantilla', 'Template')}</th>
+              <th scope="col">{t('Puesto', 'Job')}</th>
+              <th scope="col" className="table__number">{t('Banda', 'Band')}</th>
+              <th scope="col" className="table__number">{t('Versión', 'Version')}</th>
+              <th scope="col" className="table__number">{t('Documentos', 'Documents')}</th>
             </tr>
           </thead>
           <tbody>

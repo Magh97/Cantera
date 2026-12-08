@@ -12,7 +12,9 @@ import {
 import { Button } from '../components/Button'
 import { ErrorNotice } from '../components/ErrorNotice'
 import { Field } from '../components/Field'
+import { LanguageSwitch } from '../components/LanguageSwitch'
 import { unlockAt } from '../i18n/labels'
+import { t } from '../i18n/language'
 
 /**
  * UI.md section 2 and IAM-09: idle, submitting, INVALID_CREDENTIALS, ACCOUNT_LOCKED with the exact
@@ -23,33 +25,69 @@ import { unlockAt } from '../i18n/labels'
 function describe(failure: ApiFailure): string {
   switch (failure.code) {
     case 'INVALID_CREDENTIALS':
-      return 'El correo o la contraseña no coinciden.'
+      return t('El correo o la contraseña no coinciden.', 'The email or password do not match.')
     case 'MFA_CODE_INVALID':
-      return 'El código no es válido o ya venció. Vuelve a leerlo en tu aplicación.'
+      return t(
+        'El código no es válido o ya venció. Vuelve a leerlo en tu aplicación.',
+        'The code is invalid or expired. Read it again in your app.',
+      )
     case 'INVITATION_INVALID':
-      return 'La invitación no es válida o ya venció. Pide una nueva.'
+      return t(
+        'La invitación no es válida o ya venció. Pide una nueva.',
+        'The invitation is invalid or expired. Ask for a new one.',
+      )
     case 'OIDC_ACCOUNT_NOT_FOUND':
-      return 'El directorio no corresponde a una cuenta de esta instalación.'
+      return t(
+        'El directorio no corresponde a una cuenta de esta instalación.',
+        'The directory does not match an account of this installation.',
+      )
     case 'OIDC_STATE_INVALID':
-      return 'El intento del directorio venció. Vuelve a intentarlo.'
+      return t(
+        'El intento del directorio venció. Vuelve a intentarlo.',
+        'The directory attempt expired. Try again.',
+      )
     case 'OIDC_TICKET_INVALID':
-      return 'El acceso del directorio venció. Vuelve a entrar.'
+      return t(
+        'El acceso del directorio venció. Vuelve a entrar.',
+        'The directory access expired. Sign in again.',
+      )
     case 'OIDC_NOT_CONFIGURED':
-      return 'Esta instalación no tiene directorio configurado.'
+      return t(
+        'Esta instalación no tiene directorio configurado.',
+        'This installation has no directory configured.',
+      )
     case 'OIDC_PROVIDER_ERROR':
-      return 'El directorio no respondió. Intenta más tarde.'
+      return t(
+        'El directorio no respondió. Intenta más tarde.',
+        'The directory did not respond. Try later.',
+      )
     case 'ACCOUNT_LOCKED':
       return failure.retryAfterSeconds
-        ? `La cuenta está bloqueada. Se desbloquea a las ${unlockAt(failure.retryAfterSeconds)}.`
-        : 'La cuenta está bloqueada por demasiados intentos. Intenta de nuevo más tarde.'
+        ? t(
+            `La cuenta está bloqueada. Se desbloquea a las ${unlockAt(failure.retryAfterSeconds)}.`,
+            `The account is locked. It unlocks at ${unlockAt(failure.retryAfterSeconds)}.`,
+          )
+        : t(
+            'La cuenta está bloqueada por demasiados intentos. Intenta de nuevo más tarde.',
+            'The account is locked after too many attempts. Try again later.',
+          )
     case 'LICENSE_INVALID':
-      return 'La licencia de esta instalación no es válida.'
+      return t(
+        'La licencia de esta instalación no es válida.',
+        'The license of this installation is not valid.',
+      )
     case 'NETWORK_UNREACHABLE':
-      return 'Sin conexión con el servidor. Revisa que el servicio esté encendido.'
+      return t(
+        'Sin conexión con el servidor. Revisa que el servicio esté encendido.',
+        'No connection to the server. Check that the service is running.',
+      )
     case 'VALIDATION_FAILED':
-      return 'Revisa el correo y la contraseña: la solicitud no se pudo leer.'
+      return t(
+        'Revisa el correo y la contraseña: la solicitud no se pudo leer.',
+        'Check the email and password: the request could not be read.',
+      )
     default:
-      return 'No fue posible entrar.'
+      return t('No fue posible entrar.', 'Sign-in was not possible.')
   }
 }
 
@@ -165,7 +203,10 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
       setFailure(
         new ApiFailure({
           code: 'VALIDATION_FAILED',
-          message: 'The password is at least 12 characters and both fields must match.',
+          message: t(
+            'La contraseña es de al menos 12 caracteres y ambos campos deben coincidir.',
+            'The password is at least 12 characters and both fields must match.',
+          ),
           correlationId: '',
         }),
       )
@@ -248,23 +289,38 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
   return (
     <main className="login">
       <section className="login__sheet" aria-labelledby="login-title">
+        <div className="login__switch">
+          <LanguageSwitch />
+        </div>
         <header className="login__header">
           <p className="mono login__folio">CANTERA</p>
           <h1 id="login-title">
             {phase === 'invitation'
-              ? 'Acepta la invitación'
+              ? t('Acepta la invitación', 'Accept the invitation')
               : phase === 'enroll'
-                ? 'Inscribe tu segundo factor'
-                : 'Acceso al sistema'}
+                ? t('Inscribe tu segundo factor', 'Enroll your second factor')
+                : t('Acceso al sistema', 'System sign-in')}
           </h1>
           <p className="meta login__note">
             {phase === 'invitation'
-              ? 'Elige una contraseña de al menos 12 caracteres para activar tu cuenta.'
+              ? t(
+                  'Elige una contraseña de al menos 12 caracteres para activar tu cuenta.',
+                  'Choose a password of at least 12 characters to activate your account.',
+                )
               : phase === 'credentials'
-                ? 'Usa la cuenta que te entregó el administrador.'
+                ? t(
+                    'Usa la cuenta que te entregó el administrador.',
+                    'Use the account the administrator gave you.',
+                  )
                 : phase === 'code'
-                  ? 'Escribe el código de seis dígitos de tu aplicación de autenticación.'
-                  : 'Agrega esta cuenta a tu aplicación de autenticación con el secreto de abajo; se muestra una sola vez.'}
+                  ? t(
+                      'Escribe el código de seis dígitos de tu aplicación de autenticación.',
+                      'Enter the six-digit code from your authenticator app.',
+                    )
+                  : t(
+                      'Agrega esta cuenta a tu aplicación de autenticación con el secreto de abajo; se muestra una sola vez.',
+                      'Add this account to your authenticator app with the secret below; it is shown once.',
+                    )}
           </p>
         </header>
 
@@ -273,7 +329,7 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
         {phase === 'invitation' ? (
           <form className="login__form" onSubmit={submitInvitation} noValidate>
             <Field
-              label="Contraseña"
+              label={t('Contraseña', 'Password')}
               type="password"
               value={invitationPassword}
               onChange={setInvitationPassword}
@@ -281,7 +337,7 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
               disabled={submitting}
             />
             <Field
-              label="Repite la contraseña"
+              label={t('Repite la contraseña', 'Repeat the password')}
               type="password"
               value={invitationConfirm}
               onChange={setInvitationConfirm}
@@ -289,7 +345,7 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
               disabled={submitting}
             />
             <Button type="submit" loading={submitting}>
-              Activar la cuenta
+              {t('Activar la cuenta', 'Activate the account')}
             </Button>
           </form>
         ) : null}
@@ -297,7 +353,7 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
         {phase === 'credentials' ? (
           <form className="login__form" onSubmit={submitCredentials} noValidate>
             <Field
-              label="Correo corporativo"
+              label={t('Correo corporativo', 'Company email')}
               type="email"
               value={email}
               onChange={setEmail}
@@ -305,7 +361,7 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
               disabled={submitting}
             />
             <Field
-              label="Contraseña"
+              label={t('Contraseña', 'Password')}
               type="password"
               value={password}
               onChange={setPassword}
@@ -313,7 +369,7 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
               disabled={submitting}
             />
             <Button type="submit" loading={submitting}>
-              Entrar
+              {t('Entrar', 'Sign in')}
             </Button>
           </form>
         ) : null}
@@ -327,14 +383,14 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
               )
             }
           >
-            Acceso con el directorio
+            {t('Acceso con el directorio', 'Sign in with the directory')}
           </Button>
         ) : null}
 
         {phase === 'code' ? (
           <form className="login__form" onSubmit={submitCode} noValidate>
             <Field
-              label="Código de verificación"
+              label={t('Código de verificación', 'Verification code')}
               type="text"
               value={code}
               onChange={setCode}
@@ -342,10 +398,10 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
               disabled={submitting}
             />
             <Button type="submit" loading={submitting}>
-              Verificar el código
+              {t('Verificar el código', 'Verify the code')}
             </Button>
             <Button variant="quiet" onClick={backToCredentials} disabled={submitting}>
-              Volver
+              {t('Volver', 'Back')}
             </Button>
           </form>
         ) : null}
@@ -355,15 +411,15 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
             {enrollment ? (
               <>
                 <div className="field">
-                  <p className="field__label">Secreto de inscripción</p>
+                  <p className="field__label">{t('Secreto de inscripción', 'Enrollment secret')}</p>
                   <p className="mono login__secret">{enrollment.secret}</p>
                   <p className="meta">
-                    Ábrelo en la aplicación o usa el enlace:{' '}
+                    {t('Ábrelo en la aplicación o usa el enlace:', 'Open it in the app or use the link:')}{' '}
                     <span className="mono login__secret">{enrollment.otpauthUri}</span>
                   </p>
                 </div>
                 <Field
-                  label="Código de verificación"
+                  label={t('Código de verificación', 'Verification code')}
                   type="text"
                   value={code}
                   onChange={setCode}
@@ -371,14 +427,14 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
                   disabled={submitting}
                 />
                 <Button type="submit" loading={submitting} disabled={code.length === 0}>
-                  Confirmar y entrar
+                  {t('Confirmar y entrar', 'Confirm and sign in')}
                 </Button>
               </>
             ) : (
-              <p className="meta">Preparando el secreto de inscripción…</p>
+              <p className="meta">{t('Preparando el secreto de inscripción…', 'Preparing the enrollment secret…')}</p>
             )}
             <Button variant="quiet" onClick={backToCredentials} disabled={submitting}>
-              Volver
+              {t('Volver', 'Back')}
             </Button>
           </form>
         ) : null}

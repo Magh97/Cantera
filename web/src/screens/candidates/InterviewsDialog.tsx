@@ -17,6 +17,7 @@ import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateTime, scoreText } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 type Mode = 'in_person' | 'phone' | 'video'
 
@@ -150,7 +151,7 @@ export function InterviewsDialog({
       setFailure(
         new ApiFailure({
           code: 'REJECTION_REASON_REQUIRED',
-          message: 'Cancelar una entrevista necesita un motivo.',
+          message: t('Cancelar una entrevista necesita un motivo.', 'Cancelling an interview requires a reason.'),
           field: 'reason',
           correlationId: '',
         }),
@@ -204,7 +205,7 @@ export function InterviewsDialog({
       setFailure(
         new ApiFailure({
           code: 'NETWORK_UNREACHABLE',
-          message: 'No se pudo descargar la invitación.',
+          message: t('No se pudo descargar la invitación.', 'Could not download the invitation.'),
           correlationId: '',
         }),
       )
@@ -250,7 +251,9 @@ export function InterviewsDialog({
 
   return (
     <section className="panel" role="dialog" aria-labelledby="interviews-titulo">
-      <h2 id="interviews-titulo">Entrevistas de {candidateName}</h2>
+      <h2 id="interviews-titulo">
+        {t(`Entrevistas de ${candidateName}`, `Interviews for ${candidateName}`)}
+      </h2>
 
       {failure ? (
         <ErrorNotice
@@ -262,19 +265,19 @@ export function InterviewsDialog({
                 ? failure.message
                 : failure.code === 'VALIDATION_FAILED'
                   ? failure.message
-                  : 'No se pudo guardar la entrevista.'
+                  : t('No se pudo guardar la entrevista.', 'Could not save the interview.')
           }
         />
       ) : null}
 
       {loading ? (
         <p className="meta" aria-busy="true">
-          Leyendo las entrevistas…
+          {t('Leyendo las entrevistas…', 'Loading interviews…')}
         </p>
       ) : (
-        <section className="interview-list" aria-label="Entrevistas agendadas">
+        <section className="interview-list" aria-label={t('Entrevistas agendadas', 'Scheduled interviews')}>
           {interviews.length === 0 ? (
-            <p className="meta">Todavía no hay entrevistas. Agenda la primera abajo.</p>
+            <p className="meta">{t('Todavía no hay entrevistas. Agenda la primera abajo.', 'There are no interviews yet. Schedule the first one below.')}</p>
           ) : (
             interviews.map((interview) => (
               <article className="interview-card" key={interview.id}>
@@ -286,24 +289,34 @@ export function InterviewsDialog({
                 <p className="meta">
                   {interview.panel.map((member) => member.fullName).join(' · ')}
                   {' · '}
-                  {interview.status === 'cancelled' ? 'Cancelada' : 'Agendada'}
+                  {interview.status === 'cancelled' ? t('Cancelada', 'Cancelled') : t('Agendada', 'Scheduled')}
                   {interview.result
-                    ? ` · ${interview.result === 'passed' ? 'Aprobada' : 'Rechazada'}`
+                    ? ` · ${interview.result === 'passed' ? t('Aprobada', 'Passed') : t('Rechazada', 'Failed')}`
                     : ''}
-                  {interview.weightedScore ? ` · promedio ${scoreText(interview.weightedScore)}` : ''}
-                  {interview.feedback.length > 0 ? ` · ${interview.feedback.length} calificaciones` : ''}
+                  {interview.weightedScore
+                    ? t(
+                        ` · promedio ${scoreText(interview.weightedScore)}`,
+                        ` · average ${scoreText(interview.weightedScore)}`,
+                      )
+                    : ''}
+                  {interview.feedback.length > 0
+                    ? t(
+                        ` · ${interview.feedback.length} calificaciones`,
+                        ` · ${interview.feedback.length} ratings`,
+                      )
+                    : ''}
                 </p>
                 <div className="row-actions">
                   <button type="button" className="link" onClick={() => void ics(interview.id)}>
-                    Invitación .ics
+                    {t('Invitación .ics', '.ics invitation')}
                   </button>
                   {interview.status === 'scheduled' ? (
                     <>
                       <button type="button" className="link" onClick={() => edit(interview)}>
-                        Reprogramar
+                        {t('Reprogramar', 'Reschedule')}
                       </button>
                       <button type="button" className="link" onClick={() => setCancelling(interview.id)}>
-                        Cancelar
+                        {t('Cancelar', 'Cancel')}
                       </button>
                       {profile && interview.panel.some((member) => member.userId === profile.id) ? (
                         <button
@@ -315,7 +328,7 @@ export function InterviewsDialog({
                             setResultNote('')
                           }}
                         >
-                          Registrar resultado
+                          {t('Registrar resultado', 'Record result')}
                         </button>
                       ) : null}
                     </>
@@ -324,7 +337,7 @@ export function InterviewsDialog({
 
                 {cancelling === interview.id ? (
                   <div className="field">
-                    <label className="field__label">Motivo de la cancelación</label>
+                    <label className="field__label">{t('Motivo de la cancelación', 'Cancellation reason')}</label>
                     <input
                       className="field__input"
                       type="text"
@@ -333,10 +346,10 @@ export function InterviewsDialog({
                     />
                     <div className="form__actions">
                       <Button loading={busy} onClick={() => void cancel(interview.id)}>
-                        Cancelar la entrevista
+                        {t('Cancelar la entrevista', 'Cancel the interview')}
                       </Button>
                       <Button variant="quiet" onClick={resetForm}>
-                        Volver
+                        {t('Volver', 'Back')}
                       </Button>
                     </div>
                   </div>
@@ -344,7 +357,7 @@ export function InterviewsDialog({
 
                 {resultFor === interview.id ? (
                   <div className="field">
-                    <p className="field__label">Resultado de la etapa</p>
+                    <p className="field__label">{t('Resultado de la etapa', 'Stage result')}</p>
                     <div className="choice__options">
                       {(['passed', 'failed'] as const).map((value) => (
                         <label
@@ -357,12 +370,14 @@ export function InterviewsDialog({
                             checked={resultValue === value}
                             onChange={() => setResultValue(value)}
                           />
-                          <span>{value === 'passed' ? 'Aprobada' : 'Rechazada'}</span>
+                          <span>
+                            {value === 'passed' ? t('Aprobada', 'Passed') : t('Rechazada', 'Failed')}
+                          </span>
                         </label>
                       ))}
                     </div>
                     <label className="field__label" htmlFor={`result-note-${interview.id}`}>
-                      Nota
+                      {t('Nota', 'Note')}
                     </label>
                     <textarea
                       id={`result-note-${interview.id}`}
@@ -373,10 +388,10 @@ export function InterviewsDialog({
                     />
                     <div className="form__actions">
                       <Button loading={busy} onClick={() => void recordResult(interview.id)}>
-                        Guardar resultado
+                        {t('Guardar resultado', 'Save result')}
                       </Button>
                       <Button variant="quiet" onClick={() => setResultFor(null)}>
-                        Volver
+                        {t('Volver', 'Back')}
                       </Button>
                     </div>
                   </div>
@@ -399,13 +414,13 @@ export function InterviewsDialog({
                 {profile && interview.panel.some((member) => member.userId === profile.id) &&
                 interview.status !== 'cancelled' ? (
                   <button type="button" className="link" onClick={() => openFeedback(interview)}>
-                    Calificar
+                    {t('Calificar', 'Rate')}
                   </button>
                 ) : null}
 
                 {feedbackFor === interview.id ? (
                   <section className="panel" aria-labelledby={`feedback-${interview.id}`}>
-                    <h3 id={`feedback-${interview.id}`}>Retroalimentación</h3>
+                    <h3 id={`feedback-${interview.id}`}>{t('Retroalimentación', 'Feedback')}</h3>
 
                     {competencies.map((competency) => (
                       <fieldset className="field" key={competency.key}>
@@ -437,7 +452,7 @@ export function InterviewsDialog({
 
                     <div className="field">
                       <label className="field__label" htmlFor={`recommendation-${interview.id}`}>
-                        Recomendación
+                        {t('Recomendación', 'Recommendation')}
                       </label>
                       <select
                         id={`recommendation-${interview.id}`}
@@ -447,15 +462,15 @@ export function InterviewsDialog({
                           setRecommendation(event.target.value as 'hire' | 'no_hire' | 'undecided')
                         }
                       >
-                        <option value="undecided">Por decidir</option>
-                        <option value="hire">Contratar</option>
-                        <option value="no_hire">No contratar</option>
+                        <option value="undecided">{t('Por decidir', 'Undecided')}</option>
+                        <option value="hire">{t('Contratar', 'Hire')}</option>
+                        <option value="no_hire">{t('No contratar', 'Do not hire')}</option>
                       </select>
                     </div>
 
                     <div className="field">
                       <label className="field__label" htmlFor={`comment-${interview.id}`}>
-                        Comentario (opcional)
+                        {t('Comentario (opcional)', 'Comment (optional)')}
                       </label>
                       <textarea
                         id={`comment-${interview.id}`}
@@ -468,10 +483,10 @@ export function InterviewsDialog({
 
                     <div className="form__actions">
                       <Button loading={busy} onClick={() => void saveFeedback(interview.id)}>
-                        Guardar retroalimentación
+                        {t('Guardar retroalimentación', 'Save feedback')}
                       </Button>
                       <Button variant="quiet" onClick={() => setFeedbackFor(null)}>
-                        Cerrar
+                        {t('Cerrar', 'Close')}
                       </Button>
                     </div>
                   </section>
@@ -483,12 +498,12 @@ export function InterviewsDialog({
       )}
 
       <section className="panel" aria-labelledby="schedule-titulo">
-        <h2 id="schedule-titulo">{editing ? 'Reprogramar' : 'Agendar'}</h2>
+        <h2 id="schedule-titulo">{editing ? t('Reprogramar', 'Reschedule') : t('Agendar', 'Schedule')}</h2>
 
         <div className="inline-fields">
           <div className="field">
             <label className="field__label" htmlFor="interview-at">
-              Fecha y hora
+              {t('Fecha y hora', 'Date and time')}
             </label>
             <input
               id="interview-at"
@@ -501,7 +516,7 @@ export function InterviewsDialog({
 
           <div className="field">
             <label className="field__label" htmlFor="interview-duration">
-              Duración (minutos)
+              {t('Duración (minutos)', 'Duration (minutes)')}
             </label>
             <input
               id="interview-duration"
@@ -516,7 +531,7 @@ export function InterviewsDialog({
 
           <div className="field">
             <label className="field__label" htmlFor="interview-mode">
-              Modalidad
+              {t('Modalidad', 'Format')}
             </label>
             <select
               id="interview-mode"
@@ -524,16 +539,20 @@ export function InterviewsDialog({
               value={mode}
               onChange={(event) => setMode(event.target.value as Mode)}
             >
-              <option value="video">Videollamada</option>
-              <option value="phone">Teléfono</option>
-              <option value="in_person">Presencial</option>
+              <option value="video">{t('Videollamada', 'Video call')}</option>
+              <option value="phone">{t('Teléfono', 'Phone')}</option>
+              <option value="in_person">{t('Presencial', 'In person')}</option>
             </select>
           </div>
         </div>
 
         <div className="field">
           <label className="field__label" htmlFor="interview-location">
-            {mode === 'in_person' ? 'Lugar' : mode === 'video' ? 'Enlace' : 'Nota (opcional)'}
+            {mode === 'in_person'
+              ? t('Lugar', 'Location')
+              : mode === 'video'
+                ? t('Enlace', 'Link')
+                : t('Nota (opcional)', 'Note (optional)')}
           </label>
           <input
             id="interview-location"
@@ -545,7 +564,7 @@ export function InterviewsDialog({
         </div>
 
         <fieldset className="choice">
-          <legend className="field__label">Panel</legend>
+          <legend className="field__label">{t('Panel', 'Panel')}</legend>
           <div className="choice__options">
             {interviewers.map((person) => (
               <label
@@ -580,15 +599,15 @@ export function InterviewsDialog({
             disabled={scheduledAt.length === 0 || panel.size === 0}
             onClick={() => void submit()}
           >
-            {editing ? 'Guardar la nueva hora' : 'Agendar entrevista'}
+            {editing ? t('Guardar la nueva hora', 'Save the new time') : t('Agendar entrevista', 'Schedule interview')}
           </Button>
           {editing ? (
             <Button variant="quiet" onClick={resetForm}>
-              Cancelar la edición
+              {t('Cancelar la edición', 'Cancel editing')}
             </Button>
           ) : null}
           <Button variant="quiet" onClick={onClose}>
-            Cerrar
+            {t('Cerrar', 'Close')}
           </Button>
         </div>
       </section>
@@ -606,11 +625,25 @@ function localInput(value: string): string {
 }
 
 function modeLabel(mode: Mode): string {
-  return mode === 'in_person' ? 'Presencial' : mode === 'phone' ? 'Teléfono' : 'Videollamada'
+  return mode === 'in_person'
+    ? t('Presencial', 'In person')
+    : mode === 'phone'
+      ? t('Teléfono', 'Phone')
+      : t('Videollamada', 'Video call')
 }
 
-const anchors = ['Muy por debajo', 'Por debajo', 'Cumple', 'Por encima', 'Excepcional']
+const anchors = [
+  t('Muy por debajo', 'Well below'),
+  t('Por debajo', 'Below'),
+  t('Cumple', 'Meets'),
+  t('Por encima', 'Above'),
+  t('Excepcional', 'Exceptional'),
+]
 
 function recommendationLabel(value: 'hire' | 'no_hire' | 'undecided'): string {
-  return value === 'hire' ? 'Contratar' : value === 'no_hire' ? 'No contratar' : 'Por decidir'
+  return value === 'hire'
+    ? t('Contratar', 'Hire')
+    : value === 'no_hire'
+      ? t('No contratar', 'Do not hire')
+      : t('Por decidir', 'Undecided')
 }

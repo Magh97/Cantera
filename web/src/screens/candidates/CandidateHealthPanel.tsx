@@ -16,6 +16,7 @@ import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateTime } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 /**
  * V2-039. The Salud tab of the candidate: the answers, the procedures the rules opened, the
@@ -114,8 +115,14 @@ export function CandidateHealthPanel({ candidateId }: { candidateId: string }) {
           failure={failure}
           message={
             failure.code === 'VALIDATION_FAILED'
-              ? 'La nota es obligatoria para atender o registrar el avance.'
-              : 'No se pudo completar la operación de salud.'
+              ? t(
+                  'La nota es obligatoria para atender o registrar el avance.',
+                  'A note is required to attend or record progress.',
+                )
+              : t(
+                  'No se pudo completar la operación de salud.',
+                  'The health operation could not be completed.',
+                )
           }
         />
       ) : null}
@@ -123,27 +130,37 @@ export function CandidateHealthPanel({ candidateId }: { candidateId: string }) {
       <section className="panel" aria-labelledby="candidate-health-title">
         <div className="page__head">
           <div>
-            <h2 id="candidate-health-title">Salud</h2>
+            <h2 id="candidate-health-title">{t('Salud', 'Health')}</h2>
             <p className="meta">
               {health?.questionnaireId
-                ? `Versión ${health.version} · ${health.submitted ? 'Enviado' : 'Borrador'} · ${
-                    health.complete ? 'Completo' : `${health.missingRequired.length} pendientes`
-                  }`
-                : 'Cargando el expediente de salud…'}
+                ? t(
+                    `Versión ${health.version} · ${health.submitted ? 'Enviado' : 'Borrador'} · ${
+                      health.complete ? 'Completo' : `${health.missingRequired.length} pendientes`
+                    }`,
+                    `Version ${health.version} · ${health.submitted ? 'Submitted' : 'Draft'} · ${
+                      health.complete ? 'Complete' : `${health.missingRequired.length} pending`
+                    }`,
+                  )
+                : t('Cargando el expediente de salud…', 'Loading the health file…')}
             </p>
           </div>
           <div className="row-actions">
             <Link className="link" to="/salud/tablero">
-              Abrir tablero
+              {t('Abrir tablero', 'Open dashboard')}
             </Link>
             <Button variant="quiet" loading={busy === 'export'} onClick={exportWorkbook}>
-              Exportar Excel
+              {t('Exportar Excel', 'Export Excel')}
             </Button>
           </div>
         </div>
 
         {health && !health.questionnaireId ? (
-          <p className="empty">Recursos Humanos no ha publicado el cuestionario de salud.</p>
+          <p className="empty">
+            {t(
+              'Recursos Humanos no ha publicado el cuestionario de salud.',
+              'Human Resources has not published the health questionnaire.',
+            )}
+          </p>
         ) : null}
 
         {health?.questionnaireId ? (
@@ -161,19 +178,21 @@ export function CandidateHealthPanel({ candidateId }: { candidateId: string }) {
       </section>
 
       <section className="panel" aria-labelledby="candidate-procedures-title">
-        <h2 id="candidate-procedures-title">Procedimientos</h2>
+        <h2 id="candidate-procedures-title">{t('Procedimientos', 'Procedures')}</h2>
 
         {procedures.length === 0 ? (
-          <p className="meta">Una respuesta no ha abierto procedimientos.</p>
+          <p className="meta">
+            {t('Una respuesta no ha abierto procedimientos.', 'No answer has opened procedures.')}
+          </p>
         ) : (
           <table className="table">
             <thead>
               <tr>
-                <th scope="col">Regla</th>
-                <th scope="col">Prioridad</th>
-                <th scope="col">Estado</th>
-                <th scope="col">Responsable</th>
-                <th scope="col">Nota y acciones</th>
+                <th scope="col">{t('Regla', 'Rule')}</th>
+                <th scope="col">{t('Prioridad', 'Priority')}</th>
+                <th scope="col">{t('Estado', 'Status')}</th>
+                <th scope="col">{t('Responsable', 'Owner')}</th>
+                <th scope="col">{t('Nota y acciones', 'Note and actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -191,23 +210,23 @@ export function CandidateHealthPanel({ candidateId }: { candidateId: string }) {
                   <td>
                     {procedure.status === 'attended' ? (
                       <>
-                        <span className="chip chip--open">Atendido</span>
+                        <span className="chip chip--open">{t('Atendido', 'Attended')}</span>
                         <p className="meta">
-                          {procedure.attendedByName ?? 'RH'} ·{' '}
+                          {procedure.attendedByName ?? t('RH', 'HR')} ·{' '}
                           {procedure.attendedAt ? dateTime(procedure.attendedAt) : ''}
                         </p>
                       </>
                     ) : (
-                      <span className="chip chip--paused">Pendiente</span>
+                      <span className="chip chip--paused">{t('Pendiente', 'Pending')}</span>
                     )}
                   </td>
-                  <td>{procedure.assignedToName ?? 'Sin asignar'}</td>
+                  <td>{procedure.assignedToName ?? t('Sin asignar', 'Unassigned')}</td>
                   <td>
                     {procedure.notes ? <p className="meta">{procedure.notes}</p> : null}
                     {procedure.status === 'open' ? (
                       <div className="health-attend">
                         <label className="field__label" htmlFor={`note-${procedure.id}`}>
-                          Nota de atención
+                          {t('Nota de atención', 'Attendance note')}
                         </label>
                         <input
                           id={`note-${procedure.id}`}
@@ -225,7 +244,7 @@ export function CandidateHealthPanel({ candidateId }: { candidateId: string }) {
                             disabled={busy === procedure.id}
                             onClick={() => assign(procedure.id)}
                           >
-                            Asignarme
+                            {t('Asignarme', 'Assign to me')}
                           </button>
                           <button
                             type="button"
@@ -233,14 +252,14 @@ export function CandidateHealthPanel({ candidateId }: { candidateId: string }) {
                             disabled={busy === procedure.id}
                             onClick={() => note(procedure.id)}
                           >
-                            Guardar nota
+                            {t('Guardar nota', 'Save note')}
                           </button>
                           <Button
                             loading={busy === procedure.id}
                             disabled={(notes[procedure.id]?.trim() ?? '').length === 0}
                             onClick={() => attend(procedure.id)}
                           >
-                            Atender
+                            {t('Atender', 'Attend')}
                           </Button>
                         </div>
                       </div>
@@ -254,24 +273,29 @@ export function CandidateHealthPanel({ candidateId }: { candidateId: string }) {
       </section>
 
       <section className="panel" aria-labelledby="candidate-access-title">
-        <h2 id="candidate-access-title">Bitácora de lectura</h2>
-        <p className="meta">Cada consulta de salud deja quién, con qué motivo y cuándo.</p>
+        <h2 id="candidate-access-title">{t('Bitácora de lectura', 'Access log')}</h2>
+        <p className="meta">
+          {t(
+            'Cada consulta de salud deja quién, con qué motivo y cuándo.',
+            'Every health access records who, for what reason and when.',
+          )}
+        </p>
 
         {log.length === 0 ? (
-          <p className="empty">Todavía no hay lecturas registradas.</p>
+          <p className="empty">{t('Todavía no hay lecturas registradas.', 'No reads recorded yet.')}</p>
         ) : (
           <table className="table">
             <thead>
               <tr>
-                <th scope="col">Actor</th>
-                <th scope="col">Motivo</th>
-                <th scope="col">Cuándo</th>
+                <th scope="col">{t('Actor', 'Actor')}</th>
+                <th scope="col">{t('Motivo', 'Reason')}</th>
+                <th scope="col">{t('Cuándo', 'When')}</th>
               </tr>
             </thead>
             <tbody>
               {log.map((entry) => (
                 <tr key={entry.id}>
-                  <td>{entry.actorName ?? 'Sistema'}</td>
+                  <td>{entry.actorName ?? t('Sistema', 'System')}</td>
                   <td>{entry.purpose}</td>
                   <td className="mono">{dateTime(entry.occurredAt)}</td>
                 </tr>
@@ -288,31 +312,38 @@ function AnswerText(row: CandidateHealth['questions'][number]): string {
   const draft = row.answer
 
   if (!draft) {
-    return 'Sin respuesta'
+    return t('Sin respuesta', 'No answer')
   }
 
   if (row.question.kind === 'single_choice') {
-    return row.question.options.find((option) => option.id === draft.optionId)?.label ?? 'Sin respuesta'
+    return (
+      row.question.options.find((option) => option.id === draft.optionId)?.label ??
+      t('Sin respuesta', 'No answer')
+    )
   }
 
   if (row.question.kind === 'boolean') {
-    return draft.booleanValue === true ? 'Sí' : draft.booleanValue === false ? 'No' : 'Sin respuesta'
+    return draft.booleanValue === true
+      ? t('Sí', 'Yes')
+      : draft.booleanValue === false
+        ? t('No', 'No')
+        : t('Sin respuesta', 'No answer')
   }
 
   if (row.question.kind === 'number') {
-    return draft.numberValue != null ? String(draft.numberValue) : 'Sin respuesta'
+    return draft.numberValue != null ? String(draft.numberValue) : t('Sin respuesta', 'No answer')
   }
 
-  return draft.textValue?.trim() || 'Sin respuesta'
+  return draft.textValue?.trim() || t('Sin respuesta', 'No answer')
 }
 
 function priority(value: string): string {
   switch (value) {
     case 'high':
-      return 'Alta'
+      return t('Alta', 'High')
     case 'low':
-      return 'Baja'
+      return t('Baja', 'Low')
     default:
-      return 'Media'
+      return t('Media', 'Medium')
   }
 }

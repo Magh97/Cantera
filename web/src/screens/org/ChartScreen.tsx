@@ -3,14 +3,15 @@ import { ApiFailure } from '../../api/client'
 import { listUnits, loadChart, type Chart, type ChartPosition, type ChartUnit, type OrgUnit } from '../../api/org'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { t } from '../../i18n/language'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
 
 type Mode = 'tabla' | 'arbol' | 'grafo'
 
 const modes: { key: Mode; label: string }[] = [
-  { key: 'tabla', label: 'Tabla' },
-  { key: 'arbol', label: 'Árbol' },
-  { key: 'grafo', label: 'Grafo' },
+  { key: 'tabla', label: t('Tabla', 'Table') },
+  { key: 'arbol', label: t('Árbol', 'Tree') },
+  { key: 'grafo', label: t('Grafo', 'Graph') },
 ]
 
 interface PlacedPosition extends ChartPosition {
@@ -136,9 +137,12 @@ export function ChartScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Organigrama</h1>
+          <h1>{t('Organigrama', 'Org chart')}</h1>
           <p className="meta">
-            La misma estructura en tres lecturas. El modo es una forma de mirarla, no otra consulta.
+            {t(
+              'La misma estructura en tres lecturas. El modo es una forma de mirarla, no otra consulta.',
+              'The same structure in three readings. The mode is a way of looking at it, not another query.',
+            )}
           </p>
         </div>
       </header>
@@ -150,8 +154,11 @@ export function ChartScreen() {
           failure={failure}
           message={
             failure.code === 'CHART_TOO_LARGE'
-              ? 'El alcance tiene demasiadas posiciones para dibujarlo completo. Elige una unidad.'
-              : 'No se pudo leer el organigrama.'
+              ? t(
+                  'El alcance tiene demasiadas posiciones para dibujarlo completo. Elige una unidad.',
+                  'The scope has too many positions to draw in full. Choose a unit.',
+                )
+              : t('No se pudo leer el organigrama.', 'The org chart could not be read.')
           }
         />
       ) : null}
@@ -159,10 +166,10 @@ export function ChartScreen() {
       <div className="form__row">
         <div className="field">
           <label className="field__label" htmlFor="alcance">
-            Alcance
+            {t('Alcance', 'Scope')}
           </label>
           <select id="alcance" className="field__input" value={scope} onChange={(event) => changeScope(event.target.value)}>
-            <option value="">Toda la empresa</option>
+            <option value="">{t('Toda la empresa', 'The whole company')}</option>
             {units
               .filter((unit) => unit.active)
               .map((unit) => (
@@ -173,7 +180,7 @@ export function ChartScreen() {
           </select>
         </div>
 
-        <div className="modes" role="tablist" aria-label="Modo de lectura">
+        <div className="modes" role="tablist" aria-label={t('Modo de lectura', 'Reading mode')}>
           {modes.map((candidate) => (
             <button
               key={candidate.key}
@@ -190,7 +197,12 @@ export function ChartScreen() {
       </div>
 
       <p className="mono meta" data-testid="position-count">
-        {chart ? `${chart.totalPositions} posiciones en el alcance` : 'Leyendo…'}
+        {chart
+          ? t(
+              `${chart.totalPositions} posiciones en el alcance`,
+              `${chart.totalPositions} positions in scope`,
+            )
+          : t('Leyendo…', 'Reading…')}
       </p>
 
       {loading ? (
@@ -203,8 +215,10 @@ export function ChartScreen() {
       {!loading && chart && chart.roots.length === 0 ? (
         <div className="empty">
           <p>
-            No hay unidades en este alcance. El organigrama se dibuja sobre la estructura de unidades
-            y cargos.
+            {t(
+              'No hay unidades en este alcance. El organigrama se dibuja sobre la estructura de unidades y cargos.',
+              'There are no units in this scope. The org chart is drawn over the unit and position structure.',
+            )}
           </p>
         </div>
       ) : null}
@@ -243,7 +257,7 @@ export function ChartScreen() {
                 <p className="mono meta">{current.code}</p>
                 <p className="meta">{current.unitName}</p>
 
-                <h3 className="ficha__title">Cadena de reporte</h3>
+                <h3 className="ficha__title">{t('Cadena de reporte', 'Reporting chain')}</h3>
                 <ol className="ficha__chain" data-testid="chain">
                   {chain.map((position) => (
                     <li key={position.id} className={position.id === selected ? 'ficha__current' : undefined}>
@@ -252,9 +266,9 @@ export function ChartScreen() {
                   ))}
                 </ol>
 
-                <h3 className="ficha__title">Reportes directos</h3>
+                <h3 className="ficha__title">{t('Reportes directos', 'Direct reports')}</h3>
                 {reports.length === 0 ? (
-                  <p className="meta">Ninguno.</p>
+                  <p className="meta">{t('Ninguno.', 'None.')}</p>
                 ) : (
                   <ul className="ficha__chain" data-testid="reports">
                     {reports.map((position) => (
@@ -264,13 +278,15 @@ export function ChartScreen() {
                 )}
 
                 <button type="button" className="link ficha__clear" onClick={() => setSelected(null)}>
-                  Quitar selección
+                  {t('Quitar selección', 'Clear selection')}
                 </button>
               </>
             ) : (
               <p className="meta">
-                Elige un cargo en cualquiera de los tres modos para ver su cadena de reporte y sus
-                reportes directos.
+                {t(
+                  'Elige un cargo en cualquiera de los tres modos para ver su cadena de reporte y sus reportes directos.',
+                  'Choose a position in any of the three modes to see its reporting chain and direct reports.',
+                )}
               </p>
             )}
           </aside>
@@ -293,13 +309,13 @@ function TableMode({
 }) {
   return (
     <table className="table">
-      <caption className="visually-hidden">Unidades, cargos y ocupantes</caption>
+      <caption className="visually-hidden">{t('Unidades, cargos y ocupantes', 'Units, positions and holders')}</caption>
       <thead>
         <tr>
-          <th scope="col">Unidad</th>
-          <th scope="col">Cargo</th>
-          <th scope="col">Ocupantes</th>
-          <th scope="col">Plaza</th>
+          <th scope="col">{t('Unidad', 'Unit')}</th>
+          <th scope="col">{t('Cargo', 'Position')}</th>
+          <th scope="col">{t('Ocupantes', 'Holders')}</th>
+          <th scope="col">{t('Plaza', 'Headcount')}</th>
         </tr>
       </thead>
       <tbody>
@@ -316,8 +332,8 @@ function TableMode({
                 {position.title}
               </button>
             </td>
-            <td>{position.holders.map((holder) => holder.fullName).join(', ') || 'Vacante'}</td>
-            <td>{position.singleHeadcount ? 'Única' : 'Varias'}</td>
+            <td>{position.holders.map((holder) => holder.fullName).join(', ') || t('Vacante', 'Vacant')}</td>
+            <td>{position.singleHeadcount ? t('Única', 'Single') : t('Varias', 'Multiple')}</td>
           </tr>
         ))}
       </tbody>
@@ -347,10 +363,12 @@ function TreeMode({
           </button>
           <span className="mono tree__code">{unit.code}</span>
           <span className="meta">
-            {unit.positions.length} {unit.positions.length === 1 ? 'cargo' : 'cargos'}
+            {unit.positions.length} {unit.positions.length === 1 ? t('cargo', 'position') : t('cargos', 'positions')}
           </span>
           {unit.manager ? (
-            <span className="meta">Encargado: {unit.manager.fullName}</span>
+            <span className="meta">
+              {t(`Encargado: ${unit.manager.fullName}`, `Manager: ${unit.manager.fullName}`)}
+            </span>
           ) : null}
         </div>
 
@@ -369,7 +387,7 @@ function TreeMode({
                 <span className="meta">
                   {' · '}
                   {position.holders.length === 0
-                    ? 'vacante'
+                    ? t('vacante', 'vacant')
                     : position.holders.map((holder) => holder.fullName).join(', ')}
                 </span>
               </li>
@@ -492,7 +510,10 @@ function GraphMode({
   return (
     <div className="chart">
       <p className="meta chart__hint">
-        Cada clic sobre una unidad muestra el nivel siguiente, y nunca más de uno.
+        {t(
+          'Cada clic sobre una unidad muestra el nivel siguiente, y nunca más de uno.',
+          'Each click on a unit shows the next level, and never more than one.',
+        )}
       </p>
 
       <svg
@@ -500,7 +521,10 @@ function GraphMode({
         width={Math.max(width, NODE_WIDTH)}
         height={Math.max(height, NODE_HEIGHT)}
         role="group"
-        aria-label={`Grafo del organigrama: ${flat.length} unidades visibles`}
+        aria-label={t(
+          `Grafo del organigrama: ${flat.length} unidades visibles`,
+          `Org chart graph: ${flat.length} visible units`,
+        )}
       >
         {edges.map(({ from, to }) => {
           const startX = from.x + NODE_WIDTH / 2
@@ -524,12 +548,18 @@ function GraphMode({
           const highlighted = node.positions.some((position) => chain.has(position.id))
           const isCurrent = node.positions.some((position) => position.id === selected)
           const label = node.name.length > 22 ? `${node.name.slice(0, 22)}…` : node.name
-          const cargos = `${node.positions.length} ${node.positions.length === 1 ? 'cargo' : 'cargos'}`
+          const cargos = t(
+            `${node.positions.length} ${node.positions.length === 1 ? 'cargo' : 'cargos'}`,
+            `${node.positions.length} ${node.positions.length === 1 ? 'position' : 'positions'}`,
+          )
           const action = node.open
-            ? 'Cerrar sus unidades.'
+            ? t('Cerrar sus unidades.', 'Close its units.')
             : node.hidden > 0
-              ? `${node.hidden} unidades ocultas. Mostrar el nivel siguiente.`
-              : 'Sin unidades dentro.'
+              ? t(
+                  `${node.hidden} unidades ocultas. Mostrar el nivel siguiente.`,
+                  `${node.hidden} hidden units. Show the next level.`,
+                )
+              : t('Sin unidades dentro.', 'No units inside.')
 
           return (
             <g key={node.id}>
@@ -603,7 +633,7 @@ function GraphMode({
                   role="button"
                   tabIndex={0}
                   className="chart__pick"
-                  aria-label={`Ver cargo de ${label}`}
+                  aria-label={t(`Ver cargo de ${label}`, `View position for ${label}`)}
                   onClick={() =>
                     onSelect(node.positions.find((position) => position.id === selected)?.id ?? node.positions[0].id)
                   }
@@ -617,7 +647,7 @@ function GraphMode({
                   }}
                 >
                   <text x={node.x + 10} y={node.y + 56}>
-                    ver cargo
+                    {t('ver cargo', 'view position')}
                   </text>
                 </g>
               ) : null}

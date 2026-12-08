@@ -13,6 +13,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
+import { t } from '../../i18n/language'
 import { CatalogsNav } from './CatalogsNav'
 
 interface Draft {
@@ -71,7 +72,7 @@ export function PublicationTemplatesScreen() {
   const limit = Number.parseInt(draft.characterLimit || '0', 10) || 0
   const length = [...rendered].length
   const over = limit > 0 && length > limit
-  const channelName = channels.find((channel) => channel.id === draft.channelId)?.name ?? 'el canal'
+  const channelName = channels.find((channel) => channel.id === draft.channelId)?.name ?? t('el canal', 'the channel')
 
   function update(patch: Partial<Draft>) {
     setDraft((current) => ({ ...current, ...patch }))
@@ -119,7 +120,7 @@ export function PublicationTemplatesScreen() {
 
       setTemplates(await listPublicationTemplates(currentToken()))
       setDraft({ ...EMPTY, channelId: draft.channelId })
-      setSaved('Plantilla guardada.')
+      setSaved(t('Plantilla guardada.', 'Template saved.'))
     } catch (error) {
       if (error instanceof ApiFailure) {
         setFailure(error)
@@ -133,10 +134,12 @@ export function PublicationTemplatesScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Plantillas de publicación</h1>
+          <h1>{t('Plantillas de publicación', 'Publication templates')}</h1>
           <p className="meta">
-            El texto que se pega en cada canal. Los marcadores entre llaves se sustituyen al
-            publicar una vacante.
+            {t(
+              'El texto que se pega en cada canal. Los marcadores entre llaves se sustituyen al publicar una vacante.',
+              'The text that gets pasted into each channel. The placeholders in braces are replaced when a vacancy is published.',
+            )}
           </p>
         </div>
       </header>
@@ -148,8 +151,8 @@ export function PublicationTemplatesScreen() {
           failure={failure}
           message={
             failure.code === 'PUBLICATION_TOO_LONG'
-              ? 'El texto no cabe en el límite del canal.'
-              : 'No se pudo guardar la plantilla de publicación.'
+              ? t('El texto no cabe en el límite del canal.', 'The text does not fit within the channel limit.')
+              : t('No se pudo guardar la plantilla de publicación.', 'The publication template could not be saved.')
           }
         />
       ) : null}
@@ -157,13 +160,13 @@ export function PublicationTemplatesScreen() {
       {saved ? <p className="note">{saved}</p> : null}
 
       <table className="table">
-        <caption className="visually-hidden">Plantillas de publicación</caption>
+        <caption className="visually-hidden">{t('Plantillas de publicación', 'Publication templates')}</caption>
         <thead>
           <tr>
-            <th scope="col">Plantilla</th>
-            <th scope="col">Canal</th>
-            <th scope="col" className="table__number">Límite</th>
-            <th scope="col">Campos</th>
+            <th scope="col">{t('Plantilla', 'Template')}</th>
+            <th scope="col">{t('Canal', 'Channel')}</th>
+            <th scope="col" className="table__number">{t('Límite', 'Limit')}</th>
+            <th scope="col">{t('Campos', 'Fields')}</th>
             <th scope="col" />
           </tr>
         </thead>
@@ -171,7 +174,10 @@ export function PublicationTemplatesScreen() {
           {templates.length === 0 ? (
             <tr>
               <td colSpan={5} className="meta">
-                Ninguna plantilla todavía. La primera define cómo se ve una vacante en su canal.
+                {t(
+                  'Ninguna plantilla todavía. La primera define cómo se ve una vacante en su canal.',
+                  'No templates yet. The first one defines how a vacancy looks in its channel.',
+                )}
               </td>
             </tr>
           ) : null}
@@ -183,7 +189,7 @@ export function PublicationTemplatesScreen() {
               <td className="mono">{template.requiredFields.join(', ') || '—'}</td>
               <td className="table__number">
                 <Button variant="quiet" onClick={() => edit(template)}>
-                  Editar
+                  {t('Editar', 'Edit')}
                 </Button>
               </td>
             </tr>
@@ -192,12 +198,12 @@ export function PublicationTemplatesScreen() {
       </table>
 
       <form className="form" onSubmit={save}>
-        <h2>{draft.id ? 'Editar plantilla' : 'Nueva plantilla'}</h2>
+        <h2>{draft.id ? t('Editar plantilla', 'Edit template') : t('Nueva plantilla', 'New template')}</h2>
 
         <div className="form__row">
           <div className="field">
             <label className="field__label" htmlFor="canal">
-              Canal
+              {t('Canal', 'Channel')}
             </label>
             <select
               id="canal"
@@ -213,11 +219,11 @@ export function PublicationTemplatesScreen() {
               ))}
             </select>
           </div>
-          <Field label="Nombre" type="text" value={draft.name} onChange={(name) => update({ name })} autoComplete="off" />
+          <Field label={t('Nombre', 'Name')} type="text" value={draft.name} onChange={(name) => update({ name })} autoComplete="off" />
         </div>
 
         <Field
-          label="Título"
+          label={t('Título', 'Title')}
           type="text"
           value={draft.titlePattern}
           onChange={(titlePattern) => update({ titlePattern })}
@@ -226,7 +232,7 @@ export function PublicationTemplatesScreen() {
 
         <div className="field">
           <label className="field__label" htmlFor="cuerpo">
-            Cuerpo
+            {t('Cuerpo', 'Body')}
           </label>
           <textarea
             id="cuerpo"
@@ -240,7 +246,7 @@ export function PublicationTemplatesScreen() {
 
         <div className="form__row">
           <Field
-            label="Límite del canal"
+            label={t('Límite del canal', 'Channel limit')}
             type="text"
             value={draft.characterLimit}
             onChange={(characterLimit) => update({ characterLimit })}
@@ -248,11 +254,14 @@ export function PublicationTemplatesScreen() {
           />
           <div className="counter" aria-live="polite">
             <p className={over ? 'counter__value counter__value--over mono' : 'counter__value mono'}>
-              {length} / {limit} caracteres
+              {length} / {limit} {t('caracteres', 'characters')}
             </p>
             {over ? (
               <p className="field__error">
-                El texto pasa el límite de {channelName}: {length} de {limit} caracteres.
+                {t(
+                  `El texto pasa el límite de ${channelName}: ${length} de ${limit} caracteres.`,
+                  `The text exceeds ${channelName}'s limit: ${length} of ${limit} characters.`,
+                )}
               </p>
             ) : null}
           </div>
@@ -260,8 +269,13 @@ export function PublicationTemplatesScreen() {
 
         {used.length > 0 ? (
           <fieldset className="form__section">
-            <legend className="field__label">Campos que la vacante debe dar</legend>
-            <p className="meta">Solo los marcadores que el texto usa; el resto no se pide.</p>
+            <legend className="field__label">{t('Campos que la vacante debe dar', 'Fields the vacancy must provide')}</legend>
+            <p className="meta">
+              {t(
+                'Solo los marcadores que el texto usa; el resto no se pide.',
+                'Only the placeholders the text uses; the rest are not requested.',
+              )}
+            </p>
             <div className="checks">
               {used.map((field) => (
                 <label key={field} className="checkbox">
@@ -283,15 +297,17 @@ export function PublicationTemplatesScreen() {
           </fieldset>
         ) : null}
 
-        <p className="meta mono preview">{rendered || 'El texto renderizado aparecerá aquí.'}</p>
+        <p className="meta mono preview">
+          {rendered || t('El texto renderizado aparecerá aquí.', 'The rendered text will appear here.')}
+        </p>
 
         <div className="form__actions">
           <Button type="submit" loading={busy} disabled={over}>
-            {draft.id ? 'Guardar cambios' : 'Guardar plantilla'}
+            {draft.id ? t('Guardar cambios', 'Save changes') : t('Guardar plantilla', 'Save template')}
           </Button>
           {draft.id ? (
             <Button variant="quiet" onClick={() => setDraft({ ...EMPTY, channelId: draft.channelId })}>
-              Cancelar edición
+              {t('Cancelar edición', 'Cancel editing')}
             </Button>
           ) : null}
         </div>

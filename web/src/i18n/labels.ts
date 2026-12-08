@@ -1,14 +1,19 @@
+import { language, pick } from './language'
+
+/** The locale the formatters read: es-MX while the interface speaks Spanish, en-US in English. */
+const locale = language === 'en' ? 'en-US' : 'es-MX'
+
 const roles: Record<string, string> = {
-  requester: 'Solicitante',
-  recruiter: 'Reclutador',
-  approver: 'Aprobador',
-  direction: 'Dirección',
-  administrator: 'Administrador',
-  rh_manager: 'Gerente de RH',
-  manager: 'Jefatura directa',
-  fixed: 'Aprobador fijo',
-  client: 'Cliente',
-  automatic: 'Automático',
+  requester: pick('Solicitante', 'Requester'),
+  recruiter: pick('Reclutador', 'Recruiter'),
+  approver: pick('Aprobador', 'Approver'),
+  direction: pick('Dirección', 'Management'),
+  administrator: pick('Administrador', 'Administrator'),
+  rh_manager: pick('Gerente de RH', 'HR Manager'),
+  manager: pick('Jefatura directa', 'Direct manager'),
+  fixed: pick('Aprobador fijo', 'Fixed approver'),
+  client: pick('Cliente', 'Client'),
+  automatic: pick('Automático', 'Automatic'),
 }
 
 /** The API stores keys in English; the interface speaks Spanish. One map, one place. */
@@ -18,7 +23,7 @@ export function roleLabel(key: string): string {
 
 /** 14:35, es-MX, because the lockout message states the exact unlock minute. */
 export function clock(instant: Date): string {
-  return new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit' }).format(instant)
+  return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(instant)
 }
 
 export function unlockAt(retryAfterSeconds: number): string {
@@ -31,12 +36,12 @@ export function unlockAt(retryAfterSeconds: number): string {
  * not to hide.
  */
 const requestStates: Record<string, string> = {
-  draft: 'Borrador',
-  pending_approval: 'Pendiente',
-  approved: 'Aprobada',
-  rejected: 'Rechazada',
-  cancelled: 'Cancelada',
-  filled: 'Cubierta',
+  draft: pick('Borrador', 'Draft'),
+  pending_approval: pick('Pendiente', 'Pending'),
+  approved: pick('Aprobada', 'Approved'),
+  rejected: pick('Rechazada', 'Rejected'),
+  cancelled: pick('Cancelada', 'Cancelled'),
+  filled: pick('Cubierta', 'Filled'),
 }
 
 export function requestState(key: string): string {
@@ -45,11 +50,11 @@ export function requestState(key: string): string {
 
 /** V2-050. The five request kinds in the screen's words. */
 const requestKinds: Record<string, string> = {
-  new: 'Plaza nueva',
-  replacement: 'Reemplazo',
-  temporary: 'Temporal',
-  extension: 'Extensión',
-  termination: 'Baja',
+  new: pick('Plaza nueva', 'New position'),
+  replacement: pick('Reemplazo', 'Replacement'),
+  temporary: pick('Temporal', 'Temporary'),
+  extension: pick('Extensión', 'Extension'),
+  termination: pick('Baja', 'Termination'),
 }
 
 export function requestKind(key: string): string {
@@ -58,10 +63,10 @@ export function requestKind(key: string): string {
 
 /** The vacancy states, in the screen's words. "closed_filled" is two words for a reason. */
 const vacancyStates: Record<string, string> = {
-  open: 'Abierta',
-  paused: 'En pausa',
-  closed_filled: 'Cubierta',
-  closed_abandoned: 'Cerrada sin cubrir',
+  open: pick('Abierta', 'Open'),
+  paused: pick('En pausa', 'Paused'),
+  closed_filled: pick('Cubierta', 'Filled'),
+  closed_abandoned: pick('Cerrada sin cubrir', 'Closed unfilled'),
 }
 
 export function vacancyState(key: string): string {
@@ -70,11 +75,11 @@ export function vacancyState(key: string): string {
 
 /** OFF-04. An offer is a draft until it is extended, and then it ends one way or the other. */
 const offerStates: Record<string, string> = {
-  draft: 'Borrador',
-  extended: 'Extendida',
-  accepted: 'Aceptada',
-  declined: 'Rechazada',
-  expired: 'Vencida',
+  draft: pick('Borrador', 'Draft'),
+  extended: pick('Extendida', 'Extended'),
+  accepted: pick('Aceptada', 'Accepted'),
+  declined: pick('Rechazada', 'Declined'),
+  expired: pick('Vencida', 'Expired'),
 }
 
 export function offerState(key: string): string {
@@ -83,11 +88,11 @@ export function offerState(key: string): string {
 
 /** V2-063. The finalist states, shared by the comparison, the ficha and the portal. */
 const finalistStates: Record<string, string> = {
-  proposed: 'Propuesto',
-  confirmed: 'Confirmado',
-  validated: 'Validado',
-  rejected: 'Rechazado',
-  contracted: 'Contratado',
+  proposed: pick('Propuesto', 'Proposed'),
+  confirmed: pick('Confirmado', 'Confirmed'),
+  validated: pick('Validado', 'Validated'),
+  rejected: pick('Rechazado', 'Rejected'),
+  contracted: pick('Contratado', 'Contracted'),
 }
 
 export function finalistState(key: string): string {
@@ -96,10 +101,10 @@ export function finalistState(key: string): string {
 
 /** The four contract types the API accepts, in the screen's words. */
 const contractTypes: Record<string, string> = {
-  permanent: 'Permanente',
-  temporary: 'Temporal',
-  internship: 'Prácticas',
-  other: 'Otro',
+  permanent: pick('Permanente', 'Permanent'),
+  temporary: pick('Temporal', 'Temporary'),
+  internship: pick('Prácticas', 'Internship'),
+  other: pick('Otro', 'Other'),
 }
 
 export function contractTypeLabel(key: string): string {
@@ -108,10 +113,10 @@ export function contractTypeLabel(key: string): string {
 
 /** CVS-07. What happened to a receipt, in the queue's words. */
 const intakeStates: Record<string, string> = {
-  unrouted: 'Sin enrutar',
-  routed: 'Enrutada',
-  rejected: 'Rechazada',
-  duplicate: 'Duplicada',
+  unrouted: pick('Sin enrutar', 'Unrouted'),
+  routed: pick('Enrutada', 'Routed'),
+  rejected: pick('Rechazada', 'Rejected'),
+  duplicate: pick('Duplicada', 'Duplicate'),
 }
 
 export function intakeState(key: string): string {
@@ -120,15 +125,15 @@ export function intakeState(key: string): string {
 
 /** CAN-08. What happened, in the timeline's words. An unknown kind is shown as it came. */
 const candidateEvents: Record<string, string> = {
-  created: 'Alta del candidato',
-  merged: 'Fusión de dos registros',
-  contact_updated: 'Datos de contacto actualizados',
-  screened: 'Filtro registrado',
-  note: 'Nota',
-  rejected: 'Postulación rechazada',
-  reopened: 'Postulación reabierta',
-  stage_moved: 'Cambio de etapa',
-  finalist_rejected: 'Finalista rechazado',
+  created: pick('Alta del candidato', 'Candidate created'),
+  merged: pick('Fusión de dos registros', 'Two records merged'),
+  contact_updated: pick('Datos de contacto actualizados', 'Contact details updated'),
+  screened: pick('Filtro registrado', 'Screening recorded'),
+  note: pick('Nota', 'Note'),
+  rejected: pick('Postulación rechazada', 'Application rejected'),
+  reopened: pick('Postulación reabierta', 'Application reopened'),
+  stage_moved: pick('Cambio de etapa', 'Stage changed'),
+  finalist_rejected: pick('Finalista rechazado', 'Finalist rejected'),
 }
 
 export function candidateEventLabel(key: string): string {
@@ -136,8 +141,8 @@ export function candidateEventLabel(key: string): string {
 }
 
 const applicationStates: Record<string, string> = {
-  active: 'Activa',
-  closed: 'Cerrada',
+  active: pick('Activa', 'Active'),
+  closed: pick('Cerrada', 'Closed'),
 }
 
 export function applicationState(key: string): string {
@@ -145,9 +150,9 @@ export function applicationState(key: string): string {
 }
 
 const screeningResults: Record<string, string> = {
-  passed: 'Aprobado',
-  failed: 'Rechazado',
-  unknown: 'Por revisar',
+  passed: pick('Aprobado', 'Passed'),
+  failed: pick('Rechazado', 'Failed'),
+  unknown: pick('Por revisar', 'To review'),
 }
 
 export function screeningResult(key: string | null): string | null {
@@ -156,12 +161,12 @@ export function screeningResult(key: string | null): string | null {
 
 /** PIP-07. The six seeded reasons; a tenant may add more, and an unknown key shows as itself. */
 export const rejectionReasons: { key: string; label: string }[] = [
-  { key: 'insufficient_profile', label: 'Perfil insuficiente' },
-  { key: 'salary_expectation', label: 'Expectativa salarial' },
-  { key: 'no_response', label: 'Sin respuesta' },
-  { key: 'no_show', label: 'No se presentó' },
-  { key: 'process_closed', label: 'Proceso cerrado' },
-  { key: 'other', label: 'Otro' },
+  { key: 'insufficient_profile', label: pick('Perfil insuficiente', 'Insufficient profile') },
+  { key: 'salary_expectation', label: pick('Expectativa salarial', 'Salary expectation') },
+  { key: 'no_response', label: pick('Sin respuesta', 'No response') },
+  { key: 'no_show', label: pick('No se presentó', 'Did not show') },
+  { key: 'process_closed', label: pick('Proceso cerrado', 'Process closed') },
+  { key: 'other', label: pick('Otro', 'Other') },
 ]
 
 export function rejectionReasonLabel(key: string): string {
@@ -211,7 +216,7 @@ export function dateOnly(value: string): string {
     return value
   }
 
-  return new Intl.DateTimeFormat('es-MX', {
+  return new Intl.DateTimeFormat(locale, {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -224,7 +229,7 @@ export function dateTime(value: string): string {
 
   return Number.isNaN(parsed.getTime())
     ? value
-    : new Intl.DateTimeFormat('es-MX', {
+    : new Intl.DateTimeFormat(locale, {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
@@ -245,11 +250,11 @@ export function fileSize(bytes: number): string {
 
   const kilobytes = bytes / 1024
   if (kilobytes < 1024) {
-    return `${kilobytes.toLocaleString('es-MX', { maximumFractionDigits: 0 })} KB`
+    return `${kilobytes.toLocaleString(locale, { maximumFractionDigits: 0 })} KB`
   }
 
   const megabytes = kilobytes / 1024
-  return `${megabytes.toLocaleString('es-MX', { maximumFractionDigits: 1 })} MB`
+  return `${megabytes.toLocaleString(locale, { maximumFractionDigits: 1 })} MB`
 }
 
 /**
@@ -273,7 +278,7 @@ export function money(value: string, currency = 'MXN'): string {
 
   const symbol = currency === 'MXN' ? '$' : `${currency} `
 
-  return `${symbol}${amount.toLocaleString('es-MX', {
+  return `${symbol}${amount.toLocaleString(locale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`

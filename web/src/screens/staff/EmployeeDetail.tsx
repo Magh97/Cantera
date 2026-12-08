@@ -6,6 +6,7 @@ import { listActivePositions, type PositionOption } from '../../api/catalogs'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateTime } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
 
 /**
@@ -37,7 +38,10 @@ export function EmployeeDetail() {
     return (
       <article className="page">
         <CatalogsNav />
-        <ErrorNotice failure={failure} message="No se pudo leer el registro del empleado." />
+        <ErrorNotice
+          failure={failure}
+          message={t('No se pudo leer el registro del empleado.', 'The employee record could not be read.')}
+        />
       </article>
     )
   }
@@ -63,7 +67,7 @@ export function EmployeeDetail() {
           <p className="mono meta">{employee.employeeNumber}</p>
         </div>
         <Link className="button button--quiet" to="/catalogos/personal">
-          <span className="button__label">Volver al personal</span>
+          <span className="button__label">{t('Volver al personal', 'Back to staff')}</span>
         </Link>
       </header>
 
@@ -71,47 +75,51 @@ export function EmployeeDetail() {
 
       {employee.status === 'terminated' ? (
         <p className="note">
-          Baja registrada el {employee.terminationDate}. El puesto quedó libre y el histórico de sus
-          aprobaciones se conserva.
+          {t(
+            `Baja registrada el ${employee.terminationDate}. El puesto quedó libre y el histórico de sus aprobaciones se conserva.`,
+            `Termination recorded on ${employee.terminationDate}. The position was left open and the history of its approvals is kept.`,
+          )}
         </p>
       ) : null}
 
       <dl className="facts">
         <div>
-          <dt>Puesto</dt>
+          <dt>{t('Puesto', 'Position')}</dt>
           <dd>{position?.title ?? '—'}</dd>
         </div>
         <div>
-          <dt>Jefe directo</dt>
-          <dd>{manager?.fullName ?? 'Se deriva de la línea de reporte'}</dd>
+          <dt>{t('Jefe directo', 'Direct manager')}</dt>
+          <dd>{manager?.fullName ?? t('Se deriva de la línea de reporte', 'Derived from the reporting line')}</dd>
         </div>
         <div>
-          <dt>Correo</dt>
+          <dt>{t('Correo', 'Email')}</dt>
           <dd>{employee.workEmail ?? '—'}</dd>
         </div>
         <div>
-          <dt>Fecha de alta</dt>
+          <dt>{t('Fecha de alta', 'Hire date')}</dt>
           <dd className="mono">{employee.hireDate}</dd>
         </div>
         <div>
-          <dt>Estado</dt>
-          <dd>{employee.status === 'active' ? 'Activo' : 'Baja'}</dd>
+          <dt>{t('Estado', 'Status')}</dt>
+          <dd>{employee.status === 'active' ? t('Activo', 'Active') : t('Baja', 'Terminated')}</dd>
         </div>
       </dl>
 
       {employee.history.length > 0 ? (
         <section className="panel" aria-labelledby="history-title">
-          <h2 id="history-title">Historial de puesto y unidad</h2>
+          <h2 id="history-title">{t('Historial de puesto y unidad', 'Position and unit history')}</h2>
           <table className="table">
-            <caption className="visually-hidden">Cambios de puesto y unidad del empleado</caption>
+            <caption className="visually-hidden">
+              {t('Cambios de puesto y unidad del empleado', "The employee's position and unit changes")}
+            </caption>
             <thead>
               <tr>
-                <th scope="col">Fecha</th>
-                <th scope="col">Puesto anterior</th>
-                <th scope="col">Puesto nuevo</th>
-                <th scope="col">Unidad anterior</th>
-                <th scope="col">Unidad nueva</th>
-                <th scope="col">Actor</th>
+                <th scope="col">{t('Fecha', 'Date')}</th>
+                <th scope="col">{t('Puesto anterior', 'Previous position')}</th>
+                <th scope="col">{t('Puesto nuevo', 'New position')}</th>
+                <th scope="col">{t('Unidad anterior', 'Previous unit')}</th>
+                <th scope="col">{t('Unidad nueva', 'New unit')}</th>
+                <th scope="col">{t('Actor', 'Actor')}</th>
               </tr>
             </thead>
             <tbody>

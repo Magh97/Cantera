@@ -5,6 +5,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
+import { t } from '../../i18n/language'
 import { CatalogsNav } from './CatalogsNav'
 
 /**
@@ -45,26 +46,36 @@ export function DocumentTypesScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Tipos de documento</h1>
+          <h1>{t('Tipos de documento', 'Document types')}</h1>
           <p className="meta">
-            Lo que se le pide a alguien antes de firmar. Cada plantilla de puesto elige los suyos y
-            marca cuáles son obligatorios.
+            {t(
+              'Lo que se le pide a alguien antes de firmar. Cada plantilla de puesto elige los suyos y marca cuáles son obligatorios.',
+              'What someone is asked for before signing. Each job template chooses its own and marks which ones are mandatory.',
+            )}
           </p>
         </div>
       </header>
 
       <CatalogsNav />
 
-      {failure ? <ErrorNotice failure={failure} message="No se pudieron leer o guardar los tipos de documento." /> : null}
+      {failure ? (
+        <ErrorNotice
+          failure={failure}
+          message={t(
+            'No se pudieron leer o guardar los tipos de documento.',
+            'The document types could not be read or saved.',
+          )}
+        />
+      ) : null}
 
       <table className="table">
-        <caption className="visually-hidden">Tipos de documento de contratación</caption>
+        <caption className="visually-hidden">{t('Tipos de documento de contratación', 'Hiring document types')}</caption>
         <thead>
           <tr>
-            <th scope="col">Clave</th>
-            <th scope="col">Nombre</th>
-            <th scope="col">Origen</th>
-            <th scope="col" className="table__number">Plantillas que lo piden</th>
+            <th scope="col">{t('Clave', 'Key')}</th>
+            <th scope="col">{t('Nombre', 'Name')}</th>
+            <th scope="col">{t('Origen', 'Source')}</th>
+            <th scope="col" className="table__number">{t('Plantillas que lo piden', 'Templates that require it')}</th>
           </tr>
         </thead>
         <tbody>
@@ -72,10 +83,10 @@ export function DocumentTypesScreen() {
             <tr key={type.id}>
               <td className="mono">{type.key}</td>
               <td>{type.name}</td>
-              <td>{type.builtin ? 'Del sistema' : 'Propio'}</td>
+              <td>{type.builtin ? t('Del sistema', 'Built-in') : t('Propio', 'Custom')}</td>
               <td className="table__number mono">
                 {type.templateCount}
-                {type.templateCount > 0 ? <span className="tag">en uso</span> : null}
+                {type.templateCount > 0 ? <span className="tag">{t('en uso', 'in use')}</span> : null}
               </td>
             </tr>
           ))}
@@ -83,14 +94,14 @@ export function DocumentTypesScreen() {
       </table>
 
       <form className="form" onSubmit={add}>
-        <h2>Agregar un tipo propio</h2>
+        <h2>{t('Agregar un tipo propio', 'Add a custom type')}</h2>
         <div className="form__row">
-          <Field label="Clave" type="text" value={key} onChange={setKey} autoComplete="off" />
-          <Field label="Nombre" type="text" value={name} onChange={setName} autoComplete="off" />
+          <Field label={t('Clave', 'Key')} type="text" value={key} onChange={setKey} autoComplete="off" />
+          <Field label={t('Nombre', 'Name')} type="text" value={name} onChange={setName} autoComplete="off" />
         </div>
         <div className="form__actions">
           <Button type="submit" loading={busy}>
-            Agregar tipo
+            {t('Agregar tipo', 'Add type')}
           </Button>
         </div>
       </form>

@@ -7,6 +7,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { folio, money, vacancyState } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 function instant(value: string): string {
   const parsed = new Date(value)
@@ -174,21 +175,21 @@ export function VacancyDetailScreen() {
       <article className="page">
         <header className="page__head">
           <div>
-            <h1>Vacante</h1>
-            <p className="meta">La vacante no se pudo leer.</p>
+            <h1>{t('Vacante', 'Vacancy')}</h1>
+            <p className="meta">{t('La vacante no se pudo leer.', 'The vacancy could not be read.')}</p>
           </div>
         </header>
 
         <ErrorNotice
           failure={failure}
           message={
-            failure.code === 'NOT_FOUND' ? 'Esa vacante no existe en esta instalación.' : 'No se pudo leer la vacante.'
+            failure.code === 'NOT_FOUND' ? t('Esa vacante no existe en esta instalación.', 'That vacancy does not exist in this installation.') : t('No se pudo leer la vacante.', 'The vacancy could not be read.')
           }
         />
 
         <p>
           <Link className="link" to="/vacantes">
-            Volver a vacantes
+            {t('Volver a vacantes', 'Back to vacancies')}
           </Link>
         </p>
       </article>
@@ -210,22 +211,25 @@ export function VacancyDetailScreen() {
             {detail.positionTitle} <span className="meta">· {detail.unitName}</span>
           </h1>
           <p className="meta">
-            Vacante <span className="mono">{folio(vacancy.id)}</span> · plantilla versión{' '}
-            {vacancy.templateVersion} · {vacancy.visibility === 'internal' ? 'interna' : 'externa'}
+            {t('Vacante', 'Vacancy')} <span className="mono">{folio(vacancy.id)}</span>{' '}
+            {t('· plantilla versión', '· template version')} {vacancy.templateVersion} ·{' '}
+            {vacancy.visibility === 'internal'
+              ? t('interna', 'internal')
+              : t('externa', 'external')}
           </p>
         </div>
         <div className="row-actions">
           <Link className="link" to={`/vacantes/${vacancy.id}/embudo`}>
-            Embudo
+            {t('Embudo', 'Pipeline')}
           </Link>
           <Link className="link" to={`/vacantes/${vacancy.id}/cuestionario`}>
-            Cuestionario
+            {t('Cuestionario', 'Questionnaire')}
           </Link>
           <Link className="link" to={`/vacantes/${vacancy.id}/finalistas`}>
-            Finalistas
+            {t('Finalistas', 'Finalists')}
           </Link>
           <Link className="link" to="/vacantes">
-            Volver a vacantes
+            {t('Volver a vacantes', 'Back to vacancies')}
           </Link>
         </div>
       </header>
@@ -235,33 +239,33 @@ export function VacancyDetailScreen() {
           failure={failure}
           message={
             failure.code === 'VACANCY_STATE_INVALID'
-              ? 'La vacante no admite esa operación en su estado actual.'
+              ? t('La vacante no admite esa operación en su estado actual.', 'The vacancy does not allow that operation in its current state.')
               : failure.code === 'VALIDATION_FAILED'
-                ? 'Faltan datos para esa operación.'
-                : 'No se pudo completar la operación sobre la vacante.'
+                ? t('Faltan datos para esa operación.', 'Some data is missing for that operation.')
+                : t('No se pudo completar la operación sobre la vacante.', 'The operation on the vacancy could not be completed.')
           }
         />
       ) : null}
 
       <dl className="summary">
         <div>
-          <dt>Estado</dt>
+          <dt>{t('Estado', 'Status')}</dt>
           <dd>
             <span className={`chip chip--${vacancy.status}`}>{vacancyState(vacancy.status)}</span>
           </dd>
         </div>
         <div>
-          <dt>Plazas</dt>
+          <dt>{t('Plazas', 'Openings')}</dt>
           <dd className="mono">
-            {vacancy.filledCount} de {vacancy.openings + vacancy.filledCount}
+            {vacancy.filledCount} {t('de', 'of')} {vacancy.openings + vacancy.filledCount}
           </dd>
         </div>
         <div>
-          <dt>Objetivo</dt>
+          <dt>{t('Objetivo', 'Target')}</dt>
           <dd className="mono">{day(vacancy.targetDate)}</dd>
         </div>
         <div>
-          <dt>Banda</dt>
+          <dt>{t('Banda', 'Band')}</dt>
           <dd className="mono">
             {money(vacancy.snapshot.salaryMin)} – {money(vacancy.snapshot.salaryMax)}
           </dd>
@@ -269,52 +273,54 @@ export function VacancyDetailScreen() {
       </dl>
 
       <section className="panel" aria-labelledby="evaluation-titulo">
-        <h2 id="evaluation-titulo">Evaluación</h2>
+        <h2 id="evaluation-titulo">{t('Evaluación', 'Evaluation')}</h2>
         <dl className="facts">
           <div className="facts__row">
-            <dt className="meta">Cuestionario general</dt>
+            <dt className="meta">{t('Cuestionario general', 'General questionnaire')}</dt>
             <dd>
               {questionnaires?.general
                 ? `${questionnaires.general.name} · v${questionnaires.general.version}${
-                    questionnaires.general.inherited ? ' · heredado' : ''
+                    questionnaires.general.inherited ? t(' · heredado', ' · inherited') : ''
                   }`
-                : 'Sin cuestionario general'}
+                : t('Sin cuestionario general', 'No general questionnaire')}
             </dd>
           </div>
           <div className="facts__row">
-            <dt className="meta">Cuestionario del puesto</dt>
+            <dt className="meta">{t('Cuestionario del puesto', 'Job questionnaire')}</dt>
             <dd>
               {questionnaires?.job
                 ? `${questionnaires.job.name} · v${questionnaires.job.version}${
-                    questionnaires.job.inherited ? ' · heredado de la plantilla' : ''
+                    questionnaires.job.inherited ? t(' · heredado de la plantilla', ' · inherited from the template') : ''
                   }`
-                : 'Sin cuestionario del puesto'}
+                : t('Sin cuestionario del puesto', 'No job questionnaire')}
             </dd>
           </div>
         </dl>
         <p className="meta">
-          El embudo agrupa las postulaciones por etapa. El cuestionario se responde desde la ficha del
-          candidato.
+          {t(
+            'El embudo agrupa las postulaciones por etapa. El cuestionario se responde desde la ficha del candidato.',
+            'The pipeline groups applications by stage. The questionnaire is answered from the candidate’s record.',
+          )}
         </p>
       </section>
 
       {closed ? null : (
         <div className="actions">
           <Button variant="quiet" loading={busy} onClick={() => void toggle()}>
-            {vacancy.status === 'paused' ? 'Reanudar' : 'Pausar'}
+            {vacancy.status === 'paused' ? t('Reanudar', 'Resume') : t('Pausar', 'Pause')}
           </Button>
           <Button variant="quiet" onClick={() => setClosing(true)}>
-            Cerrar vacante
+            {t('Cerrar vacante', 'Close vacancy')}
           </Button>
         </div>
       )}
 
       {closing ? (
         <section className="panel" role="dialog" aria-labelledby="cerrar-titulo">
-          <h2 id="cerrar-titulo">Cerrar la vacante</h2>
+          <h2 id="cerrar-titulo">{t('Cerrar la vacante', 'Close the vacancy')}</h2>
 
           <fieldset className="choice">
-            <legend className="field__label">¿Cómo termina?</legend>
+            <legend className="field__label">{t('¿Cómo termina?', 'How does it end?')}</legend>
             <div className="choice__options">
               <label className={`choice__option${outcome === 'filled' ? ' choice__option--chosen' : ''}`}>
                 <input
@@ -323,8 +329,8 @@ export function VacancyDetailScreen() {
                   checked={outcome === 'filled'}
                   onChange={() => setOutcome('filled')}
                 />
-                <span>Cubierta</span>
-                <span className="meta">Las plazas quedaron ocupadas.</span>
+                <span>{t('Cubierta', 'Filled')}</span>
+                <span className="meta">{t('Las plazas quedaron ocupadas.', 'The openings were filled.')}</span>
               </label>
               <label className={`choice__option${outcome === 'abandoned' ? ' choice__option--chosen' : ''}`}>
                 <input
@@ -333,8 +339,8 @@ export function VacancyDetailScreen() {
                   checked={outcome === 'abandoned'}
                   onChange={() => setOutcome('abandoned')}
                 />
-                <span>Sin cubrir</span>
-                <span className="meta">Se abandona con una razón.</span>
+                <span>{t('Sin cubrir', 'Unfilled')}</span>
+                <span className="meta">{t('Se abandona con una razón.', 'It is abandoned with a reason.')}</span>
               </label>
             </div>
           </fieldset>
@@ -342,7 +348,7 @@ export function VacancyDetailScreen() {
           {outcome === 'abandoned' ? (
             <div className="field">
               <label className="field__label" htmlFor="razon">
-                Razón
+                {t('Razón', 'Reason')}
               </label>
               <textarea
                 id="razon"
@@ -356,16 +362,16 @@ export function VacancyDetailScreen() {
 
           <div className="form__actions">
             <Button loading={busy} onClick={() => void close()}>
-              Registrar cierre
+              {t('Registrar cierre', 'Record closing')}
             </Button>
             <Button variant="quiet" onClick={() => setClosing(false)}>
-              Cancelar
+              {t('Cancelar', 'Cancel')}
             </Button>
           </div>
         </section>
       ) : null}
 
-      <h2 className="ficha__title">Lo que se publicó</h2>
+      <h2 className="ficha__title">{t('Lo que se publicó', 'What was published')}</h2>
       <p className="pending__body">{vacancy.snapshot.description}</p>
 
       {vacancy.snapshot.responsibilities.length > 0 ? (
@@ -384,22 +390,25 @@ export function VacancyDetailScreen() {
         />
       ) : null}
 
-      <h2 className="ficha__title">Canales y publicaciones</h2>
+      <h2 className="ficha__title">{t('Canales y publicaciones', 'Channels and publications')}</h2>
       {channels.length === 0 ? (
         <p className="meta">
-          La vacante no tiene canales. Se eligen antes de publicar, cada uno con su plantilla de texto.
+          {t(
+            'La vacante no tiene canales. Se eligen antes de publicar, cada uno con su plantilla de texto.',
+            'The vacancy has no channels. They are chosen before publishing, each with its own text template.',
+          )}
         </p>
       ) : (
         <table className="table">
-          <caption className="visually-hidden">Canales de la vacante y sus publicaciones</caption>
+          <caption className="visually-hidden">{t('Canales de la vacante y sus publicaciones', 'Vacancy channels and their publications')}</caption>
           <thead>
             <tr>
-              <th scope="col">Canal</th>
-              <th scope="col">Plantilla</th>
-              <th scope="col">Dónde se lee</th>
-              <th scope="col">Publicada</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Costo</th>
+              <th scope="col">{t('Canal', 'Channel')}</th>
+              <th scope="col">{t('Plantilla', 'Template')}</th>
+              <th scope="col">{t('Dónde se lee', 'Where it is read')}</th>
+              <th scope="col">{t('Publicada', 'Published')}</th>
+              <th scope="col">{t('Estado', 'Status')}</th>
+              <th scope="col">{t('Costo', 'Cost')}</th>
             </tr>
           </thead>
           <tbody>
@@ -410,7 +419,7 @@ export function VacancyDetailScreen() {
                       <td>{channel.channelName}</td>
                       <td className="meta">{channel.publicationTemplateName}</td>
                       <td className="meta" colSpan={4}>
-                        Sin publicaciones registradas
+                        {t('Sin publicaciones registradas', 'No publications recorded')}
                       </td>
                     </tr>,
                   ]
@@ -439,7 +448,7 @@ export function VacancyDetailScreen() {
 
       {vacancy.snapshot.documents.length > 0 ? (
         <>
-          <h2 className="ficha__title">Documentos de contratación</h2>
+          <h2 className="ficha__title">{t('Documentos de contratación', 'Hiring documents')}</h2>
           <p>{vacancy.snapshot.documents.join(' · ')}</p>
         </>
       ) : null}
@@ -489,7 +498,7 @@ function ChannelRenderer({
       setFailure(
         new ApiFailure({
           code: 'CLIPBOARD_UNAVAILABLE',
-          message: 'El navegador no dejó copiar. Selecciona el texto y cópialo a mano.',
+          message: t('El navegador no dejó copiar. Selecciona el texto y cópialo a mano.', 'The browser did not allow copying. Select the text and copy it by hand.'),
           correlationId: '',
         }),
       )
@@ -529,9 +538,9 @@ function ChannelRenderer({
 
   return (
     <>
-      <h2 className="ficha__title">Texto para publicar</h2>
+      <h2 className="ficha__title">{t('Texto para publicar', 'Text to publish')}</h2>
 
-      <div className="modes" role="tablist" aria-label="Canal del texto">
+      <div className="modes" role="tablist" aria-label={t('Canal del texto', 'Text channel')}>
         {channels.map((candidate) => (
           <button
             key={candidate.id}
@@ -551,20 +560,22 @@ function ChannelRenderer({
       </div>
 
       <p className="meta">
-        Plantilla «{channel.publicationTemplateName}» · límite del canal {channel.render.limit}{' '}
-        caracteres
+        {t(
+          `Plantilla «${channel.publicationTemplateName}» · límite del canal ${channel.render.limit} caracteres`,
+          `Template “${channel.publicationTemplateName}” · channel limit of ${channel.render.limit} characters`,
+        )}
       </p>
 
-      {failure ? <ErrorNotice failure={failure} message="No se pudo registrar la publicación." /> : null}
+      {failure ? <ErrorNotice failure={failure} message={t('No se pudo registrar la publicación.', 'The publication could not be recorded.')} /> : null}
 
       {channel.render.errorCode ? (
         <div className="empty">
           <p>
             {channel.render.errorCode === 'TEMPLATE_PLACEHOLDER_UNKNOWN'
-              ? 'La plantilla de este canal usa un marcador que esta vacante no puede llenar. Corrige la plantilla antes de publicar.'
+              ? t('La plantilla de este canal usa un marcador que esta vacante no puede llenar. Corrige la plantilla antes de publicar.', 'This channel’s template uses a placeholder this vacancy cannot fill. Fix the template before publishing.')
               : channel.render.errorCode === 'PUBLICATION_TOO_LONG'
-                ? 'El texto de este canal se pasa del límite. Acórtalo en la plantilla antes de publicar.'
-                : 'Este canal no puede renderizar su texto.'}
+                ? t('El texto de este canal se pasa del límite. Acórtalo en la plantilla antes de publicar.', 'This channel’s text exceeds the limit. Shorten it in the template before publishing.')
+                : t('Este canal no puede renderizar su texto.', 'This channel cannot render its text.')}
           </p>
           <p className="mono meta">{channel.render.errorMessage}</p>
         </div>
@@ -577,23 +588,23 @@ function ChannelRenderer({
               {channel.render.length} / {channel.render.limit}
             </p>
             <Button variant="quiet" onClick={() => void copy()}>
-              {copied ? 'Copiado' : 'Copiar texto'}
+              {copied ? t('Copiado', 'Copied') : t('Copiar texto', 'Copy text')}
             </Button>
             <Button variant="quiet" onClick={() => setPublishing(true)}>
-              Registrar publicación
+              {t('Registrar publicación', 'Record publication')}
             </Button>
           </div>
 
           {publishing ? (
             <section className="panel" role="dialog" aria-labelledby="registrar-titulo">
-              <h2 id="registrar-titulo">Registrar la publicación en {channel.channelName}</h2>
+              <h2 id="registrar-titulo">{t(`Registrar la publicación en ${channel.channelName}`, `Record the publication on ${channel.channelName}`)}</h2>
               <p className="meta">
-                La dirección donde quedó publicado, para poder abrirla y comprobarla después.
+                {t('La dirección donde quedó publicado, para poder abrirla y comprobarla después.', 'The address where it was published, so it can be opened and checked later.')}
               </p>
 
               <div className="field">
                 <label className="field__label" htmlFor="publicacion-url">
-                  URL
+                  {t('URL', 'URL')}
                 </label>
                 <input
                   id="publicacion-url"
@@ -607,7 +618,7 @@ function ChannelRenderer({
 
               <div className="field">
                 <label className="field__label" htmlFor="publicacion-costo">
-                  Costo (opcional)
+                  {t('Costo (opcional)', 'Cost (optional)')}
                 </label>
                 <input
                   id="publicacion-costo"
@@ -621,10 +632,10 @@ function ChannelRenderer({
 
               <div className="form__actions">
                 <Button loading={busy} onClick={() => void record()}>
-                  Registrar
+                  {t('Registrar', 'Record')}
                 </Button>
                 <Button variant="quiet" onClick={() => setPublishing(false)}>
-                  Cancelar
+                  {t('Cancelar', 'Cancel')}
                 </Button>
               </div>
             </section>

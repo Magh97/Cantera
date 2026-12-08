@@ -6,6 +6,7 @@ import { getFinalists, type FinalistColumn, type FinalistComparison } from '../.
 import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { t } from '../../i18n/language'
 import { finalistState, screeningResult, scoreText } from '../../i18n/labels'
 
 /**
@@ -98,7 +99,10 @@ export function FinalistComparisonScreen() {
     void run(
       finalist.applicationId,
       () => proposeFinalist(currentToken(), finalist.applicationId),
-      `Finalista propuesto: ${finalist.candidateName}.`,
+      t(
+        `Finalista propuesto: ${finalist.candidateName}.`,
+        `Finalist proposed: ${finalist.candidateName}.`,
+      ),
     )
   }
 
@@ -110,7 +114,10 @@ export function FinalistComparisonScreen() {
     void run(
       finalist.applicationId,
       () => confirmFinalist(currentToken(), finalist.finalistId!),
-      `${finalist.candidateName} quedó confirmado como finalista.`,
+      t(
+        `${finalist.candidateName} quedó confirmado como finalista.`,
+        `${finalist.candidateName} was confirmed as a finalist.`,
+      ),
     )
   }
 
@@ -123,7 +130,10 @@ export function FinalistComparisonScreen() {
       setFailure(
         new ApiFailure({
           code: 'VALIDATION_FAILED',
-          message: 'El rechazo necesita un motivo de al menos 10 caracteres.',
+          message: t(
+            'El rechazo necesita un motivo de al menos 10 caracteres.',
+            'Rejection needs a reason of at least 10 characters.',
+          ),
           correlationId: '',
         }),
       )
@@ -138,7 +148,10 @@ export function FinalistComparisonScreen() {
         setRejecting(null)
         setReason('')
       },
-      `${target.candidateName} quedó rechazado y su postulación regresó a la etapa anterior.`,
+      t(
+        `${target.candidateName} quedó rechazado y su postulación regresó a la etapa anterior.`,
+        `${target.candidateName} was rejected and their application returned to the previous stage.`,
+      ),
     )
   }
 
@@ -146,20 +159,27 @@ export function FinalistComparisonScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>{comparison ? `Finalistas · ${comparison.vacancyTitle}` : 'Finalistas'}</h1>
+          <h1>
+            {comparison
+              ? t(`Finalistas · ${comparison.vacancyTitle}`, `Finalists · ${comparison.vacancyTitle}`)
+              : t('Finalistas', 'Finalists')}
+          </h1>
           <p className="meta">
-            Filtro, promedio ponderado, días en etapa, canal y entrevistas, lado a lado.
+            {t(
+              'Filtro, promedio ponderado, días en etapa, canal y entrevistas, lado a lado.',
+              'Screening, weighted average, days in stage, channel and interviews, side by side.',
+            )}
           </p>
         </div>
         <div className="row-actions">
           {id ? (
             <Link className="link" to={`/vacantes/${id}/embudo`}>
-              Ver el embudo
+              {t('Ver el embudo', 'View the pipeline')}
             </Link>
           ) : null}
           {id ? (
             <Link className="link" to={`/vacantes/${id}`}>
-              Ver la vacante
+              {t('Ver la vacante', 'View the vacancy')}
             </Link>
           ) : null}
         </div>
@@ -170,8 +190,12 @@ export function FinalistComparisonScreen() {
           failure={failure}
           message={
             failure.code === 'NETWORK_UNREACHABLE'
-              ? 'Sin conexión con el servidor.'
-              : failure.message || 'No se pudo completar la acción sobre el finalista.'
+              ? t('Sin conexión con el servidor.', 'No connection to the server.')
+              : failure.message ||
+                t(
+                  'No se pudo completar la acción sobre el finalista.',
+                  'The action on the finalist could not be completed.',
+                )
           }
         />
       ) : null}
@@ -192,19 +216,22 @@ export function FinalistComparisonScreen() {
       {!loading && comparison && comparison.finalists.length < 2 ? (
         <div className="empty">
           <p>
-            Hay {comparison.finalists.length} finalista
-            {comparison.finalists.length === 1 ? '' : 's'}. Se necesitan al menos dos para comparar; mueve
-            otra postulación a Finalista desde el embudo.
+            {t(
+              `Hay ${comparison.finalists.length} finalista${comparison.finalists.length === 1 ? '' : 's'}. Se necesitan al menos dos para comparar; mueve otra postulación a Finalista desde el embudo.`,
+              `There ${comparison.finalists.length === 1 ? 'is' : 'are'} ${comparison.finalists.length} finalist${comparison.finalists.length === 1 ? '' : 's'}. At least two are needed to compare; move another application to Finalist from the pipeline.`,
+            )}
           </p>
         </div>
       ) : null}
 
       {!loading && comparison && comparison.finalists.length >= 2 ? (
         <table className="table compare">
-          <caption className="visually-hidden">Finalistas comparados por atributo</caption>
+          <caption className="visually-hidden">
+            {t('Finalistas comparados por atributo', 'Finalists compared by attribute')}
+          </caption>
           <thead>
             <tr>
-              <th scope="col">Atributo</th>
+              <th scope="col">{t('Atributo', 'Attribute')}</th>
               {comparison.finalists.map((finalist) => (
                 <th scope="col" key={finalist.applicationId}>
                   <Link className="link" to={`/candidatos/${finalist.candidateId}`}>
@@ -217,7 +244,7 @@ export function FinalistComparisonScreen() {
           </thead>
           <tbody>
             <tr>
-              <th scope="row">Filtro</th>
+              <th scope="row">{t('Filtro', 'Screening')}</th>
               {comparison.finalists.map((finalist) => (
                 <td key={finalist.applicationId}>
                   {screeningResult(finalist.screeningResult) ?? '—'}
@@ -225,15 +252,17 @@ export function FinalistComparisonScreen() {
               ))}
             </tr>
             <tr>
-              <th scope="row">Promedio ponderado</th>
+              <th scope="row">{t('Promedio ponderado', 'Weighted average')}</th>
               {comparison.finalists.map((finalist) => (
                 <td className="mono" key={finalist.applicationId}>
-                  {scoreText(finalist.weightedScore) ?? <span className="meta">Sin calificar</span>}
+                  {scoreText(finalist.weightedScore) ?? (
+                    <span className="meta">{t('Sin calificar', 'Not scored')}</span>
+                  )}
                 </td>
               ))}
             </tr>
             <tr>
-              <th scope="row">Días en etapa</th>
+              <th scope="row">{t('Días en etapa', 'Days in stage')}</th>
               {comparison.finalists.map((finalist) => (
                 <td className="mono" key={finalist.applicationId}>
                   {finalist.daysInStage}
@@ -241,13 +270,13 @@ export function FinalistComparisonScreen() {
               ))}
             </tr>
             <tr>
-              <th scope="row">Canal</th>
+              <th scope="row">{t('Canal', 'Channel')}</th>
               {comparison.finalists.map((finalist) => (
                 <td key={finalist.applicationId}>{finalist.sourceChannelName}</td>
               ))}
             </tr>
             <tr>
-              <th scope="row">Entrevistas</th>
+              <th scope="row">{t('Entrevistas', 'Interviews')}</th>
               {comparison.finalists.map((finalist) => (
                 <td className="mono" key={finalist.applicationId}>
                   {finalist.interviewCount}
@@ -255,15 +284,19 @@ export function FinalistComparisonScreen() {
               ))}
             </tr>
             <tr>
-              <th scope="row">Revisión</th>
+              <th scope="row">{t('Revisión', 'Review')}</th>
               {comparison.finalists.map((finalist) => (
                 <td key={finalist.applicationId}>
-                  {finalist.needsReview ? <span className="chip chip--paused">Revisión</span> : '—'}
+                  {finalist.needsReview ? (
+                    <span className="chip chip--paused">{t('Revisión', 'Review')}</span>
+                  ) : (
+                    '—'
+                  )}
                 </td>
               ))}
             </tr>
             <tr>
-              <th scope="row">Finalista</th>
+              <th scope="row">{t('Finalista', 'Finalist')}</th>
               {comparison.finalists.map((finalist) => (
                 <td key={finalist.applicationId}>
                   {finalist.finalistStatus ? (
@@ -278,7 +311,7 @@ export function FinalistComparisonScreen() {
                           disabled={busy === finalist.applicationId}
                           onClick={() => confirm(finalist)}
                         >
-                          Confirmar
+                          {t('Confirmar', 'Confirm')}
                         </button>
                       ) : null}
                       {canReject &&
@@ -292,7 +325,7 @@ export function FinalistComparisonScreen() {
                             setRejecting(finalist)
                           }}
                         >
-                          Rechazar
+                          {t('Rechazar', 'Reject')}
                         </button>
                       ) : null}
                     </div>
@@ -301,24 +334,24 @@ export function FinalistComparisonScreen() {
                       loading={busy === finalist.applicationId}
                       onClick={() => propose(finalist)}
                     >
-                      Proponer finalista
+                      {t('Proponer finalista', 'Propose finalist')}
                     </Button>
                   ) : (
-                    <span className="meta">Sin proponer</span>
+                    <span className="meta">{t('Sin proponer', 'Not proposed')}</span>
                   )}
                 </td>
               ))}
             </tr>
             {canOffer ? (
               <tr>
-                <th scope="row">Oferta</th>
+                <th scope="row">{t('Oferta', 'Offer')}</th>
                 {comparison.finalists.map((finalist) => (
                   <td key={finalist.applicationId}>
                     <Link
                       className="link"
                       to={`/vacantes/${id}/postulaciones/${finalist.applicationId}/oferta`}
                     >
-                      Gestionar oferta
+                      {t('Gestionar oferta', 'Manage offer')}
                     </Link>
                   </td>
                 ))}
@@ -326,14 +359,14 @@ export function FinalistComparisonScreen() {
             ) : null}
             {canOffer ? (
               <tr>
-                <th scope="row">Contrato</th>
+                <th scope="row">{t('Contrato', 'Contract')}</th>
                 {comparison.finalists.map((finalist) => (
                   <td key={finalist.applicationId}>
                     <Link
                       className="link"
                       to={`/vacantes/${id}/postulaciones/${finalist.applicationId}/contrato`}
                     >
-                      Gestionar contrato
+                      {t('Gestionar contrato', 'Manage contract')}
                     </Link>
                   </td>
                 ))}
@@ -345,13 +378,18 @@ export function FinalistComparisonScreen() {
 
       {rejecting ? (
         <section className="portal__form" aria-labelledby="reject-finalist">
-          <h2 id="reject-finalist">Rechazar a {rejecting.candidateName}</h2>
+          <h2 id="reject-finalist">
+            {t('Rechazar a', 'Reject')} {rejecting.candidateName}
+          </h2>
           <p className="meta">
-            El rechazo devuelve la postulación a la etapa anterior y deja el motivo en la bitácora.
+            {t(
+              'El rechazo devuelve la postulación a la etapa anterior y deja el motivo en la bitácora.',
+              'Rejection returns the application to the previous stage and logs the reason.',
+            )}
           </p>
           <div className="field">
             <label className="field__label" htmlFor="finalist-reason">
-              Motivo del rechazo
+              {t('Motivo del rechazo', 'Rejection reason')}
             </label>
             <textarea
               id="finalist-reason"
@@ -363,10 +401,10 @@ export function FinalistComparisonScreen() {
           </div>
           <div className="row-actions">
             <Button loading={busy === rejecting.applicationId} onClick={reject}>
-              Confirmar rechazo
+              {t('Confirmar rechazo', 'Confirm rejection')}
             </Button>
             <Button variant="quiet" onClick={() => setRejecting(null)}>
-              Cancelar
+              {t('Cancelar', 'Cancel')}
             </Button>
           </div>
         </section>

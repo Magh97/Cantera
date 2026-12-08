@@ -45,6 +45,7 @@ import { AppShell } from './shell/AppShell'
 import { HealthQuestionnaireScreen } from './screens/health/HealthQuestionnaireScreen'
 import { HealthDashboardScreen } from './screens/health/HealthDashboardScreen'
 import { RequestApproverScreen } from './screens/requests/RequestApproverScreen'
+import { t } from './i18n/language'
 
 /**
  * Three states: resuming a stored session, anonymous, signed in. The resuming state is a
@@ -98,9 +99,11 @@ export default function App() {
           <Route
             index
             element={
-              <AreaPending title="Inicio" release="0.1.1">
-                El panel reúne las solicitudes que esperan tu decisión, las postulaciones atrasadas y
-                las vacantes abiertas sin candidatos. Se construye cuando existan solicitudes que contar.
+              <AreaPending title={t('Inicio', 'Home')} release="0.1.1">
+                {t(
+                  'El panel reúne las solicitudes que esperan tu decisión, las postulaciones atrasadas y las vacantes abiertas sin candidatos. Se construye cuando existan solicitudes que contar.',
+                  'The dashboard gathers the requests awaiting your decision, the overdue applications and the open vacancies without candidates. It is built once there are requests to count.',
+                )}
               </AreaPending>
             }
           />
@@ -154,8 +157,11 @@ export default function App() {
           <Route
             path="*"
             element={
-              <AreaPending title="Esta ruta no existe" release="0.1.1">
-                La dirección que abriste no corresponde a ninguna área del sistema.
+              <AreaPending title={t('Esta ruta no existe', 'This route does not exist')} release="0.1.1">
+                {t(
+                  'La dirección que abriste no corresponde a ninguna área del sistema.',
+                  'The address you opened does not match any area of the system.',
+                )}
               </AreaPending>
             }
           />

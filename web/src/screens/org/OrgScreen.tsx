@@ -20,6 +20,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
+import { t } from '../../i18n/language'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
 
 interface Node {
@@ -193,14 +194,14 @@ export function OrgScreen() {
           <span className="mono tree__code">{node.unit.code}</span>
           <span>{node.unit.name}</span>
           <span className="tag">{node.unit.kind}</span>
-          {!node.unit.active ? <span className="tag">retirada</span> : null}
+          {!node.unit.active ? <span className="tag">{t('retirada', 'retired')}</span> : null}
           <select
             className="field__input tree__lead"
-            aria-label={`Encargado de ${node.unit.name}`}
+            aria-label={t(`Encargado de ${node.unit.name}`, `Manager of ${node.unit.name}`)}
             value={node.unit.managerEmployeeId ?? ''}
             onChange={(event) => void assignManager(node.unit, event.target.value)}
           >
-            <option value="">Sin encargado</option>
+            <option value="">{t('Sin encargado', 'No manager')}</option>
             {employees
               .filter((employee) => employee.status === 'active')
               .map((employee) => (
@@ -217,10 +218,10 @@ export function OrgScreen() {
                 setTarget(node.unit.parentId ?? '')
               }}
             >
-              Mover
+              {t('Mover', 'Move')}
             </Button>
             <Button variant="quiet" onClick={() => void toggle(node.unit)}>
-              {node.unit.active ? 'Retirar' : 'Reactivar'}
+              {node.unit.active ? t('Retirar', 'Retire') : t('Reactivar', 'Reactivate')}
             </Button>
           </span>
         </div>
@@ -233,29 +234,41 @@ export function OrgScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Unidades y cargos</h1>
+          <h1>{t('Unidades y cargos', 'Units and positions')}</h1>
           <p className="meta">
-            La estructura de la empresa y las sillas que la componen. Mover una unidad dentro de sí
-            misma rompería el organigrama, así que no se ofrece.
+            {t(
+              'La estructura de la empresa y las sillas que la componen. Mover una unidad dentro de sí misma rompería el organigrama, así que no se ofrece.',
+              'The company structure and the seats that make it up. Moving a unit inside itself would break the org chart, so it is not offered.',
+            )}
           </p>
         </div>
       </header>
 
       <CatalogsNav />
 
-      {failure ? <ErrorNotice failure={failure} message="No se pudo completar la operación de organización." /> : null}
+      {failure ? (
+        <ErrorNotice
+          failure={failure}
+          message={t(
+            'No se pudo completar la operación de organización.',
+            'The organization operation could not be completed.',
+          )}
+        />
+      ) : null}
 
       <section className="panel" aria-labelledby="importar-titulo">
-        <h2 id="importar-titulo">Importar estructura</h2>
+        <h2 id="importar-titulo">{t('Importar estructura', 'Import structure')}</h2>
         <p className="meta">
-          Un libro Excel con las hojas Unidades, Puestos y Empleados para una organización. La
-          previsualización valida sin escribir; si una fila falla, no se aplica ninguna.
+          {t(
+            'Un libro Excel con las hojas Unidades, Puestos y Empleados para una organización. La previsualización valida sin escribir; si una fila falla, no se aplica ninguna.',
+            'An Excel workbook with the Units, Positions and Employees sheets for one organization. The preview validates without writing; if a row fails, none are applied.',
+          )}
         </p>
 
         <div className="form__row">
           <div className="field">
             <label className="field__label" htmlFor="importar-organizacion">
-              Organización
+              {t('Organización', 'Organization')}
             </label>
             <select
               id="importar-organizacion"
@@ -273,7 +286,7 @@ export function OrgScreen() {
 
           <div className="field">
             <label className="field__label" htmlFor="importar-archivo">
-              Libro
+              {t('Libro', 'Workbook')}
             </label>
             <input
               id="importar-archivo"
@@ -286,7 +299,12 @@ export function OrgScreen() {
         </div>
 
         {organizations.length === 0 ? (
-          <p className="note">No hay organizaciones en tu alcance; pide una membresía antes de importar.</p>
+          <p className="note">
+            {t(
+              'No hay organizaciones en tu alcance; pide una membresía antes de importar.',
+              'There are no organizations in your scope; request a membership before importing.',
+            )}
+          </p>
         ) : null}
 
         <div className="form__actions">
@@ -296,32 +314,37 @@ export function OrgScreen() {
             disabled={!organizationId || !workbook}
             onClick={() => void runImport(true)}
           >
-            Previsualizar
+            {t('Previsualizar', 'Preview')}
           </Button>
           <Button
             loading={importBusy}
             disabled={!organizationId || !workbook}
             onClick={() => void runImport(false)}
           >
-            Aplicar
+            {t('Aplicar', 'Apply')}
           </Button>
         </div>
 
         {importResult ? (
           <div className="import-result">
             <p className="meta">
-              {importResult.preview ? 'Previsualización' : importResult.applied ? 'Aplicado' : 'No aplicado'} ·{' '}
-              {importResult.created} creados · {importResult.updated} actualizados ·{' '}
-              {importResult.invited} invitados · {importResult.rejected} rechazados
+              {importResult.preview
+                ? t('Previsualización', 'Preview')
+                : importResult.applied
+                  ? t('Aplicado', 'Applied')
+                  : t('No aplicado', 'Not applied')}{' '}
+              · {importResult.created} {t('creados', 'created')} · {importResult.updated}{' '}
+              {t('actualizados', 'updated')} · {importResult.invited} {t('invitados', 'invited')} ·{' '}
+              {importResult.rejected} {t('rechazados', 'rejected')}
             </p>
             {importResult.rows.some((row) => row.status === 'rejected') ? (
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Hoja</th>
-                    <th>Fila</th>
-                    <th>Clave</th>
-                    <th>Motivo</th>
+                    <th>{t('Hoja', 'Sheet')}</th>
+                    <th>{t('Fila', 'Row')}</th>
+                    <th>{t('Clave', 'Key')}</th>
+                    <th>{t('Motivo', 'Reason')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -344,11 +367,11 @@ export function OrgScreen() {
 
       {moving ? (
         <section className="panel" role="dialog" aria-labelledby="mover-titulo">
-          <h2 id="mover-titulo">Mover «{moving.name}»</h2>
+          <h2 id="mover-titulo">{t(`Mover «${moving.name}»`, `Move «${moving.name}»`)}</h2>
 
           <div className="field">
             <label className="field__label" htmlFor="nuevo-padre">
-              Nueva unidad padre
+              {t('Nueva unidad padre', 'New parent unit')}
             </label>
             <select
               id="nuevo-padre"
@@ -356,7 +379,7 @@ export function OrgScreen() {
               value={target}
               onChange={(event) => setTarget(event.target.value)}
             >
-              <option value="">Sin padre: queda en la raíz</option>
+              <option value="">{t('Sin padre: queda en la raíz', 'No parent: it stays at the root')}</option>
               {allowed.map((unit) => (
                 <option key={unit.id} value={unit.id}>
                   {unit.code} · {unit.name}
@@ -366,19 +389,22 @@ export function OrgScreen() {
           </div>
 
           <p className="note">
-            No aparecen «{moving.name}» ni{' '}
-            {blocked.size === 1
-              ? 'las unidades que dependen de ella'
-              : `las ${blocked.size - 1} unidades que dependen de ella`}
-            : mover una unidad dentro de su propio árbol cerraría un ciclo.
+            {t(
+              `No aparecen «${moving.name}» ni ${
+                blocked.size === 1
+                  ? 'las unidades que dependen de ella'
+                  : `las ${blocked.size - 1} unidades que dependen de ella`
+              }: mover una unidad dentro de su propio árbol cerraría un ciclo.`,
+              `«${moving.name}» and the units that depend on it do not appear: moving a unit inside its own tree would close a cycle.`,
+            )}
           </p>
 
           <div className="form__actions">
             <Button loading={busy} onClick={() => void confirmMove()}>
-              Mover
+              {t('Mover', 'Move')}
             </Button>
             <Button variant="quiet" onClick={() => setMoving(null)}>
-              Cancelar
+              {t('Cancelar', 'Cancel')}
             </Button>
           </div>
         </section>
@@ -387,7 +413,10 @@ export function OrgScreen() {
       {tree.length === 0 ? (
         <div className="empty">
           <p>
-            Todavía no hay unidades. La primera es la raíz del organigrama; de ella cuelgan las demás.
+            {t(
+              'Todavía no hay unidades. La primera es la raíz del organigrama; de ella cuelgan las demás.',
+              'There are no units yet. The first one is the root of the org chart; the rest hang from it.',
+            )}
           </p>
         </div>
       ) : (
@@ -395,15 +424,27 @@ export function OrgScreen() {
       )}
 
       <form className="form" onSubmit={addUnit}>
-        <h2>Agregar una unidad</h2>
+        <h2>{t('Agregar una unidad', 'Add a unit')}</h2>
         <div className="form__row">
-          <Field label="Clave" type="text" value={code} onChange={setCode} autoComplete="off" />
-          <Field label="Nombre" type="text" value={name} onChange={setName} autoComplete="off" />
+          <Field
+            label={t('Clave', 'Key')}
+            type="text"
+            value={code}
+            onChange={setCode}
+            autoComplete="off"
+          />
+          <Field
+            label={t('Nombre', 'Name')}
+            type="text"
+            value={name}
+            onChange={setName}
+            autoComplete="off"
+          />
         </div>
 
         <div className="field">
           <label className="field__label" htmlFor="unidad-tipo">
-            Tipo
+            {t('Tipo', 'Type')}
           </label>
           <select
             id="unidad-tipo"
@@ -411,19 +452,19 @@ export function OrgScreen() {
             value={kind}
             onChange={(event) => setKind(event.target.value)}
           >
-            <option value="direction">Dirección</option>
-            <option value="management">Gerencia</option>
-            <option value="department">Departamento</option>
-            <option value="area">Área</option>
+            <option value="direction">{t('Dirección', 'Executive office')}</option>
+            <option value="management">{t('Gerencia', 'Management')}</option>
+            <option value="department">{t('Departamento', 'Department')}</option>
+            <option value="area">{t('Área', 'Area')}</option>
           </select>
         </div>
 
         <div className="field">
           <label className="field__label" htmlFor="padre">
-            Unidad padre
+            {t('Unidad padre', 'Parent unit')}
           </label>
           <select id="padre" className="field__input" value={newParent} onChange={(event) => setNewParent(event.target.value)}>
-            <option value="">Sin padre: será la raíz</option>
+            <option value="">{t('Sin padre: será la raíz', 'No parent: it will be the root')}</option>
             {units
               .filter((unit) => unit.active)
               .map((unit) => (
@@ -436,27 +477,29 @@ export function OrgScreen() {
 
         <div className="form__actions">
           <Button type="submit" loading={busy}>
-            Agregar unidad
+            {t('Agregar unidad', 'Add unit')}
           </Button>
         </div>
       </form>
 
       <section className="form__section" aria-labelledby="cargos">
-        <h2 id="cargos">Cargos</h2>
+        <h2 id="cargos">{t('Cargos', 'Positions')}</h2>
         <p className="meta">
-          Cada cargo pertenece a una unidad. La marca de plaza única es la que impide que dos personas
-          ocupen la misma silla.
+          {t(
+            'Cada cargo pertenece a una unidad. La marca de plaza única es la que impide que dos personas ocupen la misma silla.',
+            'Every position belongs to a unit. The single-headcount flag is what keeps two people from occupying the same seat.',
+          )}
         </p>
 
         <table className="table">
-          <caption className="visually-hidden">Cargos de la organización</caption>
+          <caption className="visually-hidden">{t('Cargos de la organización', 'Positions in the organization')}</caption>
           <thead>
             <tr>
-              <th scope="col">Clave</th>
-              <th scope="col">Cargo</th>
-              <th scope="col">Unidad</th>
-              <th scope="col" className="table__number">Ocupantes</th>
-              <th scope="col">Plaza</th>
+              <th scope="col">{t('Clave', 'Key')}</th>
+              <th scope="col">{t('Cargo', 'Position')}</th>
+              <th scope="col">{t('Unidad', 'Unit')}</th>
+              <th scope="col" className="table__number">{t('Ocupantes', 'Holders')}</th>
+              <th scope="col">{t('Plaza', 'Headcount')}</th>
             </tr>
           </thead>
           <tbody>
@@ -466,7 +509,7 @@ export function OrgScreen() {
                 <td>{position.title}</td>
                 <td>{units.find((unit) => unit.id === position.unitId)?.name ?? '—'}</td>
                 <td className="table__number mono">{holders.get(position.id) ?? 0}</td>
-                <td>{position.singleHeadcount ? 'Única' : 'Varias'}</td>
+                <td>{position.singleHeadcount ? t('Única', 'Single') : t('Varias', 'Multiple')}</td>
               </tr>
             ))}
           </tbody>

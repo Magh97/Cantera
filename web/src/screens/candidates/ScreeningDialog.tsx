@@ -10,6 +10,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { screeningResult as resultLabel } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 type Answers = Record<string, unknown>
 
@@ -84,7 +85,7 @@ export function ScreeningDialog({
       setFailure(
         new ApiFailure({
           code: 'QUESTION_ANSWER_REQUIRED',
-          message: `Falta responder «${missing.prompt}».`,
+          message: t(`Falta responder «${missing.prompt}».`, `Please answer “${missing.prompt}”.`),
           field: 'answers',
           correlationId: '',
         }),
@@ -121,9 +122,9 @@ export function ScreeningDialog({
 
   return (
     <section className="panel" role="dialog" aria-labelledby="screening-titulo">
-      <h2 id="screening-titulo">Filtro de {candidateName}</h2>
+      <h2 id="screening-titulo">{t(`Filtro de ${candidateName}`, `Screening for ${candidateName}`)}</h2>
       <p className="meta">
-        {questionnaire?.general?.name ?? 'Cuestionario general'}
+        {questionnaire?.general?.name ?? t('Cuestionario general', 'General questionnaire')}
         {questionnaire?.job ? ` · ${questionnaire.job.name}` : ''}
       </p>
 
@@ -134,20 +135,20 @@ export function ScreeningDialog({
             failure.code === 'QUESTION_ANSWER_REQUIRED'
               ? failure.message
               : failure.code === 'CONSENT_REQUIRED'
-                ? 'Registra el aviso de privacidad antes de filtrar.'
-                : 'No se pudo guardar el filtro.'
+                ? t('Registra el aviso de privacidad antes de filtrar.', 'Record the privacy notice before screening.')
+                : t('No se pudo guardar el filtro.', 'Could not save the screening.')
           }
         />
       ) : null}
 
       {loading ? (
         <p className="meta" aria-busy="true">
-          Leyendo el cuestionario…
+          {t('Leyendo el cuestionario…', 'Loading the questionnaire…')}
         </p>
       ) : null}
 
       {!loading && visible.length === 0 ? (
-        <p className="meta">La vacante no tiene preguntas para responder.</p>
+        <p className="meta">{t('La vacante no tiene preguntas para responder.', 'The vacancy has no questions to answer.')}</p>
       ) : null}
 
       {!loading && result === null
@@ -163,7 +164,11 @@ export function ScreeningDialog({
 
       {knockouts.length > 0 && result === null ? (
         <p className="field__error" role="status">
-          Una respuesta deja la postulación como rechazada: {knockouts.map((question) => question.prompt).join(' · ')}
+          {t(
+            'Una respuesta deja la postulación como rechazada: ',
+            'One answer marks the application as rejected: ',
+          )}
+          {knockouts.map((question) => question.prompt).join(' · ')}
         </p>
       ) : null}
 
@@ -171,7 +176,7 @@ export function ScreeningDialog({
         <>
           <div className="field">
             <label className="field__label" htmlFor="screening-summary">
-              Resumen del filtro (opcional)
+              {t('Resumen del filtro (opcional)', 'Screening summary (optional)')}
             </label>
             <textarea
               id="screening-summary"
@@ -184,7 +189,7 @@ export function ScreeningDialog({
 
           <div className="field">
             <label className="field__label" htmlFor="screening-note">
-              Nota para el panel (opcional)
+              {t('Nota para el panel (opcional)', 'Note for the panel (optional)')}
             </label>
             <input
               id="screening-note"
@@ -200,12 +205,16 @@ export function ScreeningDialog({
       {result ? (
         <div className="panel" role="status">
           <p>
-            Resultado: <strong>{resultLabel(result.result)}</strong>
-            {result.needsReview ? ' · marcada para revisión' : ''}
+            {t('Resultado: ', 'Result: ')}
+            <strong>{resultLabel(result.result)}</strong>
+            {result.needsReview ? t(' · marcada para revisión', ' · flagged for review') : ''}
           </p>
           <p className="meta">
-            {result.questions.filter((question) => question.visible && question.knockoutTriggered).length} knockout(s) ·
-            guardado con el actor y la hora.
+            {result.questions.filter((question) => question.visible && question.knockoutTriggered).length}
+            {t(
+              ' knockout(s) · guardado con el actor y la hora.',
+              ' knockout(s) · saved with the actor and timestamp.',
+            )}
           </p>
         </div>
       ) : null}
@@ -213,11 +222,11 @@ export function ScreeningDialog({
       <div className="form__actions">
         {result === null ? (
           <Button loading={busy} onClick={() => void submit()} disabled={loading || !questionnaire}>
-            Guardar filtro
+            {t('Guardar filtro', 'Save screening')}
           </Button>
         ) : null}
         <Button variant="quiet" onClick={onClose}>
-          {result ? 'Cerrar' : 'Cancelar'}
+          {result ? t('Cerrar', 'Close') : t('Cancelar', 'Cancel')}
         </Button>
       </div>
     </section>
@@ -244,9 +253,9 @@ function QuestionField({
           value={value === true ? 'true' : value === false ? 'false' : ''}
           onChange={(event) => onChange(event.target.value === '' ? undefined : event.target.value === 'true')}
         >
-          <option value="">Sin responder</option>
-          <option value="true">Sí</option>
-          <option value="false">No</option>
+          <option value="">{t('Sin responder', 'Unanswered')}</option>
+          <option value="true">{t('Sí', 'Yes')}</option>
+          <option value="false">{t('No', 'No')}</option>
         </select>
       </div>
     )
@@ -261,7 +270,7 @@ function QuestionField({
           value={typeof value === 'string' ? value : ''}
           onChange={(event) => onChange(event.target.value || undefined)}
         >
-          <option value="">Sin responder</option>
+          <option value="">{t('Sin responder', 'Unanswered')}</option>
           {options.map((option) => (
             <option key={option} value={option}>
               {option}

@@ -6,6 +6,7 @@ import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateOnly } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 type LoadState =
   | { status: 'loading' }
@@ -13,11 +14,11 @@ type LoadState =
   | { status: 'error'; failure: ApiFailure }
 
 const stateLabel: Record<LicenseStatus['state'], string> = {
-  unlicensed: 'Sin licencia',
-  valid: 'Válida',
-  invalid: 'Inválida',
-  expired: 'Vencida',
-  not_yet_valid: 'Aún no vigente',
+  unlicensed: t('Sin licencia', 'Unlicensed'),
+  valid: t('Válida', 'Valid'),
+  invalid: t('Inválida', 'Invalid'),
+  expired: t('Vencida', 'Expired'),
+  not_yet_valid: t('Aún no vigente', 'Not yet valid'),
 }
 
 /**
@@ -93,10 +94,10 @@ export function LicenseScreen() {
     return (
       <article className="page">
         <header className="page__head">
-          <h1>Licencia</h1>
+          <h1>{t('Licencia', 'License')}</h1>
         </header>
         <div className="empty">
-          <p>Solo un administrador activa o consulta la licencia de la instalación.</p>
+          <p>{t('Solo un administrador activa o consulta la licencia de la instalación.', 'Only an administrator can activate or view the installation license.')}</p>
         </div>
       </article>
     )
@@ -106,21 +107,20 @@ export function LicenseScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Licencia</h1>
+          <h1>{t('Licencia', 'License')}</h1>
           <p className="meta">
-            La verificación es local: el archivo firmado se lee del disco y la instalación no
-            consulta ningún servicio. Un archivo vencido o alterado impide iniciar sesión.
+            {t('La verificación es local: el archivo firmado se lee del disco y la instalación no consulta ningún servicio. Un archivo vencido o alterado impide iniciar sesión.', 'Verification is local: the signed file is read from disk and the installation does not contact any service. An expired or altered file prevents signing in.')}
           </p>
         </div>
         <div className="row-actions">
           <Link className="button button--quiet" to="/administracion">
-            <span className="button__label">Volver a la configuración</span>
+            <span className="button__label">{t('Volver a la configuración', 'Back to settings')}</span>
           </Link>
         </div>
       </header>
 
       {state.status === 'error' ? (
-        <ErrorNotice failure={state.failure} message="No se pudo leer el estado de la licencia." />
+        <ErrorNotice failure={state.failure} message={t('No se pudo leer el estado de la licencia.', 'The license status could not be read.')} />
       ) : null}
 
       {state.status === 'loading' ? (
@@ -132,35 +132,35 @@ export function LicenseScreen() {
 
       {state.status === 'ready' ? (
         <section className="panel" aria-labelledby="license-facts">
-          <h2 id="license-facts">Estado</h2>
+          <h2 id="license-facts">{t('Estado', 'Status')}</h2>
           <dl className="facts">
             <div className="facts__row">
-              <dt>Estado</dt>
+              <dt>{t('Estado', 'Status')}</dt>
               <dd>{stateLabel[state.license.state]}</dd>
             </div>
             <div className="facts__row">
-              <dt>Asientos</dt>
+              <dt>{t('Asientos', 'Seats')}</dt>
               <dd className="mono">{state.license.seats ?? '—'}</dd>
             </div>
             <div className="facts__row">
-              <dt>Emitida</dt>
+              <dt>{t('Emitida', 'Issued')}</dt>
               <dd className="mono">
-                {state.license.issuedOn ? dateOnly(state.license.issuedOn) : 'Sin fecha de emisión'}
+                {state.license.issuedOn ? dateOnly(state.license.issuedOn) : t('Sin fecha de emisión', 'No issue date')}
               </dd>
             </div>
             <div className="facts__row">
-              <dt>Vence</dt>
+              <dt>{t('Vence', 'Expires')}</dt>
               <dd className="mono">
-                {state.license.expiresOn ? dateOnly(state.license.expiresOn) : 'Sin vencimiento'}
+                {state.license.expiresOn ? dateOnly(state.license.expiresOn) : t('Sin vencimiento', 'No expiration')}
               </dd>
             </div>
             <div className="facts__row">
-              <dt>Clave</dt>
-              <dd className="mono">{state.license.key ?? 'Sin clave registrada'}</dd>
+              <dt>{t('Clave', 'Key')}</dt>
+              <dd className="mono">{state.license.key ?? t('Sin clave registrada', 'No key recorded')}</dd>
             </div>
             <div className="facts__row">
-              <dt>Instalación</dt>
-              <dd className="mono">{state.license.tenant ?? 'Sin tenant en la licencia'}</dd>
+              <dt>{t('Instalación', 'Installation')}</dt>
+              <dd className="mono">{state.license.tenant ?? t('Sin tenant en la licencia', 'No tenant in the license')}</dd>
             </div>
           </dl>
 
@@ -172,15 +172,14 @@ export function LicenseScreen() {
       ) : null}
 
       <section className="panel" aria-labelledby="license-activate">
-        <h2 id="license-activate">Activar un archivo</h2>
+        <h2 id="license-activate">{t('Activar un archivo', 'Activate a file')}</h2>
         <p className="meta">
-          El archivo se valida antes de guardarse; si la firma o las fechas no coinciden, la licencia
-          que ya está en uso no cambia.
+          {t('El archivo se valida antes de guardarse; si la firma o las fechas no coinciden, la licencia que ya está en uso no cambia.', 'The file is validated before it is saved; if the signature or the dates do not match, the license already in use does not change.')}
         </p>
 
         <div className="field">
           <label className="field__label" htmlFor="license-file">
-            Archivo de licencia
+            {t('Archivo de licencia', 'License file')}
           </label>
           <input
             ref={input}
@@ -190,19 +189,20 @@ export function LicenseScreen() {
             accept=".json,application/json"
             onChange={(event) => void choose(event.target.files?.[0])}
           />
-          <p className="meta">{fileName || 'Ningún archivo elegido.'}</p>
+          <p className="meta">{fileName || t('Ningún archivo elegido.', 'No file chosen.')}</p>
         </div>
 
         <div className="form__actions">
           <Button loading={busy} disabled={document.length === 0} onClick={() => void activate()}>
-            Activar la licencia
+            {t('Activar la licencia', 'Activate license')}
           </Button>
         </div>
 
         {activated ? (
           <p className="meta">
-            Licencia activada con {activated.seats} asientos; vence el{' '}
-            {activated.expiresOn ? dateOnly(activated.expiresOn) : 'sin vencimiento'}.
+            {t('Licencia activada con', 'License activated with')} {activated.seats}{' '}
+            {t('asientos; vence el', 'seats; it expires on')}{' '}
+            {activated.expiresOn ? dateOnly(activated.expiresOn) : t('sin vencimiento', 'no expiration')}.
           </p>
         ) : null}
       </section>
@@ -212,8 +212,8 @@ export function LicenseScreen() {
           failure={failure}
           message={
             failure.code === 'LICENSE_INVALID'
-              ? 'El archivo no es válido para esta instalación: revisa la firma, el tenant y las fechas.'
-              : 'No se pudo activar la licencia.'
+              ? t('El archivo no es válido para esta instalación: revisa la firma, el tenant y las fechas.', 'The file is not valid for this installation: check the signature, the tenant and the dates.')
+              : t('No se pudo activar la licencia.', 'The license could not be activated.')
           }
         />
       ) : null}
@@ -226,7 +226,7 @@ function unexpected(error: unknown): ApiFailure {
     ? error
     : new ApiFailure({
         code: 'UNEXPECTED_RESPONSE',
-        message: 'La licencia no se pudo leer.',
+        message: t('La licencia no se pudo leer.', 'The license could not be read.'),
         correlationId: '',
       })
 }

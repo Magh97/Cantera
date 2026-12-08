@@ -11,6 +11,7 @@ import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
 import { contractTypeLabel } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 import { CatalogsNav } from './CatalogsNav'
 
 const types = ['permanent', 'temporary', 'internship', 'other'] as const
@@ -74,15 +75,17 @@ export function ContractTemplatesScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Plantillas de contrato</h1>
+          <h1>{t('Plantillas de contrato', 'Contract templates')}</h1>
           <p className="meta">
-            El texto base de cada tipo de contrato. El contrato firmado se registra contra una de
-            estas plantillas.
+            {t(
+              'El texto base de cada tipo de contrato. El contrato firmado se registra contra una de estas plantillas.',
+              'The base text for each contract type. A signed contract is recorded against one of these templates.',
+            )}
           </p>
         </div>
         <div className="row-actions">
           <Button variant="quiet" onClick={() => start(null)}>
-            Nueva plantilla
+            {t('Nueva plantilla', 'New template')}
           </Button>
         </div>
       </header>
@@ -94,20 +97,23 @@ export function ContractTemplatesScreen() {
           failure={failure}
           message={
             failure.code === 'CONFLICT'
-              ? 'Ya existe una plantilla con ese nombre.'
-              : 'No se pudieron leer o guardar las plantillas de contrato.'
+              ? t('Ya existe una plantilla con ese nombre.', 'A template with that name already exists.')
+              : t(
+                  'No se pudieron leer o guardar las plantillas de contrato.',
+                  'The contract templates could not be read or saved.',
+                )
           }
         />
       ) : null}
 
       <table className="table">
-        <caption className="visually-hidden">Plantillas de contrato del tenant</caption>
+        <caption className="visually-hidden">{t('Plantillas de contrato del tenant', 'Tenant contract templates')}</caption>
         <thead>
           <tr>
-            <th scope="col">Nombre</th>
-            <th scope="col">Tipo</th>
-            <th scope="col">Estado</th>
-            <th scope="col">Acciones</th>
+            <th scope="col">{t('Nombre', 'Name')}</th>
+            <th scope="col">{t('Tipo', 'Type')}</th>
+            <th scope="col">{t('Estado', 'Status')}</th>
+            <th scope="col">{t('Acciones', 'Actions')}</th>
           </tr>
         </thead>
         <tbody>
@@ -117,14 +123,14 @@ export function ContractTemplatesScreen() {
               <td>{contractTypeLabel(template.contractType)}</td>
               <td>
                 {template.active ? (
-                  <span className="chip chip--open">Activa</span>
+                  <span className="chip chip--open">{t('Activa', 'Active')}</span>
                 ) : (
-                  <span className="chip chip--paused">Retirada</span>
+                  <span className="chip chip--paused">{t('Retirada', 'Retired')}</span>
                 )}
               </td>
               <td>
                 <button type="button" className="link" onClick={() => start(template)}>
-                  Editar
+                  {t('Editar', 'Edit')}
                 </button>
               </td>
             </tr>
@@ -133,12 +139,16 @@ export function ContractTemplatesScreen() {
       </table>
 
       <form className="form" onSubmit={save}>
-        <h2>{editing ? `Editar «${editing.name}»` : 'Nueva plantilla'}</h2>
+        <h2>
+          {editing
+            ? t(`Editar «${editing.name}»`, `Edit “${editing.name}”`)
+            : t('Nueva plantilla', 'New template')}
+        </h2>
         <div className="form__row">
-          <Field label="Nombre" type="text" value={name} onChange={setName} autoComplete="off" />
+          <Field label={t('Nombre', 'Name')} type="text" value={name} onChange={setName} autoComplete="off" />
           <div className="field">
             <label className="field__label" htmlFor="template-type">
-              Tipo de contrato
+              {t('Tipo de contrato', 'Contract type')}
             </label>
             <select
               id="template-type"
@@ -157,7 +167,7 @@ export function ContractTemplatesScreen() {
 
         <div className="field">
           <label className="field__label" htmlFor="template-body">
-            Cuerpo de la plantilla
+            {t('Cuerpo de la plantilla', 'Template body')}
           </label>
           <textarea
             id="template-body"
@@ -175,17 +185,17 @@ export function ContractTemplatesScreen() {
               checked={active}
               onChange={(event) => setActive(event.target.checked)}
             />
-            <span>Activa</span>
+            <span>{t('Activa', 'Active')}</span>
           </label>
         ) : null}
 
         <div className="form__actions">
           <Button type="submit" loading={busy}>
-            {editing ? 'Guardar plantilla' : 'Crear plantilla'}
+            {editing ? t('Guardar plantilla', 'Save template') : t('Crear plantilla', 'Create template')}
           </Button>
           {editing ? (
             <Button variant="quiet" onClick={() => start(null)}>
-              Cancelar
+              {t('Cancelar', 'Cancel')}
             </Button>
           ) : null}
         </div>

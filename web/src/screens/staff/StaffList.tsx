@@ -5,6 +5,7 @@ import { listEmployees, type Employee } from '../../api/employees'
 import { listActivePositions, type PositionOption } from '../../api/catalogs'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { t } from '../../i18n/language'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
 
 /**
@@ -50,24 +51,28 @@ export function StaffList() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Personal</h1>
+          <h1>{t('Personal', 'Staff')}</h1>
           <p className="meta">
-            Quién trabaja aquí, en qué puesto y de quién depende. Es el roster, no el expediente: no
-            guarda sueldos ni identificaciones.
+            {t(
+              'Quién trabaja aquí, en qué puesto y de quién depende. Es el roster, no el expediente: no guarda sueldos ni identificaciones.',
+              'Who works here, in which position and who they report to. It is the roster, not the personnel file: it keeps no salaries or identification.',
+            )}
           </p>
         </div>
         <Link className="button button--primary" to="/catalogos/personal/importar">
-          <span className="button__label">Importar desde CSV</span>
+          <span className="button__label">{t('Importar desde CSV', 'Import from CSV')}</span>
         </Link>
       </header>
 
       <CatalogsNav />
 
-      {failure ? <ErrorNotice failure={failure} message="No se pudo leer el personal." /> : null}
+      {failure ? (
+        <ErrorNotice failure={failure} message={t('No se pudo leer el personal.', 'The staff list could not be read.')} />
+      ) : null}
 
       <div className="field">
         <label className="field__label" htmlFor="buscar">
-          Buscar por nombre o número
+          {t('Buscar por nombre o número', 'Search by name or number')}
         </label>
         <input
           id="buscar"
@@ -89,12 +94,15 @@ export function StaffList() {
         <div className="empty">
           <p>
             {employees.length === 0
-              ? 'Todavía no hay personal. Importa la plantilla desde un CSV o agrega a la primera persona.'
-              : 'Ningún nombre o número coincide con la búsqueda.'}
+              ? t(
+                  'Todavía no hay personal. Importa la plantilla desde un CSV o agrega a la primera persona.',
+                  'There is no staff yet. Import the roster from a CSV or add the first person.',
+                )
+              : t('Ningún nombre o número coincide con la búsqueda.', 'No name or number matches the search.')}
           </p>
           {employees.length === 0 ? (
             <Link className="button button--quiet" to="/catalogos/personal/importar">
-              <span className="button__label">Importar desde CSV</span>
+              <span className="button__label">{t('Importar desde CSV', 'Import from CSV')}</span>
             </Link>
           ) : null}
         </div>
@@ -102,14 +110,14 @@ export function StaffList() {
 
       {visible.length > 0 ? (
         <table className="table">
-          <caption className="visually-hidden">Personal registrado</caption>
+          <caption className="visually-hidden">{t('Personal registrado', 'Registered staff')}</caption>
           <thead>
             <tr>
-              <th scope="col" className="table__number">Número</th>
-              <th scope="col">Nombre</th>
-              <th scope="col">Puesto</th>
-              <th scope="col">Jefe</th>
-              <th scope="col">Estado</th>
+              <th scope="col" className="table__number">{t('Número', 'Number')}</th>
+              <th scope="col">{t('Nombre', 'Name')}</th>
+              <th scope="col">{t('Puesto', 'Position')}</th>
+              <th scope="col">{t('Jefe', 'Manager')}</th>
+              <th scope="col">{t('Estado', 'Status')}</th>
             </tr>
           </thead>
           <tbody>
@@ -121,7 +129,7 @@ export function StaffList() {
                 </td>
                 <td>{titles.get(employee.positionId) ?? '—'}</td>
                 <td>{employee.managerId ? (byId.get(employee.managerId)?.fullName ?? '—') : '—'}</td>
-                <td>{employee.status === 'active' ? 'Activo' : 'Baja'}</td>
+                <td>{employee.status === 'active' ? t('Activo', 'Active') : t('Baja', 'Terminated')}</td>
               </tr>
             ))}
           </tbody>

@@ -24,6 +24,7 @@ import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
 import { contractTypeLabel, dateTime, finalistState, unlockAt } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 import { PortalHealthSection, type HealthAnswerDraft } from './PortalHealthSection'
 
 /**
@@ -46,25 +47,49 @@ export function PortalApp() {
 function describe(failure: ApiFailure): string {
   switch (failure.code) {
     case 'UNAUTHORIZED':
-      return 'El identificador de acceso o la CURP no coinciden.'
+      return t('El identificador de acceso o la CURP no coinciden.', 'The access identifier or CURP do not match.')
     case 'ACCOUNT_LOCKED':
       return failure.retryAfterSeconds
-        ? `El acceso está bloqueado por demasiados intentos. Se abre a las ${unlockAt(failure.retryAfterSeconds)}.`
-        : 'El acceso está bloqueado por demasiados intentos. Intenta de nuevo más tarde.'
+        ? t(
+            `El acceso está bloqueado por demasiados intentos. Se abre a las ${unlockAt(failure.retryAfterSeconds)}.`,
+            `Sign-in is locked after too many attempts. It opens at ${unlockAt(failure.retryAfterSeconds)}.`,
+          )
+        : t(
+            'El acceso está bloqueado por demasiados intentos. Intenta de nuevo más tarde.',
+            'Sign-in is locked after too many attempts. Try again later.',
+          )
     case 'RATE_LIMITED':
-      return 'Demasiados intentos seguidos. Espera un minuto y vuelve a intentarlo.'
+      return t(
+        'Demasiados intentos seguidos. Espera un minuto y vuelve a intentarlo.',
+        'Too many attempts in a row. Wait a minute and try again.',
+      )
     case 'NETWORK_UNREACHABLE':
-      return 'Sin conexión con el servidor. Revisa que el servicio esté encendido.'
+      return t(
+        'Sin conexión con el servidor. Revisa que el servicio esté encendido.',
+        'No connection to the server. Check that the service is running.',
+      )
     case 'VALIDATION_FAILED':
-      return 'Revisa los datos marcados: la solicitud no se pudo guardar.'
+      return t(
+        'Revisa los datos marcados: la solicitud no se pudo guardar.',
+        'Check the highlighted fields: the request could not be saved.',
+      )
     case 'FILE_REJECTED':
-      return 'El archivo no es un PDF, DOCX u ODT válido, o pasa de 15 MB.'
+      return t(
+        'El archivo no es un PDF, DOCX u ODT válido, o pasa de 15 MB.',
+        'The file is not a valid PDF, DOCX or ODT, or it exceeds 15 MB.',
+      )
     case 'CANDIDATE_BLOCKED':
-      return 'Tu expediente está bloqueado para contacto. Habla con Recursos Humanos.'
+      return t(
+        'Tu expediente está bloqueado para contacto. Habla con Recursos Humanos.',
+        'Your record is blocked for contact. Talk to Human Resources.',
+      )
     case 'CONFLICT':
-      return 'El cuestionario ya fue enviado. Recarga la página para verlo.'
+      return t(
+        'El cuestionario ya fue enviado. Recarga la página para verlo.',
+        'The questionnaire was already submitted. Reload the page to view it.',
+      )
     default:
-      return 'No fue posible completar la operación.'
+      return t('No fue posible completar la operación.', 'The operation could not be completed.')
   }
 }
 
@@ -102,9 +127,12 @@ function PortalAccess() {
       <section className="login__sheet" aria-labelledby="portal-access-title">
         <header className="login__header">
           <p className="mono login__folio">CANTERA · PORTAL</p>
-          <h1 id="portal-access-title">Acceso al portal</h1>
+          <h1 id="portal-access-title">{t('Acceso al portal', 'Portal access')}</h1>
           <p className="meta login__note">
-            Usa el identificador que viene en tu enlace y tu CURP. La sesión dura doce horas.
+            {t(
+              'Usa el identificador que viene en tu enlace y tu CURP. La sesión dura doce horas.',
+              'Use the identifier from your link and your CURP. The session lasts twelve hours.',
+            )}
           </p>
         </header>
 
@@ -112,7 +140,7 @@ function PortalAccess() {
 
         <form className="login__form" onSubmit={submit} noValidate>
           <Field
-            label="Identificador de acceso"
+            label={t('Identificador de acceso', 'Access identifier')}
             type="text"
             value={accessId}
             onChange={setAccessId}
@@ -128,12 +156,15 @@ function PortalAccess() {
             disabled={submitting}
           />
           <Button type="submit" loading={submitting}>
-            Entrar al portal
+            {t('Entrar al portal', 'Enter the portal')}
           </Button>
         </form>
 
         <p className="meta">
-          Si el enlace venció, pide uno nuevo a Recursos Humanos. No compartas tu CURP con nadie.
+          {t(
+            'Si el enlace venció, pide uno nuevo a Recursos Humanos. No compartas tu CURP con nadie.',
+            'If the link expired, ask Human Resources for a new one. Do not share your CURP with anyone.',
+          )}
         </p>
       </section>
     </main>
@@ -193,13 +224,13 @@ function FormOf(record: PortalRecord): PersonalForm {
 function documentStatus(item: PortalChecklistItem): string {
   switch (item.status) {
     case 'approved':
-      return 'Aprobado'
+      return t('Aprobado', 'Approved')
     case 'pending':
-      return 'En revisión'
+      return t('En revisión', 'Under review')
     case 'rejected':
-      return 'Rechazado'
+      return t('Rechazado', 'Rejected')
     default:
-      return 'Falta'
+      return t('Falta', 'Missing')
   }
 }
 
@@ -307,7 +338,7 @@ function PortalHome() {
         nss: form.nss.trim() || undefined,
         interiorNumber: form.interiorNumber.trim() || undefined,
       })
-      setNotice('Datos guardados.')
+      setNotice(t('Datos guardados.', 'Data saved.'))
       await refresh()
     } catch (error) {
       setFailure(error instanceof ApiFailure ? error : null)
@@ -327,7 +358,7 @@ function PortalHome() {
 
     try {
       await uploadPortalPhoto(file)
-      setNotice('Foto actualizada.')
+      setNotice(t('Foto actualizada.', 'Photo updated.'))
       await refresh()
     } catch (error) {
       setFailure(error instanceof ApiFailure ? error : null)
@@ -347,7 +378,7 @@ function PortalHome() {
 
     try {
       await uploadPortalDocument(documentTypeId, file)
-      setNotice('Documento enviado; queda en revisión de Recursos Humanos.')
+      setNotice(t('Documento enviado; queda en revisión de Recursos Humanos.', 'Document sent; it is pending Human Resources review.'))
       await refresh()
     } catch (error) {
       setFailure(error instanceof ApiFailure ? error : null)
@@ -399,7 +430,11 @@ function PortalHome() {
       setHealth(next)
       setHealthAnswers(HealthDraftOf(next))
       setRecord(await portalRecord())
-      setNotice(submit ? 'Cuestionario de salud enviado.' : 'Borrador de salud guardado.')
+      setNotice(
+        submit
+          ? t('Cuestionario de salud enviado.', 'Health questionnaire submitted.')
+          : t('Borrador de salud guardado.', 'Health draft saved.'),
+      )
     } catch (error) {
       setFailure(error instanceof ApiFailure ? error : null)
     } finally {
@@ -418,15 +453,18 @@ function PortalHome() {
         <header className="portal__head">
           <div>
             <p className="mono login__folio">CANTERA · PORTAL</p>
-            <h1 id="portal-record-title">{record ? `Hola, ${record.fullName}` : 'Tu expediente'}</h1>
+            <h1 id="portal-record-title">{record ? t(`Hola, ${record.fullName}`, `Hello, ${record.fullName}`) : t('Tu expediente', 'Your record')}</h1>
             <p className="meta">
               {record
-                ? `${record.email} · ${record.progress.completed} de ${record.progress.total} secciones`
-                : 'Cargando tu expediente…'}
+                ? t(
+                    `${record.email} · ${record.progress.completed} de ${record.progress.total} secciones`,
+                    `${record.email} · ${record.progress.completed} of ${record.progress.total} sections`,
+                  )
+                : t('Cargando tu expediente…', 'Loading your record…')}
             </p>
           </div>
           <Button variant="quiet" onClick={leave}>
-            Salir
+            {t('Salir', 'Sign out')}
           </Button>
         </header>
 
@@ -442,83 +480,98 @@ function PortalHome() {
                 aria-valuenow={record.progress.percent}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-label="Avance del expediente"
+                aria-label={t('Avance del expediente', 'Record progress')}
               >
                 <span style={{ width: `${record.progress.percent}%` }} />
               </div>
               <p className="meta">
-                {record.progress.percent}% completado. Siguiente paso: {record.nextStep}.
+                {t(
+                  `${record.progress.percent}% completado. Siguiente paso: ${record.nextStep}.`,
+                  `${record.progress.percent}% completed. Next step: ${record.nextStep}.`,
+                )}
               </p>
             </div>
 
             {record.finalist ? (
               <section aria-labelledby="portal-finalist-title">
-                <h2 id="portal-finalist-title">Tu proceso</h2>
+                <h2 id="portal-finalist-title">{t('Tu proceso', 'Your process')}</h2>
                 <p>
                   <span className={finalistChip(record.finalist.status)}>
                     {finalistState(record.finalist.status)}
                   </span>{' '}
-                  <span className="meta">en {record.finalist.vacancy}</span>
+                  <span className="meta">{t('en ', 'at ')}{record.finalist.vacancy}</span>
                 </p>
                 <p className="meta">
-                  Última actualización: {dateTime(record.finalist.updatedAt)}.
+                  {t('Última actualización: ', 'Last updated: ')}{dateTime(record.finalist.updatedAt)}.
                 </p>
               </section>
             ) : null}
 
             <section aria-labelledby="portal-personal-title">
-              <h2 id="portal-personal-title">Datos personales</h2>
+              <h2 id="portal-personal-title">{t('Datos personales', 'Personal data')}</h2>
               <form className="portal__form" onSubmit={save} noValidate>
                 <div className="portal__grid">
                   <Field
-                    label={record.personal.hasCurp ? 'CURP (déjala vacía para conservarla)' : 'CURP'}
+                    label={
+                      record.personal.hasCurp
+                        ? t('CURP (déjala vacía para conservarla)', 'CURP (leave it empty to keep it)')
+                        : 'CURP'
+                    }
                     type="text"
                     value={form.curp}
                     onChange={(value) => set('curp')(value.toUpperCase())}
                     autoComplete="off"
-                    error={failure?.field === 'curp' ? 'Revisa la CURP.' : undefined}
+                    error={failure?.field === 'curp' ? t('Revisa la CURP.', 'Check the CURP.') : undefined}
                     disabled={saving}
                   />
                   <Field
-                    label={record.personal.hasNss ? 'NSS (déjalo vacío para conservarlo)' : 'NSS'}
+                    label={
+                      record.personal.hasNss
+                        ? t('NSS (déjalo vacío para conservarlo)', 'NSS (leave it empty to keep it)')
+                        : 'NSS'
+                    }
                     type="text"
                     value={form.nss}
                     onChange={set('nss')}
                     autoComplete="off"
-                    error={failure?.field === 'nss' ? 'El NSS son once dígitos.' : undefined}
+                    error={
+                      failure?.field === 'nss'
+                        ? t('El NSS son once dígitos.', 'The NSS is eleven digits.')
+                        : undefined
+                    }
                     disabled={saving}
                   />
                   <Field
-                    label="Fecha de nacimiento"
+                    label={t('Fecha de nacimiento', 'Date of birth')}
                     type="date"
                     value={form.birthDate}
                     onChange={set('birthDate')}
                     autoComplete="bday"
-                    error={failure?.field === 'birthDate' ? 'Revisa la fecha.' : undefined}
+                    error={failure?.field === 'birthDate' ? t('Revisa la fecha.', 'Check the date.') : undefined}
                     disabled={saving}
                   />
-                  <Field label="Calle" type="text" value={form.street} onChange={set('street')} autoComplete="address-line1" disabled={saving} />
-                  <Field label="Número exterior" type="text" value={form.exteriorNumber} onChange={set('exteriorNumber')} autoComplete="address-line2" disabled={saving} />
-                  <Field label="Número interior" type="text" value={form.interiorNumber} onChange={set('interiorNumber')} autoComplete="address-line3" disabled={saving} />
-                  <Field label="Colonia" type="text" value={form.neighborhood} onChange={set('neighborhood')} autoComplete="address-level3" disabled={saving} />
-                  <Field label="Ciudad" type="text" value={form.city} onChange={set('city')} autoComplete="address-level2" disabled={saving} />
-                  <Field label="Estado" type="text" value={form.state} onChange={set('state')} autoComplete="address-level1" disabled={saving} />
-                  <Field label="Código postal" type="text" value={form.postalCode} onChange={set('postalCode')} autoComplete="postal-code" disabled={saving} />
-                  <Field label="Contacto de emergencia" type="text" value={form.emergencyName} onChange={set('emergencyName')} autoComplete="off" disabled={saving} />
-                  <Field label="Parentesco" type="text" value={form.emergencyRelationship} onChange={set('emergencyRelationship')} autoComplete="off" disabled={saving} />
-                  <Field label="Teléfono de emergencia" type="text" value={form.emergencyPhone} onChange={set('emergencyPhone')} autoComplete="tel" disabled={saving} />
+                  <Field label={t('Calle', 'Street')} type="text" value={form.street} onChange={set('street')} autoComplete="address-line1" disabled={saving} />
+                  <Field label={t('Número exterior', 'Exterior number')} type="text" value={form.exteriorNumber} onChange={set('exteriorNumber')} autoComplete="address-line2" disabled={saving} />
+                  <Field label={t('Número interior', 'Interior number')} type="text" value={form.interiorNumber} onChange={set('interiorNumber')} autoComplete="address-line3" disabled={saving} />
+                  <Field label={t('Colonia', 'Neighborhood')} type="text" value={form.neighborhood} onChange={set('neighborhood')} autoComplete="address-level3" disabled={saving} />
+                  <Field label={t('Ciudad', 'City')} type="text" value={form.city} onChange={set('city')} autoComplete="address-level2" disabled={saving} />
+                  <Field label={t('Estado', 'State')} type="text" value={form.state} onChange={set('state')} autoComplete="address-level1" disabled={saving} />
+                  <Field label={t('Código postal', 'Postal code')} type="text" value={form.postalCode} onChange={set('postalCode')} autoComplete="postal-code" disabled={saving} />
+                  <Field label={t('Contacto de emergencia', 'Emergency contact')} type="text" value={form.emergencyName} onChange={set('emergencyName')} autoComplete="off" disabled={saving} />
+                  <Field label={t('Parentesco', 'Relationship')} type="text" value={form.emergencyRelationship} onChange={set('emergencyRelationship')} autoComplete="off" disabled={saving} />
+                  <Field label={t('Teléfono de emergencia', 'Emergency phone')} type="text" value={form.emergencyPhone} onChange={set('emergencyPhone')} autoComplete="tel" disabled={saving} />
                 </div>
                 <Button type="submit" loading={saving}>
-                  Guardar datos
+                  {t('Guardar datos', 'Save data')}
                 </Button>
               </form>
             </section>
 
             <section aria-labelledby="portal-photo-title">
-              <h2 id="portal-photo-title">Foto</h2>
-              {photoUrl ? <img className="portal__photo" src={photoUrl} alt="Tu foto" /> : <p className="empty">Aún no tienes foto.</p>}
+              <h2 id="portal-photo-title">{t('Foto', 'Photo')}</h2>
+              {photoUrl ? <img className="portal__photo" src={photoUrl} alt={t('Tu foto', 'Your photo')} /> : <p className="empty">{t('Aún no tienes foto.', 'You do not have a photo yet.')}</p>}
               <label className="field__label" htmlFor="portal-photo">
-                {record.photo ? 'Reemplazar la foto' : 'Subir una foto'}
+                {record.photo ? t('Reemplazar la foto', 'Replace the photo') : t('Subir una foto', 'Upload a photo')}
               </label>
               <input
                 id="portal-photo"
@@ -528,22 +581,25 @@ function PortalHome() {
                 disabled={photoBusy}
                 onChange={(event) => void changePhoto(event.target.files?.[0] ?? null)}
               />
-              <p className="meta">JPEG o PNG, máximo 5 MB.</p>
+              <p className="meta">{t('JPEG o PNG, máximo 5 MB.', 'JPEG or PNG, 5 MB max.')}</p>
             </section>
 
             <section aria-labelledby="portal-documents-title">
-              <h2 id="portal-documents-title">Documentos</h2>
+              <h2 id="portal-documents-title">{t('Documentos', 'Documents')}</h2>
               <p className="meta">
                 {checklist?.complete
-                  ? 'Todos los documentos obligatorios están aprobados.'
-                  : `${checklist?.approved ?? 0} de ${checklist?.required ?? 0} obligatorios aprobados.`}
+                  ? t('Todos los documentos obligatorios están aprobados.', 'All required documents are approved.')
+                  : t(
+                      `${checklist?.approved ?? 0} de ${checklist?.required ?? 0} obligatorios aprobados.`,
+                      `${checklist?.approved ?? 0} of ${checklist?.required ?? 0} required documents approved.`,
+                    )}
               </p>
               <ul className="portal__sections">
                 {(checklist?.items ?? []).map((item) => (
                   <li className="portal__section" key={item.documentTypeId}>
                     <div>
                       <p>
-                        {item.name} {item.required ? <span className="tag">Obligatorio</span> : null}
+                        {item.name} {item.required ? <span className="tag">{t('Obligatorio', 'Required')}</span> : null}
                       </p>
                       <p className="meta">
                         {documentStatus(item)}
@@ -554,7 +610,7 @@ function PortalHome() {
                           className="field__input"
                           type="file"
                           accept="application/pdf,.docx,.odt"
-                          aria-label={`Subir ${item.name}`}
+                          aria-label={t(`Subir ${item.name}`, `Upload ${item.name}`)}
                           disabled={documentBusy === item.documentTypeId}
                           onChange={(event) =>
                             void changeDocument(item.documentTypeId, event.target.files?.[0] ?? null)
@@ -568,43 +624,43 @@ function PortalHome() {
             </section>
 
             <section aria-labelledby="portal-contract-title">
-              <h2 id="portal-contract-title">Cita y contrato</h2>
+              <h2 id="portal-contract-title">{t('Cita y contrato', 'Appointment and contract')}</h2>
               {contract?.contract ? (
                 <dl className="facts">
                   <div className="facts__row">
-                    <dt className="meta">Tipo de contrato</dt>
+                    <dt className="meta">{t('Tipo de contrato', 'Contract type')}</dt>
                     <dd>{contractTypeLabel(contract.contract.contractType)}</dd>
                   </div>
                   <div className="facts__row">
-                    <dt className="meta">Firma</dt>
+                    <dt className="meta">{t('Firma', 'Signature')}</dt>
                     <dd>{contract.contract.signatureDate}</dd>
                   </div>
                   <div className="facts__row">
-                    <dt className="meta">Inicio</dt>
+                    <dt className="meta">{t('Inicio', 'Start')}</dt>
                     <dd>{contract.contract.startDate}</dd>
                   </div>
                   {contract.contract.endDate ? (
                     <div className="facts__row">
-                      <dt className="meta">Término</dt>
+                      <dt className="meta">{t('Término', 'End')}</dt>
                       <dd>{contract.contract.endDate}</dd>
                     </div>
                   ) : null}
                 </dl>
               ) : contract?.appointment ? (
                 <p>
-                  Tu cita de firma: <strong className="mono">{dateTime(contract.appointment.scheduledAt)}</strong>
+                  {t('Tu cita de firma: ', 'Your signing appointment: ')}<strong className="mono">{dateTime(contract.appointment.scheduledAt)}</strong>
                   <span className="meta">
                     {' '}
                     · {contract.appointment.place ?? contract.appointment.mode}
                   </span>
                 </p>
               ) : (
-                <p className="meta">Recursos Humanos te avisará cuando agende la cita de firma.</p>
+                <p className="meta">{t('Recursos Humanos te avisará cuando agende la cita de firma.', 'Human Resources will notify you when the signing appointment is scheduled.')}</p>
               )}
             </section>
 
             <section aria-labelledby="portal-health-title">
-              <h2 id="portal-health-title">Salud</h2>
+              <h2 id="portal-health-title">{t('Salud', 'Health')}</h2>
               {health ? (
                 <PortalHealthSection
                   health={health}
@@ -614,20 +670,20 @@ function PortalHome() {
                   onSave={(submit) => void saveHealth(submit)}
                 />
               ) : (
-                <p className="meta">Cargando tu cuestionario de salud…</p>
+                <p className="meta">{t('Cargando tu cuestionario de salud…', 'Loading your health questionnaire…')}</p>
               )}
             </section>
 
             <section aria-labelledby="portal-progress-title">
-              <h2 id="portal-progress-title">Avance</h2>
+              <h2 id="portal-progress-title">{t('Avance', 'Progress')}</h2>
               <ul className="portal__sections">
                 {record.progress.sections.map((section) => (
                   <li className="portal__section" key={section.key}>
                     <div>
                       <p>{section.name}</p>
-                      <p className="meta">{section.detail ?? (section.status === 'complete' ? 'Completado' : 'Pendiente')}</p>
+                      <p className="meta">{section.detail ?? (section.status === 'complete' ? t('Completado', 'Completed') : t('Pendiente', 'Pending'))}</p>
                     </div>
-                    <span className="tag">{section.status === 'complete' ? 'Listo' : 'Pendiente'}</span>
+                    <span className="tag">{section.status === 'complete' ? t('Listo', 'Ready') : t('Pendiente', 'Pending')}</span>
                   </li>
                 ))}
               </ul>

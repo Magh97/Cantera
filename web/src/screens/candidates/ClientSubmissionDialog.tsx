@@ -11,6 +11,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateTime } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 /**
  * V2-112. The agency sends the application to one client and follows the answer: the dialog lists
@@ -81,9 +82,15 @@ export function ClientSubmissionDialog({
 
   return (
     <section className="panel" role="dialog" aria-labelledby="client-submission-title">
-      <h2 id="client-submission-title">Enviar a un cliente: {candidateName}</h2>
+      <h2 id="client-submission-title">
+        {t('Enviar a un cliente: ', 'Send to a client: ')}
+        {candidateName}
+      </h2>
       <p className="meta">
-        La agencia propone a la persona; el cliente responde. Un envío vigente por cliente.
+        {t(
+          'La agencia propone a la persona; el cliente responde. Un envío vigente por cliente.',
+          'The agency proposes the candidate; the client responds. One active submission per client.',
+        )}
       </p>
 
       {failure ? (
@@ -91,8 +98,8 @@ export function ClientSubmissionDialog({
           failure={failure}
           message={
             failure.code === 'CONFLICT'
-              ? 'Ya hay un envío vigente a ese cliente.'
-              : failure.message || 'No se pudo completar el envío.'
+              ? t('Ya hay un envío vigente a ese cliente.', 'There is already an active submission to that client.')
+              : failure.message || t('No se pudo completar el envío.', 'The submission could not be completed.')
           }
         />
       ) : null}
@@ -106,7 +113,9 @@ export function ClientSubmissionDialog({
       {!loading ? (
         <>
           {submissions.length === 0 ? (
-            <p className="meta">Todavía no se ha enviado a ningún cliente.</p>
+            <p className="meta">
+              {t('Todavía no se ha enviado a ningún cliente.', 'No submission has been sent to any client yet.')}
+            </p>
           ) : (
             <ul className="portal__sections">
               {submissions.map((submission) => (
@@ -114,7 +123,8 @@ export function ClientSubmissionDialog({
                   <div>
                     <p>{submission.organizationName}</p>
                     <p className="meta">
-                      Enviado el {dateTime(submission.sentAt)}
+                      {t('Enviado el ', 'Sent on ')}
+                      {dateTime(submission.sentAt)}
                       {submission.reason ? ` · ${submission.reason}` : ''}
                     </p>
                   </div>
@@ -133,16 +143,18 @@ export function ClientSubmissionDialog({
                 loading={busy}
                 onClick={() => void run(() => withdrawSubmission(currentToken(), sent.id))}
               >
-                Retirar el envío vigente
+                {t('Retirar el envío vigente', 'Withdraw the active submission')}
               </Button>
             </div>
           ) : organizations.length === 0 ? (
-            <p className="meta">No hay organizaciones cliente configuradas.</p>
+            <p className="meta">
+              {t('No hay organizaciones cliente configuradas.', 'No client organizations configured.')}
+            </p>
           ) : (
             <div className="inline-fields">
               <div className="field">
                 <label className="field__label" htmlFor="submission-client">
-                  Organización cliente
+                  {t('Organización cliente', 'Client organization')}
                 </label>
                 <select
                   id="submission-client"
@@ -150,7 +162,7 @@ export function ClientSubmissionDialog({
                   value={organizationId}
                   onChange={(event) => setOrganizationId(event.target.value)}
                 >
-                  <option value="">Elige un cliente</option>
+                  <option value="">{t('Elige un cliente', 'Choose a client')}</option>
                   {organizations.map((organization) => (
                     <option key={organization.id} value={organization.id}>
                       {organization.name}
@@ -164,7 +176,7 @@ export function ClientSubmissionDialog({
                   disabled={organizationId === ''}
                   onClick={() => void run(() => sendToClient(currentToken(), applicationId, organizationId))}
                 >
-                  Enviar al cliente
+                  {t('Enviar al cliente', 'Send to client')}
                 </Button>
               </div>
             </div>
@@ -174,7 +186,7 @@ export function ClientSubmissionDialog({
 
       <div className="form__actions">
         <Button variant="quiet" onClick={onClose}>
-          Cerrar
+          {t('Cerrar', 'Close')}
         </Button>
       </div>
     </section>
@@ -183,12 +195,12 @@ export function ClientSubmissionDialog({
 
 function statusLabel(status: ClientSubmission['status']): string {
   return status === 'accepted'
-    ? 'Aceptado'
+    ? t('Aceptado', 'Accepted')
     : status === 'rejected'
-      ? 'Rechazado'
+      ? t('Rechazado', 'Rejected')
       : status === 'withdrawn'
-        ? 'Retirado'
-        : 'Enviado'
+        ? t('Retirado', 'Withdrawn')
+        : t('Enviado', 'Sent')
 }
 
 function statusChip(status: ClientSubmission['status']): string {

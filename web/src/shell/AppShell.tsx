@@ -4,16 +4,18 @@ import { apiRequest } from '../api/client'
 import { unreadCount } from '../api/notifications'
 import { currentToken, type Profile } from '../api/session'
 import { Button } from '../components/Button'
+import { LanguageSwitch } from '../components/LanguageSwitch'
 import { roleLabel } from '../i18n/labels'
+import { t } from '../i18n/language'
 
 const areas = [
-  { folio: '01', label: 'Inicio', to: '/' },
-  { folio: '02', label: 'Solicitudes', to: '/solicitudes' },
-  { folio: '03', label: 'Vacantes', to: '/vacantes' },
-  { folio: '04', label: 'Candidatos', to: '/candidatos' },
-  { folio: '05', label: 'Entrevistas', to: '/entrevistas' },
-  { folio: '06', label: 'Catálogos', to: '/catalogos' },
-  { folio: '07', label: 'Reportes', to: '/reportes' },
+  { folio: '01', label: t('Inicio', 'Home'), to: '/' },
+  { folio: '02', label: t('Solicitudes', 'Requests'), to: '/solicitudes' },
+  { folio: '03', label: t('Vacantes', 'Vacancies'), to: '/vacantes' },
+  { folio: '04', label: t('Candidatos', 'Candidates'), to: '/candidatos' },
+  { folio: '05', label: t('Entrevistas', 'Interviews'), to: '/entrevistas' },
+  { folio: '06', label: t('Catálogos', 'Catalogs'), to: '/catalogos' },
+  { folio: '07', label: t('Reportes', 'Reports'), to: '/reportes' },
 ]
 
 interface Version {
@@ -77,10 +79,10 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
   return (
     <div className="shell">
       <a className="shell__skip" href="#contenido">
-        Saltar al contenido
+        {t('Saltar al contenido', 'Skip to content')}
       </a>
 
-      <nav className="rail" aria-label="Áreas">
+      <nav className="rail" aria-label={t('Áreas', 'Areas')}>
         {branding?.logoKey ? (
           <img className="rail__logo" src={branding.logoKey} alt="" />
         ) : null}
@@ -111,7 +113,7 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
                 <span className="rail__folio mono" aria-hidden="true">
                   08
                 </span>
-                <span>Asignación</span>
+                <span>{t('Asignación', 'Assignment')}</span>
               </NavLink>
             </li>
           ) : null}
@@ -125,7 +127,7 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
                 <span className="rail__folio mono" aria-hidden="true">
                   09
                 </span>
-                <span>Salud</span>
+                <span>{t('Salud', 'Health')}</span>
               </NavLink>
             </li>
           ) : null}
@@ -139,7 +141,7 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
                 <span className="rail__folio mono" aria-hidden="true">
                   11
                 </span>
-                <span>Tiempos</span>
+                <span>{t('Tiempos', 'Timing')}</span>
               </NavLink>
             </li>
           ) : null}
@@ -153,7 +155,7 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
                 <span className="rail__folio mono" aria-hidden="true">
                   12
                 </span>
-                <span>Envíos</span>
+                <span>{t('Envíos', 'Submissions')}</span>
               </NavLink>
             </li>
           ) : null}
@@ -167,7 +169,7 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
                 <span className="rail__folio mono" aria-hidden="true">
                   13
                 </span>
-                <span>Colocaciones</span>
+                <span>{t('Colocaciones', 'Placements')}</span>
               </NavLink>
             </li>
           ) : null}
@@ -181,7 +183,7 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
                 <span className="rail__folio mono" aria-hidden="true">
                   10
                 </span>
-                <span>Administración</span>
+                <span>{t('Administración', 'Administration')}</span>
               </NavLink>
             </li>
           ) : null}
@@ -196,19 +198,23 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
             <p className="topbar__name">{profile.fullName}</p>
             <p className="meta">
               {profile.email}
-              {profile.roles.length > 0 ? ` · ${profile.roles.map(roleLabel).join(', ')}` : ' · sin rol asignado'}
+              {profile.roles.length > 0
+                ? ` · ${profile.roles.map(roleLabel).join(', ')}`
+                : ` · ${t('sin rol asignado', 'no role assigned')}`}
             </p>
           </div>
+          <LanguageSwitch />
           <Link className="button button--quiet" to="/notificaciones">
             <span className="button__label">
-              Notificaciones{unread > 0 ? ` · ${unread}` : ''}
+              {t('Notificaciones', 'Notifications')}
+              {unread > 0 ? ` · ${unread}` : ''}
             </span>
           </Link>
           <Link className="button button--quiet" to="/seguridad">
-            <span className="button__label">Seguridad</span>
+            <span className="button__label">{t('Seguridad', 'Security')}</span>
           </Link>
           <Button variant="quiet" onClick={onSignedOut}>
-            Salir
+            {t('Salir', 'Sign out')}
           </Button>
         </header>
 

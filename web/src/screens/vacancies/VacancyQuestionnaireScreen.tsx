@@ -9,24 +9,25 @@ import {
 } from '../../api/questionnaires'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { t } from '../../i18n/language'
 
 const kindLabels: Record<string, string> = {
-  yes_no: 'Sí / No',
-  single_choice: 'Opción única',
-  multi_choice: 'Opción múltiple',
-  number: 'Número',
-  date: 'Fecha',
-  text: 'Texto',
+  yes_no: t('Sí / No', 'Yes / No'),
+  single_choice: t('Opción única', 'Single choice'),
+  multi_choice: t('Opción múltiple', 'Multiple choice'),
+  number: t('Número', 'Number'),
+  date: t('Fecha', 'Date'),
+  text: t('Texto', 'Text'),
 }
 
 const operatorLabels: Record<string, string> = {
-  equals: 'es igual a',
-  not_equals: 'es distinto de',
-  in: 'está en',
-  is_true: 'es verdadero',
-  is_false: 'es falso',
-  greater_than: 'es mayor que',
-  less_than: 'es menor que',
+  equals: t('es igual a', 'equals'),
+  not_equals: t('es distinto de', 'is not equal to'),
+  in: t('está en', 'is in'),
+  is_true: t('es verdadero', 'is true'),
+  is_false: t('es falso', 'is false'),
+  greater_than: t('es mayor que', 'is greater than'),
+  less_than: t('es menor que', 'is less than'),
 }
 
 /**
@@ -70,21 +71,23 @@ export function VacancyQuestionnaireScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Cuestionario de la vacante</h1>
+          <h1>{t('Cuestionario de la vacante', 'Vacancy questionnaire')}</h1>
           <p className="meta">
-            Lo que se pregunta al postular. La versión adjunta no cambia aunque el cuestionario se
-            edite después.
+            {t(
+              'Lo que se pregunta al postular. La versión adjunta no cambia aunque el cuestionario se edite después.',
+              'What is asked when applying. The attached version does not change even if the questionnaire is edited later.',
+            )}
           </p>
         </div>
         <div className="row-actions">
           {id ? (
             <Link className="link" to={`/vacantes/${id}/embudo`}>
-              Ver el embudo
+              {t('Ver el embudo', 'View the pipeline')}
             </Link>
           ) : null}
           {id ? (
             <Link className="link" to={`/vacantes/${id}`}>
-              Ver la vacante
+              {t('Ver la vacante', 'View the vacancy')}
             </Link>
           ) : null}
         </div>
@@ -95,8 +98,8 @@ export function VacancyQuestionnaireScreen() {
           failure={failure}
           message={
             failure.code === 'NETWORK_UNREACHABLE'
-              ? 'Sin conexión con el servidor.'
-              : 'No se pudo leer el cuestionario de la vacante.'
+              ? t('Sin conexión con el servidor.', 'No connection to the server.')
+              : t('No se pudo leer el cuestionario de la vacante.', 'The vacancy questionnaire could not be read.')
           }
         />
       ) : null}
@@ -111,10 +114,10 @@ export function VacancyQuestionnaireScreen() {
       {!loading && questionnaires ? (
         <>
           <section className="panel">
-            <h2>Versiones adjuntas</h2>
+            <h2>{t('Versiones adjuntas', 'Attached versions')}</h2>
             <dl className="facts">
               <div className="facts__row">
-                <dt className="meta">General</dt>
+                <dt className="meta">{t('General', 'General')}</dt>
                 <dd>
                   {questionnaires.general ? (
                     <>
@@ -124,16 +127,16 @@ export function VacancyQuestionnaireScreen() {
                       <span className="meta">
                         {' '}
                         · v{questionnaires.general.version}
-                        {questionnaires.general.inherited ? ' · heredado' : ''}
+                        {questionnaires.general.inherited ? t(' · heredado', ' · inherited') : ''}
                       </span>
                     </>
                   ) : (
-                    'Sin cuestionario general'
+                    t('Sin cuestionario general', 'No general questionnaire')
                   )}
                 </dd>
               </div>
               <div className="facts__row">
-                <dt className="meta">Del puesto</dt>
+                <dt className="meta">{t('Del puesto', 'Job')}</dt>
                 <dd>
                   {questionnaires.job ? (
                     <>
@@ -143,11 +146,11 @@ export function VacancyQuestionnaireScreen() {
                       <span className="meta">
                         {' '}
                         · v{questionnaires.job.version}
-                        {questionnaires.job.inherited ? ' · heredado de la plantilla' : ''}
+                        {questionnaires.job.inherited ? t(' · heredado de la plantilla', ' · inherited from the template') : ''}
                       </span>
                     </>
                   ) : (
-                    'Sin cuestionario del puesto'
+                    t('Sin cuestionario del puesto', 'No job questionnaire')
                   )}
                 </dd>
               </div>
@@ -156,20 +159,20 @@ export function VacancyQuestionnaireScreen() {
 
           {questionnaires.questions.length === 0 ? (
             <div className="empty">
-              <p>La vacante no tiene preguntas. Adjunta un cuestionario general o uno de su plantilla.</p>
+              <p>{t('La vacante no tiene preguntas. Adjunta un cuestionario general o uno de su plantilla.', 'The vacancy has no questions. Attach a general questionnaire or one from its template.')}</p>
             </div>
           ) : (
             <table className="table">
-              <caption className="visually-hidden">Preguntas del cuestionario de la vacante</caption>
+              <caption className="visually-hidden">{t('Preguntas del cuestionario de la vacante', 'Vacancy questionnaire questions')}</caption>
               <thead>
                 <tr>
                   <th scope="col">#</th>
-                  <th scope="col">Alcance</th>
-                  <th scope="col">Código</th>
-                  <th scope="col">Pregunta</th>
-                  <th scope="col">Tipo</th>
-                  <th scope="col">Banderas</th>
-                  <th scope="col">Condición</th>
+                  <th scope="col">{t('Alcance', 'Scope')}</th>
+                  <th scope="col">{t('Código', 'Code')}</th>
+                  <th scope="col">{t('Pregunta', 'Question')}</th>
+                  <th scope="col">{t('Tipo', 'Type')}</th>
+                  <th scope="col">{t('Banderas', 'Flags')}</th>
+                  <th scope="col">{t('Condición', 'Condition')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -181,9 +184,9 @@ export function VacancyQuestionnaireScreen() {
                     <td>{question.prompt}</td>
                     <td>{kindLabels[question.kind] ?? question.kind}</td>
                     <td>
-                      {question.required ? <span className="chip">Obligatoria</span> : null}
-                      {question.knockout ? <span className="chip chip--paused">Knockout</span> : null}
-                      {question.redFlag ? <span className="chip chip--paused">Bandera roja</span> : null}
+                      {question.required ? <span className="chip">{t('Obligatoria', 'Required')}</span> : null}
+                      {question.knockout ? <span className="chip chip--paused">{t('Knockout', 'Knockout')}</span> : null}
+                      {question.redFlag ? <span className="chip chip--paused">{t('Bandera roja', 'Red flag')}</span> : null}
                     </td>
                     <td>
                       {question.condition ? conditionWords(question) : <span className="meta">—</span>}
@@ -200,7 +203,7 @@ export function VacancyQuestionnaireScreen() {
 }
 
 function scopeLabel(scope: QuestionnaireScope): string {
-  return scope === 'general' ? 'General' : 'Del puesto'
+  return scope === 'general' ? t('General', 'General') : t('Del puesto', 'Job')
 }
 
 function conditionWords(question: ResolvedQuestion): string {
@@ -213,5 +216,8 @@ function conditionWords(question: ResolvedQuestion): string {
   const operator = operatorLabels[condition.operator] ?? condition.operator
   const value = condition.value ?? ''
 
-  return `Se muestra si «${condition.dependsOnCode}» ${operator}${value ? ` ${value}` : ''}`
+  return t(
+    `Se muestra si «${condition.dependsOnCode}» ${operator}${value ? ` ${value}` : ''}`,
+    `Shown if “${condition.dependsOnCode}” ${operator}${value ? ` ${value}` : ''}`,
+  )
 }

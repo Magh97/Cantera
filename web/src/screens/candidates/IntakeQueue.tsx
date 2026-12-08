@@ -8,6 +8,7 @@ import { getVacancy, listVacancies, type VacancyDetail, type VacancyListItem } f
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateTime, fileSize, intakeState } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 import { CandidatesNav } from './CandidatesNav'
 
 /**
@@ -80,15 +81,17 @@ export function IntakeQueue() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Cola de recepciones</h1>
+          <h1>{t('Cola de recepciones', 'Intake queue')}</h1>
           <p className="meta">
-            Los CV que llegaron y todavía no son candidatos. Enrutar fija la vacante y el canal; rechazar
-            deja el motivo escrito.
+            {t(
+              'Los CV que llegaron y todavía no son candidatos. Enrutar fija la vacante y el canal; rechazar deja el motivo escrito.',
+              'CVs that arrived and are not yet candidates. Routing sets the vacancy and the channel; rejecting records the reason.',
+            )}
           </p>
         </div>
         <div className="upload">
           <label className="field__label" htmlFor="cv-file">
-            Subir un CV
+            {t('Subir un CV', 'Upload a CV')}
           </label>
           <input
             ref={fileInput}
@@ -114,8 +117,8 @@ export function IntakeQueue() {
           failure={failure}
           message={
             failure.code === 'NETWORK_UNREACHABLE'
-              ? 'Sin conexión con el servidor.'
-              : 'No se pudo leer la cola de recepciones.'
+              ? t('Sin conexión con el servidor.', 'No connection to the server.')
+              : t('No se pudo leer la cola de recepciones.', 'Could not load the intake queue.')
           }
         />
       ) : null}
@@ -126,7 +129,7 @@ export function IntakeQueue() {
           message={
             uploadFailure.code === 'FILE_REJECTED'
               ? uploadFailure.message
-              : 'No se pudo subir el archivo.'
+              : t('No se pudo subir el archivo.', 'Could not upload the file.')
           }
         />
       ) : null}
@@ -140,28 +143,35 @@ export function IntakeQueue() {
 
       {!loading && items.length === 0 ? (
         <div className="empty">
-          <p>El buzón está al día. Los CVs nuevos aparecerán aquí en menos de dos minutos.</p>
+          <p>
+            {t(
+              'El buzón está al día. Los CVs nuevos aparecerán aquí en menos de dos minutos.',
+              'The inbox is up to date. New CVs will show up here within two minutes.',
+            )}
+          </p>
         </div>
       ) : null}
 
       {!loading && items.length > 0 ? (
         <table className="table">
-          <caption className="visually-hidden">Recepciones sin candidato, más antigua primero</caption>
+          <caption className="visually-hidden">
+            {t('Recepciones sin candidato, más antigua primero', 'Unassigned receipts, oldest first')}
+          </caption>
           <thead>
             <tr>
-              <th scope="col">Remitente</th>
-              <th scope="col">Asunto</th>
-              <th scope="col">Recibido</th>
-              <th scope="col">Archivo</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Acciones</th>
+              <th scope="col">{t('Remitente', 'Sender')}</th>
+              <th scope="col">{t('Asunto', 'Subject')}</th>
+              <th scope="col">{t('Recibido', 'Received')}</th>
+              <th scope="col">{t('Archivo', 'File')}</th>
+              <th scope="col">{t('Estado', 'Status')}</th>
+              <th scope="col">{t('Acciones', 'Actions')}</th>
             </tr>
           </thead>
           <tbody>
             {items.map((item) => (
               <tr key={item.id}>
                 <td className="mono">{item.fromAddress}</td>
-                <td>{item.subject ?? <span className="meta">Sin asunto</span>}</td>
+                <td>{item.subject ?? <span className="meta">{t('Sin asunto', 'No subject')}</span>}</td>
                 <td>{dateTime(item.receivedAt)}</td>
                 <td>
                   {item.fileName}
@@ -173,15 +183,15 @@ export function IntakeQueue() {
                 <td>
                   {item.status === 'routed' ? (
                     <button type="button" className="link" onClick={() => setCreating(item)}>
-                      Crear candidato
+                      {t('Crear candidato', 'Create candidate')}
                     </button>
                   ) : item.status === 'unrouted' || item.status === 'duplicate' ? (
                     <div className="row-actions">
                       <button type="button" className="link" onClick={() => setRouting(item)}>
-                        Enrutar
+                        {t('Enrutar', 'Route')}
                       </button>
                       <button type="button" className="link" onClick={() => setRejecting(item)}>
-                        Rechazar
+                        {t('Rechazar', 'Reject')}
                       </button>
                     </div>
                   ) : (
@@ -226,7 +236,7 @@ export function IntakeQueue() {
 
       {uploading ? (
         <p className="meta" aria-live="polite">
-          Subiendo el CV…
+          {t('Subiendo el CV…', 'Uploading the CV…')}
         </p>
       ) : null}
     </article>
@@ -323,9 +333,12 @@ function RouteDialog({
 
   return (
     <section className="panel" role="dialog" aria-labelledby="route-titulo">
-      <h2 id="route-titulo">Enrutar el CV de {item.fromAddress}</h2>
+      <h2 id="route-titulo">
+        {t(`Enrutar el CV de ${item.fromAddress}`, `Route the CV from ${item.fromAddress}`)}
+      </h2>
       <p className="meta">
-        {item.fileName} · {fileSize(item.sizeBytes)}. La postulación nacerá con el canal que elijas.
+        {item.fileName} · {fileSize(item.sizeBytes)}
+        {t('. La postulación nacerá con el canal que elijas.', '. The application will inherit the channel you choose.')}
       </p>
 
       {failure ? (
@@ -333,30 +346,33 @@ function RouteDialog({
           failure={failure}
           message={
             failure.code === 'VACANCY_STATE_INVALID'
-              ? 'La vacante ya no está abierta; elige otra.'
+              ? t('La vacante ya no está abierta; elige otra.', 'The vacancy is no longer open; choose another one.')
               : failure.code === 'VALIDATION_FAILED'
-                ? 'El canal no pertenece a la vacante.'
-                : 'No se pudo enrutar la recepción.'
+                ? t('El canal no pertenece a la vacante.', 'The channel does not belong to the vacancy.')
+                : t('No se pudo enrutar la recepción.', 'Could not route the receipt.')
           }
         />
       ) : null}
 
       {loading ? (
         <p className="meta" aria-busy="true">
-          Leyendo las vacantes abiertas…
+          {t('Leyendo las vacantes abiertas…', 'Loading open vacancies…')}
         </p>
       ) : null}
 
       {!loading && vacancies.length === 0 ? (
         <p className="meta">
-          No hay vacantes abiertas. Una se crea desde una solicitud aprobada, en el detalle de la solicitud.
+          {t(
+            'No hay vacantes abiertas. Una se crea desde una solicitud aprobada, en el detalle de la solicitud.',
+            'There are no open vacancies. One is created from an approved request, in the request detail.',
+          )}
         </p>
       ) : null}
 
       {!loading && vacancies.length > 0 ? (
         <div className="field">
           <label className="field__label" htmlFor="route-vacancy">
-            Vacante
+            {t('Vacante', 'Vacancy')}
           </label>
           <select
             id="route-vacancy"
@@ -368,7 +384,7 @@ function RouteDialog({
               setChannelId('')
             }}
           >
-            <option value="">Elige una vacante</option>
+            <option value="">{t('Elige una vacante', 'Choose a vacancy')}</option>
             {vacancies.map((vacancy) => (
               <option key={vacancy.id} value={vacancy.id}>
                 {vacancy.positionTitle} · {vacancy.unitName}
@@ -381,12 +397,15 @@ function RouteDialog({
       {detail ? (
         detail.channels.length === 0 ? (
           <p className="meta">
-            Esta vacante no tiene canales seleccionados. Agrega uno en su detalle antes de enrutar.
+            {t(
+              'Esta vacante no tiene canales seleccionados. Agrega uno en su detalle antes de enrutar.',
+              'This vacancy has no channels selected. Add one in its detail before routing.',
+            )}
           </p>
         ) : (
           <div className="field">
             <label className="field__label" htmlFor="route-channel">
-              Canal de origen
+              {t('Canal de origen', 'Source channel')}
             </label>
             <select
               id="route-channel"
@@ -406,10 +425,10 @@ function RouteDialog({
 
       <div className="form__actions">
         <Button loading={busy} disabled={!vacancyId || !channelId} onClick={() => void submit()}>
-          Enrutar
+          {t('Enrutar', 'Route')}
         </Button>
         <Button variant="quiet" onClick={onClose}>
-          Cancelar
+          {t('Cancelar', 'Cancel')}
         </Button>
       </div>
     </section>
@@ -435,7 +454,7 @@ function RejectDialog({
       setFailure(
         new ApiFailure({
           code: 'REJECTION_REASON_REQUIRED',
-          message: 'El rechazo necesita un motivo.',
+          message: t('El rechazo necesita un motivo.', 'A rejection requires a reason.'),
           field: 'reason',
           correlationId: '',
         }),
@@ -460,23 +479,28 @@ function RejectDialog({
 
   return (
     <section className="panel" role="dialog" aria-labelledby="reject-titulo">
-      <h2 id="reject-titulo">Rechazar la recepción de {item.fromAddress}</h2>
-      <p className="meta">{item.fileName} no se convertirá en candidato.</p>
+      <h2 id="reject-titulo">
+        {t(`Rechazar la recepción de ${item.fromAddress}`, `Reject the receipt from ${item.fromAddress}`)}
+      </h2>
+      <p className="meta">
+        {item.fileName}
+        {t(' no se convertirá en candidato.', ' will not become a candidate.')}
+      </p>
 
       {failure ? (
         <ErrorNotice
           failure={failure}
           message={
             failure.code === 'REJECTION_REASON_REQUIRED'
-              ? 'El rechazo necesita un motivo.'
-              : 'No se pudo rechazar la recepción.'
+              ? t('El rechazo necesita un motivo.', 'A rejection requires a reason.')
+              : t('No se pudo rechazar la recepción.', 'Could not reject the receipt.')
           }
         />
       ) : null}
 
       <div className="field">
         <label className="field__label" htmlFor="reject-reason">
-          Motivo
+          {t('Motivo', 'Reason')}
         </label>
         <textarea
           id="reject-reason"
@@ -489,10 +513,10 @@ function RejectDialog({
 
       <div className="form__actions">
         <Button loading={busy} onClick={() => void submit()}>
-          Rechazar
+          {t('Rechazar', 'Reject')}
         </Button>
         <Button variant="quiet" onClick={onClose}>
-          Cancelar
+          {t('Cancelar', 'Cancel')}
         </Button>
       </div>
     </section>
@@ -551,10 +575,18 @@ function CreateCandidateDialog({
 
   return (
     <section className="panel" role="dialog" aria-labelledby="create-titulo">
-      <h2 id="create-titulo">Crear el candidato de {item.fromAddress}</h2>
+      <h2 id="create-titulo">
+        {t(`Crear el candidato de ${item.fromAddress}`, `Create the candidate from ${item.fromAddress}`)}
+      </h2>
       <p className="meta">
-        Vacante: {item.vacancyTitle ?? 'la vacante enrutada'} · archivo: {item.fileName}. La postulación
-        nacerá en Recepción con el canal de la ruta.
+        {t('Vacante: ', 'Vacancy: ')}
+        {item.vacancyTitle ?? t('la vacante enrutada', 'the routed vacancy')}
+        {t(' · archivo: ', ' · file: ')}
+        {item.fileName}
+        {t(
+          '. La postulación nacerá en Recepción con el canal de la ruta.',
+          '. The application will start in Intake with the routed channel.',
+        )}
       </p>
 
       {failure ? (
@@ -562,19 +594,25 @@ function CreateCandidateDialog({
           failure={failure}
           message={
             failure.code === 'CONSENT_REQUIRED'
-              ? 'Registra el aviso de privacidad aceptado antes de crear el candidato.'
+              ? t(
+                  'Registra el aviso de privacidad aceptado antes de crear el candidato.',
+                  'Record the accepted privacy notice before creating the candidate.',
+                )
               : failure.code === 'EMAIL_ALREADY_EXISTS'
-                ? 'Ya existe un candidato con ese correo. Fusiónalos en lugar de crear otro.'
+                ? t(
+                    'Ya existe un candidato con ese correo. Fusiónalos en lugar de crear otro.',
+                    'A candidate with that email already exists. Merge them instead of creating another.',
+                  )
                 : failure.code === 'VALIDATION_FAILED'
-                  ? 'Revisa el nombre y el correo del candidato.'
-                  : 'No se pudo crear el candidato.'
+                  ? t('Revisa el nombre y el correo del candidato.', 'Check the candidate name and email.')
+                  : t('No se pudo crear el candidato.', 'Could not create the candidate.')
           }
         />
       ) : null}
 
       <div className="field">
         <label className="field__label" htmlFor="create-name">
-          Nombre completo
+          {t('Nombre completo', 'Full name')}
         </label>
         <input
           id="create-name"
@@ -588,15 +626,16 @@ function CreateCandidateDialog({
 
       <div className="field">
         <label className="field__label" htmlFor="create-email">
-          Correo del remitente
+          {t('Correo del remitente', 'Sender email')}
         </label>
         <input id="create-email" className="field__input" type="email" value={item.fromAddress} readOnly />
-        <p className="meta">Viene de la recepción; no se vuelve a pedir.</p>
+        <p className="meta">{t('Viene de la recepción; no se vuelve a pedir.', 'Comes from the receipt; it is not asked again.')}</p>
       </div>
 
       <div className="field">
         <label className="field__label" htmlFor="create-phone">
-          Teléfono <span className="meta">(opcional)</span>
+          {t('Teléfono ', 'Phone ')}
+          <span className="meta">{t('(opcional)', '(optional)')}</span>
         </label>
         <input
           id="create-phone"
@@ -609,7 +648,7 @@ function CreateCandidateDialog({
 
       <div className="field">
         <label className="field__label" htmlFor="create-notice">
-          Versión del aviso de privacidad
+          {t('Versión del aviso de privacidad', 'Privacy notice version')}
         </label>
         <input
           id="create-notice"
@@ -622,15 +661,15 @@ function CreateCandidateDialog({
 
       <label className="choice__option">
         <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
-        <span>La persona aceptó el aviso de privacidad en esta versión.</span>
+        <span>{t('La persona aceptó el aviso de privacidad en esta versión.', 'The person accepted the privacy notice at this version.')}</span>
       </label>
 
       <div className="form__actions">
         <Button loading={busy} disabled={!ready} onClick={() => void submit()}>
-          Crear candidato
+          {t('Crear candidato', 'Create candidate')}
         </Button>
         <Button variant="quiet" onClick={onClose}>
-          Cancelar
+          {t('Cancelar', 'Cancel')}
         </Button>
       </div>
     </section>

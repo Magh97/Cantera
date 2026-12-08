@@ -11,6 +11,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateTime } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 /**
  * V2-114. The client inbox: only the submissions of its organization, with accept or reject (a
@@ -103,7 +104,10 @@ export function ClientInboxScreen() {
       setFailure(
         new ApiFailure({
           code: 'VALIDATION_FAILED',
-          message: 'El rechazo necesita un motivo de al menos 10 caracteres.',
+          message: t(
+            'El rechazo necesita un motivo de al menos 10 caracteres.',
+            'The rejection needs a reason of at least 10 characters.',
+          ),
           correlationId: '',
         }),
       )
@@ -117,15 +121,17 @@ export function ClientInboxScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Envíos recibidos</h1>
+          <h1>{t('Envíos recibidos', 'Received submissions')}</h1>
           <p className="meta">
-            Los candidatos que la agencia propone a tu organización. Responde aceptando o rechazando
-            con motivo.
+            {t(
+              'Los candidatos que la agencia propone a tu organización. Responde aceptando o rechazando con motivo.',
+              'The candidates the agency proposes to your organization. Respond by accepting or rejecting with a reason.',
+            )}
           </p>
         </div>
         {organizations.length > 1 ? (
           <label className="portal__choice">
-            <span>Organización</span>
+            <span>{t('Organización', 'Organization')}</span>
             <select
               className="field__input"
               value={organizationId}
@@ -142,7 +148,7 @@ export function ClientInboxScreen() {
       </header>
 
       {failure ? (
-        <ErrorNotice failure={failure} message={failure.message || 'No se pudo leer la bandeja.'} />
+        <ErrorNotice failure={failure} message={failure.message || t('No se pudo leer la bandeja.', 'The inbox could not be read.')} />
       ) : null}
 
       {loading ? (
@@ -153,13 +159,13 @@ export function ClientInboxScreen() {
 
       {!loading && organizations.length === 0 ? (
         <div className="empty">
-          <p>Tu cuenta no tiene una organización cliente asignada.</p>
+          <p>{t('Tu cuenta no tiene una organización cliente asignada.', 'Your account has no client organization assigned.')}</p>
         </div>
       ) : null}
 
       {!loading && submissions.length === 0 && organizations.length > 0 ? (
         <div className="empty">
-          <p>No hay envíos para esta organización.</p>
+          <p>{t('No hay envíos para esta organización.', 'There are no submissions for this organization.')}</p>
         </div>
       ) : null}
 
@@ -168,7 +174,7 @@ export function ClientInboxScreen() {
             <section className="panel" key={submission.id} aria-label={submission.candidateName}>
               <h2>{submission.candidateName}</h2>
               <p className="meta">
-                {submission.vacancyTitle} · enviado el {dateTime(submission.sentAt)}
+                {submission.vacancyTitle}{t(' · enviado el ', ' · sent on ')}{dateTime(submission.sentAt)}
               </p>
               <p>
                 <span className={statusChip(submission.status)}>{statusLabel(submission.status)}</span>
@@ -179,7 +185,7 @@ export function ClientInboxScreen() {
                 rejecting?.id === submission.id ? (
                   <div className="field">
                     <label className="field__label" htmlFor={`reject-${submission.id}`}>
-                      Motivo del rechazo
+                      {t('Motivo del rechazo', 'Rejection reason')}
                     </label>
                     <textarea
                       id={`reject-${submission.id}`}
@@ -190,10 +196,10 @@ export function ClientInboxScreen() {
                     />
                     <div className="row-actions">
                       <Button loading={busy} onClick={reject}>
-                        Confirmar rechazo
+                        {t('Confirmar rechazo', 'Confirm rejection')}
                       </Button>
                       <Button variant="quiet" onClick={() => setRejecting(null)}>
-                        Cancelar
+                        {t('Cancelar', 'Cancel')}
                       </Button>
                     </div>
                   </div>
@@ -203,10 +209,10 @@ export function ClientInboxScreen() {
                       loading={busy}
                       onClick={() => void run(() => acceptSubmission(currentToken(), submission.id))}
                     >
-                      Aceptar
+                      {t('Aceptar', 'Accept')}
                     </Button>
                     <Button variant="quiet" onClick={() => setRejecting(submission)}>
-                      Rechazar
+                      {t('Rechazar', 'Reject')}
                     </Button>
                   </div>
                 )
@@ -220,12 +226,12 @@ export function ClientInboxScreen() {
 
 function statusLabel(status: ClientSubmission['status']): string {
   return status === 'accepted'
-    ? 'Aceptado'
+    ? t('Aceptado', 'Accepted')
     : status === 'rejected'
-      ? 'Rechazado'
+      ? t('Rechazado', 'Rejected')
       : status === 'withdrawn'
-        ? 'Retirado'
-        : 'Pendiente'
+        ? t('Retirado', 'Withdrawn')
+        : t('Pendiente', 'Pending')
 }
 
 function statusChip(status: ClientSubmission['status']): string {

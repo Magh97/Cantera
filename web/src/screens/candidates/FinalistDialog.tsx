@@ -14,6 +14,7 @@ import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateTime, finalistState } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 /**
  * V2-063. The finalist from the ficha: the requester or the client confirms a proposed finalist, and
@@ -99,7 +100,10 @@ export function FinalistDialog({
       setFailure(
         new ApiFailure({
           code: 'VALIDATION_FAILED',
-          message: 'El rechazo necesita un motivo de al menos 10 caracteres.',
+          message: t(
+            'El rechazo necesita un motivo de al menos 10 caracteres.',
+            'A rejection requires a reason of at least 10 characters.',
+          ),
           correlationId: '',
         }),
       )
@@ -118,9 +122,15 @@ export function FinalistDialog({
 
   return (
     <section className="panel" role="dialog" aria-labelledby="finalist-titulo">
-      <h2 id="finalist-titulo">Finalista de {candidateName}</h2>
+      <h2 id="finalist-titulo">
+        {t('Finalista de ', 'Finalist for ')}
+        {candidateName}
+      </h2>
       <p className="meta">
-        Propuesto, confirmado y validado: cada paso queda con su actor y su fecha.
+        {t(
+          'Propuesto, confirmado y validado: cada paso queda con su actor y su fecha.',
+          'Proposed, confirmed and validated: each step keeps its actor and date.',
+        )}
       </p>
 
       {failure ? (
@@ -128,8 +138,11 @@ export function FinalistDialog({
           failure={failure}
           message={
             failure.code === 'REQUEST_INCOMPLETE'
-              ? 'La lista de validación tiene puntos pendientes; complétalos antes de validar.'
-              : failure.message || 'No se pudo completar la acción sobre el finalista.'
+              ? t(
+                  'La lista de validación tiene puntos pendientes; complétalos antes de validar.',
+                  'The validation checklist has pending points; complete them before validating.',
+                )
+              : failure.message || t('No se pudo completar la acción sobre el finalista.', 'The action on the finalist could not be completed.')
           }
         />
       ) : null}
@@ -142,23 +155,35 @@ export function FinalistDialog({
         <>
           <p>
             <span className="chip">{finalistState(finalist.status)}</span>
-            <span className="meta"> · propuesto el {dateTime(finalist.proposedAt)}</span>
+            <span className="meta">
+              {t(' · propuesto el ', ' · proposed on ')}
+              {dateTime(finalist.proposedAt)}
+            </span>
           </p>
           {finalist.confirmedAt ? (
-            <p className="meta">Confirmado el {dateTime(finalist.confirmedAt)}.</p>
+            <p className="meta">
+              {t('Confirmado el ', 'Confirmed on ')}
+              {dateTime(finalist.confirmedAt)}.
+            </p>
           ) : null}
           {finalist.validatedAt ? (
-            <p className="meta">Validado el {dateTime(finalist.validatedAt)}.</p>
+            <p className="meta">
+              {t('Validado el ', 'Validated on ')}
+              {dateTime(finalist.validatedAt)}.
+            </p>
           ) : null}
           {finalist.rejectionReason ? (
-            <p className="meta">Motivo del rechazo: {finalist.rejectionReason}</p>
+            <p className="meta">
+              {t('Motivo del rechazo: ', 'Rejection reason: ')}
+              {finalist.rejectionReason}
+            </p>
           ) : null}
 
           {(finalist.status === 'proposed' || finalist.status === 'confirmed') && canReject ? (
             rejecting ? (
               <div className="field">
                 <label className="field__label" htmlFor={`finalist-reason-${finalist.id}`}>
-                  Motivo del rechazo
+                  {t('Motivo del rechazo', 'Rejection reason')}
                 </label>
                 <textarea
                   id={`finalist-reason-${finalist.id}`}
@@ -168,21 +193,24 @@ export function FinalistDialog({
                   onChange={(event) => setReason(event.target.value)}
                 />
                 <p className="meta">
-                  El rechazo devuelve la postulación a la etapa anterior y queda en la bitácora.
+                  {t(
+                    'El rechazo devuelve la postulación a la etapa anterior y queda en la bitácora.',
+                    'Rejection returns the application to the previous stage and is recorded in the activity log.',
+                  )}
                 </p>
                 <div className="row-actions">
                   <Button loading={busy} onClick={reject}>
-                    Confirmar rechazo
+                    {t('Confirmar rechazo', 'Confirm rejection')}
                   </Button>
                   <Button variant="quiet" onClick={() => setRejecting(false)}>
-                    Cancelar
+                    {t('Cancelar', 'Cancel')}
                   </Button>
                 </div>
               </div>
             ) : (
               <div className="row-actions">
                 <button type="button" className="link" onClick={() => setRejecting(true)}>
-                  Rechazar finalista
+                  {t('Rechazar finalista', 'Reject finalist')}
                 </button>
               </div>
             )
@@ -191,14 +219,14 @@ export function FinalistDialog({
           {finalist.status === 'proposed' && canConfirm ? (
             <div className="row-actions">
               <Button loading={busy} onClick={() => void run(() => confirmFinalist(currentToken(), finalist.id))}>
-                Confirmar finalista
+                {t('Confirmar finalista', 'Confirm finalist')}
               </Button>
             </div>
           ) : null}
 
           {finalist.status === 'confirmed' && canValidate ? (
             <>
-              <h3>Lista de validación</h3>
+              <h3>{t('Lista de validación', 'Validation checklist')}</h3>
               {checklist ? (
                 <>
                   <ul className="portal__sections">
@@ -206,21 +234,26 @@ export function FinalistDialog({
                       <li className="portal__section" key={item.key}>
                         <div>
                           <p>{item.name}</p>
-                          <p className="meta">{item.detail ?? (item.ready ? 'Listo' : 'Pendiente')}</p>
+                          <p className="meta">
+                            {item.detail ?? (item.ready ? t('Listo', 'Ready') : t('Pendiente', 'Pending'))}
+                          </p>
                         </div>
-                        <span className="tag">{item.ready ? 'Listo' : 'Pendiente'}</span>
+                        <span className="tag">{item.ready ? t('Listo', 'Ready') : t('Pendiente', 'Pending')}</span>
                       </li>
                     ))}
                   </ul>
                   {blocked.length > 0 ? (
                     <p className="meta" aria-live="polite">
-                      Faltan {blocked.length} punto{blocked.length === 1 ? '' : 's'}:{' '}
+                      {t('Faltan ', 'Missing ')}
+                      {blocked.length}
+                      {t(' punto', ' point')}
+                      {blocked.length === 1 ? '' : 's'}:{' '}
                       {blocked.map((item) => item.name).join(', ')}.
                     </p>
                   ) : null}
                 </>
               ) : (
-                <p className="meta">Cargando la lista de validación…</p>
+                <p className="meta">{t('Cargando la lista de validación…', 'Loading the validation checklist…')}</p>
               )}
               <div className="row-actions">
                 <Button
@@ -228,7 +261,7 @@ export function FinalistDialog({
                   disabled={!checklist?.ready}
                   onClick={() => void run(() => validateFinalist(currentToken(), finalist.id))}
                 >
-                  Validar finalista
+                  {t('Validar finalista', 'Validate finalist')}
                 </Button>
               </div>
             </>
@@ -236,13 +269,13 @@ export function FinalistDialog({
         </>
       ) : (
         <div className="empty">
-          <p>Esta postulación no tiene finalista.</p>
+          <p>{t('Esta postulación no tiene finalista.', 'This application has no finalist.')}</p>
           {canPropose ? (
             <Button
               loading={busy}
               onClick={() => void run(() => proposeFinalist(currentToken(), applicationId))}
             >
-              Proponer finalista
+              {t('Proponer finalista', 'Propose finalist')}
             </Button>
           ) : null}
         </div>
@@ -250,7 +283,7 @@ export function FinalistDialog({
 
       <div className="form__actions">
         <Button variant="quiet" onClick={onClose}>
-          Cerrar
+          {t('Cerrar', 'Close')}
         </Button>
       </div>
     </section>

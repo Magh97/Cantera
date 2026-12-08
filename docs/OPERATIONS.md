@@ -149,7 +149,7 @@ The client bundle is measured at 639 kB raw and 168 kB gzip after `npm run build
 
 ```
 docker compose --profile oidc up -d --build keycloak
-./scripts/e2e.ps1            # 54 browser cases, including the real issuer
+./scripts/e2e.ps1            # 55 browser cases, including the real issuer
 docker compose --profile oidc down
 ```
 

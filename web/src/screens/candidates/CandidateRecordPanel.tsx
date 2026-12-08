@@ -15,6 +15,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateOnly } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 /**
  * V2-024. The expediente tab: the profile the portal wrote, the photo, the checklist with its review
@@ -141,57 +142,66 @@ export function CandidateRecordPanel({ candidateId }: { candidateId: string }) {
           failure={failure}
           message={
             failure.code === 'FILE_REJECTED'
-              ? 'El archivo no es un PDF, DOCX u ODT válido, o pasa de 15 MB.'
-              : 'No se pudo completar la operación del expediente.'
+              ? t(
+                  'El archivo no es un PDF, DOCX u ODT válido, o pasa de 15 MB.',
+                  'The file is not a valid PDF, DOCX or ODT, or it is larger than 15 MB.',
+                )
+              : t(
+                  'No se pudo completar la operación del expediente.',
+                  'The file operation could not be completed.',
+                )
           }
         />
       ) : null}
 
       {record ? (
         <section className="panel" aria-labelledby="record-profile-title">
-          <h2 id="record-profile-title">Datos personales</h2>
+          <h2 id="record-profile-title">{t('Datos personales', 'Personal details')}</h2>
           <dl className="facts">
             <div className="facts__row">
               <dt className="meta">CURP</dt>
-              <dd className="mono">{record.personal.curpMasked ?? 'Sin capturar'}</dd>
+              <dd className="mono">{record.personal.curpMasked ?? t('Sin capturar', 'Not provided')}</dd>
             </div>
             <div className="facts__row">
               <dt className="meta">NSS</dt>
-              <dd className="mono">{record.personal.nssMasked ?? 'Sin capturar'}</dd>
+              <dd className="mono">{record.personal.nssMasked ?? t('Sin capturar', 'Not provided')}</dd>
             </div>
             <div className="facts__row">
-              <dt className="meta">Fecha de nacimiento</dt>
-              <dd>{record.personal.birthDate ? dateOnly(record.personal.birthDate) : 'Sin capturar'}</dd>
+              <dt className="meta">{t('Fecha de nacimiento', 'Date of birth')}</dt>
+              <dd>{record.personal.birthDate ? dateOnly(record.personal.birthDate) : t('Sin capturar', 'Not provided')}</dd>
             </div>
             <div className="facts__row">
-              <dt className="meta">Dirección</dt>
+              <dt className="meta">{t('Dirección', 'Address')}</dt>
               <dd>
                 {record.personal.street
                   ? `${record.personal.street} ${record.personal.exteriorNumber ?? ''}, ${record.personal.neighborhood ?? ''}, ${record.personal.city ?? ''}, ${record.personal.state ?? ''} ${record.personal.postalCode ?? ''}`
-                  : 'Sin capturar'}
+                  : t('Sin capturar', 'Not provided')}
               </dd>
             </div>
             <div className="facts__row">
-              <dt className="meta">Emergencia</dt>
+              <dt className="meta">{t('Emergencia', 'Emergency contact')}</dt>
               <dd>
                 {record.personal.emergencyName
                   ? `${record.personal.emergencyName} (${record.personal.emergencyRelationship ?? '—'}) ${record.personal.emergencyPhone ?? ''}`
-                  : 'Sin capturar'}
+                  : t('Sin capturar', 'Not provided')}
               </dd>
             </div>
           </dl>
 
           <p className="meta">
-            {record.progress.percent}% completado. Siguiente paso: {record.nextStep}.
+            {t(
+              `${record.progress.percent}% completado. Siguiente paso: ${record.nextStep}.`,
+              `${record.progress.percent}% complete. Next step: ${record.nextStep}.`,
+            )}
           </p>
         </section>
       ) : null}
 
       <section className="panel" aria-labelledby="record-photo-title">
-        <h2 id="record-photo-title">Foto</h2>
-        {photoUrl ? <img className="portal__photo" src={photoUrl} alt="Foto del candidato" /> : <p className="empty">Sin foto.</p>}
+        <h2 id="record-photo-title">{t('Foto', 'Photo')}</h2>
+        {photoUrl ? <img className="portal__photo" src={photoUrl} alt={t('Foto del candidato', 'Candidate photo')} /> : <p className="empty">{t('Sin foto.', 'No photo.')}</p>}
         <label className="field__label" htmlFor="record-photo">
-          {record?.photo ? 'Reemplazar la foto' : 'Subir una foto'}
+          {record?.photo ? t('Reemplazar la foto', 'Replace the photo') : t('Subir una foto', 'Upload a photo')}
         </label>
         <input
           id="record-photo"
@@ -204,21 +214,24 @@ export function CandidateRecordPanel({ candidateId }: { candidateId: string }) {
       </section>
 
       <section className="panel" aria-labelledby="record-documents-title">
-        <h2 id="record-documents-title">Documentos</h2>
+        <h2 id="record-documents-title">{t('Documentos', 'Documents')}</h2>
         <p className="meta">
           {checklist?.complete
-            ? 'Todos los obligatorios están aprobados.'
-            : `${checklist?.approved ?? 0} de ${checklist?.required ?? 0} obligatorios aprobados.`}
+            ? t('Todos los obligatorios están aprobados.', 'All required documents are approved.')
+            : t(
+                `${checklist?.approved ?? 0} de ${checklist?.required ?? 0} obligatorios aprobados.`,
+                `${checklist?.approved ?? 0} of ${checklist?.required ?? 0} required approved.`,
+              )}
         </p>
 
         {checklist && checklist.items.length > 0 ? (
           <table className="table">
             <thead>
               <tr>
-                <th scope="col">Tipo</th>
-                <th scope="col">Estado</th>
-                <th scope="col">Archivo</th>
-                <th scope="col">Acciones</th>
+                <th scope="col">{t('Tipo', 'Type')}</th>
+                <th scope="col">{t('Estado', 'Status')}</th>
+                <th scope="col">{t('Archivo', 'File')}</th>
+                <th scope="col">{t('Acciones', 'Actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -226,7 +239,7 @@ export function CandidateRecordPanel({ candidateId }: { candidateId: string }) {
                 <tr key={item.documentTypeId}>
                   <td>
                     {item.name}
-                    {item.required ? <span className="tag"> Obligatorio</span> : null}
+                    {item.required ? <span className="tag">{t(' Obligatorio', ' Required')}</span> : null}
                   </td>
                   <td>
                     {status(item)}
@@ -236,7 +249,7 @@ export function CandidateRecordPanel({ candidateId }: { candidateId: string }) {
                   <td>
                     <div className="row-actions">
                       <label className="link" htmlFor={`upload-${item.documentTypeId}`}>
-                        Subir
+                        {t('Subir', 'Upload')}
                       </label>
                       <input
                         id={`upload-${item.documentTypeId}`}
@@ -254,7 +267,7 @@ export function CandidateRecordPanel({ candidateId }: { candidateId: string }) {
                             disabled={busy === item.documentId}
                             onClick={() => void review(item, 'approve')}
                           >
-                            Aprobar
+                            {t('Aprobar', 'Approve')}
                           </button>
                           <button
                             type="button"
@@ -262,7 +275,7 @@ export function CandidateRecordPanel({ candidateId }: { candidateId: string }) {
                             disabled={busy === item.documentId}
                             onClick={() => setRejecting(item.documentId)}
                           >
-                            Rechazar
+                            {t('Rechazar', 'Reject')}
                           </button>
                         </>
                       ) : null}
@@ -270,7 +283,7 @@ export function CandidateRecordPanel({ candidateId }: { candidateId: string }) {
                     {rejecting === item.documentId ? (
                       <div className="portal__form">
                         <label className="field__label" htmlFor={`reason-${item.documentId}`}>
-                          Motivo del rechazo
+                          {t('Motivo del rechazo', 'Rejection reason')}
                         </label>
                         <input
                           id={`reason-${item.documentId}`}
@@ -279,7 +292,9 @@ export function CandidateRecordPanel({ candidateId }: { candidateId: string }) {
                           onChange={(event) => setReason(event.target.value)}
                         />
                         <div className="row-actions">
-                          <Button onClick={() => void review(item, 'reject')}>Confirmar rechazo</Button>
+                          <Button onClick={() => void review(item, 'reject')}>
+                            {t('Confirmar rechazo', 'Confirm rejection')}
+                          </Button>
                           <Button
                             variant="quiet"
                             onClick={() => {
@@ -287,7 +302,7 @@ export function CandidateRecordPanel({ candidateId }: { candidateId: string }) {
                               setReason('')
                             }}
                           >
-                            Cancelar
+                            {t('Cancelar', 'Cancel')}
                           </Button>
                         </div>
                       </div>
@@ -298,22 +313,29 @@ export function CandidateRecordPanel({ candidateId }: { candidateId: string }) {
             </tbody>
           </table>
         ) : (
-          <p className="empty">El expediente no pide documentos todavía.</p>
+          <p className="empty">{t('El expediente no pide documentos todavía.', 'The file does not request documents yet.')}</p>
         )}
       </section>
 
       <section className="panel" aria-labelledby="record-access-title">
-        <h2 id="record-access-title">Acceso al portal</h2>
-        <p className="meta">Reenvía el enlace si el candidato lo perdió. La CURP no viaja en el correo.</p>
+        <h2 id="record-access-title">{t('Acceso al portal', 'Portal access')}</h2>
+        <p className="meta">
+          {t(
+            'Reenvía el enlace si el candidato lo perdió. La CURP no viaja en el correo.',
+            'Resend the link if the candidate lost it. The CURP is not sent by email.',
+          )}
+        </p>
         <div className="row-actions">
           <Button loading={busy === 'access'} onClick={() => void resend()}>
-            Reenviar acceso
+            {t('Reenviar acceso', 'Resend access')}
           </Button>
         </div>
         {access ? (
           <div className="portal__form">
             <p className="meta">
-              {access.emailSent ? `Enviado a ${access.recipient}.` : 'Sin SMTP: comparte este enlace.'}
+              {access.emailSent
+                ? t(`Enviado a ${access.recipient}.`, `Sent to ${access.recipient}.`)
+                : t('Sin SMTP: comparte este enlace.', 'No SMTP: share this link.')}
             </p>
             <code className="login__secret">{access.link}</code>
           </div>
@@ -326,12 +348,12 @@ export function CandidateRecordPanel({ candidateId }: { candidateId: string }) {
 function status(item: PortalChecklistItem): string {
   switch (item.status) {
     case 'approved':
-      return 'Aprobado'
+      return t('Aprobado', 'Approved')
     case 'pending':
-      return 'Pendiente de revisión'
+      return t('Pendiente de revisión', 'Pending review')
     case 'rejected':
-      return 'Rechazado'
+      return t('Rechazado', 'Rejected')
     default:
-      return 'Falta'
+      return t('Falta', 'Missing')
   }
 }

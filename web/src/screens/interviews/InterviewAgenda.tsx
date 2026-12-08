@@ -4,6 +4,7 @@ import { ApiFailure } from '../../api/client'
 import { interviewAgenda, type AgendaEntry } from '../../api/interviews'
 import { currentToken, signedInProfile } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { t } from '../../i18n/language'
 import { InterviewProposalPanel } from './InterviewProposalPanel'
 import { InterviewReschedulePanel } from './InterviewReschedulePanel'
 
@@ -70,9 +71,12 @@ export function InterviewAgenda() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Entrevistas</h1>
+          <h1>{t('Entrevistas', 'Interviews')}</h1>
           <p className="meta">
-            Lo agendado para los próximos días. Un conflicto se ve al agendar, en la ficha del candidato.
+            {t(
+              'Lo agendado para los próximos días. Un conflicto se ve al agendar, en la ficha del candidato.',
+              'What is scheduled for the coming days. A conflict shows up when scheduling, on the candidate record.',
+            )}
           </p>
         </div>
         <div className="row-actions">
@@ -82,10 +86,10 @@ export function InterviewAgenda() {
               checked={mine}
               onChange={(event) => setMine(event.target.checked)}
             />
-            <span>Solo mis pendientes</span>
+            <span>{t('Solo mis pendientes', 'Only my pending')}</span>
           </label>
           <label className="portal__choice">
-            <span>Día</span>
+            <span>{t('Día', 'Day')}</span>
             <input
               className="field__input"
               type="date"
@@ -95,7 +99,7 @@ export function InterviewAgenda() {
           </label>
           {day ? (
             <button type="button" className="link" onClick={() => setDay('')}>
-              Ver todos los días
+              {t('Ver todos los días', 'View all days')}
             </button>
           ) : null}
         </div>
@@ -106,8 +110,8 @@ export function InterviewAgenda() {
           failure={failure}
           message={
             failure.code === 'NETWORK_UNREACHABLE'
-              ? 'Sin conexión con el servidor.'
-              : 'No se pudo leer la agenda de entrevistas.'
+              ? t('Sin conexión con el servidor.', 'No connection to the server.')
+              : t('No se pudo leer la agenda de entrevistas.', 'Could not read the interview agenda.')
           }
         />
       ) : null}
@@ -122,7 +126,10 @@ export function InterviewAgenda() {
       {!loading && entries.length === 0 ? (
         <div className="empty">
           <p>
-            No hay entrevistas para este filtro. La primera se agenda desde la ficha del candidato.
+            {t(
+              'No hay entrevistas para este filtro. La primera se agenda desde la ficha del candidato.',
+              'There are no interviews for this filter. The first one is scheduled from the candidate record.',
+            )}
           </p>
         </div>
       ) : null}
@@ -140,7 +147,7 @@ export function InterviewAgenda() {
                         {entry.candidateName}
                       </Link>
                       <span className="meta"> · {entry.vacancyTitle}</span>
-                      <span className="meta"> · {entry.stage ?? 'Entrevista'}</span>
+                      <span className="meta"> · {entry.stage ?? t('Entrevista', 'Interview')}</span>
                     </span>
                     <span>
                       <span className="meta">
@@ -153,10 +160,10 @@ export function InterviewAgenda() {
                               entry.result === 'passed' ? 'chip chip--open' : 'chip chip--paused'
                             }
                           >
-                            {entry.result === 'passed' ? 'Aprobada' : 'No aprobada'}
+                            {entry.result === 'passed' ? t('Aprobada', 'Passed') : t('No aprobada', 'Not passed')}
                           </span>
                         ) : (
-                          <span className="meta">Pendiente de resultado</span>
+                          <span className="meta">{t('Pendiente de resultado', 'Pending result')}</span>
                         )}
                       </span>
                     </span>
@@ -199,7 +206,7 @@ function panelText(entry: AgendaEntry): string {
     return entry.panel.join(', ')
   }
 
-  return `${entry.panelCount} ${entry.panelCount === 1 ? 'entrevistador' : 'entrevistadores'}`
+  return `${entry.panelCount} ${entry.panelCount === 1 ? t('entrevistador', 'interviewer') : t('entrevistadores', 'interviewers')}`
 }
 
 function timeOf(value: string): string {
@@ -207,5 +214,9 @@ function timeOf(value: string): string {
 }
 
 function modeLabel(mode: AgendaEntry['mode']): string {
-  return mode === 'in_person' ? 'Presencial' : mode === 'phone' ? 'Teléfono' : 'Videollamada'
+  return mode === 'in_person'
+    ? t('Presencial', 'In person')
+    : mode === 'phone'
+      ? t('Teléfono', 'Phone')
+      : t('Videollamada', 'Video call')
 }

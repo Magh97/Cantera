@@ -19,6 +19,7 @@ import {
   folio,
   screeningResult,
 } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 import { CandidatesNav } from './CandidatesNav'
 import { ScreeningDialog } from './ScreeningDialog'
 import { InterviewsDialog } from './InterviewsDialog'
@@ -87,19 +88,22 @@ export function CandidateDetailScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>{candidate ? candidate.fullName : 'Ficha del candidato'}</h1>
+          <h1>{candidate ? candidate.fullName : t('Ficha del candidato', 'Candidate overview')}</h1>
           <p className="meta">
-            Perfil, postulaciones y bitácora. Un registro anonimizado no se puede abrir.
+            {t(
+              'Perfil, postulaciones y bitácora. Un registro anonimizado no se puede abrir.',
+              'Profile, applications and activity log. An anonymized record cannot be opened.',
+            )}
           </p>
         </div>
         <div className="row-actions">
           {candidate ? (
             <button type="button" className="link" onClick={() => setMerging(true)}>
-              Fusionar
+              {t('Fusionar', 'Merge')}
             </button>
           ) : null}
           <Link className="link" to="/candidatos/buscar">
-            Volver a la búsqueda
+            {t('Volver a la búsqueda', 'Back to search')}
           </Link>
         </div>
       </header>
@@ -111,8 +115,8 @@ export function CandidateDetailScreen() {
           failure={failure}
           message={
             failure.code === 'NETWORK_UNREACHABLE'
-              ? 'Sin conexión con el servidor.'
-              : 'No se pudo leer la ficha del candidato.'
+              ? t('Sin conexión con el servidor.', 'No connection to the server.')
+              : t('No se pudo leer la ficha del candidato.', 'Could not load the candidate record.')
           }
         />
       ) : null}
@@ -126,13 +130,18 @@ export function CandidateDetailScreen() {
 
       {gone ? (
         <div className="empty">
-          <p>El candidato no existe o fue anonimizado; su registro ya no es legible.</p>
+          <p>
+            {t(
+              'El candidato no existe o fue anonimizado; su registro ya no es legible.',
+              'The candidate does not exist or was anonymized; their record is no longer readable.',
+            )}
+          </p>
         </div>
       ) : null}
 
       {candidate ? (
         <>
-          <div className="tabs" role="tablist" aria-label="Secciones del candidato">
+          <div className="tabs" role="tablist" aria-label={t('Secciones del candidato', 'Candidate sections')}>
             <button
               type="button"
               role="tab"
@@ -140,7 +149,7 @@ export function CandidateDetailScreen() {
               className={tab === 'ficha' ? 'tabs__item tabs__item--active' : 'tabs__item'}
               onClick={() => setTab('ficha')}
             >
-              Ficha
+              {t('Ficha', 'Overview')}
             </button>
             <button
               type="button"
@@ -149,7 +158,7 @@ export function CandidateDetailScreen() {
               className={tab === 'expediente' ? 'tabs__item tabs__item--active' : 'tabs__item'}
               onClick={() => setTab('expediente')}
             >
-              Expediente
+              {t('Expediente', 'File')}
             </button>
             <button
               type="button"
@@ -158,38 +167,38 @@ export function CandidateDetailScreen() {
               className={tab === 'salud' ? 'tabs__item tabs__item--active' : 'tabs__item'}
               onClick={() => setTab('salud')}
             >
-              Salud
+              {t('Salud', 'Health')}
             </button>
           </div>
 
           {tab === 'ficha' ? (
             <>
           <section className="panel" aria-labelledby="profile-titulo">
-            <h2 id="profile-titulo">Perfil</h2>
+            <h2 id="profile-titulo">{t('Perfil', 'Profile')}</h2>
             <dl className="facts">
               <div className="facts__row">
-                <dt className="meta">Folio</dt>
+                <dt className="meta">{t('Folio', 'Reference')}</dt>
                 <dd className="mono">{folio(candidate.id)}</dd>
               </div>
               <div className="facts__row">
-                <dt className="meta">Correo</dt>
+                <dt className="meta">{t('Correo', 'Email')}</dt>
                 <dd className="mono">{candidate.email}</dd>
               </div>
               <div className="facts__row">
-                <dt className="meta">Teléfono</dt>
+                <dt className="meta">{t('Teléfono', 'Phone')}</dt>
                 <dd>{candidate.phone ?? '—'}</dd>
               </div>
               <div className="facts__row">
-                <dt className="meta">Canal de origen</dt>
+                <dt className="meta">{t('Canal de origen', 'Source channel')}</dt>
                 <dd>{candidate.sourceChannelName ?? '—'}</dd>
               </div>
               <div className="facts__row">
-                <dt className="meta">Estado</dt>
+                <dt className="meta">{t('Estado', 'Status')}</dt>
                 <dd>
                   {candidate.blocked ? (
-                    <span className="chip chip--paused">Bloqueado</span>
+                    <span className="chip chip--paused">{t('Bloqueado', 'Blocked')}</span>
                   ) : (
-                    <span className="chip chip--open">Activo</span>
+                    <span className="chip chip--open">{t('Activo', 'Active')}</span>
                   )}
                 </dd>
               </div>
@@ -197,22 +206,27 @@ export function CandidateDetailScreen() {
           </section>
 
           <section className="panel" aria-labelledby="applications-titulo">
-            <h2 id="applications-titulo">Postulaciones</h2>
+            <h2 id="applications-titulo">{t('Postulaciones', 'Applications')}</h2>
 
             {candidate.applications.length === 0 ? (
-              <p className="meta">Todavía no tiene una postulación.</p>
+              <p className="meta">{t('Todavía no tiene una postulación.', 'No applications yet.')}</p>
             ) : (
               <table className="table">
-                <caption className="visually-hidden">Postulaciones del candidato y días en la etapa</caption>
+                <caption className="visually-hidden">
+                  {t(
+                    'Postulaciones del candidato y días en la etapa',
+                    'Candidate applications and days in stage',
+                  )}
+                </caption>
                 <thead>
                   <tr>
-                    <th scope="col">Vacante</th>
-                    <th scope="col">Etapa</th>
-                    <th scope="col">Estado</th>
-                    <th scope="col">Días en etapa</th>
-                    <th scope="col">Filtro</th>
-                    <th scope="col">Canal</th>
-                    <th scope="col">Acciones</th>
+                    <th scope="col">{t('Vacante', 'Vacancy')}</th>
+                    <th scope="col">{t('Etapa', 'Stage')}</th>
+                    <th scope="col">{t('Estado', 'Status')}</th>
+                    <th scope="col">{t('Días en etapa', 'Days in stage')}</th>
+                    <th scope="col">{t('Filtro', 'Screening')}</th>
+                    <th scope="col">{t('Canal', 'Channel')}</th>
+                    <th scope="col">{t('Acciones', 'Actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -232,7 +246,7 @@ export function CandidateDetailScreen() {
                         <td>
                           {screeningResult(application.screeningResult) ?? '—'}
                           {application.needsReview ? (
-                            <span className="chip chip--paused"> Revisión</span>
+                            <span className="chip chip--paused">{t(' Revisión', ' Review')}</span>
                           ) : null}
                         </td>
                         <td>{application.sourceChannelName}</td>
@@ -249,7 +263,7 @@ export function CandidateDetailScreen() {
                                   })
                                 }
                               >
-                                Filtrar
+                                {t('Filtrar', 'Screen')}
                               </button>
                             ) : null}
                             <button
@@ -257,21 +271,21 @@ export function CandidateDetailScreen() {
                               className="link"
                               onClick={() => setInterviewing(application.id)}
                             >
-                              Entrevistas
+                              {t('Entrevistas', 'Interviews')}
                             </button>
                             <button
                               type="button"
                               className="link"
                               onClick={() => setFinalistFor(application.id)}
                             >
-                              Finalista
+                              {t('Finalista', 'Finalist')}
                             </button>
                             <button
                               type="button"
                               className="link"
                               onClick={() => setClientFor(application.id)}
                             >
-                              Cliente
+                              {t('Cliente', 'Client')}
                             </button>
                           </div>
                         </td>
@@ -284,17 +298,22 @@ export function CandidateDetailScreen() {
           </section>
 
           <section className="panel" aria-labelledby="timeline-titulo">
-            <h2 id="timeline-titulo">Bitácora</h2>
+            <h2 id="timeline-titulo">{t('Bitácora', 'Activity log')}</h2>
 
             {candidate.timeline.length === 0 ? (
-              <p className="meta">La bitácora empieza con el alta del candidato.</p>
+              <p className="meta">
+                {t(
+                  'La bitácora empieza con el alta del candidato.',
+                  'The activity log starts when the candidate is created.',
+                )}
+              </p>
             ) : (
               <ol className="timeline">
                 {candidate.timeline.map((event, index) => (
                   <li className="timeline__item" key={`${event.occurredAt}-${index}`}>
                     <p className="timeline__what">
                       {candidateEventLabel(event.kind)}
-                      <span className="meta"> · {event.actorName ?? 'Sistema'}</span>
+                      <span className="meta"> · {event.actorName ?? t('Sistema', 'System')}</span>
                     </p>
                     <p className="meta">{dateTime(event.occurredAt)}</p>
                     {eventDetail(event.kind, event.payload) ? (
@@ -373,9 +392,14 @@ function mergedSummary(payload: string): string {
     const moved = parsed.applicationsMoved ?? 0
     const intakes = parsed.intakesMoved ?? 0
 
-    return `${moved} ${moved === 1 ? 'postulación movida' : 'postulaciones movidas'}; ${intakes} ${
-      intakes === 1 ? 'recepción ligada' : 'recepciones ligadas'
-    }.`
+    return t(
+      `${moved} ${moved === 1 ? 'postulación movida' : 'postulaciones movidas'}; ${intakes} ${
+        intakes === 1 ? 'recepción ligada' : 'recepciones ligadas'
+      }.`,
+      `${moved} ${moved === 1 ? 'application moved' : 'applications moved'}; ${intakes} ${
+        intakes === 1 ? 'intake linked' : 'intakes linked'
+      }.`,
+    )
   } catch {
     return ''
   }
@@ -485,10 +509,16 @@ function MergeDialog({
 
   return (
     <section className="panel" role="dialog" aria-labelledby="merge-titulo">
-      <h2 id="merge-titulo">Fusionar «{survivor.fullName}» con otro registro</h2>
+      <h2 id="merge-titulo">
+        {t('Fusionar «', 'Merge «')}
+        {survivor.fullName}
+        {t('» con otro registro', '» with another record')}
+      </h2>
       <p className="meta">
-        El registro que elijas se absorbe: sus postulaciones y su bitácora pasan al superviviente, y el
-        absorbido queda anonimizado.
+        {t(
+          'El registro que elijas se absorbe: sus postulaciones y su bitácora pasan al superviviente, y el absorbido queda anonimizado.',
+          'The record you choose is absorbed: its applications and activity log move to the survivor, and the absorbed record is anonymized.',
+        )}
       </p>
 
       {failure ? (
@@ -496,10 +526,10 @@ function MergeDialog({
           failure={failure}
           message={
             failure.code === 'NOT_FOUND'
-              ? 'El candidato a absorber ya no existe o fue fusionado.'
+              ? t('El candidato a absorber ya no existe o fue fusionado.', 'The candidate to absorb no longer exists or was merged.')
               : failure.code === 'VALIDATION_FAILED'
-                ? 'Un candidato no puede fusionarse consigo mismo.'
-                : 'No se pudo fusionar los registros.'
+                ? t('Un candidato no puede fusionarse consigo mismo.', 'A candidate cannot be merged with itself.')
+                : t('No se pudo fusionar los registros.', 'Could not merge the records.')
           }
         />
       ) : null}
@@ -507,7 +537,7 @@ function MergeDialog({
       <form className="form" onSubmit={(event) => void search(event)}>
         <div className="field">
           <label className="field__label" htmlFor="merge-name">
-            Nombre a buscar
+            {t('Nombre a buscar', 'Name to search')}
           </label>
           <input
             id="merge-name"
@@ -519,7 +549,7 @@ function MergeDialog({
         </div>
         <div className="field">
           <label className="field__label" htmlFor="merge-email">
-            Correo a buscar
+            {t('Correo a buscar', 'Email to search')}
           </label>
           <input
             id="merge-email"
@@ -531,16 +561,23 @@ function MergeDialog({
         </div>
         <div className="form__actions">
           <button className="button button--primary" type="submit" disabled={searching}>
-            <span className="button__label">{searching ? 'Buscando…' : 'Buscar el duplicado'}</span>
+            <span className="button__label">
+              {searching ? t('Buscando…', 'Searching…') : t('Buscar el duplicado', 'Find the duplicate')}
+            </span>
           </button>
         </div>
       </form>
 
       {results.length === 0 ? (
-        <p className="meta">Busca por nombre o correo para encontrar el registro que se absorberá.</p>
+        <p className="meta">
+          {t(
+            'Busca por nombre o correo para encontrar el registro que se absorberá.',
+            'Search by name or email to find the record to be absorbed.',
+          )}
+        </p>
       ) : (
         <fieldset className="choice">
-          <legend className="field__label">Registro a absorber</legend>
+          <legend className="field__label">{t('Registro a absorber', 'Record to absorb')}</legend>
           <div className="choice__options">
             {results.map((candidate) => (
               <label
@@ -557,8 +594,14 @@ function MergeDialog({
                   {candidate.fullName}
                   <span className="meta">
                     {' '}
-                    · {candidate.email} · {candidate.applications.length} postulación
-                    {candidate.applications.length === 1 ? '' : 'es'}
+                    {t(
+                      `· ${candidate.email} · ${candidate.applications.length} ${
+                        candidate.applications.length === 1 ? 'postulación' : 'postulaciones'
+                      }`,
+                      `· ${candidate.email} · ${candidate.applications.length} ${
+                        candidate.applications.length === 1 ? 'application' : 'applications'
+                      }`,
+                    )}
                   </span>
                 </span>
               </label>
@@ -569,17 +612,19 @@ function MergeDialog({
 
       {absorbed ? (
         <p className="meta" aria-live="polite">
-          Se moverán {moved} postulación{moved === 1 ? '' : 'es'} y se descartarán {dropped} que el
-          superviviente ya tiene; la bitácora del absorbido se mueve y su registro se anonimiza.
+          {t(
+            `Se moverán ${moved} postulación${moved === 1 ? '' : 'es'} y se descartarán ${dropped} que el superviviente ya tiene; la bitácora del absorbido se mueve y su registro se anonimiza.`,
+            `Will move ${moved} application${moved === 1 ? '' : 's'} and discard ${dropped} that the survivor already has; the absorbed record's activity log moves over and its record is anonymized.`,
+          )}
         </p>
       ) : null}
 
       <div className="form__actions">
         <Button loading={busy} disabled={!absorbed} onClick={() => void submit()}>
-          Fusionar
+          {t('Fusionar', 'Merge')}
         </Button>
         <Button variant="quiet" onClick={onClose}>
-          Cancelar
+          {t('Cancelar', 'Cancel')}
         </Button>
       </div>
     </section>

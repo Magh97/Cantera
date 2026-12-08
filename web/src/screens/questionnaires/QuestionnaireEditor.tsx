@@ -14,6 +14,7 @@ import {
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { t } from '../../i18n/language'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
 
 interface EditorQuestion {
@@ -34,22 +35,22 @@ interface EditorQuestion {
 }
 
 const kinds: { value: QuestionKind; label: string }[] = [
-  { value: 'yes_no', label: 'Sí / No' },
-  { value: 'single_choice', label: 'Opción única' },
-  { value: 'multi_choice', label: 'Opción múltiple' },
-  { value: 'number', label: 'Número' },
-  { value: 'date', label: 'Fecha' },
-  { value: 'text', label: 'Texto' },
+  { value: 'yes_no', label: t('Sí / No', 'Yes / No') },
+  { value: 'single_choice', label: t('Opción única', 'Single choice') },
+  { value: 'multi_choice', label: t('Opción múltiple', 'Multiple choice') },
+  { value: 'number', label: t('Número', 'Number') },
+  { value: 'date', label: t('Fecha', 'Date') },
+  { value: 'text', label: t('Texto', 'Text') },
 ]
 
 const operators: { value: ConditionOperator; label: string }[] = [
-  { value: 'equals', label: 'es igual a' },
-  { value: 'not_equals', label: 'es distinto de' },
-  { value: 'in', label: 'está en' },
-  { value: 'is_true', label: 'es verdadero' },
-  { value: 'is_false', label: 'es falso' },
-  { value: 'greater_than', label: 'es mayor que' },
-  { value: 'less_than', label: 'es menor que' },
+  { value: 'equals', label: t('es igual a', 'equals') },
+  { value: 'not_equals', label: t('es distinto de', 'does not equal') },
+  { value: 'in', label: t('está en', 'is one of') },
+  { value: 'is_true', label: t('es verdadero', 'is true') },
+  { value: 'is_false', label: t('es falso', 'is false') },
+  { value: 'greater_than', label: t('es mayor que', 'is greater than') },
+  { value: 'less_than', label: t('es menor que', 'is less than') },
 ]
 
 /**
@@ -139,7 +140,7 @@ export function QuestionnaireEditor() {
       setFailure(
         new ApiFailure({
           code: 'VALIDATION_FAILED',
-          message: 'El cuestionario necesita un nombre.',
+          message: t('El cuestionario necesita un nombre.', 'The questionnaire needs a name.'),
           field: 'name',
           correlationId: '',
         }),
@@ -151,7 +152,7 @@ export function QuestionnaireEditor() {
       setFailure(
         new ApiFailure({
           code: 'VALIDATION_FAILED',
-          message: 'Un cuestionario del puesto necesita su plantilla.',
+          message: t('Un cuestionario del puesto necesita su plantilla.', 'A job questionnaire needs its template.'),
           field: 'jobTemplateId',
           correlationId: '',
         }),
@@ -186,10 +187,12 @@ export function QuestionnaireEditor() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>{creating ? 'Nuevo cuestionario' : 'Editar cuestionario'}</h1>
+          <h1>{creating ? t('Nuevo cuestionario', 'New questionnaire') : t('Editar cuestionario', 'Edit questionnaire')}</h1>
           <p className="meta">
-            Las preguntas se guardan completas. Una que depende de otra se muestra sólo cuando la
-            condición se cumple.
+            {t(
+              'Las preguntas se guardan completas. Una que depende de otra se muestra sólo cuando la condición se cumple.',
+              'Questions are saved whole. One that depends on another is shown only when the condition is met.',
+            )}
           </p>
         </div>
       </header>
@@ -204,7 +207,7 @@ export function QuestionnaireEditor() {
               ? failure.message
               : failure.code === 'VALIDATION_FAILED'
                 ? failure.message
-                : 'No se pudo guardar el cuestionario.'
+                : t('No se pudo guardar el cuestionario.', 'The questionnaire could not be saved.')
           }
         />
       ) : null}
@@ -221,7 +224,7 @@ export function QuestionnaireEditor() {
           <div className="inline-fields">
             <div className="field">
               <label className="field__label" htmlFor="questionnaire-name">
-                Nombre
+                {t('Nombre', 'Name')}
               </label>
               <input
                 id="questionnaire-name"
@@ -234,7 +237,7 @@ export function QuestionnaireEditor() {
 
             <div className="field">
               <label className="field__label" htmlFor="questionnaire-scope">
-                Alcance
+                {t('Alcance', 'Scope')}
               </label>
               <select
                 id="questionnaire-scope"
@@ -248,15 +251,15 @@ export function QuestionnaireEditor() {
                   }
                 }}
               >
-                <option value="general">General</option>
-                <option value="job">Del puesto</option>
+                <option value="general">{t('General', 'General')}</option>
+                <option value="job">{t('Del puesto', 'For the job')}</option>
               </select>
             </div>
 
             {scope === 'job' ? (
               <div className="field">
                 <label className="field__label" htmlFor="questionnaire-template">
-                  Plantilla de puesto
+                  {t('Plantilla de puesto', 'Job template')}
                 </label>
                 <select
                   id="questionnaire-template"
@@ -264,7 +267,7 @@ export function QuestionnaireEditor() {
                   value={templateId}
                   onChange={(event) => setTemplateId(event.target.value)}
                 >
-                  <option value="">Elige una plantilla</option>
+                  <option value="">{t('Elige una plantilla', 'Choose a template')}</option>
                   {templates.map((template) => (
                     <option key={template.id} value={template.id}>
                       {template.name} · v{template.version}
@@ -291,10 +294,10 @@ export function QuestionnaireEditor() {
 
           <div className="form__actions">
             <button className="button button--quiet" type="button" onClick={addQuestion}>
-              <span className="button__label">Agregar pregunta</span>
+              <span className="button__label">{t('Agregar pregunta', 'Add question')}</span>
             </button>
             <Button type="submit" loading={busy}>
-              Guardar cuestionario
+              {t('Guardar cuestionario', 'Save questionnaire')}
             </Button>
           </div>
         </form>
@@ -325,26 +328,26 @@ function QuestionEditor({
   return (
     <section
       className={question.conditionEnabled ? 'panel question-editor question-editor--dependent' : 'panel question-editor'}
-      aria-label={`Pregunta ${index + 1}`}
+      aria-label={t(`Pregunta ${index + 1}`, `Question ${index + 1}`)}
     >
       <div className="question-editor__head">
-        <h2>Pregunta {index + 1}</h2>
+        <h2>{t('Pregunta', 'Question')} {index + 1}</h2>
         <div className="row-actions">
           <button type="button" className="link" onClick={() => onMove(-1)} disabled={index === 0}>
-            Subir
+            {t('Subir', 'Move up')}
           </button>
           <button type="button" className="link" onClick={() => onMove(1)} disabled={index === all.length - 1}>
-            Bajar
+            {t('Bajar', 'Move down')}
           </button>
           <button type="button" className="link" onClick={onRemove}>
-            Quitar
+            {t('Quitar', 'Remove')}
           </button>
         </div>
       </div>
 
       <div className="inline-fields">
         <div className="field">
-          <label className="field__label">Código</label>
+          <label className="field__label">{t('Código', 'Code')}</label>
           <input
             className="field__input"
             type="text"
@@ -354,7 +357,7 @@ function QuestionEditor({
         </div>
 
         <div className="field">
-          <label className="field__label">Tipo</label>
+          <label className="field__label">{t('Tipo', 'Type')}</label>
           <select
             className="field__input"
             value={question.kind}
@@ -370,7 +373,7 @@ function QuestionEditor({
       </div>
 
       <div className="field">
-        <label className="field__label">Pregunta</label>
+        <label className="field__label">{t('Pregunta', 'Question')}</label>
         <textarea
           className="field__input field__textarea"
           rows={2}
@@ -380,7 +383,7 @@ function QuestionEditor({
       </div>
 
       <div className="field">
-        <label className="field__label">Ayuda (opcional)</label>
+        <label className="field__label">{t('Ayuda (opcional)', 'Help (optional)')}</label>
         <input
           className="field__input"
           type="text"
@@ -391,7 +394,7 @@ function QuestionEditor({
 
       {choice ? (
         <div className="field">
-          <label className="field__label">Opciones, separadas por coma</label>
+          <label className="field__label">{t('Opciones, separadas por coma', 'Options, separated by commas')}</label>
           <input
             className="field__input"
             type="text"
@@ -408,7 +411,7 @@ function QuestionEditor({
             checked={question.required}
             onChange={(event) => onChange({ required: event.target.checked })}
           />
-          <span>Obligatoria</span>
+          <span>{t('Obligatoria', 'Mandatory')}</span>
         </label>
         <label className="choice__option">
           <input
@@ -416,7 +419,7 @@ function QuestionEditor({
             checked={question.knockout}
             onChange={(event) => onChange({ knockout: event.target.checked })}
           />
-          <span>Knockout</span>
+          <span>{t('Knockout', 'Knockout')}</span>
         </label>
         <label className="choice__option">
           <input
@@ -424,13 +427,13 @@ function QuestionEditor({
             checked={question.redFlag}
             onChange={(event) => onChange({ redFlag: event.target.checked })}
           />
-          <span>Bandera roja</span>
+          <span>{t('Bandera roja', 'Red flag')}</span>
         </label>
       </div>
 
       {question.knockout || question.redFlag ? (
         <div className="field">
-          <label className="field__label">Respuesta que dispara la bandera o el knockout</label>
+          <label className="field__label">{t('Respuesta que dispara la bandera o el knockout', 'Answer that triggers the flag or knockout')}</label>
           <input
             className="field__input"
             type="text"
@@ -438,7 +441,9 @@ function QuestionEditor({
             onChange={(event) => onChange({ expectedText: event.target.value })}
             placeholder="false"
           />
-          <p className="meta">Escribe el valor tal como llegaría: true, false, un número o un texto.</p>
+          <p className="meta">
+            {t('Escribe el valor tal como llegaría: true, false, un número o un texto.', 'Enter the value as it would arrive: true, false, a number or a text.')}
+          </p>
         </div>
       ) : null}
 
@@ -450,10 +455,12 @@ function QuestionEditor({
             disabled={parents.length === 0}
             onChange={(event) => onChange({ conditionEnabled: event.target.checked })}
           />
-          <span>Depende de otra pregunta</span>
+          <span>{t('Depende de otra pregunta', 'Depends on another question')}</span>
         </label>
         {parents.length === 0 ? (
-          <p className="meta">Agrega otra pregunta antes para poder escribir una condición.</p>
+          <p className="meta">
+            {t('Agrega otra pregunta antes para poder escribir una condición.', 'Add another question first to be able to write a condition.')}
+          </p>
         ) : null}
       </div>
 
@@ -461,23 +468,23 @@ function QuestionEditor({
         <>
           <div className="inline-fields">
             <div className="field">
-              <label className="field__label">Pregunta de la que depende</label>
+              <label className="field__label">{t('Pregunta de la que depende', 'Question it depends on')}</label>
               <select
                 className="field__input"
                 value={question.dependsOnCode}
                 onChange={(event) => onChange({ dependsOnCode: event.target.value })}
               >
-                <option value="">Elige una pregunta</option>
+                <option value="">{t('Elige una pregunta', 'Choose a question')}</option>
                 {parents.map((parent) => (
                   <option key={parent.key} value={parent.code}>
-                    {parent.code} · {parent.prompt || 'sin texto'}
+                    {parent.code} · {parent.prompt || t('sin texto', 'no text')}
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="field">
-              <label className="field__label">Condición</label>
+              <label className="field__label">{t('Condición', 'Condition')}</label>
               <select
                 className="field__input"
                 value={question.operator}
@@ -494,7 +501,7 @@ function QuestionEditor({
 
           {needsValue ? (
             <div className="field">
-              <label className="field__label">Valor</label>
+              <label className="field__label">{t('Valor', 'Value')}</label>
               <input
                 className="field__input"
                 type="text"
@@ -505,7 +512,7 @@ function QuestionEditor({
           ) : null}
 
           <p className="meta">
-            Se muestra si «{question.dependsOnCode || 'la pregunta'}»{' '}
+            {t('Se muestra si', 'Shown if')} «{question.dependsOnCode || t('la pregunta', 'the question')}»{' '}
             {operators.find((operator) => operator.value === question.operator)?.label}
             {needsValue ? ` ${question.valueText}` : ''}.
           </p>

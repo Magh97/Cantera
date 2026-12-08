@@ -21,6 +21,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateOnly, money } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 type ReportData =
   | { key: 'funnel'; data: FunnelReport }
@@ -45,13 +46,13 @@ interface ReportView {
 }
 
 const reports: { key: ReportKey; label: string }[] = [
-  { key: 'funnel', label: 'Embudo' },
-  { key: 'time-to-fill', label: 'Tiempo de cobertura' },
-  { key: 'cost-per-hire', label: 'Costo por contratación' },
-  { key: 'sources', label: 'Fuentes' },
-  { key: 'sla', label: 'SLA' },
-  { key: 'rejections', label: 'Rechazos' },
-  { key: 'terminations', label: 'Bajas' },
+  { key: 'funnel', label: t('Embudo', 'Funnel') },
+  { key: 'time-to-fill', label: t('Tiempo de cobertura', 'Time to fill') },
+  { key: 'cost-per-hire', label: t('Costo por contratación', 'Cost per hire') },
+  { key: 'sources', label: t('Fuentes', 'Sources') },
+  { key: 'sla', label: t('SLA', 'SLA') },
+  { key: 'rejections', label: t('Rechazos', 'Rejections') },
+  { key: 'terminations', label: t('Bajas', 'Terminations') },
 ]
 
 const percent = (value: number) => `${(value * 100).toFixed(1)} %`
@@ -124,9 +125,9 @@ export function ReportScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Reportes</h1>
+          <h1>{t('Reportes', 'Reports')}</h1>
           <p className="meta">
-            Siete lecturas del mismo periodo. Cada tabla declara su periodo y su definición.
+            {t('Siete lecturas del mismo periodo. Cada tabla declara su periodo y su definición.', 'Seven readings of the same period. Each table states its period and its definition.')}
           </p>
         </div>
         <div className="row-actions">
@@ -135,17 +136,17 @@ export function ReportScreen() {
             disabled={!view || loading}
             onClick={() => view && downloadCsv(`reporte-${key}.csv`, view.tables)}
           >
-            Exportar lo que se ve
+            {t('Exportar lo que se ve', 'Export what you see')}
           </Button>
         </div>
       </header>
 
       <section className="panel" aria-labelledby="range-title">
-        <h2 id="range-title">Periodo</h2>
+        <h2 id="range-title">{t('Periodo', 'Period')}</h2>
         <div className="inline-fields">
           <div className="field">
             <label className="field__label" htmlFor="report-from">
-              Desde
+              {t('Desde', 'From')}
             </label>
             <input
               id="report-from"
@@ -158,7 +159,7 @@ export function ReportScreen() {
           </div>
           <div className="field">
             <label className="field__label" htmlFor="report-to">
-              Hasta
+              {t('Hasta', 'To')}
             </label>
             <input
               id="report-to"
@@ -172,7 +173,7 @@ export function ReportScreen() {
         </div>
       </section>
 
-      <div className="tabs" role="tablist" aria-label="Reportes">
+      <div className="tabs" role="tablist" aria-label={t('Reportes', 'Reports')}>
         {reports.map((report) => (
           <button
             key={report.key}
@@ -193,7 +194,7 @@ export function ReportScreen() {
           message={
             failure.code === 'VALIDATION_FAILED'
               ? failure.message
-              : 'No se pudo leer el reporte.'
+              : t('No se pudo leer el reporte.', 'The report could not be read.')
           }
         />
       ) : null}
@@ -209,7 +210,7 @@ export function ReportScreen() {
         <section className="panel" aria-live="polite">
           <h2>{reports.find((report) => report.key === key)?.label}</h2>
           <p className="meta">
-            {dateOnly(entry.data.from)} a {dateOnly(entry.data.to)} · {view.definition}
+            {dateOnly(entry.data.from)} {t('a', 'to')} {dateOnly(entry.data.to)} · {view.definition}
           </p>
           <p className="meta">{view.summary}</p>
 
@@ -230,7 +231,7 @@ export function ReportScreen() {
                   {table.rows.length === 0 ? (
                     <tr>
                       <td colSpan={table.columns.length} className="meta">
-                        Este periodo no tiene filas para el reporte; amplía el rango o elige otro.
+                        {t('Este periodo no tiene filas para el reporte; amplía el rango o elige otro.', 'This period has no rows for the report; widen the range or choose another.')}
                       </td>
                     </tr>
                   ) : (
@@ -283,12 +284,12 @@ function viewFor(entry: ReportData): ReportView {
   switch (entry.key) {
     case 'funnel':
       return {
-        definition: 'Postulaciones creadas en el rango, por etapa alcanzada; la conversión es contra la etapa anterior.',
-        summary: `${count(entry.data.total)} postulaciones en el embudo.`,
+        definition: t('Postulaciones creadas en el rango, por etapa alcanzada; la conversión es contra la etapa anterior.', 'Applications created in the range, by stage reached; conversion is measured against the previous stage.'),
+        summary: t(`${count(entry.data.total)} postulaciones en el embudo.`, `${count(entry.data.total)} applications in the funnel.`),
         tables: [
           {
-            title: 'Embudo',
-            columns: ['Etapa', 'Postulaciones', 'Conversión'],
+            title: t('Embudo', 'Funnel'),
+            columns: [t('Etapa', 'Stage'), t('Postulaciones', 'Applications'), t('Conversión', 'Conversion')],
             numeric: [false, true, true],
             rows: entry.data.stages.map((stage) => [
               stage.stageName,
@@ -300,12 +301,12 @@ function viewFor(entry: ReportData): ReportView {
       }
     case 'time-to-fill':
       return {
-        definition: 'Días hábiles de la aprobación de la solicitud al contrato registrado, por vacante.',
-        summary: `${count(entry.data.hires)} contrataciones · promedio ${decimal(entry.data.averageBusinessDays)} días hábiles.`,
+        definition: t('Días hábiles de la aprobación de la solicitud al contrato registrado, por vacante.', 'Business days from request approval to registered contract, per vacancy.'),
+        summary: t(`${count(entry.data.hires)} contrataciones · promedio ${decimal(entry.data.averageBusinessDays)} días hábiles.`, `${count(entry.data.hires)} hires · average of ${decimal(entry.data.averageBusinessDays)} business days.`),
         tables: [
           {
-            title: 'Tiempo de cobertura',
-            columns: ['Vacante', 'Contrataciones', 'Días hábiles (promedio)'],
+            title: t('Tiempo de cobertura', 'Time to fill'),
+            columns: [t('Vacante', 'Vacancy'), t('Contrataciones', 'Hires'), t('Días hábiles (promedio)', 'Business days (average)')],
             numeric: [false, true, true],
             rows: entry.data.vacancies.map((row) => [
               row.vacancyTitle,
@@ -317,12 +318,12 @@ function viewFor(entry: ReportData): ReportView {
       }
     case 'cost-per-hire':
       return {
-        definition: 'Costo de publicación de la vacante entre sus contrataciones del rango.',
-        summary: `${count(entry.data.hires)} contrataciones · ${money(entry.data.totalCost)} de costo · ${money(entry.data.costPerHire)} por contratación.`,
+        definition: t('Costo de publicación de la vacante entre sus contrataciones del rango.', 'Publication cost of the vacancy divided by its hires in the range.'),
+        summary: t(`${count(entry.data.hires)} contrataciones · ${money(entry.data.totalCost)} de costo · ${money(entry.data.costPerHire)} por contratación.`, `${count(entry.data.hires)} hires · ${money(entry.data.totalCost)} in cost · ${money(entry.data.costPerHire)} per hire.`),
         tables: [
           {
-            title: 'Costo por contratación',
-            columns: ['Vacante', 'Contrataciones', 'Costo', 'Costo por contratación'],
+            title: t('Costo por contratación', 'Cost per hire'),
+            columns: [t('Vacante', 'Vacancy'), t('Contrataciones', 'Hires'), t('Costo', 'Cost'), t('Costo por contratación', 'Cost per hire')],
             numeric: [false, true, true, true],
             rows: entry.data.vacancies.map((row) => [
               row.vacancyTitle,
@@ -335,12 +336,12 @@ function viewFor(entry: ReportData): ReportView {
       }
     case 'sources':
       return {
-        definition: 'Postulaciones creadas en el rango por canal, con entrevistas y contrataciones.',
-        summary: `${count(entry.data.applications)} postulaciones repartidas por canal.`,
+        definition: t('Postulaciones creadas en el rango por canal, con entrevistas y contrataciones.', 'Applications created in the range by channel, with interviews and hires.'),
+        summary: t(`${count(entry.data.applications)} postulaciones repartidas por canal.`, `${count(entry.data.applications)} applications spread across channels.`),
         tables: [
           {
-            title: 'Fuentes',
-            columns: ['Canal', 'Postulaciones', 'Entrevistas', 'Contrataciones', 'Tasa de contratación'],
+            title: t('Fuentes', 'Sources'),
+            columns: [t('Canal', 'Channel'), t('Postulaciones', 'Applications'), t('Entrevistas', 'Interviews'), t('Contrataciones', 'Hires'), t('Tasa de contratación', 'Hire rate')],
             numeric: [false, true, true, true, true],
             rows: entry.data.sources.map((row) => [
               row.channelName,
@@ -354,18 +355,18 @@ function viewFor(entry: ReportData): ReportView {
       }
     case 'sla':
       return {
-        definition: 'Estancias que terminaron en el rango: mediana de días hábiles contra el objetivo; vencidas son las activas que ya lo pasaron.',
-        summary: `${count(entry.data.overdue)} postulaciones vencidas hoy.`,
+        definition: t('Estancias que terminaron en el rango: mediana de días hábiles contra el objetivo; vencidas son las activas que ya lo pasaron.', 'Stays that ended in the range: median business days against the target; overdue are the active ones that already passed it.'),
+        summary: t(`${count(entry.data.overdue)} postulaciones vencidas hoy.`, `${count(entry.data.overdue)} applications overdue today.`),
         tables: [
           {
-            title: 'Cumplimiento por etapa',
-            columns: ['Etapa', 'Objetivo (días)', 'Mediana (días)', 'Dentro del objetivo', 'Vencidas'],
+            title: t('Cumplimiento por etapa', 'Compliance by stage'),
+            columns: [t('Etapa', 'Stage'), t('Objetivo (días)', 'Target (days)'), t('Mediana (días)', 'Median (days)'), t('Dentro del objetivo', 'Within target'), t('Vencidas', 'Overdue')],
             numeric: [false, true, true, true, true],
             rows: entry.data.stages.map((row) => [
               row.stageName,
               count(row.targetDays),
               decimal(row.medianActualDays),
-              `${count(row.withinTarget)} de ${count(row.applications)} (${percent(row.withinRate)})`,
+              t(`${count(row.withinTarget)} de ${count(row.applications)} (${percent(row.withinRate)})`, `${count(row.withinTarget)} of ${count(row.applications)} (${percent(row.withinRate)})`),
               count(row.overdue),
             ]),
           },
@@ -373,12 +374,12 @@ function viewFor(entry: ReportData): ReportView {
       }
     case 'rejections':
       return {
-        definition: 'Rechazos del rango por motivo y etapa de salida.',
-        summary: `${count(entry.data.total)} rechazos en el periodo.`,
+        definition: t('Rechazos del rango por motivo y etapa de salida.', 'Rejections in the range by reason and exit stage.'),
+        summary: t(`${count(entry.data.total)} rechazos en el periodo.`, `${count(entry.data.total)} rejections in the period.`),
         tables: [
           {
-            title: 'Rechazos',
-            columns: ['Motivo', 'Etapa', 'Casos'],
+            title: t('Rechazos', 'Rejections'),
+            columns: [t('Motivo', 'Reason'), t('Etapa', 'Stage'), t('Casos', 'Cases')],
             numeric: [false, false, true],
             rows: entry.data.rejections.map((row) => [row.reasonName, row.stageName, count(row.count)]),
           },
@@ -386,12 +387,12 @@ function viewFor(entry: ReportData): ReportView {
       }
     default:
       return {
-        definition: 'Bajas del periodo por tipo, unidad y mes.',
-        summary: `${count(entry.data.total)} bajas · ${count(entry.data.voluntary)} voluntarias · ${count(entry.data.involuntary)} involuntarias.`,
+        definition: t('Bajas del periodo por tipo, unidad y mes.', 'Terminations in the period by type, unit and month.'),
+        summary: t(`${count(entry.data.total)} bajas · ${count(entry.data.voluntary)} voluntarias · ${count(entry.data.involuntary)} involuntarias.`, `${count(entry.data.total)} terminations · ${count(entry.data.voluntary)} voluntary · ${count(entry.data.involuntary)} involuntary.`),
         tables: [
           {
-            title: 'Por unidad',
-            columns: ['Unidad', 'Voluntarias', 'Involuntarias', 'Total'],
+            title: t('Por unidad', 'By unit'),
+            columns: [t('Unidad', 'Unit'), t('Voluntarias', 'Voluntary'), t('Involuntarias', 'Involuntary'), t('Total', 'Total')],
             numeric: [false, true, true, true],
             rows: entry.data.units.map((row) => [
               row.unitName,
@@ -401,8 +402,8 @@ function viewFor(entry: ReportData): ReportView {
             ]),
           },
           {
-            title: 'Por mes',
-            columns: ['Mes', 'Voluntarias', 'Involuntarias', 'Total'],
+            title: t('Por mes', 'By month'),
+            columns: [t('Mes', 'Month'), t('Voluntarias', 'Voluntary'), t('Involuntarias', 'Involuntary'), t('Total', 'Total')],
             numeric: [false, true, true, true],
             rows: entry.data.months.map((row) => [
               row.month,

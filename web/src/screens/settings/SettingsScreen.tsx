@@ -20,23 +20,24 @@ import {
 import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { t } from '../../i18n/language'
 
 type Tab = 'organization' | 'operation' | 'smtp' | 'oidc' | 'stages' | 'templates' | 'export'
 
 const tabs: { key: Tab; label: string }[] = [
-  { key: 'organization', label: 'Organización' },
-  { key: 'operation', label: 'Operación' },
-  { key: 'smtp', label: 'Correo' },
-  { key: 'oidc', label: 'Directorio' },
-  { key: 'stages', label: 'Etapas y SLA' },
-  { key: 'templates', label: 'Plantillas' },
-  { key: 'export', label: 'Exportación' },
+  { key: 'organization', label: t('Organización', 'Organization') },
+  { key: 'operation', label: t('Operación', 'Operation') },
+  { key: 'smtp', label: t('Correo', 'Email') },
+  { key: 'oidc', label: t('Directorio', 'Directory') },
+  { key: 'stages', label: t('Etapas y SLA', 'Stages and SLA') },
+  { key: 'templates', label: t('Plantillas', 'Templates') },
+  { key: 'export', label: t('Exportación', 'Export') },
 ]
 
 const kindLabel: Record<PipelineStage['kind'], string> = {
-  active: 'Activa',
-  rejected: 'Rechazo',
-  withdrawn: 'Retiro',
+  active: t('Activa', 'Active'),
+  rejected: t('Rechazo', 'Rejection'),
+  withdrawn: t('Retiro', 'Withdrawal'),
 }
 
 /**
@@ -287,7 +288,7 @@ export function SettingsScreen() {
           ? error
           : new ApiFailure({
               code: 'UNEXPECTED_RESPONSE',
-              message: 'No se pudo descargar la exportación.',
+              message: t('No se pudo descargar la exportación.', 'The export could not be downloaded.'),
               correlationId: '',
             }),
       )
@@ -300,10 +301,10 @@ export function SettingsScreen() {
     return (
       <article className="page">
         <header className="page__head">
-          <h1>Configuración</h1>
+          <h1>{t('Configuración', 'Settings')}</h1>
         </header>
         <div className="empty">
-          <p>Solo un administrador cambia la configuración de la instalación.</p>
+          <p>{t('Solo un administrador cambia la configuración de la instalación.', 'Only an administrator can change the installation settings.')}</p>
         </div>
       </article>
     )
@@ -313,21 +314,20 @@ export function SettingsScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Configuración</h1>
+          <h1>{t('Configuración', 'Settings')}</h1>
           <p className="meta">
-            La organización, los números de operación, el correo, el SLA de cada etapa y las plantillas.
-            Los cambios aplican en la siguiente operación, sin reiniciar.
+            {t('La organización, los números de operación, el correo, el SLA de cada etapa y las plantillas. Los cambios aplican en la siguiente operación, sin reiniciar.', 'The organization, the operating numbers, email, the SLA of each stage and the templates. Changes apply on the next operation, without a restart.')}
           </p>
         </div>
         <div className="row-actions">
           <Link className="button button--quiet" to="/administracion/licencia">
-            <span className="button__label">Licencia</span>
+            <span className="button__label">{t('Licencia', 'License')}</span>
           </Link>
           <Link className="button button--quiet" to="/administracion/auditoria">
-            <span className="button__label">Auditoría</span>
+            <span className="button__label">{t('Auditoría', 'Audit')}</span>
           </Link>
           <Button loading={busy} onClick={() => void save()}>
-            Guardar los cambios
+            {t('Guardar los cambios', 'Save changes')}
           </Button>
         </div>
       </header>
@@ -338,12 +338,12 @@ export function SettingsScreen() {
           message={
             failure.code === 'VALIDATION_FAILED'
               ? failure.message
-              : 'No se pudo guardar la configuración.'
+              : t('No se pudo guardar la configuración.', 'The settings could not be saved.')
           }
         />
       ) : null}
 
-      {saved ? <p className="meta">Configuración guardada.</p> : null}
+      {saved ? <p className="meta">{t('Configuración guardada.', 'Settings saved.')}</p> : null}
 
       {loading ? (
         <div className="sheet-loading" aria-busy="true">
@@ -354,7 +354,7 @@ export function SettingsScreen() {
 
       {!loading && settings ? (
         <>
-          <div className="tabs" role="tablist" aria-label="Secciones de configuración">
+          <div className="tabs" role="tablist" aria-label={t('Secciones de configuración', 'Settings sections')}>
             {tabs.map((item) => (
               <button
                 key={item.key}
@@ -371,11 +371,11 @@ export function SettingsScreen() {
 
           {tab === 'organization' ? (
             <section className="panel" aria-labelledby="organization-title">
-              <h2 id="organization-title">Organización</h2>
+              <h2 id="organization-title">{t('Organización', 'Organization')}</h2>
               <div className="inline-fields">
                 <div className="field">
                   <label className="field__label" htmlFor="settings-legal">
-                    Razón social
+                    {t('Razón social', 'Legal name')}
                   </label>
                   <input
                     id="settings-legal"
@@ -399,7 +399,7 @@ export function SettingsScreen() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="settings-timezone">
-                    Zona horaria
+                    {t('Zona horaria', 'Time zone')}
                   </label>
                   <input
                     id="settings-timezone"
@@ -411,7 +411,7 @@ export function SettingsScreen() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="settings-currency">
-                    Moneda
+                    {t('Moneda', 'Currency')}
                   </label>
                   <input
                     id="settings-currency"
@@ -425,7 +425,7 @@ export function SettingsScreen() {
               </div>
               <div className="field">
                 <label className="field__label" htmlFor="settings-logo">
-                  Logo (URL)
+                  {t('Logo (URL)', 'Logo (URL)')}
                 </label>
                 <input
                   id="settings-logo"
@@ -434,18 +434,18 @@ export function SettingsScreen() {
                   value={logoKey}
                   onChange={(event) => setLogoKey(event.target.value)}
                 />
-                <p className="meta">Se muestra en la cabecera y en los correos cuando es una URL.</p>
+                <p className="meta">{t('Se muestra en la cabecera y en los correos cuando es una URL.', 'It appears in the header and in emails when it is a URL.')}</p>
               </div>
             </section>
           ) : null}
 
           {tab === 'operation' ? (
             <section className="panel" aria-labelledby="operation-title">
-              <h2 id="operation-title">Operación</h2>
+              <h2 id="operation-title">{t('Operación', 'Operation')}</h2>
               <div className="inline-fields">
                 <div className="field">
                   <label className="field__label" htmlFor="settings-offer">
-                    Vigencia de la oferta (días)
+                    {t('Vigencia de la oferta (días)', 'Offer validity (days)')}
                   </label>
                   <input
                     id="settings-offer"
@@ -459,7 +459,7 @@ export function SettingsScreen() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="settings-retention">
-                    Retención de candidatos (meses)
+                    {t('Retención de candidatos (meses)', 'Candidate retention (months)')}
                   </label>
                   <input
                     id="settings-retention"
@@ -473,7 +473,7 @@ export function SettingsScreen() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="settings-sla">
-                    SLA por omisión (días hábiles)
+                    {t('SLA por omisión (días hábiles)', 'Default SLA (business days)')}
                   </label>
                   <input
                     id="settings-sla"
@@ -487,7 +487,7 @@ export function SettingsScreen() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="settings-levels">
-                    Niveles de aprobación
+                    {t('Niveles de aprobación', 'Approval levels')}
                   </label>
                   <select
                     id="settings-levels"
@@ -495,8 +495,8 @@ export function SettingsScreen() {
                     value={approvalLevels}
                     onChange={(event) => setApprovalLevels(event.target.value)}
                   >
-                    <option value="1">Uno</option>
-                    <option value="2">Dos</option>
+                    <option value="1">{t('Uno', 'One')}</option>
+                    <option value="2">{t('Dos', 'Two')}</option>
                   </select>
                 </div>
               </div>
@@ -505,11 +505,11 @@ export function SettingsScreen() {
 
           {tab === 'smtp' ? (
             <section className="panel" aria-labelledby="smtp-title">
-              <h2 id="smtp-title">Correo saliente</h2>
+              <h2 id="smtp-title">{t('Correo saliente', 'Outgoing email')}</h2>
               <div className="inline-fields">
                 <div className="field">
                   <label className="field__label" htmlFor="settings-smtp-host">
-                    Servidor
+                    {t('Servidor', 'Server')}
                   </label>
                   <input
                     id="settings-smtp-host"
@@ -521,7 +521,7 @@ export function SettingsScreen() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="settings-smtp-port">
-                    Puerto
+                    {t('Puerto', 'Port')}
                   </label>
                   <input
                     id="settings-smtp-port"
@@ -535,7 +535,7 @@ export function SettingsScreen() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="settings-smtp-user">
-                    Usuario
+                    {t('Usuario', 'User')}
                   </label>
                   <input
                     id="settings-smtp-user"
@@ -547,14 +547,18 @@ export function SettingsScreen() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="settings-smtp-secret">
-                    Contraseña
+                    {t('Contraseña', 'Password')}
                   </label>
                   <input
                     id="settings-smtp-secret"
                     className="field__input"
                     type="password"
                     autoComplete="new-password"
-                    placeholder={settings.smtpHasSecret ? 'Hay una guardada; escribe para reemplazarla' : ''}
+                    placeholder={
+                      settings.smtpHasSecret
+                        ? t('Hay una guardada; escribe para reemplazarla', 'One is already saved; type to replace it')
+                        : ''
+                    }
                     value={smtpSecret}
                     onChange={(event) => setSmtpSecret(event.target.value)}
                   />
@@ -563,7 +567,7 @@ export function SettingsScreen() {
               <div className="inline-fields">
                 <div className="field">
                   <label className="field__label" htmlFor="settings-smtp-sender">
-                    Remitente
+                    {t('Remitente', 'Sender')}
                   </label>
                   <input
                     id="settings-smtp-sender"
@@ -575,7 +579,7 @@ export function SettingsScreen() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="settings-smtp-reply">
-                    Responder a
+                    {t('Responder a', 'Reply to')}
                   </label>
                   <input
                     id="settings-smtp-reply"
@@ -589,15 +593,18 @@ export function SettingsScreen() {
 
               <div className="form__actions">
                 <Button loading={busy} onClick={() => void sendTest()}>
-                  Guardar y enviar prueba
+                  {t('Guardar y enviar prueba', 'Save and send test')}
                 </Button>
               </div>
 
               {smtpResult ? (
                 <p className={smtpResult.sent ? 'meta' : 'notice__message'}>
                   {smtpResult.sent
-                    ? 'El servidor aceptó el mensaje de prueba.'
-                    : `El servidor rechazó la prueba: ${smtpResult.errorCode ?? 'error'} · ${smtpResult.detail ?? ''}`}
+                    ? t('El servidor aceptó el mensaje de prueba.', 'The server accepted the test message.')
+                    : t(
+                        `El servidor rechazó la prueba: ${smtpResult.errorCode ?? 'error'} · ${smtpResult.detail ?? ''}`,
+                        `The server rejected the test: ${smtpResult.errorCode ?? 'error'} · ${smtpResult.detail ?? ''}`,
+                      )}
                 </p>
               ) : null}
             </section>
@@ -605,16 +612,15 @@ export function SettingsScreen() {
 
           {tab === 'oidc' ? (
             <section className="panel" aria-labelledby="oidc-title">
-              <h2 id="oidc-title">Directorio</h2>
+              <h2 id="oidc-title">{t('Directorio', 'Directory')}</h2>
               <p className="meta">
-                Si el tenant tiene un proveedor OIDC, el acceso ofrece “Entrar con el directorio”. El
-                secreto se escribe y no se vuelve a leer.
+                {t('Si el tenant tiene un proveedor OIDC, el acceso ofrece “Entrar con el directorio”. El secreto se escribe y no se vuelve a leer.', 'If the tenant has an OIDC provider, the sign-in page offers “Sign in with the directory”. The secret is written and never read back.')}
               </p>
 
               <div className="inline-fields">
                 <div className="field">
                   <label className="field__label" htmlFor="settings-oidc-issuer">
-                    Emisor
+                    {t('Emisor', 'Issuer')}
                   </label>
                   <input
                     id="settings-oidc-issuer"
@@ -627,7 +633,7 @@ export function SettingsScreen() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="settings-oidc-client">
-                    Cliente
+                    {t('Cliente', 'Client')}
                   </label>
                   <input
                     id="settings-oidc-client"
@@ -641,42 +647,45 @@ export function SettingsScreen() {
 
               <div className="field">
                 <label className="field__label" htmlFor="settings-oidc-secret">
-                  Secreto
+                  {t('Secreto', 'Secret')}
                 </label>
                 <input
                   id="settings-oidc-secret"
                   className="field__input"
                   type="password"
                   autoComplete="new-password"
-                  placeholder={settings.oidcHasSecret ? 'Hay uno guardado; escribe para reemplazarlo' : ''}
+                  placeholder={
+                    settings.oidcHasSecret
+                      ? t('Hay uno guardado; escribe para reemplazarlo', 'One is already saved; type to replace it')
+                      : ''
+                  }
                   value={oidcSecret}
                   onChange={(event) => setOidcSecret(event.target.value)}
                 />
               </div>
 
               <p className="meta">
-                El botón del directorio aparece en el acceso solo cuando el emisor y el cliente están
-                guardados. Vaciar el emisor apaga el directorio.
+                {t('El botón del directorio aparece en el acceso solo cuando el emisor y el cliente están guardados. Vaciar el emisor apaga el directorio.', 'The directory button appears on the sign-in page only when the issuer and the client are saved. Clearing the issuer turns the directory off.')}
               </p>
             </section>
           ) : null}
 
           {tab === 'stages' ? (
             <section className="panel" aria-labelledby="stages-title">
-              <h2 id="stages-title">Etapas y SLA</h2>
+              <h2 id="stages-title">{t('Etapas y SLA', 'Stages and SLA')}</h2>
               <p className="meta">
-                El objetivo es en días hábiles; una postulación que lo pasa aparece vencida en el embudo.
+                {t('El objetivo es en días hábiles; una postulación que lo pasa aparece vencida en el embudo.', 'The target is in business days; an application that passes it appears overdue in the funnel.')}
               </p>
               <table className="table">
                 <thead>
                   <tr>
-                    <th scope="col">Etapa</th>
-                    <th scope="col">Tipo</th>
-                    <th scope="col">Nombre</th>
+                    <th scope="col">{t('Etapa', 'Stage')}</th>
+                    <th scope="col">{t('Tipo', 'Kind')}</th>
+                    <th scope="col">{t('Nombre', 'Name')}</th>
                     <th scope="col" className="table__number">
-                      SLA (días)
+                      {t('SLA (días)', 'SLA (days)')}
                     </th>
-                    <th scope="col">Acción</th>
+                    <th scope="col">{t('Acción', 'Action')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -691,7 +700,7 @@ export function SettingsScreen() {
                           <input
                             className="field__input"
                             type="text"
-                            aria-label={`Nombre de ${stage.key}`}
+                            aria-label={t(`Nombre de ${stage.key}`, `Name of ${stage.key}`)}
                             value={draft.name}
                             onChange={(event) =>
                               setStageDrafts((current) => ({
@@ -707,7 +716,7 @@ export function SettingsScreen() {
                             type="number"
                             min={1}
                             max={30}
-                            aria-label={`SLA de ${stage.key}`}
+                            aria-label={t(`SLA de ${stage.key}`, `SLA of ${stage.key}`)}
                             value={draft.slaDays}
                             onChange={(event) =>
                               setStageDrafts((current) => ({
@@ -719,7 +728,7 @@ export function SettingsScreen() {
                         </td>
                         <td>
                           <Button variant="quiet" loading={busy} onClick={() => void saveStage(stage)}>
-                            Guardar
+                            {t('Guardar', 'Save')}
                           </Button>
                         </td>
                       </tr>
@@ -732,23 +741,22 @@ export function SettingsScreen() {
 
           {tab === 'templates' ? (
             <section className="panel" aria-labelledby="templates-title">
-              <h2 id="templates-title">Plantillas de correo</h2>
+              <h2 id="templates-title">{t('Plantillas de correo', 'Email templates')}</h2>
               <p className="meta">
-                Una variable desconocida se envía visible; el texto del asunto y del cuerpo se guarda tal
-                como se escribe.
+                {t('Una variable desconocida se envía visible; el texto del asunto y del cuerpo se guarda tal como se escribe.', 'An unknown variable is sent visible; the subject and body text are saved exactly as written.')}
               </p>
 
               {templates.map((template) => (
                 <article className="panel" key={template.id}>
                   <p className="mono">
-                    {template.key} · {template.locale} {template.active ? '' : '· inactiva'}
+                    {template.key} · {template.locale} {template.active ? '' : t('· inactiva', '· inactive')}
                   </p>
 
                   {editing === template.id ? (
                     <>
                       <div className="field">
                         <label className="field__label" htmlFor={`subject-${template.id}`}>
-                          Asunto
+                          {t('Asunto', 'Subject')}
                         </label>
                         <input
                           id={`subject-${template.id}`}
@@ -762,7 +770,7 @@ export function SettingsScreen() {
                       </div>
                       <div className="field">
                         <label className="field__label" htmlFor={`body-${template.id}`}>
-                          Cuerpo
+                          {t('Cuerpo', 'Body')}
                         </label>
                         <textarea
                           id={`body-${template.id}`}
@@ -782,14 +790,14 @@ export function SettingsScreen() {
                             setTemplateDraft((current) => ({ ...current, active: event.target.checked }))
                           }
                         />
-                        <span>Activa</span>
+                        <span>{t('Activa', 'Active')}</span>
                       </label>
                       <div className="form__actions">
                         <Button loading={busy} onClick={() => void saveTemplate(template)}>
-                          Guardar la plantilla
+                          {t('Guardar la plantilla', 'Save template')}
                         </Button>
                         <Button variant="quiet" onClick={() => setEditing(null)}>
-                          Cancelar
+                          {t('Cancelar', 'Cancel')}
                         </Button>
                       </div>
                     </>
@@ -797,7 +805,7 @@ export function SettingsScreen() {
                     <>
                       <p>{template.subject}</p>
                       <Button variant="quiet" onClick={() => editTemplate(template)}>
-                        Editar
+                        {t('Editar', 'Edit')}
                       </Button>
                     </>
                   )}
@@ -805,11 +813,11 @@ export function SettingsScreen() {
               ))}
 
               <article className="panel" aria-labelledby="new-template-title">
-                <h3 id="new-template-title">Nueva plantilla</h3>
+                <h3 id="new-template-title">{t('Nueva plantilla', 'New template')}</h3>
                 <div className="inline-fields">
                   <div className="field">
                     <label className="field__label" htmlFor="new-template-key">
-                      Clave
+                      {t('Clave', 'Key')}
                     </label>
                     <input
                       id="new-template-key"
@@ -821,7 +829,7 @@ export function SettingsScreen() {
                   </div>
                   <div className="field">
                     <label className="field__label" htmlFor="new-template-locale">
-                      Idioma
+                      {t('Idioma', 'Language')}
                     </label>
                     <input
                       id="new-template-locale"
@@ -836,7 +844,7 @@ export function SettingsScreen() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="new-template-subject">
-                    Asunto
+                    {t('Asunto', 'Subject')}
                   </label>
                   <input
                     id="new-template-subject"
@@ -850,7 +858,7 @@ export function SettingsScreen() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="new-template-body">
-                    Cuerpo
+                    {t('Cuerpo', 'Body')}
                   </label>
                   <textarea
                     id="new-template-body"
@@ -862,7 +870,7 @@ export function SettingsScreen() {
                 </div>
                 <div className="form__actions">
                   <Button loading={busy} onClick={() => void addTemplate()}>
-                    Crear la plantilla
+                    {t('Crear la plantilla', 'Create template')}
                   </Button>
                 </div>
               </article>
@@ -871,17 +879,16 @@ export function SettingsScreen() {
 
           {tab === 'export' ? (
             <section className="panel" aria-labelledby="export-title">
-              <h2 id="export-title">Exportación</h2>
+              <h2 id="export-title">{t('Exportación', 'Export')}</h2>
               <p className="meta">
-                Un zip con candidatos, postulaciones y contratos en CSV, los archivos almacenados y un
-                manifiesto de conteos.
+                {t('Un zip con candidatos, postulaciones y contratos en CSV, los archivos almacenados y un manifiesto de conteos.', 'A zip with candidates, applications and contracts in CSV, the stored files and a manifest of counts.')}
               </p>
               <div className="form__actions">
                 <Button loading={busy} onClick={() => void runExport()}>
-                  Descargar la exportación
+                  {t('Descargar la exportación', 'Download the export')}
                 </Button>
               </div>
-              {exported ? <p className="meta">El zip se descargó con el manifiesto.</p> : null}
+              {exported ? <p className="meta">{t('El zip se descargó con el manifiesto.', 'The zip was downloaded with the manifest.')}</p> : null}
             </section>
           ) : null}
         </>

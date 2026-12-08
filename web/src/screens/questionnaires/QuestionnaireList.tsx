@@ -5,6 +5,7 @@ import { listQuestionnaires, type QuestionnaireListItem } from '../../api/questi
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { t } from '../../i18n/language'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
 
 /**
@@ -43,13 +44,15 @@ export function QuestionnaireList() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Cuestionarios</h1>
+          <h1>{t('Cuestionarios', 'Questionnaires')}</h1>
           <p className="meta">
-            El general y el de cada plantilla, con sus versiones. Editar uno en uso crea la versión
-            siguiente y deja la anterior intacta.
+            {t(
+              'El general y el de cada plantilla, con sus versiones. Editar uno en uso crea la versión siguiente y deja la anterior intacta.',
+              'The general one and one per template, with their versions. Editing one in use creates the next version and leaves the previous one untouched.',
+            )}
           </p>
         </div>
-        <Button onClick={() => navigate('/catalogos/cuestionarios/nuevo')}>Nuevo cuestionario</Button>
+        <Button onClick={() => navigate('/catalogos/cuestionarios/nuevo')}>{t('Nuevo cuestionario', 'New questionnaire')}</Button>
       </header>
 
       <CatalogsNav />
@@ -59,8 +62,8 @@ export function QuestionnaireList() {
           failure={failure}
           message={
             failure.code === 'NETWORK_UNREACHABLE'
-              ? 'Sin conexión con el servidor.'
-              : 'No se pudieron leer los cuestionarios.'
+              ? t('Sin conexión con el servidor.', 'No connection to the server.')
+              : t('No se pudieron leer los cuestionarios.', 'The questionnaires could not be read.')
           }
         />
       ) : null}
@@ -74,21 +77,21 @@ export function QuestionnaireList() {
 
       {!loading && items.length === 0 ? (
         <div className="empty">
-          <p>No hay cuestionarios. El general es el primero que conviene crear.</p>
+          <p>{t('No hay cuestionarios. El general es el primero que conviene crear.', 'There are no questionnaires. The general one is the first worth creating.')}</p>
         </div>
       ) : null}
 
       {!loading && items.length > 0 ? (
         <table className="table">
-          <caption className="visually-hidden">Cuestionarios, versiones y preguntas</caption>
+          <caption className="visually-hidden">{t('Cuestionarios, versiones y preguntas', 'Questionnaires, versions and questions')}</caption>
           <thead>
             <tr>
-              <th scope="col">Nombre</th>
-              <th scope="col">Alcance</th>
-              <th scope="col">Versión</th>
-              <th scope="col">Preguntas</th>
-              <th scope="col">Condiciones</th>
-              <th scope="col">Estado</th>
+              <th scope="col">{t('Nombre', 'Name')}</th>
+              <th scope="col">{t('Alcance', 'Scope')}</th>
+              <th scope="col">{t('Versión', 'Version')}</th>
+              <th scope="col">{t('Preguntas', 'Questions')}</th>
+              <th scope="col">{t('Condiciones', 'Conditions')}</th>
+              <th scope="col">{t('Estado', 'Status')}</th>
             </tr>
           </thead>
           <tbody>
@@ -99,17 +102,17 @@ export function QuestionnaireList() {
                     {item.name}
                   </Link>
                 </td>
-                <td>{item.scope === 'general' ? 'General' : 'Del puesto'}</td>
+                <td>{item.scope === 'general' ? t('General', 'General') : t('Del puesto', 'For the job')}</td>
                 <td className="mono">{item.version}</td>
                 <td className="mono">{item.questionCount}</td>
                 <td className="mono">{item.conditionCount}</td>
                 <td>
                   {item.active ? (
-                    <span className="chip chip--open">Activa</span>
+                    <span className="chip chip--open">{t('Activa', 'Active')}</span>
                   ) : (
-                    <span className="chip">Histórica</span>
+                    <span className="chip">{t('Histórica', 'Historical')}</span>
                   )}
-                  {item.inUse ? <span className="meta"> · en uso</span> : null}
+                  {item.inUse ? <span className="meta"> · {t('en uso', 'in use')}</span> : null}
                 </td>
               </tr>
             ))}

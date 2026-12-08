@@ -5,6 +5,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
+import { t } from '../../i18n/language'
 import { CatalogsNav } from './CatalogsNav'
 
 /**
@@ -58,26 +59,33 @@ export function ChannelsScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Canales</h1>
+          <h1>{t('Canales', 'Channels')}</h1>
           <p className="meta">
-            Dónde se publica una vacante. El sistema no publica por ti: registra el texto y dónde lo
-            pegaste.
+            {t(
+              'Dónde se publica una vacante. El sistema no publica por ti: registra el texto y dónde lo pegaste.',
+              'Where a vacancy is published. The system does not publish for you: it records the text and where you pasted it.',
+            )}
           </p>
         </div>
       </header>
 
       <CatalogsNav />
 
-      {failure ? <ErrorNotice failure={failure} message="No se pudo completar la operación de canales." /> : null}
+      {failure ? (
+        <ErrorNotice
+          failure={failure}
+          message={t('No se pudo completar la operación de canales.', 'The channels operation could not be completed.')}
+        />
+      ) : null}
 
       <table className="table">
-        <caption className="visually-hidden">Canales de publicación</caption>
+        <caption className="visually-hidden">{t('Canales de publicación', 'Publication channels')}</caption>
         <thead>
           <tr>
-            <th scope="col">Clave</th>
-            <th scope="col">Nombre</th>
-            <th scope="col">Origen</th>
-            <th scope="col">Estado</th>
+            <th scope="col">{t('Clave', 'Key')}</th>
+            <th scope="col">{t('Nombre', 'Name')}</th>
+            <th scope="col">{t('Origen', 'Source')}</th>
+            <th scope="col">{t('Estado', 'Status')}</th>
             <th scope="col" />
           </tr>
         </thead>
@@ -86,11 +94,11 @@ export function ChannelsScreen() {
             <tr key={channel.id}>
               <td className="mono">{channel.key}</td>
               <td>{channel.name}</td>
-              <td>{channel.builtin ? 'Del sistema' : 'Propio'}</td>
-              <td>{channel.active ? 'Vigente' : 'Retirado'}</td>
+              <td>{channel.builtin ? t('Del sistema', 'Built-in') : t('Propio', 'Custom')}</td>
+              <td>{channel.active ? t('Vigente', 'Active') : t('Retirado', 'Retired')}</td>
               <td className="table__number">
                 <Button variant="quiet" onClick={() => void toggle(channel)}>
-                  {channel.active ? 'Retirar' : 'Reactivar'}
+                  {channel.active ? t('Retirar', 'Retire') : t('Reactivar', 'Reactivate')}
                 </Button>
               </td>
             </tr>
@@ -99,14 +107,14 @@ export function ChannelsScreen() {
       </table>
 
       <form className="form" onSubmit={add}>
-        <h2>Agregar un canal propio</h2>
+        <h2>{t('Agregar un canal propio', 'Add a custom channel')}</h2>
         <div className="form__row">
-          <Field label="Clave" type="text" value={key} onChange={setKey} autoComplete="off" />
-          <Field label="Nombre" type="text" value={name} onChange={setName} autoComplete="off" />
+          <Field label={t('Clave', 'Key')} type="text" value={key} onChange={setKey} autoComplete="off" />
+          <Field label={t('Nombre', 'Name')} type="text" value={name} onChange={setName} autoComplete="off" />
         </div>
         <div className="form__actions">
           <Button type="submit" loading={busy}>
-            Agregar canal
+            {t('Agregar canal', 'Add channel')}
           </Button>
         </div>
       </form>

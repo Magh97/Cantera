@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ApiFailure } from '../api/client'
+import { t } from '../i18n/language'
 
 /**
  * The error display the shell specifies: the message the user can act on, the API code as
@@ -30,9 +31,9 @@ export function ErrorNotice({ failure, message }: { failure: ApiFailure; message
             type="button"
             className="notice__copy"
             onClick={copyCorrelationId}
-            aria-label="Copiar correlación"
+            aria-label={t('Copiar correlación', 'Copy correlation id')}
           >
-            {copied ? 'Copiada' : 'Copiar'}
+            {copied ? t('Copiada', 'Copied') : t('Copiar', 'Copy')}
           </button>
         </p>
       ) : null}

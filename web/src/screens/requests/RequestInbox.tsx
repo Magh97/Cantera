@@ -7,12 +7,13 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateTime, folio, requestKind, requestState } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 type View = 'mine' | 'all'
 
 const views: { key: View; label: string }[] = [
-  { key: 'mine', label: 'Esperan mi decisión' },
-  { key: 'all', label: 'Todas' },
+  { key: 'mine', label: t('Esperan mi decisión', 'Awaiting my decision') },
+  { key: 'all', label: t('Todas', 'All') },
 ]
 
 /**
@@ -77,14 +78,16 @@ export function RequestInbox() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Solicitudes</h1>
+          <h1>{t('Solicitudes', 'Requests')}</h1>
           <p className="meta">
-            Lo que espera una decisión y lo que ya se movió. Aprobar en un nivel pasa la solicitud
-            al siguiente.
+            {t(
+              'Lo que espera una decisión y lo que ya se movió. Aprobar en un nivel pasa la solicitud al siguiente.',
+              'What awaits a decision and what has already moved. Approving at one level passes the request to the next.',
+            )}
           </p>
         </div>
         <Link className="link" to="/solicitudes/nueva">
-          Nueva solicitud
+          {t('Nueva solicitud', 'New request')}
         </Link>
       </header>
 
@@ -93,13 +96,13 @@ export function RequestInbox() {
           failure={failure}
           message={
             failure.code === 'NETWORK_UNREACHABLE'
-              ? 'Sin conexión con el servidor.'
-              : 'No se pudo leer la bandeja de solicitudes.'
+              ? t('Sin conexión con el servidor.', 'No connection to the server.')
+              : t('No se pudo leer la bandeja de solicitudes.', 'The request inbox could not be read.')
           }
         />
       ) : null}
 
-      <div className="modes" role="tablist" aria-label="Qué solicitudes ver">
+      <div className="modes" role="tablist" aria-label={t('Qué solicitudes ver', 'Which requests to see')}>
         {views.map((candidate) => (
           <button
             key={candidate.key}
@@ -125,24 +128,32 @@ export function RequestInbox() {
         <div className="empty">
           <p>
             {view === 'mine'
-              ? 'No hay solicitudes esperando tu decisión. La siguiente llegará cuando alguien la envíe.'
-              : 'Todavía no hay solicitudes. La primera se crea con «Nueva solicitud».'}
+              ? t(
+                  'No hay solicitudes esperando tu decisión. La siguiente llegará cuando alguien la envíe.',
+                  'No requests are awaiting your decision. The next one will arrive when someone sends it.',
+                )
+              : t(
+                  'Todavía no hay solicitudes. La primera se crea con «Nueva solicitud».',
+                  'There are no requests yet. The first one is created with “New request”.',
+                )}
           </p>
         </div>
       ) : null}
 
       {!loading && items.length > 0 ? (
         <table className="table">
-          <caption className="visually-hidden">Solicitudes de personal y el nivel que esperan</caption>
+          <caption className="visually-hidden">
+            {t('Solicitudes de personal y el nivel que esperan', 'Staff requests and the level they await')}
+          </caption>
           <thead>
             <tr>
-              <th scope="col">Folio</th>
-              <th scope="col">Tipo</th>
-              <th scope="col">Puesto</th>
-              <th scope="col">Personas</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Espera a</th>
-              <th scope="col">Decisión</th>
+              <th scope="col">{t('Folio', 'Reference')}</th>
+              <th scope="col">{t('Tipo', 'Type')}</th>
+              <th scope="col">{t('Puesto', 'Position')}</th>
+              <th scope="col">{t('Personas', 'People')}</th>
+              <th scope="col">{t('Estado', 'Status')}</th>
+              <th scope="col">{t('Espera a', 'Awaiting')}</th>
+              <th scope="col">{t('Decisión', 'Decision')}</th>
             </tr>
           </thead>
           <tbody>
@@ -163,14 +174,16 @@ export function RequestInbox() {
                 <td>
                   {requestState(item.request.status)}
                   {item.request.scheduledAt ? (
-                    <p className="meta">Programada: {dateTime(item.request.scheduledAt)}</p>
+                    <p className="meta">
+                      {t('Programada:', 'Scheduled:')} {dateTime(item.request.scheduledAt)}
+                    </p>
                   ) : null}
                 </td>
                 <td>
                   {item.waitingFor ? (
                     <>
                       {item.waitingFor.name}
-                      <span className="meta"> · nivel {item.level}</span>
+                      <span className="meta"> · {t('nivel', 'level')} {item.level}</span>
                     </>
                   ) : (
                     '—'
@@ -179,7 +192,7 @@ export function RequestInbox() {
                 <td>
                   {item.canDecide ? (
                     <button type="button" className="link" onClick={() => setDeciding(item)}>
-                      Decidir
+                      {t('Decidir', 'Decide')}
                     </button>
                   ) : (
                     <span className="meta">—</span>
@@ -234,7 +247,7 @@ function DecisionDialog({
       setFailure(
         new ApiFailure({
           code: 'REJECTION_REASON_REQUIRED',
-          message: 'El motivo necesita al menos 10 caracteres.',
+          message: t('El motivo necesita al menos 10 caracteres.', 'The reason needs at least 10 characters.'),
           field: 'reason',
           correlationId: '',
         }),
@@ -264,11 +277,12 @@ function DecisionDialog({
   return (
     <section className="panel" role="dialog" aria-labelledby="decision-titulo">
       <h2 id="decision-titulo">
-        Decisión de nivel {item.level} · espera a {item.waitingFor?.name ?? 'la persona resuelta'}
+        {t('Decisión de nivel', 'Level decision')} {item.level} · {t('espera a', 'awaiting')}{' '}
+        {item.waitingFor?.name ?? t('la persona resuelta', 'the resolved approver')}
       </h2>
       <p className="meta">
-        Solicitud {folio(item.request.id)} · {requestKind(item.request.kind)} ·{' '}
-        {item.request.headcount} {item.request.headcount === 1 ? 'persona' : 'personas'}
+        {t('Solicitud', 'Request')} {folio(item.request.id)} · {requestKind(item.request.kind)} ·{' '}
+        {item.request.headcount} {item.request.headcount === 1 ? t('persona', 'person') : t('personas', 'people')}
       </p>
 
       {failure ? (
@@ -276,16 +290,22 @@ function DecisionDialog({
           failure={failure}
           message={
             failure.code === 'APPROVAL_OUT_OF_ORDER'
-              ? 'El primer nivel todavía no ha decidido, así que este nivel no puede.'
+              ? t(
+                  'El primer nivel todavía no ha decidido, así que este nivel no puede.',
+                  'The first level has not decided yet, so this level cannot.',
+                )
               : failure.code === 'REJECTION_REASON_REQUIRED'
-                ? 'Un rechazo necesita un motivo de al menos 10 caracteres.'
-                : 'No se pudo registrar la decisión.'
+                ? t(
+                    'Un rechazo necesita un motivo de al menos 10 caracteres.',
+                    'A rejection needs a reason of at least 10 characters.',
+                  )
+                : t('No se pudo registrar la decisión.', 'The decision could not be recorded.')
           }
         />
       ) : null}
 
       <fieldset className="choice">
-        <legend className="field__label">¿Qué decides?</legend>
+        <legend className="field__label">{t('¿Qué decides?', 'What do you decide?')}</legend>
         <div className="choice__options">
           <label className={`choice__option${decision === 'approved' ? ' choice__option--chosen' : ''}`}>
             <input
@@ -295,7 +315,7 @@ function DecisionDialog({
               checked={decision === 'approved'}
               onChange={() => setDecision('approved')}
             />
-            <span>Aprobar</span>
+            <span>{t('Aprobar', 'Approve')}</span>
           </label>
           <label className={`choice__option${decision === 'rejected' ? ' choice__option--chosen' : ''}`}>
             <input
@@ -305,7 +325,7 @@ function DecisionDialog({
               checked={decision === 'rejected'}
               onChange={() => setDecision('rejected')}
             />
-            <span>Rechazar</span>
+            <span>{t('Rechazar', 'Reject')}</span>
           </label>
         </div>
       </fieldset>
@@ -313,7 +333,7 @@ function DecisionDialog({
       {decision === 'rejected' ? (
         <div className="field">
           <label className="field__label" htmlFor="motivo">
-            Motivo del rechazo
+            {t('Motivo del rechazo', 'Reason for rejection')}
           </label>
           <textarea
             id="motivo"
@@ -322,16 +342,19 @@ function DecisionDialog({
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />
-          <p className="meta">{reason.trim().length} caracteres; el mínimo es 10.</p>
+          <p className="meta">
+            {reason.trim().length}{' '}
+            {t('caracteres; el mínimo es 10.', 'characters; the minimum is 10.')}
+          </p>
         </div>
       ) : null}
 
       <div className="form__actions">
         <Button loading={busy} onClick={() => void submit()}>
-          Registrar decisión
+          {t('Registrar decisión', 'Record decision')}
         </Button>
         <Button variant="quiet" onClick={onClose}>
-          Cancelar
+          {t('Cancelar', 'Cancel')}
         </Button>
       </div>
     </section>

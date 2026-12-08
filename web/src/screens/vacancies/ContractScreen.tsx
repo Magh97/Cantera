@@ -22,6 +22,7 @@ import { currentToken, signedInProfile } from '../../api/session'
 import { getVacancy, type VacancyDetail } from '../../api/vacancies'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { t } from '../../i18n/language'
 import {
   contractTypeLabel,
   dateOnly,
@@ -223,7 +224,10 @@ export function ContractScreen() {
       setFailure(
         new ApiFailure({
           code: 'VALIDATION_FAILED',
-          message: 'El cambio necesita un motivo de al menos 10 caracteres.',
+          message: t(
+            'El cambio necesita un motivo de al menos 10 caracteres.',
+            'The change needs a reason of at least 10 characters.',
+          ),
           correlationId: '',
         }),
       )
@@ -312,22 +316,36 @@ export function ContractScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>{vacancy ? `Contrato — ${vacancy.vacancy.snapshot.positionTitle}` : 'Contrato'}</h1>
+          <h1>
+            {vacancy
+              ? t(
+                  `Contrato — ${vacancy.vacancy.snapshot.positionTitle}`,
+                  `Contract — ${vacancy.vacancy.snapshot.positionTitle}`,
+                )
+              : t('Contrato', 'Contract')}
+          </h1>
           <p className="meta">
-            {applicationId ? `Postulación ${folio(applicationId)}. ` : ''}
-            La plantilla de la vacante decide qué documentos se deben; sin ellos el registro no se
-            habilita.
+            {applicationId
+              ? t(
+                  `Postulación ${folio(applicationId)}. `,
+                  `Application ${folio(applicationId)}. `,
+                )
+              : ''}
+            {t(
+              'La plantilla de la vacante decide qué documentos se deben; sin ellos el registro no se habilita.',
+              'The vacancy template decides which documents are required; without them registration is not enabled.',
+            )}
           </p>
         </div>
         <div className="row-actions">
           {id ? (
             <Link className="link" to={`/vacantes/${id}/finalistas`}>
-              Volver a finalistas
+              {t('Volver a finalistas', 'Back to finalists')}
             </Link>
           ) : null}
           {id && applicationId ? (
             <Link className="link" to={`/vacantes/${id}/postulaciones/${applicationId}/oferta`}>
-              Ver la oferta
+              {t('Ver la oferta', 'View the offer')}
             </Link>
           ) : null}
         </div>
@@ -338,14 +356,20 @@ export function ContractScreen() {
           failure={failure}
           message={
             failure.code === 'CONTRACT_TAMPERED'
-              ? 'El archivo cambió después de firmarse. Llama a soporte con el identificador de correlación antes de continuar.'
+              ? t(
+                  'El archivo cambió después de firmarse. Llama a soporte con el identificador de correlación antes de continuar.',
+                  'The file changed after signing. Call support with the correlation identifier before continuing.',
+                )
               : failure.code === 'HIRING_DOCUMENTS_MISSING'
                 ? failure.message
                 : failure.code === 'CONFLICT'
-                  ? 'Esta postulación ya tiene un contrato registrado.'
+                  ? t(
+                      'Esta postulación ya tiene un contrato registrado.',
+                      'This application already has a registered contract.',
+                    )
                   : failure.code === 'VALIDATION_FAILED'
                     ? failure.message
-                    : 'No se pudo guardar el contrato.'
+                    : t('No se pudo guardar el contrato.', 'The contract could not be saved.')
           }
         />
       ) : null}
@@ -359,29 +383,36 @@ export function ContractScreen() {
 
       {!loading && !canManage ? (
         <div className="empty">
-          <p>Solo un reclutador o un administrador registra contratos.</p>
+          <p>
+            {t(
+              'Solo un reclutador o un administrador registra contratos.',
+              'Only a recruiter or an administrator registers contracts.',
+            )}
+          </p>
         </div>
       ) : null}
 
       {!loading && canManage && !contract ? (
         <section className="panel" aria-labelledby="signing-title">
-          <h2 id="signing-title">Cita de firma</h2>
+          <h2 id="signing-title">{t('Cita de firma', 'Signing appointment')}</h2>
 
           {signing ? (
             <>
               <p>
-                <span className="chip chip--open">Agendada</span>{' '}
+                <span className="chip chip--open">{t('Agendada', 'Scheduled')}</span>{' '}
                 <strong className="mono">{dateTime(signing.scheduledAt)}</strong>
                 {signing.place ? <span className="meta"> · {signing.place}</span> : null}
               </p>
-              <p className="meta">Modalidad {signingModeLabel(signing.mode)}.</p>
+              <p className="meta">
+                {t('Modalidad', 'Mode:')} {signingModeLabel(signing.mode)}.
+              </p>
 
               {rescheduling ? (
                 <>
                   <div className="inline-fields">
                     <div className="field">
                       <label className="field__label" htmlFor="signing-date">
-                        Nueva fecha
+                        {t('Nueva fecha', 'New date')}
                       </label>
                       <input
                         id="signing-date"
@@ -393,7 +424,7 @@ export function ContractScreen() {
                     </div>
                     <div className="field">
                       <label className="field__label" htmlFor="signing-time">
-                        Hora
+                        {t('Hora', 'Time')}
                       </label>
                       <input
                         id="signing-time"
@@ -405,7 +436,7 @@ export function ContractScreen() {
                     </div>
                     <div className="field">
                       <label className="field__label" htmlFor="signing-place">
-                        Lugar o enlace
+                        {t('Lugar o enlace', 'Place or link')}
                       </label>
                       <input
                         id="signing-place"
@@ -417,7 +448,7 @@ export function ContractScreen() {
                   </div>
                   <div className="field">
                     <label className="field__label" htmlFor="signing-reason">
-                      Motivo del cambio
+                      {t('Motivo del cambio', 'Change reason')}
                     </label>
                     <textarea
                       id="signing-reason"
@@ -429,17 +460,17 @@ export function ContractScreen() {
                   </div>
                   <div className="row-actions">
                     <Button loading={signingBusy} onClick={() => void reschedule()}>
-                      Guardar nueva fecha
+                      {t('Guardar nueva fecha', 'Save new date')}
                     </Button>
                     <Button variant="quiet" onClick={() => setRescheduling(false)}>
-                      Cancelar
+                      {t('Cancelar', 'Cancel')}
                     </Button>
                   </div>
                 </>
               ) : cancelling ? (
                 <div className="field">
                   <label className="field__label" htmlFor="signing-reason-cancel">
-                    Motivo de la cancelación
+                    {t('Motivo de la cancelación', 'Cancellation reason')}
                   </label>
                   <textarea
                     id="signing-reason-cancel"
@@ -450,10 +481,10 @@ export function ContractScreen() {
                   />
                   <div className="row-actions">
                     <Button loading={signingBusy} onClick={() => void cancel()}>
-                      Confirmar cancelación
+                      {t('Confirmar cancelación', 'Confirm cancellation')}
                     </Button>
                     <Button variant="quiet" onClick={() => setCancelling(false)}>
-                      Volver
+                      {t('Volver', 'Back')}
                     </Button>
                   </div>
                 </div>
@@ -470,7 +501,7 @@ export function ContractScreen() {
                       setSigningReason('')
                     }}
                   >
-                    Reagendar
+                    {t('Reagendar', 'Reschedule')}
                   </Button>
                   <Button
                     variant="quiet"
@@ -479,7 +510,7 @@ export function ContractScreen() {
                       setSigningReason('')
                     }}
                   >
-                    Cancelar cita
+                    {t('Cancelar cita', 'Cancel appointment')}
                   </Button>
                 </div>
               )}
@@ -487,13 +518,15 @@ export function ContractScreen() {
           ) : (
             <>
               <p className="meta">
-                El contrato se registra desde una cita de firma. Agenda la cita antes de cargar los
-                documentos.
+                {t(
+                  'El contrato se registra desde una cita de firma. Agenda la cita antes de cargar los documentos.',
+                  'The contract is registered from a signing appointment. Schedule the appointment before uploading the documents.',
+                )}
               </p>
               <div className="inline-fields">
                 <div className="field">
                   <label className="field__label" htmlFor="signing-date-new">
-                    Fecha
+                    {t('Fecha', 'Date')}
                   </label>
                   <input
                     id="signing-date-new"
@@ -505,7 +538,7 @@ export function ContractScreen() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="signing-time-new">
-                    Hora
+                    {t('Hora', 'Time')}
                   </label>
                   <input
                     id="signing-time-new"
@@ -517,7 +550,7 @@ export function ContractScreen() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="signing-mode">
-                    Modalidad
+                    {t('Modalidad', 'Mode')}
                   </label>
                   <select
                     id="signing-mode"
@@ -525,14 +558,14 @@ export function ContractScreen() {
                     value={signingMode}
                     onChange={(event) => setSigningMode(event.target.value)}
                   >
-                    <option value="in_person">Presencial</option>
-                    <option value="video">Videollamada</option>
-                    <option value="phone">Teléfono</option>
+                    <option value="in_person">{t('Presencial', 'In person')}</option>
+                    <option value="video">{t('Videollamada', 'Video call')}</option>
+                    <option value="phone">{t('Teléfono', 'Phone')}</option>
                   </select>
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="signing-place-new">
-                    Lugar o enlace
+                    {t('Lugar o enlace', 'Place or link')}
                   </label>
                   <input
                     id="signing-place-new"
@@ -544,7 +577,7 @@ export function ContractScreen() {
               </div>
               <div className="row-actions">
                 <Button loading={signingBusy} onClick={() => void schedule()}>
-                  Agendar cita
+                  {t('Agendar cita', 'Schedule appointment')}
                 </Button>
               </div>
             </>
@@ -552,7 +585,7 @@ export function ContractScreen() {
 
           {appointments.filter((appointment) => appointment.status !== 'scheduled').length > 0 ? (
             <>
-              <h3>Historial</h3>
+              <h3>{t('Historial', 'History')}</h3>
               <ul className="portal__sections">
                 {appointments
                   .filter((appointment) => appointment.status !== 'scheduled')
@@ -560,7 +593,9 @@ export function ContractScreen() {
                     <li className="portal__section" key={appointment.id}>
                       <div>
                         <p className="mono">{dateTime(appointment.scheduledAt)}</p>
-                        <p className="meta">{appointment.reason ?? 'Sin motivo registrado.'}</p>
+                        <p className="meta">
+                          {appointment.reason ?? t('Sin motivo registrado.', 'No reason recorded.')}
+                        </p>
                       </div>
                       <span className="tag">{signingState(appointment.status)}</span>
                     </li>
@@ -573,25 +608,35 @@ export function ContractScreen() {
 
       {!loading && canManage && checklist ? (
         <section className="panel" aria-labelledby="contract-checklist">
-          <h2 id="contract-checklist">Documentos de contratación</h2>
+          <h2 id="contract-checklist">{t('Documentos de contratación', 'Hiring documents')}</h2>
 
           {complete ? (
-            <p className="meta">Los documentos obligatorios están completos.</p>
+            <p className="meta">
+              {t(
+                'Los documentos obligatorios están completos.',
+                'The required documents are complete.',
+              )}
+            </p>
           ) : (
             <p className="notice__message">
-              Faltan obligatorios: {missing.join(', ')}. El registro está deshabilitado hasta que se
-              carguen.
+              {t('Faltan obligatorios:', 'Missing required documents:')} {missing.join(', ')}.{' '}
+              {t(
+                'El registro está deshabilitado hasta que se carguen.',
+                'Registration is disabled until they are uploaded.',
+              )}
             </p>
           )}
 
           <table className="table">
-            <caption className="visually-hidden">Documentos que la plantilla pide</caption>
+            <caption className="visually-hidden">
+              {t('Documentos que la plantilla pide', 'Documents the template requires')}
+            </caption>
             <thead>
               <tr>
-                <th scope="col">Documento</th>
-                <th scope="col">Tipo</th>
-                <th scope="col">Estado</th>
-                <th scope="col">Cargar</th>
+                <th scope="col">{t('Documento', 'Document')}</th>
+                <th scope="col">{t('Tipo', 'Type')}</th>
+                <th scope="col">{t('Estado', 'Status')}</th>
+                <th scope="col">{t('Cargar', 'Upload')}</th>
               </tr>
             </thead>
             <tbody>
@@ -600,9 +645,9 @@ export function ContractScreen() {
                   <td>{item.name}</td>
                   <td>
                     {item.required ? (
-                      <span className="chip">Obligatorio</span>
+                      <span className="chip">{t('Obligatorio', 'Required')}</span>
                     ) : (
-                      <span className="meta">Opcional</span>
+                      <span className="meta">{t('Opcional', 'Optional')}</span>
                     )}
                   </td>
                   <td>
@@ -611,13 +656,13 @@ export function ContractScreen() {
                         {item.fileName} <span className="mono">v{item.version}</span>
                       </span>
                     ) : (
-                      <span className="meta">Falta</span>
+                      <span className="meta">{t('Falta', 'Missing')}</span>
                     )}
                   </td>
                   <td>
                     <input
                       type="file"
-                      aria-label={`Subir ${item.name}`}
+                      aria-label={t(`Subir ${item.name}`, `Upload ${item.name}`)}
                       disabled={uploadingId !== null}
                       onChange={(event) => {
                         const chosen = event.target.files?.[0]
@@ -628,7 +673,7 @@ export function ContractScreen() {
                     />
                     {uploadingId === item.documentTypeId ? (
                       <span className="meta" aria-busy="true">
-                        Subiendo…
+                        {t('Subiendo…', 'Uploading…')}
                       </span>
                     ) : null}
                   </td>
@@ -641,23 +686,32 @@ export function ContractScreen() {
 
       {!loading && canManage && checklist && !contract ? (
         <section className="panel" aria-labelledby="contract-register">
-          <h2 id="contract-register">Registrar el contrato firmado</h2>
+          <h2 id="contract-register">
+            {t('Registrar el contrato firmado', 'Register the signed contract')}
+          </h2>
 
           {!complete ? (
             <p className="notice__message">
-              El botón está deshabilitado. Faltan documentos obligatorios: {missing.join(', ')}.
+              {t(
+                'El botón está deshabilitado. Faltan documentos obligatorios:',
+                'The button is disabled. Missing required documents:',
+              )}{' '}
+              {missing.join(', ')}.
             </p>
           ) : null}
 
           {!hasSigning ? (
             <p className="notice__message">
-              El botón está deshabilitado. Agenda la cita de firma para registrar el contrato.
+              {t(
+                'El botón está deshabilitado. Agenda la cita de firma para registrar el contrato.',
+                'The button is disabled. Schedule the signing appointment to register the contract.',
+              )}
             </p>
           ) : null}
 
           <div className="field">
             <label className="field__label" htmlFor="contract-file">
-              Archivo del contrato
+              {t('Archivo del contrato', 'Contract file')}
             </label>
             <input
               id="contract-file"
@@ -670,7 +724,7 @@ export function ContractScreen() {
           <div className="inline-fields">
             <div className="field">
               <label className="field__label" htmlFor="contract-signature">
-                Fecha de firma
+                {t('Fecha de firma', 'Signature date')}
               </label>
               <input
                 id="contract-signature"
@@ -683,7 +737,7 @@ export function ContractScreen() {
 
             <div className="field">
               <label className="field__label" htmlFor="contract-start">
-                Fecha de inicio
+                {t('Fecha de inicio', 'Start date')}
               </label>
               <input
                 id="contract-start"
@@ -696,7 +750,7 @@ export function ContractScreen() {
 
             <div className="field">
               <label className="field__label" htmlFor="contract-type">
-                Tipo de contrato
+                {t('Tipo de contrato', 'Contract type')}
               </label>
               <select
                 id="contract-type"
@@ -704,10 +758,10 @@ export function ContractScreen() {
                 value={contractType}
                 onChange={(event) => setContractType(event.target.value)}
               >
-                <option value="permanent">Permanente</option>
-                <option value="temporary">Temporal</option>
-                <option value="internship">Prácticas</option>
-                <option value="other">Otro</option>
+                <option value="permanent">{t('Permanente', 'Permanent')}</option>
+                <option value="temporary">{t('Temporal', 'Temporary')}</option>
+                <option value="internship">{t('Prácticas', 'Internship')}</option>
+                <option value="other">{t('Otro', 'Other')}</option>
               </select>
             </div>
           </div>
@@ -716,7 +770,7 @@ export function ContractScreen() {
             {typeTemplates.length > 0 ? (
               <div className="field">
                 <label className="field__label" htmlFor="contract-template">
-                  Plantilla de contrato
+                  {t('Plantilla de contrato', 'Contract template')}
                 </label>
                 <select
                   id="contract-template"
@@ -724,7 +778,7 @@ export function ContractScreen() {
                   value={templateId}
                   onChange={(event) => setTemplateId(event.target.value)}
                 >
-                  <option value="">Elige una plantilla</option>
+                  <option value="">{t('Elige una plantilla', 'Choose a template')}</option>
                   {typeTemplates.map((template) => (
                     <option key={template.id} value={template.id}>
                       {template.name}
@@ -737,7 +791,7 @@ export function ContractScreen() {
             {contractType === 'temporary' ? (
               <div className="field">
                 <label className="field__label" htmlFor="contract-end">
-                  Fecha de término
+                  {t('Fecha de término', 'End date')}
                 </label>
                 <input
                   id="contract-end"
@@ -752,7 +806,7 @@ export function ContractScreen() {
 
           <div className="field">
             <label className="field__label" htmlFor="contract-signer">
-              Firmante
+              {t('Firmante', 'Signer')}
             </label>
             <input
               id="contract-signer"
@@ -763,11 +817,16 @@ export function ContractScreen() {
             />
           </div>
 
-          <p className="meta">El contrato no puede empezar antes de firmarse.</p>
+          <p className="meta">
+            {t(
+              'El contrato no puede empezar antes de firmarse.',
+              'The contract cannot start before it is signed.',
+            )}
+          </p>
 
           <div className="form__actions">
             <Button loading={registering} disabled={!canRegister} onClick={() => void register()}>
-              Registrar el contrato
+              {t('Registrar el contrato', 'Register the contract')}
             </Button>
           </div>
         </section>
@@ -775,27 +834,27 @@ export function ContractScreen() {
 
       {!loading && contract ? (
         <section className="panel" aria-labelledby="contract-registered">
-          <h2 id="contract-registered">Contrato registrado</h2>
+          <h2 id="contract-registered">{t('Contrato registrado', 'Registered contract')}</h2>
 
           <dl className="facts">
             <div className="facts__row">
-              <dt>Firma</dt>
+              <dt>{t('Firma', 'Signature')}</dt>
               <dd>{dateOnly(contract.signatureDate)}</dd>
             </div>
             <div className="facts__row">
-              <dt>Inicio</dt>
+              <dt>{t('Inicio', 'Start')}</dt>
               <dd>{dateOnly(contract.startDate)}</dd>
             </div>
             <div className="facts__row">
-              <dt>Firmante</dt>
+              <dt>{t('Firmante', 'Signer')}</dt>
               <dd>{contract.signerName}</dd>
             </div>
             <div className="facts__row">
-              <dt>Tipo</dt>
+              <dt>{t('Tipo', 'Type')}</dt>
               <dd>{contractTypeLabel(contract.contractType)}</dd>
             </div>
             <div className="facts__row">
-              <dt>Registrado</dt>
+              <dt>{t('Registrado', 'Registered')}</dt>
               <dd>{dateTime(contract.registeredAt)}</dd>
             </div>
             <div className="facts__row">
@@ -803,41 +862,50 @@ export function ContractScreen() {
               <dd className="mono">{contract.contentHash}</dd>
             </div>
             <div className="facts__row">
-              <dt>Vacante</dt>
+              <dt>{t('Vacante', 'Vacancy')}</dt>
               <dd>
-                {vacancyState(contract.vacancyStatus)} · {contract.filledCount} de{' '}
-                {contract.filledCount + contract.openings} plazas
+                {vacancyState(contract.vacancyStatus)} · {contract.filledCount} {t('de', 'of')}{' '}
+                {contract.filledCount + contract.openings} {t('plazas', 'positions')}
               </dd>
             </div>
             {contract.requestFilled ? (
               <div className="facts__row">
-                <dt>Solicitud</dt>
-                <dd>Cubierta</dd>
+                <dt>{t('Solicitud', 'Request')}</dt>
+                <dd>{t('Cubierta', 'Filled')}</dd>
               </div>
             ) : null}
           </dl>
 
           <div className="form__actions">
             <Button variant="quiet" loading={verifying} onClick={() => void verify()}>
-              Verificar el hash
+              {t('Verificar el hash', 'Verify the hash')}
             </Button>
             {id ? (
               <Link className="link" to={`/vacantes/${id}`}>
-                Ver la vacante
+                {t('Ver la vacante', 'View the vacancy')}
               </Link>
             ) : null}
           </div>
 
           {verification?.matches ? (
             <p className="meta">
-              El archivo coincide con el hash registrado. <span className="mono">{verification.computedHash}</span>
+              {t(
+                'El archivo coincide con el hash registrado.',
+                'The file matches the registered hash.',
+              )}{' '}
+              <span className="mono">{verification.computedHash}</span>
             </p>
           ) : null}
         </section>
       ) : null}
 
       {!loading && canManage && contract && complete ? (
-        <p className="meta">La vacante se cierra cuando se ocupa la última plaza.</p>
+        <p className="meta">
+          {t(
+            'La vacante se cierra cuando se ocupa la última plaza.',
+            'The vacancy closes when the last position is filled.',
+          )}
+        </p>
       ) : null}
     </article>
   )
@@ -854,9 +922,17 @@ function isoTime(value: Date): string {
 }
 
 function signingModeLabel(mode: SigningAppointment['mode']): string {
-  return mode === 'in_person' ? 'presencial' : mode === 'phone' ? 'teléfono' : 'videollamada'
+  return mode === 'in_person'
+    ? t('presencial', 'in person')
+    : mode === 'phone'
+      ? t('teléfono', 'phone')
+      : t('videollamada', 'video call')
 }
 
 function signingState(status: SigningAppointment['status']): string {
-  return status === 'completed' ? 'Firmada' : status === 'cancelled' ? 'Cancelada' : 'Reagendada'
+  return status === 'completed'
+    ? t('Firmada', 'Signed')
+    : status === 'cancelled'
+      ? t('Cancelada', 'Cancelled')
+      : t('Reagendada', 'Rescheduled')
 }

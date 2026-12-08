@@ -11,6 +11,7 @@ import {
 import { ApiFailure } from '../../api/client'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { t } from '../../i18n/language'
 
 /**
  * V2-008. The Gerente de RH sees the approved requests without a recruiter, assigns one from the
@@ -62,30 +63,39 @@ export function AssignmentScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Asignación</h1>
+          <h1>{t('Asignación', 'Assignment')}</h1>
           <p className="meta">
-            Las solicitudes aprobadas que esperan reclutador y la carga de cada uno. La fecha
-            objetivo marca lo que ya venció.
+            {t(
+              'Las solicitudes aprobadas que esperan reclutador y la carga de cada uno. La fecha objetivo marca lo que ya venció.',
+              'The approved requests awaiting a recruiter and each one’s load. The target date marks what is already overdue.',
+            )}
           </p>
         </div>
       </header>
 
-      {failure ? <ErrorNotice failure={failure} message="No se pudo leer la asignación." /> : null}
+      {failure ? (
+        <ErrorNotice
+          failure={failure}
+          message={t('No se pudo leer la asignación.', 'The assignment could not be read.')}
+        />
+      ) : null}
 
       <section className="panel" aria-labelledby="cola-titulo">
-        <h2 id="cola-titulo">Sin asignar</h2>
+        <h2 id="cola-titulo">{t('Sin asignar', 'Unassigned')}</h2>
 
         {queue.length === 0 ? (
-          <p className="empty">No hay solicitudes aprobadas esperando reclutador.</p>
+          <p className="empty">
+            {t('No hay solicitudes aprobadas esperando reclutador.', 'There are no approved requests awaiting a recruiter.')}
+          </p>
         ) : (
           <table className="table">
             <thead>
               <tr>
-                <th>Unidad</th>
-                <th>Puesto</th>
-                <th>Fecha objetivo</th>
-                <th>Estado</th>
-                <th>Reclutador</th>
+                <th>{t('Unidad', 'Unit')}</th>
+                <th>{t('Puesto', 'Position')}</th>
+                <th>{t('Fecha objetivo', 'Target date')}</th>
+                <th>{t('Estado', 'Status')}</th>
+                <th>{t('Reclutador', 'Recruiter')}</th>
               </tr>
             </thead>
             <tbody>
@@ -93,17 +103,23 @@ export function AssignmentScreen() {
                 <tr key={row.requestId}>
                   <td>{row.unitName}</td>
                   <td>{row.positionTitle}</td>
-                  <td>{row.targetStartDate ?? 'Sin fecha'}</td>
-                  <td>{row.overdue ? <span className="tag">Vencida</span> : 'En tiempo'}</td>
+                  <td>{row.targetStartDate ?? t('Sin fecha', 'No date')}</td>
+                  <td>
+                    {row.overdue ? (
+                      <span className="tag">{t('Vencida', 'Overdue')}</span>
+                    ) : (
+                      t('En tiempo', 'On time')
+                    )}
+                  </td>
                   <td>
                     <select
                       className="field__input"
-                      aria-label={`Asignar ${row.positionTitle}`}
+                      aria-label={t(`Asignar ${row.positionTitle}`, `Assign ${row.positionTitle}`)}
                       defaultValue=""
                       disabled={busy}
                       onChange={(event) => void assign(row, event.target.value)}
                     >
-                      <option value="">Elegir reclutador</option>
+                      <option value="">{t('Elegir reclutador', 'Choose recruiter')}</option>
                       {recruiters.map((recruiter) => (
                         <option key={recruiter.id} value={recruiter.id}>
                           {recruiter.fullName}
@@ -119,18 +135,18 @@ export function AssignmentScreen() {
       </section>
 
       <section className="panel" aria-labelledby="carga-titulo">
-        <h2 id="carga-titulo">Carga por reclutador</h2>
+        <h2 id="carga-titulo">{t('Carga por reclutador', 'Load per recruiter')}</h2>
 
         {load.length === 0 ? (
-          <p className="empty">Todavía no hay solicitudes asignadas.</p>
+          <p className="empty">{t('Todavía no hay solicitudes asignadas.', 'There are no assigned requests yet.')}</p>
         ) : (
           <table className="table">
             <thead>
               <tr>
-                <th>Reclutador</th>
-                <th>Asignadas</th>
-                <th>Vencidas</th>
-                <th>Días promedio</th>
+                <th>{t('Reclutador', 'Recruiter')}</th>
+                <th>{t('Asignadas', 'Assigned')}</th>
+                <th>{t('Vencidas', 'Overdue')}</th>
+                <th>{t('Días promedio', 'Average days')}</th>
               </tr>
             </thead>
             <tbody>

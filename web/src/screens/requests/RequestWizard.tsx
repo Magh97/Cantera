@@ -9,6 +9,7 @@ import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
 import { dateTime, folio, money, requestKind } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 type Kind = 'new' | 'replacement' | 'temporary' | 'extension' | 'termination'
 
@@ -51,10 +52,10 @@ const EMPTY: Draft = {
 }
 
 const steps = [
-  { number: 1, label: 'Tipo y plantilla' },
-  { number: 2, label: 'Personas' },
-  { number: 3, label: 'Dinero' },
-  { number: 4, label: 'Justificación' },
+  { number: 1, label: t('Tipo y plantilla', 'Type and template') },
+  { number: 2, label: t('Personas', 'People') },
+  { number: 3, label: t('Dinero', 'Money') },
+  { number: 4, label: t('Justificación', 'Justification') },
 ]
 
 /**
@@ -295,7 +296,7 @@ export function RequestWizard() {
       sendAt = end.toISOString()
     } else if (!forceNow && sendMode === 'date') {
       if (!sendDate) {
-        setStepError('Elige la fecha en que se enviará la solicitud.')
+        setStepError(t('Elige la fecha en que se enviará la solicitud.', 'Choose the date the request will be sent.'))
         return
       }
 
@@ -358,54 +359,81 @@ export function RequestWizard() {
       <article className="page">
         <header className="page__head">
           <div>
-            <h1>{scheduled ? 'Solicitud programada' : submitted ? 'Solicitud enviada' : 'Solicitud creada'}</h1>
+            <h1>
+              {scheduled
+                ? t('Solicitud programada', 'Request scheduled')
+                : submitted
+                  ? t('Solicitud enviada', 'Request sent')
+                  : t('Solicitud creada', 'Request created')}
+            </h1>
             <p className="meta">
               {scheduled && created.scheduledAt
-                ? `Se enviará el ${dateTime(created.scheduledAt)}. Puedes cancelar la programación antes de esa fecha.`
+                ? t(
+                    `Se enviará el ${dateTime(created.scheduledAt)}. Puedes cancelar la programación antes de esa fecha.`,
+                    `It will be sent on ${dateTime(created.scheduledAt)}. You can cancel the schedule before that date.`,
+                  )
                 : submitted
-                  ? 'Quedó pendiente de aprobación. La bandeja de quien debe decidir ya la tiene.'
-                  : 'Quedó en borrador. Enviarla la pone en la bandeja de aprobación.'}
+                  ? t(
+                      'Quedó pendiente de aprobación. La bandeja de quien debe decidir ya la tiene.',
+                      'It is pending approval. The inbox of the person who must decide already has it.',
+                    )
+                  : t(
+                      'Quedó en borrador. Enviarla la pone en la bandeja de aprobación.',
+                      'It was saved as a draft. Sending it places it in the approval inbox.',
+                    )}
             </p>
           </div>
         </header>
 
         <dl className="summary">
           <div>
-            <dt>Tipo</dt>
+            <dt>{t('Tipo', 'Type')}</dt>
             <dd>{requestKind(created.kind)}</dd>
           </div>
           <div>
-            <dt>Puesto</dt>
+            <dt>{t('Puesto', 'Position')}</dt>
             <dd>{positionLabel(chosenPosition)}</dd>
           </div>
           {created.kind === 'new' || created.kind === 'replacement' || created.kind === 'temporary' ? (
             <div>
-              <dt>Personas</dt>
+              <dt>{t('Personas', 'People')}</dt>
               <dd className="mono">{created.headcount}</dd>
             </div>
           ) : null}
           <div>
-            <dt>Presupuesto mensual</dt>
+            <dt>{t('Presupuesto mensual', 'Monthly budget')}</dt>
             <dd className="mono">{money(created.budgetMonthly)}</dd>
           </div>
           <div>
-            <dt>Estado</dt>
+            <dt>{t('Estado', 'Status')}</dt>
             <dd className="mono">{created.status}</dd>
           </div>
           <div>
-            <dt>Folio</dt>
+            <dt>{t('Folio', 'Reference')}</dt>
             <dd className="mono">{folio(created.id)}</dd>
           </div>
         </dl>
 
         {!submitted ? (
           <fieldset className="choice">
-            <legend className="field__label">Envío</legend>
+            <legend className="field__label">{t('Envío', 'Sending')}</legend>
             <div className="choice__options">
               {[
-                { value: 'now', label: 'Enviar ahora', help: 'La bandeja recibe la solicitud en este momento.' },
-                { value: 'date', label: 'Elegir fecha y hora', help: 'Se envía en la fecha que elijas.' },
-                { value: 'endOfDay', label: 'Al final del día', help: 'A las 18:00 de hoy; si ya pasó, mañana.' },
+                {
+                  value: 'now',
+                  label: t('Enviar ahora', 'Send now'),
+                  help: t('La bandeja recibe la solicitud en este momento.', 'The inbox receives the request right now.'),
+                },
+                {
+                  value: 'date',
+                  label: t('Elegir fecha y hora', 'Choose date and time'),
+                  help: t('Se envía en la fecha que elijas.', 'It is sent on the date you choose.'),
+                },
+                {
+                  value: 'endOfDay',
+                  label: t('Al final del día', 'At the end of the day'),
+                  help: t('A las 18:00 de hoy; si ya pasó, mañana.', 'At 18:00 today; if that time has passed, tomorrow.'),
+                },
               ].map((option) => (
                 <label
                   key={option.value}
@@ -428,7 +456,7 @@ export function RequestWizard() {
               <div className="inline-fields">
                 <div className="field">
                   <label className="field__label" htmlFor="envio-fecha">
-                    Fecha de envío
+                    {t('Fecha de envío', 'Send date')}
                   </label>
                   <input
                     id="envio-fecha"
@@ -440,7 +468,7 @@ export function RequestWizard() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="envio-hora">
-                    Hora de envío
+                    {t('Hora de envío', 'Send time')}
                   </label>
                   <input
                     id="envio-hora"
@@ -461,26 +489,33 @@ export function RequestWizard() {
           </p>
         ) : null}
 
-        {failure ? <ErrorNotice failure={failure} message="No se pudo enviar la solicitud." /> : null}
+        {failure ? (
+          <ErrorNotice
+            failure={failure}
+            message={t('No se pudo enviar la solicitud.', 'The request could not be sent.')}
+          />
+        ) : null}
 
         <div className="actions">
           {!submitted && !scheduled ? (
             <Button loading={saving} onClick={() => void submit()}>
-              {sendMode === 'now' ? 'Enviar a aprobación' : 'Programar envío'}
+              {sendMode === 'now'
+                ? t('Enviar a aprobación', 'Send for approval')
+                : t('Programar envío', 'Schedule send')}
             </Button>
           ) : null}
           {scheduled ? (
             <>
               <Button loading={saving} onClick={() => void submit(true)}>
-                Enviar ahora
+                {t('Enviar ahora', 'Send now')}
               </Button>
               <Button variant="quiet" loading={saving} onClick={() => void cancelSchedule()}>
-                Cancelar programación
+                {t('Cancelar programación', 'Cancel schedule')}
               </Button>
             </>
           ) : null}
           <Button variant="quiet" onClick={reset}>
-            Empezar otra
+            {t('Empezar otra', 'Start another')}
           </Button>
         </div>
       </article>
@@ -491,15 +526,17 @@ export function RequestWizard() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Nueva solicitud</h1>
+          <h1>{t('Nueva solicitud', 'New request')}</h1>
           <p className="meta">
-            Cuatro pasos. El borrador se guarda en esta pestaña, así que puedes salir y volver sin
-            perderlo.
+            {t(
+              'Cuatro pasos. El borrador se guarda en esta pestaña, así que puedes salir y volver sin perderlo.',
+              'Four steps. The draft is saved in this tab, so you can leave and come back without losing it.',
+            )}
           </p>
         </div>
       </header>
 
-      <ol className="steps" aria-label="Pasos de la solicitud">
+      <ol className="steps" aria-label={t('Pasos de la solicitud', 'Request steps')}>
         {steps.map((step) => (
           <li
             key={step.number}
@@ -512,17 +549,30 @@ export function RequestWizard() {
         ))}
       </ol>
 
-      {restored ? <p className="note">Se restauró el borrador que quedó de tu última visita.</p> : null}
+      {restored ? (
+        <p className="note">
+          {t(
+            'Se restauró el borrador que quedó de tu última visita.',
+            'The draft from your last visit was restored.',
+          )}
+        </p>
+      ) : null}
 
       {failure ? (
         <ErrorNotice
           failure={failure}
           message={
             failure.code === 'NOT_IN_REPORTING_CHAIN'
-              ? 'Solo puedes pedir a favor de alguien que dependa de ti, directa o indirectamente.'
+              ? t(
+                  'Solo puedes pedir a favor de alguien que dependa de ti, directa o indirectamente.',
+                  'You can only request on behalf of someone who reports to you, directly or indirectly.',
+                )
               : failure.code === 'REPLACEMENT_EMPLOYEE_REQUIRED'
-                ? 'Un reemplazo necesita a la persona que salió.'
-                : 'No se pudo crear la solicitud.'
+                ? t(
+                    'Un reemplazo necesita a la persona que salió.',
+                    'A replacement needs the person who left.',
+                  )
+                : t('No se pudo crear la solicitud.', 'The request could not be created.')
           }
         />
       ) : null}
@@ -541,14 +591,34 @@ export function RequestWizard() {
         {draft.step === 1 ? (
           <>
             <fieldset className="choice">
-              <legend className="field__label">¿Qué se pide?</legend>
+              <legend className="field__label">{t('¿Qué se pide?', 'What is being requested?')}</legend>
               <div className="choice__options">
                 {([
-                  { value: 'new', label: 'Plaza nueva', help: 'Un puesto que todavía no existe o no está ocupado.' },
-                  { value: 'replacement', label: 'Reemplazo', help: 'Alguien que salió y deja su puesto vacante.' },
-                  { value: 'temporary', label: 'Temporal', help: 'Una plaza con fecha de inicio y de fin.' },
-                  { value: 'extension', label: 'Extensión', help: 'Prolonga un temporal aprobado.' },
-                  { value: 'termination', label: 'Baja', help: 'Termina la relación de una persona del personal.' },
+                  {
+                    value: 'new',
+                    label: t('Plaza nueva', 'New position'),
+                    help: t('Un puesto que todavía no existe o no está ocupado.', 'A position that does not exist yet or is not filled.'),
+                  },
+                  {
+                    value: 'replacement',
+                    label: t('Reemplazo', 'Replacement'),
+                    help: t('Alguien que salió y deja su puesto vacante.', 'Someone who left and leaves their position vacant.'),
+                  },
+                  {
+                    value: 'temporary',
+                    label: t('Temporal', 'Temporary'),
+                    help: t('Una plaza con fecha de inicio y de fin.', 'A position with a start and end date.'),
+                  },
+                  {
+                    value: 'extension',
+                    label: t('Extensión', 'Extension'),
+                    help: t('Prolonga un temporal aprobado.', 'Extends an approved temporary position.'),
+                  },
+                  {
+                    value: 'termination',
+                    label: t('Baja', 'Termination'),
+                    help: t('Termina la relación de una persona del personal.', 'Ends the employment relationship of a staff member.'),
+                  },
                 ] as const).map((option) => (
                   <label key={option.value} className={`choice__option${draft.kind === option.value ? ' choice__option--chosen' : ''}`}>
                     <input
@@ -568,7 +638,7 @@ export function RequestWizard() {
             {draft.kind === 'new' || draft.kind === 'temporary' ? (
               <div className="field">
                 <label className="field__label" htmlFor="puesto">
-                  Puesto
+                  {t('Puesto', 'Position')}
                 </label>
                 <select
                   id="puesto"
@@ -577,7 +647,7 @@ export function RequestWizard() {
                   onChange={(event) => update({ positionId: event.target.value, templateId: '' })}
                   required
                 >
-                  <option value="">Elige un puesto</option>
+                  <option value="">{t('Elige un puesto', 'Choose a position')}</option>
                   {positions.map((position) => (
                     <option key={position.id} value={position.id}>
                       {position.code} · {position.title}
@@ -591,7 +661,7 @@ export function RequestWizard() {
               <>
                 <div className="field">
                   <label className="field__label" htmlFor="salio">
-                    Persona que salió
+                    {t('Persona que salió', 'Person who left')}
                   </label>
                   <select
                     id="salio"
@@ -600,7 +670,7 @@ export function RequestWizard() {
                     onChange={(event) => update({ replacesEmployeeId: event.target.value, templateId: '' })}
                     required
                   >
-                    <option value="">Elige a la persona</option>
+                    <option value="">{t('Elige a la persona', 'Choose the person')}</option>
                     {departed.map((person) => (
                       <option key={person.id} value={person.id}>
                         {person.employeeNumber} · {person.fullName}
@@ -609,7 +679,10 @@ export function RequestWizard() {
                   </select>
                   {departed.length === 0 ? (
                     <p className="field__error">
-                      No hay bajas registradas. Un reemplazo necesita a alguien que haya salido.
+                      {t(
+                        'No hay bajas registradas. Un reemplazo necesita a alguien que haya salido.',
+                        'There are no terminations on record. A replacement needs someone who has left.',
+                      )}
                     </p>
                   ) : null}
                 </div>
@@ -617,11 +690,11 @@ export function RequestWizard() {
                 {employee ? (
                   <dl className="summary summary--inline">
                     <div>
-                      <dt>Puesto heredado</dt>
+                      <dt>{t('Puesto heredado', 'Inherited position')}</dt>
                       <dd>{positionLabel(chosenPosition)}</dd>
                     </div>
                     <div>
-                      <dt>Fecha de salida</dt>
+                      <dt>{t('Fecha de salida', 'Exit date')}</dt>
                       <dd className="mono">{dateLabel(employee.terminationDate)}</dd>
                     </div>
                   </dl>
@@ -633,7 +706,7 @@ export function RequestWizard() {
               <>
                 <div className="field">
                   <label className="field__label" htmlFor="extiende">
-                    Temporal aprobado que se prolonga
+                    {t('Temporal aprobado que se prolonga', 'Approved temporary position being extended')}
                   </label>
                   <select
                     id="extiende"
@@ -642,23 +715,26 @@ export function RequestWizard() {
                     onChange={(event) => update({ extendsRequestId: event.target.value })}
                     required
                   >
-                    <option value="">Elige la solicitud temporal</option>
+                    <option value="">{t('Elige la solicitud temporal', 'Choose the temporary request')}</option>
                     {possibleExtensions.map((row) => (
                       <option key={row.request.id} value={row.request.id}>
-                        {folio(row.request.id)} · hasta {dateLabel(row.request.temporaryEndDate)}
+                        {folio(row.request.id)} · {t('hasta', 'until')} {dateLabel(row.request.temporaryEndDate)}
                       </option>
                     ))}
                   </select>
                   {possibleExtensions.length === 0 ? (
                     <p className="field__error">
-                      No hay solicitudes temporales aprobadas. Aprueba una antes de prolongarla.
+                      {t(
+                        'No hay solicitudes temporales aprobadas. Aprueba una antes de prolongarla.',
+                        'There are no approved temporary requests. Approve one before extending it.',
+                      )}
                     </p>
                   ) : null}
                 </div>
 
                 <div className="field">
                   <label className="field__label" htmlFor="nuevo-fin">
-                    Nueva fecha de fin
+                    {t('Nueva fecha de fin', 'New end date')}
                   </label>
                   <input
                     id="nuevo-fin"
@@ -675,7 +751,7 @@ export function RequestWizard() {
               <>
                 <div className="field">
                   <label className="field__label" htmlFor="baja-persona">
-                    Persona que sale
+                    {t('Persona que sale', 'Person leaving')}
                   </label>
                   <select
                     id="baja-persona"
@@ -684,7 +760,7 @@ export function RequestWizard() {
                     onChange={(event) => update({ terminatesEmployeeId: event.target.value })}
                     required
                   >
-                    <option value="">Elige a la persona activa</option>
+                    <option value="">{t('Elige a la persona activa', 'Choose the active person')}</option>
                     {colleagues.map((person) => (
                       <option key={person.id} value={person.id}>
                         {person.employeeNumber} · {person.fullName}
@@ -695,7 +771,7 @@ export function RequestWizard() {
 
                 <div className="field">
                   <label className="field__label" htmlFor="baja-fecha">
-                    Fecha efectiva de la baja
+                    {t('Fecha efectiva de la baja', 'Effective termination date')}
                   </label>
                   <input
                     id="baja-fecha"
@@ -708,7 +784,7 @@ export function RequestWizard() {
 
                 <div className="field">
                   <label className="field__label" htmlFor="baja-tipo">
-                    Tipo de baja
+                    {t('Tipo de baja', 'Termination type')}
                   </label>
                   <select
                     id="baja-tipo"
@@ -718,8 +794,8 @@ export function RequestWizard() {
                       update({ terminationKind: event.target.value as 'voluntary' | 'involuntary' })
                     }
                   >
-                    <option value="voluntary">Voluntaria</option>
-                    <option value="involuntary">Involuntaria</option>
+                    <option value="voluntary">{t('Voluntaria', 'Voluntary')}</option>
+                    <option value="involuntary">{t('Involuntaria', 'Involuntary')}</option>
                   </select>
                 </div>
               </>
@@ -728,7 +804,7 @@ export function RequestWizard() {
             {draft.kind === 'new' || draft.kind === 'replacement' || draft.kind === 'temporary' ? (
               <div className="field">
                 <label className="field__label" htmlFor="plantilla">
-                  Plantilla del puesto
+                  {t('Plantilla del puesto', 'Position template')}
                 </label>
                 <select
                   id="plantilla"
@@ -738,18 +814,25 @@ export function RequestWizard() {
                   required
                   disabled={availableTemplates.length === 0}
                 >
-                  <option value="">{availableTemplates.length === 0 ? 'Sin plantillas activas para este puesto' : 'Elige una plantilla'}</option>
+                  <option value="">
+                    {availableTemplates.length === 0
+                      ? t('Sin plantillas activas para este puesto', 'No active templates for this position')
+                      : t('Elige una plantilla', 'Choose a template')}
+                  </option>
                   {availableTemplates.map((template) => (
                     <option key={template.id} value={template.id}>
-                      {template.name} · versión {template.version}
+                      {template.name} · {t('versión', 'version')} {template.version}
                     </option>
                   ))}
                 </select>
                 {availableTemplates.length === 0 ? (
                   <p className="meta">
-                    Un puesto sin plantilla no se puede publicar.{' '}
+                    {t(
+                      'Un puesto sin plantilla no se puede publicar.',
+                      'A position without a template cannot be published.',
+                    )}{' '}
                     <Link className="link" to="/catalogos/plantillas/nueva">
-                      Crea una en Plantillas
+                      {t('Crea una en Plantillas', 'Create one in Templates')}
                     </Link>
                     .
                   </p>
@@ -761,7 +844,7 @@ export function RequestWizard() {
               <div className="inline-fields">
                 <div className="field">
                   <label className="field__label" htmlFor="temporal-inicio">
-                    Primer día
+                    {t('Primer día', 'First day')}
                   </label>
                   <input
                     id="temporal-inicio"
@@ -773,7 +856,7 @@ export function RequestWizard() {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor="temporal-fin">
-                    Último día
+                    {t('Último día', 'Last day')}
                   </label>
                   <input
                     id="temporal-fin"
@@ -793,26 +876,37 @@ export function RequestWizard() {
             {draft.kind === 'new' || draft.kind === 'replacement' || draft.kind === 'temporary' ? (
               <>
                 <Field
-                  label="¿Cuántas personas?"
+                  label={t('¿Cuántas personas?', 'How many people?')}
                   type="text"
                   value={draft.headcount}
                   onChange={(headcount) => update({ headcount: headcount.replace(/\D/g, '') })}
                   autoComplete="off"
                 />
-                <p className="meta">Entre 1 y 50. El presupuesto del paso siguiente es el total mensual.</p>
+                <p className="meta">
+                  {t(
+                    'Entre 1 y 50. El presupuesto del paso siguiente es el total mensual.',
+                    'Between 1 and 50. The budget in the next step is the monthly total.',
+                  )}
+                </p>
               </>
             ) : (
               <p className="note">
                 {draft.kind === 'extension'
-                  ? 'La extensión prolonga una plaza temporal, así que no pide personas.'
-                  : 'La baja se refiere a una persona del personal.'}
+                  ? t(
+                      'La extensión prolonga una plaza temporal, así que no pide personas.',
+                      'An extension lengthens a temporary position, so it does not ask for people.',
+                    )
+                  : t(
+                      'La baja se refiere a una persona del personal.',
+                      'A termination refers to one staff member.',
+                    )}
               </p>
             )}
 
             {draft.kind !== 'termination' ? (
               <div className="field">
                 <label className="field__label" htmlFor="favor">
-                  ¿A favor de alguien? (opcional)
+                  {t('¿A favor de alguien? (opcional)', 'On behalf of someone? (optional)')}
                 </label>
                 <select
                   id="favor"
@@ -820,7 +914,9 @@ export function RequestWizard() {
                   value={draft.onBehalfOfEmployeeId}
                   onChange={(event) => update({ onBehalfOfEmployeeId: event.target.value })}
                 >
-                  <option value="">No, la solicitud es mía o de mi área</option>
+                  <option value="">
+                    {t('No, la solicitud es mía o de mi área', 'No, the request is mine or my area\'s')}
+                  </option>
                   {colleagues
                     .filter((person) => person.id !== draft.replacesEmployeeId)
                     .map((person) => (
@@ -830,7 +926,10 @@ export function RequestWizard() {
                     ))}
                 </select>
                 <p className="meta">
-                  Solo puedes pedir a favor de alguien que dependa de ti, directa o indirectamente.
+                  {t(
+                    'Solo puedes pedir a favor de alguien que dependa de ti, directa o indirectamente.',
+                    'You can only request on behalf of someone who reports to you, directly or indirectly.',
+                  )}
                 </p>
               </div>
             ) : null}
@@ -840,14 +939,14 @@ export function RequestWizard() {
         {draft.step === 3 ? (
           <>
             <Field
-              label="Presupuesto mensual"
+              label={t('Presupuesto mensual', 'Monthly budget')}
               type="text"
               value={draft.budgetMonthly}
               onChange={(budgetMonthly) => update({ budgetMonthly: budgetMonthly.replace(/[^\d.]/g, '') })}
               autoComplete="off"
             />
             <Field
-              label="Fuente de fondeo"
+              label={t('Fuente de fondeo', 'Funding source')}
               type="text"
               value={draft.fundingSource}
               onChange={(fundingSource) => update({ fundingSource })}
@@ -857,7 +956,7 @@ export function RequestWizard() {
             {draft.kind === 'new' ? (
               <div className="field">
                 <label className="field__label" htmlFor="inicio">
-                  Fecha objetivo de inicio (opcional)
+                  {t('Fecha objetivo de inicio (opcional)', 'Target start date (optional)')}
                 </label>
                 <input
                   id="inicio"
@@ -870,12 +969,24 @@ export function RequestWizard() {
             ) : (
               <p className="note">
                 {draft.kind === 'replacement'
-                  ? 'La fecha de inicio de un reemplazo es la fecha de salida de la persona: se hereda y no se captura aquí.'
+                  ? t(
+                      'La fecha de inicio de un reemplazo es la fecha de salida de la persona: se hereda y no se captura aquí.',
+                      'A replacement starts on the date the person left: it is inherited and not entered here.',
+                    )
                   : draft.kind === 'temporary'
-                    ? 'La vigencia del temporal se capturó en el primer paso.'
+                    ? t(
+                        'La vigencia del temporal se capturó en el primer paso.',
+                        'The temporary period was entered in the first step.',
+                      )
                     : draft.kind === 'extension'
-                      ? 'La extensión empieza el día siguiente al fin del temporal que prolonga.'
-                      : 'La fecha efectiva de la baja se capturó en el primer paso.'}
+                      ? t(
+                          'La extensión empieza el día siguiente al fin del temporal que prolonga.',
+                          'The extension starts the day after the temporary position it extends ends.',
+                        )
+                      : t(
+                          'La fecha efectiva de la baja se capturó en el primer paso.',
+                          'The effective termination date was entered in the first step.',
+                        )}
               </p>
             )}
           </>
@@ -885,7 +996,7 @@ export function RequestWizard() {
           <>
             <div className="field">
               <label className="field__label" htmlFor="justificacion">
-                Justificación
+                {t('Justificación', 'Justification')}
               </label>
               <textarea
                 id="justificacion"
@@ -896,41 +1007,51 @@ export function RequestWizard() {
                 required
               />
               <p className="meta">
-                {draft.justification.trim().length} caracteres; el mínimo es 40. «Necesitamos gente» no
-                es una razón que dirección pueda aprobar.
+                {draft.justification.trim().length}{' '}
+                {t(
+                  'caracteres; el mínimo es 40. «Necesitamos gente» no es una razón que dirección pueda aprobar.',
+                  'characters; the minimum is 40. “We need people” is not a reason leadership can approve.',
+                )}
               </p>
             </div>
 
             <dl className="summary">
               <div>
-                <dt>Tipo</dt>
+                <dt>{t('Tipo', 'Type')}</dt>
                 <dd>{requestKind(draft.kind)}</dd>
               </div>
               <div>
-                <dt>Puesto</dt>
+                <dt>{t('Puesto', 'Position')}</dt>
                 <dd>{positionLabel(chosenPosition)}</dd>
               </div>
               <div>
-                <dt>Plantilla</dt>
-                <dd>{chosenTemplate ? `${chosenTemplate.name} · versión ${chosenTemplate.version}` : '—'}</dd>
+                <dt>{t('Plantilla', 'Template')}</dt>
+                <dd>
+                  {chosenTemplate
+                    ? t(
+                        `${chosenTemplate.name} · versión ${chosenTemplate.version}`,
+                        `${chosenTemplate.name} · version ${chosenTemplate.version}`,
+                      )
+                    : '—'}
+                </dd>
               </div>
               {draft.kind === 'new' || draft.kind === 'replacement' || draft.kind === 'temporary' ? (
                 <div>
-                  <dt>Personas</dt>
+                  <dt>{t('Personas', 'People')}</dt>
                   <dd className="mono">{draft.headcount || '1'}</dd>
                 </div>
               ) : null}
               <div>
-                <dt>Presupuesto mensual</dt>
+                <dt>{t('Presupuesto mensual', 'Monthly budget')}</dt>
                 <dd className="mono">{money(draft.budgetMonthly || '0')}</dd>
               </div>
               <div>
-                <dt>Fondeo</dt>
+                <dt>{t('Fondeo', 'Funding')}</dt>
                 <dd>{draft.fundingSource || '—'}</dd>
               </div>
               {draft.kind === 'temporary' ? (
                 <div>
-                  <dt>Vigencia</dt>
+                  <dt>{t('Vigencia', 'Term')}</dt>
                   <dd className="mono">
                     {draft.targetStartDate || '—'} — {draft.temporaryEndDate || '—'}
                   </dd>
@@ -938,25 +1059,30 @@ export function RequestWizard() {
               ) : null}
               {draft.kind === 'extension' ? (
                 <div>
-                  <dt>Temporal que prolonga</dt>
+                  <dt>{t('Temporal que prolonga', 'Temporary position extended')}</dt>
                   <dd>
-                    {extended ? folio(extended.id) : '—'} · hasta {draft.temporaryEndDate || '—'}
+                    {extended ? folio(extended.id) : '—'} · {t('hasta', 'until')}{' '}
+                    {draft.temporaryEndDate || '—'}
                   </dd>
                 </div>
               ) : null}
               {draft.kind === 'termination' ? (
                 <>
                   <div>
-                    <dt>Persona que sale</dt>
+                    <dt>{t('Persona que sale', 'Person leaving')}</dt>
                     <dd>{leaving ? `${leaving.employeeNumber} · ${leaving.fullName}` : '—'}</dd>
                   </div>
                   <div>
-                    <dt>Fecha efectiva</dt>
+                    <dt>{t('Fecha efectiva', 'Effective date')}</dt>
                     <dd className="mono">{draft.terminationDate || '—'}</dd>
                   </div>
                   <div>
-                    <dt>Tipo de baja</dt>
-                    <dd>{draft.terminationKind === 'voluntary' ? 'Voluntaria' : 'Involuntaria'}</dd>
+                    <dt>{t('Tipo de baja', 'Termination type')}</dt>
+                    <dd>
+                      {draft.terminationKind === 'voluntary'
+                        ? t('Voluntaria', 'Voluntary')
+                        : t('Involuntaria', 'Involuntary')}
+                    </dd>
                   </div>
                 </>
               ) : null}
@@ -973,15 +1099,15 @@ export function RequestWizard() {
         <div className="actions">
           {draft.step > 1 ? (
             <Button variant="quiet" onClick={() => update({ step: draft.step - 1 })}>
-              Atrás
+              {t('Atrás', 'Back')}
             </Button>
           ) : null}
 
           {draft.step < 4 ? (
-            <Button onClick={() => goTo(draft.step + 1)}>Continuar</Button>
+            <Button onClick={() => goTo(draft.step + 1)}>{t('Continuar', 'Continue')}</Button>
           ) : (
             <Button type="submit" loading={saving}>
-              Crear solicitud
+              {t('Crear solicitud', 'Create request')}
             </Button>
           )}
         </div>
@@ -1002,58 +1128,70 @@ function validate(
       case 'new':
       case 'temporary':
         if (!draft.positionId) {
-          return 'Elige el puesto que se abre.'
+          return t('Elige el puesto que se abre.', 'Choose the position being opened.')
         }
         break
 
       case 'replacement':
         if (!draft.replacesEmployeeId) {
-          return 'Un reemplazo necesita a la persona que salió.'
+          return t('Un reemplazo necesita a la persona que salió.', 'A replacement needs the person who left.')
         }
         break
 
       case 'extension':
         if (!draft.extendsRequestId) {
-          return 'Elige el temporal aprobado que se prolonga.'
+          return t('Elige el temporal aprobado que se prolonga.', 'Choose the approved temporary position being extended.')
         }
 
         if (!draft.temporaryEndDate) {
-          return 'Escribe la nueva fecha de fin de la extensión.'
+          return t('Escribe la nueva fecha de fin de la extensión.', 'Enter the new end date of the extension.')
         }
 
         if (extended?.temporaryEndDate && draft.temporaryEndDate <= extended.temporaryEndDate) {
-          return 'La extensión tiene que terminar después del temporal que prolonga.'
+          return t(
+            'La extensión tiene que terminar después del temporal que prolonga.',
+            'The extension must end after the temporary position it extends.',
+          )
         }
 
         return null
 
       default:
         if (!draft.terminatesEmployeeId) {
-          return 'Elige a la persona que sale.'
+          return t('Elige a la persona que sale.', 'Choose the person leaving.')
         }
 
         if (!draft.terminationDate) {
-          return 'Escribe la fecha efectiva de la baja.'
+          return t('Escribe la fecha efectiva de la baja.', 'Enter the effective termination date.')
         }
 
         return null
     }
 
     if (templates.length === 0) {
-      return 'Este puesto no tiene plantilla activa; sin plantilla no se puede publicar.'
+      return t(
+        'Este puesto no tiene plantilla activa; sin plantilla no se puede publicar.',
+        'This position has no active template; without a template it cannot be published.',
+      )
     }
 
     if (!draft.templateId) {
-      return 'Elige la plantilla con la que se describirá el puesto.'
+      return t(
+        'Elige la plantilla con la que se describirá el puesto.',
+        'Choose the template that will describe the position.',
+      )
     }
 
     if (draft.kind === 'temporary') {
       if (!draft.targetStartDate || !draft.temporaryEndDate) {
-        return 'Un temporal necesita su primer y su último día.'
+        return t('Un temporal necesita su primer y su último día.', 'A temporary position needs its first and last day.')
       }
 
       if (draft.temporaryEndDate <= draft.targetStartDate) {
-        return 'El último día del temporal tiene que ser posterior al primero.'
+        return t(
+          'El último día del temporal tiene que ser posterior al primero.',
+          'The last day of the temporary position must be after the first.',
+        )
       }
     }
   }
@@ -1061,23 +1199,26 @@ function validate(
   if (step === 2 && draft.kind !== 'extension' && draft.kind !== 'termination') {
     const headcount = Number.parseInt(draft.headcount, 10)
     if (!Number.isFinite(headcount) || headcount < 1 || headcount > 50) {
-      return 'La solicitud pide entre 1 y 50 personas.'
+      return t('La solicitud pide entre 1 y 50 personas.', 'The request must ask for between 1 and 50 people.')
     }
   }
 
   if (step === 3) {
     const budget = Number.parseFloat(draft.budgetMonthly)
     if (!Number.isFinite(budget) || budget <= 0) {
-      return 'El presupuesto mensual tiene que ser mayor que cero.'
+      return t('El presupuesto mensual tiene que ser mayor que cero.', 'The monthly budget must be greater than zero.')
     }
 
     if (!draft.fundingSource.trim()) {
-      return 'Falta la fuente de fondeo: de dónde sale el dinero.'
+      return t(
+        'Falta la fuente de fondeo: de dónde sale el dinero.',
+        'The funding source is missing: where the money comes from.',
+      )
     }
   }
 
   if (step === 4 && draft.justification.trim().length < 40) {
-    return 'La justificación necesita al menos 40 caracteres.'
+    return t('La justificación necesita al menos 40 caracteres.', 'The justification needs at least 40 characters.')
   }
 
   return null

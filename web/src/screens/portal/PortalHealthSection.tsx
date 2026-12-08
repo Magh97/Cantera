@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import type { PortalHealth, PortalHealthQuestion } from '../../api/portal'
 import { Button } from '../../components/Button'
+import { t } from '../../i18n/language'
 
 /** V2-038. What the form keeps per question while the candidate edits it. */
 export interface HealthAnswerDraft {
@@ -40,7 +41,7 @@ export function PortalHealthSection({ health, answers, busy, onChange, onSave }:
   const answered = visible.filter((row) => Answered(row.question.id, answers)).length
 
   if (!health.questionnaireId) {
-    return <p className="empty">Recursos Humanos todavía no publica el cuestionario de salud.</p>
+    return <p className="empty">{t('Recursos Humanos todavía no publica el cuestionario de salud.', 'Human Resources has not published the health questionnaire yet.')}</p>
   }
 
   if (health.submitted) {
@@ -48,8 +49,8 @@ export function PortalHealthSection({ health, answers, busy, onChange, onSave }:
       <div className="portal__health">
         <p className="meta" role="status">
           {health.complete
-            ? 'Tu cuestionario está enviado y completo. Ya no se edita.'
-            : 'Tu cuestionario está enviado. Si necesitas corregirlo, pide a Recursos Humanos que lo reabra.'}
+            ? t('Tu cuestionario está enviado y completo. Ya no se edita.', 'Your questionnaire is submitted and complete. It can no longer be edited.')
+            : t('Tu cuestionario está enviado. Si necesitas corregirlo, pide a Recursos Humanos que lo reabra.', 'Your questionnaire is submitted. If you need to correct it, ask Human Resources to reopen it.')}
         </p>
         <ul className="portal__sections">
           {visible.map((row) => (
@@ -68,7 +69,10 @@ export function PortalHealthSection({ health, answers, busy, onChange, onSave }:
   function send(submit: boolean) {
     if (submit && missing.length > 0) {
       setLocalError(
-        `Faltan respuestas obligatorias: ${missing.map((row) => row.question.text).join('; ')}.`,
+        t(
+          `Faltan respuestas obligatorias: ${missing.map((row) => row.question.text).join('; ')}.`,
+          `Required answers are missing: ${missing.map((row) => row.question.text).join('; ')}.`,
+        ),
       )
       return
     }
@@ -80,7 +84,10 @@ export function PortalHealthSection({ health, answers, busy, onChange, onSave }:
   return (
     <div className="portal__health">
       <p className="meta">
-        Versión {health.version}. Llevas {answered} de {required.length} respuestas obligatorias.
+        {t(
+          `Versión ${health.version}. Llevas ${answered} de ${required.length} respuestas obligatorias.`,
+          `Version ${health.version}. You have ${answered} of ${required.length} required answers.`,
+        )}
       </p>
 
       {localError ? (
@@ -102,10 +109,10 @@ export function PortalHealthSection({ health, answers, busy, onChange, onSave }:
 
       <div className="portal__actions">
         <Button variant="quiet" loading={busy} onClick={() => send(false)}>
-          Guardar borrador
+          {t('Guardar borrador', 'Save draft')}
         </Button>
         <Button loading={busy} onClick={() => send(true)}>
-          Enviar cuestionario
+          {t('Enviar cuestionario', 'Submit questionnaire')}
         </Button>
       </div>
     </div>
@@ -128,7 +135,7 @@ function QuestionField({ row, required, draft, disabled, onChange }: QuestionFie
     return (
       <fieldset className="portal__question">
         <legend>
-          {question.text} {required ? <span className="tag">Obligatoria</span> : null}
+          {question.text} {required ? <span className="tag">{t('Obligatoria', 'Required')}</span> : null}
         </legend>
         {question.helpText ? <p className="meta">{question.helpText}</p> : null}
         <div className="portal__choices">
@@ -156,13 +163,13 @@ function QuestionField({ row, required, draft, disabled, onChange }: QuestionFie
     return (
       <fieldset className="portal__question">
         <legend>
-          {question.text} {required ? <span className="tag">Obligatoria</span> : null}
+          {question.text} {required ? <span className="tag">{t('Obligatoria', 'Required')}</span> : null}
         </legend>
         {question.helpText ? <p className="meta">{question.helpText}</p> : null}
         <div className="portal__choices">
           {[
-            { value: true, label: 'Sí' },
-            { value: false, label: 'No' },
+            { value: true, label: t('Sí', 'Yes') },
+            { value: false, label: t('No', 'No') },
           ].map((choice) => (
             <label className="portal__choice" key={choice.label} htmlFor={`${id}-${choice.label}`}>
               <input
@@ -184,7 +191,7 @@ function QuestionField({ row, required, draft, disabled, onChange }: QuestionFie
   return (
     <div className="field portal__question">
       <label className="field__label" htmlFor={id}>
-        {question.text} {required ? <span className="tag">Obligatoria</span> : null}
+        {question.text} {required ? <span className="tag">{t('Obligatoria', 'Required')}</span> : null}
       </label>
       {question.helpText ? <p className="meta">{question.helpText}</p> : null}
       <input
@@ -259,20 +266,20 @@ function AnswerText(row: PortalHealthQuestion, answers: Record<string, HealthAns
   const draft = answers[row.question.id]
 
   if (!draft) {
-    return 'Sin respuesta'
+    return t('Sin respuesta', 'No answer')
   }
 
   if (row.question.kind === 'single_choice') {
-    return row.question.options.find((option) => option.id === draft.optionId)?.label ?? 'Sin respuesta'
+    return row.question.options.find((option) => option.id === draft.optionId)?.label ?? t('Sin respuesta', 'No answer')
   }
 
   if (row.question.kind === 'boolean') {
-    return draft.booleanValue === true ? 'Sí' : draft.booleanValue === false ? 'No' : 'Sin respuesta'
+    return draft.booleanValue === true ? t('Sí', 'Yes') : draft.booleanValue === false ? t('No', 'No') : t('Sin respuesta', 'No answer')
   }
 
   if (row.question.kind === 'number') {
-    return draft.numberValue.trim() || 'Sin respuesta'
+    return draft.numberValue.trim() || t('Sin respuesta', 'No answer')
   }
 
-  return draft.textValue.trim() || 'Sin respuesta'
+  return draft.textValue.trim() || t('Sin respuesta', 'No answer')
 }

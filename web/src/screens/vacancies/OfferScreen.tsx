@@ -13,6 +13,7 @@ import { currentToken, signedInProfile } from '../../api/session'
 import { getVacancy, type VacancyDetail } from '../../api/vacancies'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { t } from '../../i18n/language'
 import { contractTypeLabel, dateOnly, dateTime, folio, money, offerState } from '../../i18n/labels'
 
 /**
@@ -113,7 +114,7 @@ export function OfferScreen() {
       setFailure(
         new ApiFailure({
           code: 'VALIDATION_FAILED',
-          message: 'La oferta necesita su fecha de inicio.',
+          message: t('La oferta necesita su fecha de inicio.', 'The offer needs its start date.'),
           field: 'startDate',
           correlationId: '',
         }),
@@ -125,7 +126,10 @@ export function OfferScreen() {
       setFailure(
         new ApiFailure({
           code: 'OFFER_OUT_OF_BAND',
-          message: 'Un salario fuera de banda necesita el motivo escrito del aprobador.',
+          message: t(
+            'Un salario fuera de banda necesita el motivo escrito del aprobador.',
+            "A salary outside the band needs the approver's written reason.",
+          ),
           field: 'overrideReason',
           correlationId: '',
         }),
@@ -189,7 +193,10 @@ export function OfferScreen() {
       setFailure(
         new ApiFailure({
           code: 'VALIDATION_FAILED',
-          message: 'La respuesta necesita su evidencia: el correo, la nota o la llamada.',
+          message: t(
+            'La respuesta necesita su evidencia: el correo, la nota o la llamada.',
+            'The response needs its evidence: the email, the note or the call.',
+          ),
           field: 'evidence',
           correlationId: '',
         }),
@@ -225,7 +232,10 @@ export function OfferScreen() {
       setFailure(
         new ApiFailure({
           code: 'NETWORK_UNREACHABLE',
-          message: 'No se pudo descargar la carta de oferta.',
+          message: t(
+            'No se pudo descargar la carta de oferta.',
+            'The offer letter could not be downloaded.',
+          ),
           correlationId: '',
         }),
       )
@@ -236,26 +246,41 @@ export function OfferScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>{vacancy ? `Oferta — ${vacancy.vacancy.snapshot.positionTitle}` : 'Oferta'}</h1>
+          <h1>
+            {vacancy
+              ? t(
+                  `Oferta — ${vacancy.vacancy.snapshot.positionTitle}`,
+                  `Offer — ${vacancy.vacancy.snapshot.positionTitle}`,
+                )
+              : t('Oferta', 'Offer')}
+          </h1>
           <p className="meta">
-            {applicationId ? `Postulación ${folio(applicationId)}. ` : ''}
-            La banda de la vacante acompaña al salario; un valor fuera de ella necesita al aprobador.
+            {applicationId
+              ? t(
+                  `Postulación ${folio(applicationId)}. `,
+                  `Application ${folio(applicationId)}. `,
+                )
+              : ''}
+            {t(
+              'La banda de la vacante acompaña al salario; un valor fuera de ella necesita al aprobador.',
+              'The vacancy band accompanies the salary; a value outside it needs the approver.',
+            )}
           </p>
         </div>
         <div className="row-actions">
           {id ? (
             <Link className="link" to={`/vacantes/${id}/finalistas`}>
-              Volver a finalistas
+              {t('Volver a finalistas', 'Back to finalists')}
             </Link>
           ) : null}
           {id && applicationId ? (
             <Link className="link" to={`/vacantes/${id}/postulaciones/${applicationId}/contrato`}>
-              Ir al contrato
+              {t('Ir al contrato', 'Go to the contract')}
             </Link>
           ) : null}
           {id ? (
             <Link className="link" to={`/vacantes/${id}/embudo`}>
-              Ver el embudo
+              {t('Ver el embudo', 'View the pipeline')}
             </Link>
           ) : null}
         </div>
@@ -271,7 +296,7 @@ export function OfferScreen() {
                 ? failure.message
                 : failure.code === 'VALIDATION_FAILED'
                   ? failure.message
-                  : 'No se pudo guardar la oferta.'
+                  : t('No se pudo guardar la oferta.', 'The offer could not be saved.')
           }
         />
       ) : null}
@@ -285,24 +310,34 @@ export function OfferScreen() {
 
       {!loading && !canCreate ? (
         <div className="empty">
-          <p>Solo un reclutador o un administrador gestiona ofertas.</p>
+          <p>
+            {t(
+              'Solo un reclutador o un administrador gestiona ofertas.',
+              'Only a recruiter or an administrator manages offers.',
+            )}
+          </p>
         </div>
       ) : null}
 
       {!loading && canCreate && vacancy && !offer ? (
         <section className="panel" aria-labelledby="offer-create">
-          <h2 id="offer-create">Crear la oferta</h2>
+          <h2 id="offer-create">{t('Crear la oferta', 'Create the offer')}</h2>
 
           <p className="meta">
-            Banda de la vacante: {money(vacancy.vacancy.snapshot.salaryMin)} a{' '}
-            {money(vacancy.vacancy.snapshot.salaryMax)}.
-            {midpoint !== null ? ` Punto medio: ${money(midpoint.toFixed(2))}.` : ''}
+            {t('Banda de la vacante:', 'Vacancy band:')} {money(vacancy.vacancy.snapshot.salaryMin)}{' '}
+            {t('a', 'to')} {money(vacancy.vacancy.snapshot.salaryMax)}.
+            {midpoint !== null
+              ? t(
+                  ` Punto medio: ${money(midpoint.toFixed(2))}.`,
+                  ` Midpoint: ${money(midpoint.toFixed(2))}.`,
+                )
+              : ''}
           </p>
 
           <div className="inline-fields">
             <div className="field">
               <label className="field__label" htmlFor="offer-salary">
-                Salario mensual bruto
+                {t('Salario mensual bruto', 'Gross monthly salary')}
               </label>
               <input
                 id="offer-salary"
@@ -315,14 +350,17 @@ export function OfferScreen() {
               />
               <p className="meta">
                 {Number.isFinite(bandMin) && Number.isFinite(bandMax)
-                  ? `${money(bandMin.toFixed(2))} a ${money(bandMax.toFixed(2))}`
-                  : 'Sin banda'}
+                  ? t(
+                      `${money(bandMin.toFixed(2))} a ${money(bandMax.toFixed(2))}`,
+                      `${money(bandMin.toFixed(2))} to ${money(bandMax.toFixed(2))}`,
+                    )
+                  : t('Sin banda', 'No band')}
               </p>
             </div>
 
             <div className="field">
               <label className="field__label" htmlFor="offer-start">
-                Fecha de inicio
+                {t('Fecha de inicio', 'Start date')}
               </label>
               <input
                 id="offer-start"
@@ -335,7 +373,7 @@ export function OfferScreen() {
 
             <div className="field">
               <label className="field__label" htmlFor="offer-type">
-                Tipo de contrato
+                {t('Tipo de contrato', 'Contract type')}
               </label>
               <select
                 id="offer-type"
@@ -343,17 +381,17 @@ export function OfferScreen() {
                 value={contractType}
                 onChange={(event) => setContractType(event.target.value)}
               >
-                <option value="permanent">Permanente</option>
-                <option value="temporary">Temporal</option>
-                <option value="internship">Prácticas</option>
-                <option value="other">Otro</option>
+                <option value="permanent">{t('Permanente', 'Permanent')}</option>
+                <option value="temporary">{t('Temporal', 'Temporary')}</option>
+                <option value="internship">{t('Prácticas', 'Internship')}</option>
+                <option value="other">{t('Otro', 'Other')}</option>
               </select>
             </div>
           </div>
 
           <div className="field">
             <label className="field__label" htmlFor="offer-benefits">
-              Beneficios (opcional)
+              {t('Beneficios (opcional)', 'Benefits (optional)')}
             </label>
             <textarea
               id="offer-benefits"
@@ -368,7 +406,7 @@ export function OfferScreen() {
             canOverride ? (
               <div className="field">
                 <label className="field__label" htmlFor="offer-override">
-                  Motivo del override
+                  {t('Motivo del override', 'Override reason')}
                 </label>
                 <textarea
                   id="offer-override"
@@ -378,14 +416,18 @@ export function OfferScreen() {
                   onChange={(event) => setOverrideReason(event.target.value)}
                 />
                 <p className="meta">
-                  El salario está fuera de la banda. Se guarda con tu motivo y el override queda
-                  auditado.
+                  {t(
+                    'El salario está fuera de la banda. Se guarda con tu motivo y el override queda auditado.',
+                    'The salary is outside the band. It is saved with your reason and the override is audited.',
+                  )}
                 </p>
               </div>
             ) : (
               <p className="notice__message">
-                El salario está fuera de la banda. Solo un aprobador puede autorizarlo con un motivo
-                escrito.
+                {t(
+                  'El salario está fuera de la banda. Solo un aprobador puede autorizarlo con un motivo escrito.',
+                  'The salary is outside the band. Only an approver can authorize it with a written reason.',
+                )}
               </p>
             )
           ) : null}
@@ -399,7 +441,7 @@ export function OfferScreen() {
               }
               onClick={() => void submitOffer()}
             >
-              Crear la oferta
+              {t('Crear la oferta', 'Create the offer')}
             </Button>
           </div>
         </section>
@@ -407,56 +449,58 @@ export function OfferScreen() {
 
       {!loading && offer ? (
         <section className="panel" aria-labelledby="offer-detail">
-          <h2 id="offer-detail">Oferta registrada</h2>
+          <h2 id="offer-detail">{t('Oferta registrada', 'Registered offer')}</h2>
 
           <dl className="facts">
             <div className="facts__row">
-              <dt>Salario mensual</dt>
+              <dt>{t('Salario mensual', 'Monthly salary')}</dt>
               <dd className="mono">{money(offer.salaryMonthly)}</dd>
             </div>
             <div className="facts__row">
-              <dt>Banda</dt>
+              <dt>{t('Banda', 'Band')}</dt>
               <dd className="mono">
-                {money(offer.bandMin)} a {money(offer.bandMax)}
+                {money(offer.bandMin)} {t('a', 'to')} {money(offer.bandMax)}
               </dd>
             </div>
             <div className="facts__row">
-              <dt>Inicio</dt>
+              <dt>{t('Inicio', 'Start')}</dt>
               <dd>{dateOnly(offer.startDate)}</dd>
             </div>
             <div className="facts__row">
-              <dt>Tipo de contrato</dt>
+              <dt>{t('Tipo de contrato', 'Contract type')}</dt>
               <dd>{contractTypeLabel(offer.contractType)}</dd>
             </div>
             <div className="facts__row">
-              <dt>Beneficios</dt>
-              <dd>{offer.benefits ?? 'No especificados'}</dd>
+              <dt>{t('Beneficios', 'Benefits')}</dt>
+              <dd>{offer.benefits ?? t('No especificados', 'Not specified')}</dd>
             </div>
             <div className="facts__row">
-              <dt>Estado</dt>
+              <dt>{t('Estado', 'Status')}</dt>
               <dd>
                 <span className="chip">{offerState(offer.status)}</span>
               </dd>
             </div>
             <div className="facts__row">
-              <dt>Vencimiento</dt>
-              <dd>{offer.expiresOn ? dateOnly(offer.expiresOn) : 'Sin extender'}</dd>
+              <dt>{t('Vencimiento', 'Expiry')}</dt>
+              <dd>
+                {offer.expiresOn ? dateOnly(offer.expiresOn) : t('Sin extender', 'Not extended')}
+              </dd>
             </div>
             {offer.respondedAt ? (
               <div className="facts__row">
-                <dt>Respondida</dt>
+                <dt>{t('Respondida', 'Answered')}</dt>
                 <dd>{dateTime(offer.respondedAt)}</dd>
               </div>
             ) : null}
             {offer.responseEvidence ? (
               <div className="facts__row">
-                <dt>Evidencia</dt>
+                <dt>{t('Evidencia', 'Evidence')}</dt>
                 <dd>{offer.responseEvidence}</dd>
               </div>
             ) : null}
             {offer.bandOverrideReason ? (
               <div className="facts__row">
-                <dt>Motivo del override</dt>
+                <dt>{t('Motivo del override', 'Override reason')}</dt>
                 <dd>{offer.bandOverrideReason}</dd>
               </div>
             ) : null}
@@ -471,7 +515,7 @@ export function OfferScreen() {
                   setFailure(null)
                 }}
               >
-                Extender
+                {t('Extender', 'Extend')}
               </Button>
             ) : null}
             {offer.status === 'extended' ? (
@@ -483,7 +527,7 @@ export function OfferScreen() {
                     setFailure(null)
                   }}
                 >
-                  Aceptar
+                  {t('Aceptar', 'Accept')}
                 </Button>
                 <Button
                   variant="quiet"
@@ -493,13 +537,13 @@ export function OfferScreen() {
                     setFailure(null)
                   }}
                 >
-                  Rechazar
+                  {t('Rechazar', 'Decline')}
                 </Button>
               </>
             ) : null}
             {offer.status !== 'draft' ? (
               <Button variant="quiet" onClick={() => void letter()}>
-                Carta PDF
+                {t('Carta PDF', 'PDF letter')}
               </Button>
             ) : null}
           </div>
@@ -508,11 +552,11 @@ export function OfferScreen() {
 
       {!loading && offer && extending ? (
         <section className="panel" aria-labelledby="offer-extend">
-          <h3 id="offer-extend">Extender la oferta</h3>
+          <h3 id="offer-extend">{t('Extender la oferta', 'Extend the offer')}</h3>
 
           <div className="field">
             <label className="field__label" htmlFor="offer-expires">
-              Vencimiento (opcional)
+              {t('Vencimiento (opcional)', 'Expiry (optional)')}
             </label>
             <input
               id="offer-expires"
@@ -522,13 +566,16 @@ export function OfferScreen() {
               onChange={(event) => setExpiresOn(event.target.value)}
             />
             <p className="meta">
-              Si lo dejas vacío se usa el plazo en días hábiles configurado por la instalación.
+              {t(
+                'Si lo dejas vacío se usa el plazo en días hábiles configurado por la instalación.',
+                'If left empty, the business-day term configured for the installation is used.',
+              )}
             </p>
           </div>
 
           <div className="form__actions">
             <Button loading={busy} onClick={() => void submitExtend()}>
-              Extender la oferta
+              {t('Extender la oferta', 'Extend the offer')}
             </Button>
             <Button
               variant="quiet"
@@ -537,7 +584,7 @@ export function OfferScreen() {
                 setExpiresOn('')
               }}
             >
-              Cancelar
+              {t('Cancelar', 'Cancel')}
             </Button>
           </div>
         </section>
@@ -546,12 +593,14 @@ export function OfferScreen() {
       {!loading && offer && responding ? (
         <section className="panel" aria-labelledby="offer-response">
           <h3 id="offer-response">
-            {responding === 'accepted' ? 'Aceptar la oferta' : 'Rechazar la oferta'}
+            {responding === 'accepted'
+              ? t('Aceptar la oferta', 'Accept the offer')
+              : t('Rechazar la oferta', 'Decline the offer')}
           </h3>
 
           <div className="field">
             <label className="field__label" htmlFor="offer-evidence">
-              Evidencia
+              {t('Evidencia', 'Evidence')}
             </label>
             <textarea
               id="offer-evidence"
@@ -560,7 +609,12 @@ export function OfferScreen() {
               value={evidence}
               onChange={(event) => setEvidence(event.target.value)}
             />
-            <p className="meta">El correo, la nota o la llamada que registra la respuesta.</p>
+            <p className="meta">
+              {t(
+                'El correo, la nota o la llamada que registra la respuesta.',
+                'The email, note or call that records the response.',
+              )}
+            </p>
           </div>
 
           <div className="form__actions">
@@ -569,7 +623,9 @@ export function OfferScreen() {
               disabled={evidence.trim().length === 0}
               onClick={() => void submitResponse(responding)}
             >
-              {responding === 'accepted' ? 'Registrar la aceptación' : 'Registrar el rechazo'}
+              {responding === 'accepted'
+                ? t('Registrar la aceptación', 'Record the acceptance')
+                : t('Registrar el rechazo', 'Record the decline')}
             </Button>
             <Button
               variant="quiet"
@@ -578,7 +634,7 @@ export function OfferScreen() {
                 setEvidence('')
               }}
             >
-              Cancelar
+              {t('Cancelar', 'Cancel')}
             </Button>
           </div>
         </section>

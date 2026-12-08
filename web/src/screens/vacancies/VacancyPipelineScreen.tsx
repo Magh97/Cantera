@@ -18,6 +18,7 @@ import {
   rejectionReasons,
   screeningResult as screeningLabel,
 } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 import { ScreeningDialog } from '../candidates/ScreeningDialog'
 
 /**
@@ -96,7 +97,7 @@ export function VacancyPipelineScreen() {
       setFailure(
         new ApiFailure({
           code: 'REJECTION_REASON_REQUIRED',
-          message: 'Elige un motivo y al menos una postulación.',
+          message: t('Elige un motivo y al menos una postulación.', 'Choose a reason and at least one application.'),
           field: 'reasonCode',
           correlationId: '',
         }),
@@ -139,29 +140,34 @@ export function VacancyPipelineScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>{pipeline ? `Embudo · ${pipeline.vacancyTitle}` : 'Embudo de la vacante'}</h1>
+          <h1>{pipeline ? t(`Embudo · ${pipeline.vacancyTitle}`, `Pipeline · ${pipeline.vacancyTitle}`) : t('Embudo de la vacante', 'Vacancy pipeline')}</h1>
           <p className="meta">
             {pipeline
-              ? `${pipeline.activeCount} postulaciones activas${
-                  pipeline.overdueCount > 0 ? ` · ${pipeline.overdueCount} vencidas` : ''
-                }`
-              : 'Leyendo la vacante…'}
+              ? t(
+                  `${pipeline.activeCount} postulaciones activas${
+                    pipeline.overdueCount > 0 ? ` · ${pipeline.overdueCount} vencidas` : ''
+                  }`,
+                  `${pipeline.activeCount} active applications${
+                    pipeline.overdueCount > 0 ? ` · ${pipeline.overdueCount} overdue` : ''
+                  }`,
+                )
+              : t('Leyendo la vacante…', 'Reading the vacancy…')}
           </p>
         </div>
         <div className="row-actions">
           {id ? (
             <Link className="link" to={`/vacantes/${id}`}>
-              Ver la vacante
+              {t('Ver la vacante', 'View the vacancy')}
             </Link>
           ) : null}
           {id ? (
             <Link className="link" to={`/vacantes/${id}/cuestionario`}>
-              Ver el cuestionario
+              {t('Ver el cuestionario', 'View the questionnaire')}
             </Link>
           ) : null}
           {id ? (
             <Link className="link" to={`/vacantes/${id}/finalistas`}>
-              Ver finalistas
+              {t('Ver finalistas', 'View finalists')}
             </Link>
           ) : null}
         </div>
@@ -175,7 +181,7 @@ export function VacancyPipelineScreen() {
               ? failure.message
               : failure.code === 'REJECTION_REASON_REQUIRED'
                 ? failure.message
-                : 'No se pudo leer o mover el embudo.'
+                : t('No se pudo leer o mover el embudo.', 'The pipeline could not be read or moved.')
           }
         />
       ) : null}
@@ -191,7 +197,7 @@ export function VacancyPipelineScreen() {
         <div className="board__toolbar panel">
           <div className="field">
             <label className="field__label" htmlFor="bulk-reason">
-              Motivo para rechazar la selección
+              {t('Motivo para rechazar la selección', 'Reason to reject the selection')}
             </label>
             <select
               id="bulk-reason"
@@ -199,7 +205,7 @@ export function VacancyPipelineScreen() {
               value={reason}
               onChange={(event) => setReason(event.target.value)}
             >
-              <option value="">Elige un motivo</option>
+              <option value="">{t('Elige un motivo', 'Choose a reason')}</option>
               {rejectionReasons.map((option) => (
                 <option key={option.key} value={option.key}>
                   {option.label}
@@ -208,7 +214,7 @@ export function VacancyPipelineScreen() {
             </select>
           </div>
           <Button loading={busy} disabled={selected.size === 0 || reason.length === 0} onClick={() => void rejectSelection()}>
-            Rechazar {selected.size > 0 ? `(${selected.size})` : 'selección'}
+            {t('Rechazar', 'Reject')} {selected.size > 0 ? `(${selected.size})` : t('selección', 'selection')}
           </Button>
         </div>
       ) : null}
@@ -216,8 +222,11 @@ export function VacancyPipelineScreen() {
       {report ? (
         <section className="panel">
           <p>
-            {report.rejected} rechazada{report.rejected === 1 ? '' : 's'}
-            {report.failed > 0 ? ` · ${report.failed} con error` : ''}.
+            {t(
+              `${report.rejected} rechazada${report.rejected === 1 ? '' : 's'}`,
+              `${report.rejected} rejected`,
+            )}
+            {report.failed > 0 ? ` · ${report.failed} ${t('con error', 'failed')}` : ''}.
           </p>
           {report.failed > 0 ? (
             <ul>
@@ -225,7 +234,7 @@ export function VacancyPipelineScreen() {
                 .filter((row) => !row.rejected)
                 .map((row) => (
                   <li key={row.applicationId}>
-                    {row.errorCode ?? 'ERROR'} · {row.errorMessage ?? 'Sin detalle'}
+                    {row.errorCode ?? 'ERROR'} · {row.errorMessage ?? t('Sin detalle', 'No detail')}
                   </li>
                 ))}
             </ul>
@@ -234,7 +243,7 @@ export function VacancyPipelineScreen() {
       ) : null}
 
       {!loading && pipeline ? (
-        <div className="board" aria-label="Embudo por etapa">
+        <div className="board" aria-label={t('Embudo por etapa', 'Pipeline by stage')}>
           {columns.map((column) => (
             <PipelineColumnView
               key={column.stageId}
@@ -345,7 +354,7 @@ function PipelineColumnView({
                   type="checkbox"
                   checked={selected.has(card.applicationId)}
                   onChange={() => onToggle(card.applicationId)}
-                  aria-label={`Seleccionar a ${card.candidateName}`}
+                  aria-label={t(`Seleccionar a ${card.candidateName}`, `Select ${card.candidateName}`)}
                 />
                 <span className="board__name">
                   <Link className="link" to={`/candidatos/${card.candidateId}`}>
@@ -357,7 +366,7 @@ function PipelineColumnView({
 
             <p className="meta">{card.candidateEmail}</p>
             <p className="meta">
-              {card.sourceChannelName} · {card.daysInStage} día{card.daysInStage === 1 ? '' : 's'} en etapa
+              {card.sourceChannelName} · {t(`${card.daysInStage} día${card.daysInStage === 1 ? '' : 's'} en etapa`, `${card.daysInStage} day${card.daysInStage === 1 ? '' : 's'} in stage`)}
             </p>
 
             <div className="row-actions">
@@ -366,8 +375,8 @@ function PipelineColumnView({
                   {screeningLabel(card.screeningResult)}
                 </span>
               ) : null}
-              {card.needsReview ? <span className="chip chip--paused">Revisión</span> : null}
-              {card.overdue ? <span className="chip chip--paused">Vencida +{card.overdueDays} d</span> : null}
+              {card.needsReview ? <span className="chip chip--paused">{t('Revisión', 'Review')}</span> : null}
+              {card.overdue ? <span className="chip chip--paused">{t(`Vencida +${card.overdueDays} d`, `Overdue +${card.overdueDays} d`)}</span> : null}
             </div>
 
             {destinations.length > 0 ? (
@@ -376,9 +385,9 @@ function PipelineColumnView({
                   className="field__input"
                   value={targets[card.applicationId] ?? ''}
                   onChange={(event) => onTarget(card.applicationId, event.target.value)}
-                  aria-label={`Mover a ${card.candidateName} a otra etapa`}
+                  aria-label={t(`Mover a ${card.candidateName} a otra etapa`, `Move ${card.candidateName} to another stage`)}
                 >
-                  <option value="">Mover a…</option>
+                  <option value="">{t('Mover a…', 'Move to…')}</option>
                   {destinations.map((destination) => (
                     <option key={destination.stageId} value={destination.stageId}>
                       {destination.name}
@@ -391,13 +400,13 @@ function PipelineColumnView({
                   disabled={!targets[card.applicationId]}
                   onClick={() => onMove(card.applicationId)}
                 >
-                  Mover
+                  {t('Mover', 'Move')}
                 </Button>
               </div>
             ) : null}
 
             <button type="button" className="link" onClick={() => onScreen(card)}>
-              Filtrar
+              {t('Filtrar', 'Screen')}
             </button>
           </article>
         ))}

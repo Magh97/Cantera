@@ -25,6 +25,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
+import { t } from '../../i18n/language'
 
 /**
  * V2-030. The health questionnaire editor. A draft accepts questions and options; publishing it
@@ -255,19 +256,21 @@ export function HealthQuestionnaireScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Cuestionario de salud</h1>
+          <h1>{t('Cuestionario de salud', 'Health questionnaire')}</h1>
           <p className="meta">
-            Una versión publicada no se edita. Publicar la siguiente retira la anterior y el portal
-            empieza a pedirla.
+            {t(
+              'Una versión publicada no se edita. Publicar la siguiente retira la anterior y el portal empieza a pedirla.',
+              'A published version cannot be edited. Publishing the next one retires the previous one and the portal starts asking for it.',
+            )}
           </p>
         </div>
         <div className="row-actions">
           <Button loading={busy} onClick={() => void run(() => createHealthDraft(currentToken()))}>
-            Nueva versión
+            {t('Nueva versión', 'New version')}
           </Button>
           {selected?.status === 'draft' ? (
             <Button loading={busy} onClick={() => void run(() => publishHealthQuestionnaire(currentToken(), selected.id))}>
-              Publicar
+              {t('Publicar', 'Publish')}
             </Button>
           ) : null}
           {selected?.status === 'published' ? (
@@ -276,26 +279,28 @@ export function HealthQuestionnaireScreen() {
               loading={busy}
               onClick={() => void run(() => retireHealthQuestionnaire(currentToken(), selected.id))}
             >
-              Retirar
+              {t('Retirar', 'Retire')}
             </Button>
           ) : null}
         </div>
       </header>
 
-      {failure ? <ErrorNotice failure={failure} message="No se pudo guardar el cuestionario." /> : null}
+      {failure ? (
+        <ErrorNotice failure={failure} message={t('No se pudo guardar el cuestionario.', 'Could not save the questionnaire.')} />
+      ) : null}
 
       <section className="panel" aria-labelledby="versions-title">
-        <h2 id="versions-title">Versiones</h2>
+        <h2 id="versions-title">{t('Versiones', 'Versions')}</h2>
         {versions.length === 0 ? (
-          <p className="empty">Todavía no hay una versión. Crea la primera.</p>
+          <p className="empty">{t('Todavía no hay una versión. Crea la primera.', 'There is no version yet. Create the first one.')}</p>
         ) : (
           <table className="table">
             <thead>
               <tr>
-                <th scope="col">Versión</th>
-                <th scope="col">Estado</th>
-                <th scope="col">Publicada</th>
-                <th scope="col">Acciones</th>
+                <th scope="col">{t('Versión', 'Version')}</th>
+                <th scope="col">{t('Estado', 'Status')}</th>
+                <th scope="col">{t('Publicada', 'Published')}</th>
+                <th scope="col">{t('Acciones', 'Actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -306,7 +311,7 @@ export function HealthQuestionnaireScreen() {
                   <td>{version.publishedAt ? new Date(version.publishedAt).toLocaleDateString('es-MX') : '—'}</td>
                   <td>
                     <button type="button" className="link" onClick={() => void open(version.id)}>
-                      Abrir
+                      {t('Abrir', 'Open')}
                     </button>
                   </td>
                 </tr>
@@ -319,14 +324,14 @@ export function HealthQuestionnaireScreen() {
       {selected ? (
         <>
           <section className="panel" aria-labelledby="questions-title">
-            <h2 id="questions-title">Versión {selected.version}</h2>
-            <p className="meta">{selected.questions.length} preguntas · {statusWord(selected.status)}</p>
+            <h2 id="questions-title">{t('Versión', 'Version')} {selected.version}</h2>
+            <p className="meta">{selected.questions.length} {t('preguntas', 'questions')} · {statusWord(selected.status)}</p>
 
             {draft ? (
               <form className="inline-fields" onSubmit={addQuestion}>
-                <Field label="Pregunta nueva" type="text" value={questionText} onChange={setQuestionText} autoComplete="off" disabled={busy} />
+                <Field label={t('Pregunta nueva', 'New question')} type="text" value={questionText} onChange={setQuestionText} autoComplete="off" disabled={busy} />
                 <div className="field">
-                  <label className="field__label" htmlFor="health-kind">Tipo</label>
+                  <label className="field__label" htmlFor="health-kind">{t('Tipo', 'Type')}</label>
                   <select
                     id="health-kind"
                     className="field__input"
@@ -334,10 +339,10 @@ export function HealthQuestionnaireScreen() {
                     onChange={(event) => setQuestionKind(event.target.value)}
                     disabled={busy}
                   >
-                    <option value="text">Texto</option>
-                    <option value="single_choice">Una opción</option>
-                    <option value="boolean">Sí o no</option>
-                    <option value="number">Número</option>
+                    <option value="text">{t('Texto', 'Text')}</option>
+                    <option value="single_choice">{t('Una opción', 'One option')}</option>
+                    <option value="boolean">{t('Sí o no', 'Yes or no')}</option>
+                    <option value="number">{t('Número', 'Number')}</option>
                   </select>
                 </div>
                 <label className="field__label">
@@ -347,16 +352,16 @@ export function HealthQuestionnaireScreen() {
                     onChange={(event) => setQuestionRequired(event.target.checked)}
                     disabled={busy}
                   />{' '}
-                  Obligatoria
+                  {t('Obligatoria', 'Required')}
                 </label>
                 <Button type="submit" loading={busy}>
-                  Agregar pregunta
+                  {t('Agregar pregunta', 'Add question')}
                 </Button>
               </form>
             ) : null}
 
             {selected.questions.length === 0 ? (
-              <p className="empty">La versión no tiene preguntas.</p>
+              <p className="empty">{t('La versión no tiene preguntas.', 'The version has no questions.')}</p>
             ) : (
               <ol className="health-questions">
                 {selected.questions.map((question) => (
@@ -367,9 +372,9 @@ export function HealthQuestionnaireScreen() {
                           <span className="mono">{question.key}</span> · {question.text}
                         </p>
                         <p className="meta">
-                          {kindWord(question.kind)} · Posición {question.position}
-                          {question.required ? ' · Obligatoria' : ''}
-                          {question.active ? '' : ' · Inactiva'}
+                          {kindWord(question.kind)} · {t('Posición', 'Position')} {question.position}
+                          {question.required ? t(' · Obligatoria', ' · Required') : ''}
+                          {question.active ? '' : t(' · Inactiva', ' · Inactive')}
                         </p>
                       </div>
                       {draft ? (
@@ -386,7 +391,7 @@ export function HealthQuestionnaireScreen() {
                             })
                           }
                         >
-                          Editar
+                          {t('Editar', 'Edit')}
                         </button>
                       ) : null}
                     </div>
@@ -394,7 +399,7 @@ export function HealthQuestionnaireScreen() {
                     {editing?.id === question.id ? (
                       <div className="inline-fields">
                         <Field
-                          label="Texto"
+                          label={t('Texto', 'Text')}
                           type="text"
                           value={editing.text}
                           onChange={(value) => setEditing({ ...editing, text: value })}
@@ -402,7 +407,7 @@ export function HealthQuestionnaireScreen() {
                           disabled={busy}
                         />
                         <label className="field__label">
-                          Posición
+                          {t('Posición', 'Position')}
                           <input
                             className="field__input"
                             type="number"
@@ -419,7 +424,7 @@ export function HealthQuestionnaireScreen() {
                             onChange={(event) => setEditing({ ...editing, required: event.target.checked })}
                             disabled={busy}
                           />{' '}
-                          Obligatoria
+                          {t('Obligatoria', 'Required')}
                         </label>
                         <label className="field__label">
                           <input
@@ -428,13 +433,13 @@ export function HealthQuestionnaireScreen() {
                             onChange={(event) => setEditing({ ...editing, active: event.target.checked })}
                             disabled={busy}
                           />{' '}
-                          Activa
+                          {t('Activa', 'Active')}
                         </label>
                         <Button loading={busy} onClick={() => void saveQuestion(question)}>
-                          Guardar
+                          {t('Guardar', 'Save')}
                         </Button>
                         <Button variant="quiet" onClick={() => setEditing(null)}>
-                          Cancelar
+                          {t('Cancelar', 'Cancel')}
                         </Button>
                       </div>
                     ) : null}
@@ -447,7 +452,7 @@ export function HealthQuestionnaireScreen() {
                             <>
                               <input
                                 className="field__input"
-                                aria-label={`Etiqueta de ${option.key}`}
+                                aria-label={t(`Etiqueta de ${option.key}`, `Label for ${option.key}`)}
                                 value={optionLabels[option.id] ?? option.label}
                                 onChange={(event) =>
                                   setOptionLabels((current) => ({ ...current, [option.id]: event.target.value }))
@@ -459,7 +464,7 @@ export function HealthQuestionnaireScreen() {
                                 loading={busy}
                                 onClick={() => void saveOption(option.id, optionLabels[option.id] ?? option.label)}
                               >
-                                Guardar
+                                {t('Guardar', 'Save')}
                               </Button>
                             </>
                           ) : (
@@ -472,7 +477,7 @@ export function HealthQuestionnaireScreen() {
                     {draft && question.kind === 'single_choice' ? (
                       <div className="inline-fields">
                         <Field
-                          label="Opción nueva"
+                          label={t('Opción nueva', 'New option')}
                           type="text"
                           value={optionDrafts[question.id] ?? ''}
                           onChange={(value) => setOptionDrafts((current) => ({ ...current, [question.id]: value }))}
@@ -480,7 +485,7 @@ export function HealthQuestionnaireScreen() {
                           disabled={busy}
                         />
                         <Button loading={busy} onClick={() => void addOption(question)}>
-                          Agregar opción
+                          {t('Agregar opción', 'Add option')}
                         </Button>
                       </div>
                     ) : null}
@@ -495,12 +500,12 @@ export function HealthQuestionnaireScreen() {
                             return (
                               <li className="health-option" key={condition.id}>
                                 <span className="meta">
-                                  Si {parent?.text ?? '—'} = {option?.label ?? '—'} →{' '}
-                                  {condition.effect === 'required' ? 'obligatoria' : 'visible'}
+                                  {t('Si', 'If')} {parent?.text ?? '—'} = {option?.label ?? '—'} →{' '}
+                                  {condition.effect === 'required' ? t('obligatoria', 'required') : t('visible', 'visible')}
                                 </span>
                                 {draft ? (
                                   <button type="button" className="link" onClick={() => void removeCondition(condition.id)}>
-                                    Quitar
+                                    {t('Quitar', 'Remove')}
                                   </button>
                                 ) : null}
                               </li>
@@ -521,14 +526,14 @@ export function HealthQuestionnaireScreen() {
                           })
                         }
                       >
-                        Agregar condición
+                        {t('Agregar condición', 'Add condition')}
                       </Button>
                     ) : null}
 
                     {conditionDraft?.questionId === question.id ? (
                       <div className="inline-fields">
                         <div className="field">
-                          <label className="field__label" htmlFor={`parent-${question.id}`}>Pregunta padre</label>
+                          <label className="field__label" htmlFor={`parent-${question.id}`}>{t('Pregunta padre', 'Parent question')}</label>
                           <select
                             id={`parent-${question.id}`}
                             className="field__input"
@@ -538,7 +543,7 @@ export function HealthQuestionnaireScreen() {
                             }
                             disabled={busy}
                           >
-                            <option value="">Elegir pregunta</option>
+                            <option value="">{t('Elegir pregunta', 'Choose a question')}</option>
                             {selected.questions
                               .filter((row) => row.id !== question.id)
                               .map((row) => (
@@ -547,7 +552,7 @@ export function HealthQuestionnaireScreen() {
                           </select>
                         </div>
                         <div className="field">
-                          <label className="field__label" htmlFor={`parent-option-${question.id}`}>Opción padre</label>
+                          <label className="field__label" htmlFor={`parent-option-${question.id}`}>{t('Opción padre', 'Parent option')}</label>
                           <select
                             id={`parent-option-${question.id}`}
                             className="field__input"
@@ -555,14 +560,14 @@ export function HealthQuestionnaireScreen() {
                             onChange={(event) => setConditionDraft({ ...conditionDraft, parentOptionId: event.target.value })}
                             disabled={busy}
                           >
-                            <option value="">Elegir opción</option>
+                            <option value="">{t('Elegir opción', 'Choose an option')}</option>
                             {(selected.questions.find((row) => row.id === conditionDraft.parentQuestionId)?.options ?? []).map((row) => (
                               <option key={row.id} value={row.id}>{row.label}</option>
                             ))}
                           </select>
                         </div>
                         <div className="field">
-                          <label className="field__label" htmlFor={`effect-${question.id}`}>Efecto</label>
+                          <label className="field__label" htmlFor={`effect-${question.id}`}>{t('Efecto', 'Effect')}</label>
                           <select
                             id={`effect-${question.id}`}
                             className="field__input"
@@ -570,12 +575,12 @@ export function HealthQuestionnaireScreen() {
                             onChange={(event) => setConditionDraft({ ...conditionDraft, effect: event.target.value })}
                             disabled={busy}
                           >
-                            <option value="visible">Visible</option>
-                            <option value="required">Obligatoria</option>
+                            <option value="visible">{t('Visible', 'Visible')}</option>
+                            <option value="required">{t('Obligatoria', 'Required')}</option>
                           </select>
                         </div>
-                        <Button loading={busy} onClick={() => void addCondition()}>Agregar</Button>
-                        <Button variant="quiet" onClick={() => setConditionDraft(null)}>Cancelar</Button>
+                        <Button loading={busy} onClick={() => void addCondition()}>{t('Agregar', 'Add')}</Button>
+                        <Button variant="quiet" onClick={() => setConditionDraft(null)}>{t('Cancelar', 'Cancel')}</Button>
                       </div>
                     ) : null}
                   </li>
@@ -585,17 +590,19 @@ export function HealthQuestionnaireScreen() {
           </section>
 
           <section className="panel" aria-labelledby="rules-title">
-            <h2 id="rules-title">Reglas por respuesta</h2>
+            <h2 id="rules-title">{t('Reglas por respuesta', 'Rules per answer')}</h2>
             <p className="meta">
-              Cada regla abre un procedimiento con prioridad y alerta. Las reglas iniciales son
-              alergia, Infonavit y Fonacot; se pueden editar, desactivar o ampliar.
+              {t(
+                'Cada regla abre un procedimiento con prioridad y alerta. Las reglas iniciales son alergia, Infonavit y Fonacot; se pueden editar, desactivar o ampliar.',
+                'Each rule opens a procedure with a priority and an alert. The initial rules are allergy, Infonavit and Fonacot; they can be edited, deactivated or extended.',
+              )}
             </p>
 
             <form className="inline-fields" onSubmit={addRule}>
-              <Field label="Clave" type="text" value={ruleDraft.key} onChange={(value) => setRuleDraft({ ...ruleDraft, key: value })} autoComplete="off" disabled={busy} />
-              <Field label="Nombre" type="text" value={ruleDraft.name} onChange={(value) => setRuleDraft({ ...ruleDraft, name: value })} autoComplete="off" disabled={busy} />
+              <Field label={t('Clave', 'Key')} type="text" value={ruleDraft.key} onChange={(value) => setRuleDraft({ ...ruleDraft, key: value })} autoComplete="off" disabled={busy} />
+              <Field label={t('Nombre', 'Name')} type="text" value={ruleDraft.name} onChange={(value) => setRuleDraft({ ...ruleDraft, name: value })} autoComplete="off" disabled={busy} />
               <div className="field">
-                <label className="field__label" htmlFor="rule-question">Pregunta</label>
+                <label className="field__label" htmlFor="rule-question">{t('Pregunta', 'Question')}</label>
                 <select
                   id="rule-question"
                   className="field__input"
@@ -603,14 +610,14 @@ export function HealthQuestionnaireScreen() {
                   onChange={(event) => setRuleDraft({ ...ruleDraft, questionId: event.target.value, optionId: '' })}
                   disabled={busy}
                 >
-                  <option value="">Elegir pregunta</option>
+                  <option value="">{t('Elegir pregunta', 'Choose a question')}</option>
                   {selected.questions.map((question) => (
                     <option key={question.id} value={question.id}>{question.text}</option>
                   ))}
                 </select>
               </div>
               <div className="field">
-                <label className="field__label" htmlFor="rule-option">Opción</label>
+                <label className="field__label" htmlFor="rule-option">{t('Opción', 'Option')}</label>
                 <select
                   id="rule-option"
                   className="field__input"
@@ -618,15 +625,15 @@ export function HealthQuestionnaireScreen() {
                   onChange={(event) => setRuleDraft({ ...ruleDraft, optionId: event.target.value })}
                   disabled={busy || !ruleQuestion}
                 >
-                  <option value="">Elegir opción</option>
+                  <option value="">{t('Elegir opción', 'Choose an option')}</option>
                   {(ruleQuestion?.options ?? []).map((option) => (
                     <option key={option.id} value={option.id}>{option.label}</option>
                   ))}
                 </select>
               </div>
-              <Field label="Procedimiento" type="text" value={ruleDraft.procedureKey} onChange={(value) => setRuleDraft({ ...ruleDraft, procedureKey: value })} autoComplete="off" disabled={busy} />
+              <Field label={t('Procedimiento', 'Procedure')} type="text" value={ruleDraft.procedureKey} onChange={(value) => setRuleDraft({ ...ruleDraft, procedureKey: value })} autoComplete="off" disabled={busy} />
               <div className="field">
-                <label className="field__label" htmlFor="rule-priority">Prioridad</label>
+                <label className="field__label" htmlFor="rule-priority">{t('Prioridad', 'Priority')}</label>
                 <select
                   id="rule-priority"
                   className="field__input"
@@ -634,27 +641,27 @@ export function HealthQuestionnaireScreen() {
                   onChange={(event) => setRuleDraft({ ...ruleDraft, priority: event.target.value })}
                   disabled={busy}
                 >
-                  <option value="low">Baja</option>
-                  <option value="medium">Media</option>
-                  <option value="high">Alta</option>
+                  <option value="low">{t('Baja', 'Low')}</option>
+                  <option value="medium">{t('Media', 'Medium')}</option>
+                  <option value="high">{t('Alta', 'High')}</option>
                 </select>
               </div>
-              <Field label="Alerta" type="text" value={ruleDraft.alertText} onChange={(value) => setRuleDraft({ ...ruleDraft, alertText: value })} autoComplete="off" disabled={busy} />
-              <Button type="submit" loading={busy}>Agregar regla</Button>
+              <Field label={t('Alerta', 'Alert')} type="text" value={ruleDraft.alertText} onChange={(value) => setRuleDraft({ ...ruleDraft, alertText: value })} autoComplete="off" disabled={busy} />
+              <Button type="submit" loading={busy}>{t('Agregar regla', 'Add rule')}</Button>
             </form>
 
             {rules.length === 0 ? (
-              <p className="empty">No hay reglas.</p>
+              <p className="empty">{t('No hay reglas.', 'There are no rules.')}</p>
             ) : (
               <table className="table">
                 <thead>
                   <tr>
-                    <th scope="col">Regla</th>
-                    <th scope="col">Pregunta / opción</th>
-                    <th scope="col">Procedimiento</th>
-                    <th scope="col">Prioridad</th>
-                    <th scope="col">Estado</th>
-                    <th scope="col">Acciones</th>
+                    <th scope="col">{t('Regla', 'Rule')}</th>
+                    <th scope="col">{t('Pregunta / opción', 'Question / option')}</th>
+                    <th scope="col">{t('Procedimiento', 'Procedure')}</th>
+                    <th scope="col">{t('Prioridad', 'Priority')}</th>
+                    <th scope="col">{t('Estado', 'Status')}</th>
+                    <th scope="col">{t('Acciones', 'Actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -670,17 +677,17 @@ export function HealthQuestionnaireScreen() {
                       </td>
                       <td className="mono">{rule.procedureKey}</td>
                       <td>{priorityWord(rule.priority)}</td>
-                      <td>{rule.active ? 'Activa' : 'Inactiva'}</td>
+                      <td>{rule.active ? t('Activa', 'Active') : t('Inactiva', 'Inactive')}</td>
                       <td>
                         <div className="row-actions">
                           <button type="button" className="link" onClick={() => setEditingRule(rule)}>
-                            Editar
+                            {t('Editar', 'Edit')}
                           </button>
                           <button type="button" className="link" onClick={() => void runPreview(rule)}>
-                            Probar
+                            {t('Probar', 'Test')}
                           </button>
                           <button type="button" className="link" onClick={() => void toggleRule(rule)}>
-                            {rule.active ? 'Desactivar' : 'Activar'}
+                            {rule.active ? t('Desactivar', 'Deactivate') : t('Activar', 'Activate')}
                           </button>
                         </div>
                       </td>
@@ -692,11 +699,11 @@ export function HealthQuestionnaireScreen() {
 
             {editingRule ? (
               <div className="inline-fields">
-                <Field label="Clave" type="text" value={editingRule.key} onChange={(value) => setEditingRule({ ...editingRule, key: value })} autoComplete="off" disabled={busy} />
-                <Field label="Nombre" type="text" value={editingRule.name} onChange={(value) => setEditingRule({ ...editingRule, name: value })} autoComplete="off" disabled={busy} />
-                <Field label="Procedimiento" type="text" value={editingRule.procedureKey} onChange={(value) => setEditingRule({ ...editingRule, procedureKey: value })} autoComplete="off" disabled={busy} />
+                <Field label={t('Clave', 'Key')} type="text" value={editingRule.key} onChange={(value) => setEditingRule({ ...editingRule, key: value })} autoComplete="off" disabled={busy} />
+                <Field label={t('Nombre', 'Name')} type="text" value={editingRule.name} onChange={(value) => setEditingRule({ ...editingRule, name: value })} autoComplete="off" disabled={busy} />
+                <Field label={t('Procedimiento', 'Procedure')} type="text" value={editingRule.procedureKey} onChange={(value) => setEditingRule({ ...editingRule, procedureKey: value })} autoComplete="off" disabled={busy} />
                 <div className="field">
-                  <label className="field__label" htmlFor="edit-rule-priority">Prioridad</label>
+                  <label className="field__label" htmlFor="edit-rule-priority">{t('Prioridad', 'Priority')}</label>
                   <select
                     id="edit-rule-priority"
                     className="field__input"
@@ -704,22 +711,22 @@ export function HealthQuestionnaireScreen() {
                     onChange={(event) => setEditingRule({ ...editingRule, priority: event.target.value })}
                     disabled={busy}
                   >
-                    <option value="low">Baja</option>
-                    <option value="medium">Media</option>
-                    <option value="high">Alta</option>
+                    <option value="low">{t('Baja', 'Low')}</option>
+                    <option value="medium">{t('Media', 'Medium')}</option>
+                    <option value="high">{t('Alta', 'High')}</option>
                   </select>
                 </div>
-                <Field label="Alerta" type="text" value={editingRule.alertText ?? ''} onChange={(value) => setEditingRule({ ...editingRule, alertText: value })} autoComplete="off" disabled={busy} />
-                <Button loading={busy} onClick={() => void saveRule()}>Guardar regla</Button>
-                <Button variant="quiet" onClick={() => setEditingRule(null)}>Cancelar</Button>
+                <Field label={t('Alerta', 'Alert')} type="text" value={editingRule.alertText ?? ''} onChange={(value) => setEditingRule({ ...editingRule, alertText: value })} autoComplete="off" disabled={busy} />
+                <Button loading={busy} onClick={() => void saveRule()}>{t('Guardar regla', 'Save rule')}</Button>
+                <Button variant="quiet" onClick={() => setEditingRule(null)}>{t('Cancelar', 'Cancel')}</Button>
               </div>
             ) : null}
 
             {preview ? (
               <div className="panel" aria-live="polite">
-                <p className="meta">Vista previa de la regla {preview.ruleId.slice(0, 8)}</p>
+                <p className="meta">{t('Vista previa de la regla', 'Preview of rule')} {preview.ruleId.slice(0, 8)}</p>
                 {preview.items.length === 0 ? (
-                  <p className="empty">La regla no abre procedimientos con esa respuesta.</p>
+                  <p className="empty">{t('La regla no abre procedimientos con esa respuesta.', 'The rule opens no procedures with that answer.')}</p>
                 ) : (
                   <ul className="health-options">
                     {preview.items.map((item) => (
@@ -743,34 +750,34 @@ export function HealthQuestionnaireScreen() {
 function statusWord(status: string): string {
   switch (status) {
     case 'published':
-      return 'Publicada'
+      return t('Publicada', 'Published')
     case 'retired':
-      return 'Retirada'
+      return t('Retirada', 'Retired')
     default:
-      return 'Borrador'
+      return t('Borrador', 'Draft')
   }
 }
 
 function kindWord(kind: string): string {
   switch (kind) {
     case 'single_choice':
-      return 'Una opción'
+      return t('Una opción', 'One option')
     case 'boolean':
-      return 'Sí o no'
+      return t('Sí o no', 'Yes or no')
     case 'number':
-      return 'Número'
+      return t('Número', 'Number')
     default:
-      return 'Texto'
+      return t('Texto', 'Text')
   }
 }
 
 function priorityWord(priority: string): string {
   switch (priority) {
     case 'high':
-      return 'Alta'
+      return t('Alta', 'High')
     case 'low':
-      return 'Baja'
+      return t('Baja', 'Low')
     default:
-      return 'Media'
+      return t('Media', 'Medium')
   }
 }

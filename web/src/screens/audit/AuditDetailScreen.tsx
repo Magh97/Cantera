@@ -5,6 +5,7 @@ import { ApiFailure } from '../../api/client'
 import { currentToken, signedInProfile } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { dateTime, roleLabel } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 type LoadState =
   | { status: 'loading' }
@@ -40,7 +41,7 @@ export function AuditDetailScreen() {
               ? error
               : new ApiFailure({
                   code: 'UNEXPECTED_RESPONSE',
-                  message: 'La entrada de la bitácora no se pudo leer.',
+                  message: t('La entrada de la bitácora no se pudo leer.', 'The log entry could not be read.'),
                   correlationId: '',
                 }),
         }),
@@ -55,10 +56,10 @@ export function AuditDetailScreen() {
     return (
       <article className="page">
         <header className="page__head">
-          <h1>Entrada de auditoría</h1>
+          <h1>{t('Entrada de auditoría', 'Audit entry')}</h1>
         </header>
         <div className="empty">
-          <p>Solo un administrador abre una entrada de la bitácora.</p>
+          <p>{t('Solo un administrador abre una entrada de la bitácora.', 'Only an administrator can open a log entry.')}</p>
         </div>
       </article>
     )
@@ -68,15 +69,14 @@ export function AuditDetailScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Entrada de auditoría</h1>
+          <h1>{t('Entrada de auditoría', 'Audit entry')}</h1>
           <p className="meta">
-            El antes y el después se comparan campo por campo; el motivo es el que se escribió al
-            tomar la decisión.
+            {t('El antes y el después se comparan campo por campo; el motivo es el que se escribió al tomar la decisión.', 'Before and after are compared field by field; the reason is the one written when the decision was made.')}
           </p>
         </div>
         <div className="row-actions">
           <Link className="button button--quiet" to="/administracion/auditoria">
-            <span className="button__label">Volver a la consulta</span>
+            <span className="button__label">{t('Volver a la consulta', 'Back to the query')}</span>
           </Link>
         </div>
       </header>
@@ -89,7 +89,7 @@ export function AuditDetailScreen() {
       ) : null}
 
       {state.status === 'error' ? (
-        <ErrorNotice failure={state.failure} message="No se pudo abrir la entrada." />
+        <ErrorNotice failure={state.failure} message={t('No se pudo abrir la entrada.', 'The entry could not be opened.')} />
       ) : null}
 
       {state.status === 'ready' ? <Entry entry={state.entry} /> : null}
@@ -105,65 +105,65 @@ function Entry({ entry }: { entry: AuditDetail }) {
   return (
     <>
       <section className="panel" aria-labelledby="audit-facts">
-        <h2 id="audit-facts">Datos de la entrada</h2>
+        <h2 id="audit-facts">{t('Datos de la entrada', 'Entry data')}</h2>
         <dl className="facts">
           <div className="facts__row">
-            <dt>Fecha</dt>
+            <dt>{t('Fecha', 'Date')}</dt>
             <dd className="mono">{dateTime(entry.occurredAt)}</dd>
           </div>
           <div className="facts__row">
-            <dt>Acción</dt>
+            <dt>{t('Acción', 'Action')}</dt>
             <dd className="mono">
               {entry.entity} · {entry.action}
             </dd>
           </div>
           <div className="facts__row">
-            <dt>Id de la entidad</dt>
-            <dd className="mono">{entry.entityId ?? 'Sin id'}</dd>
+            <dt>{t('Id de la entidad', 'Entity id')}</dt>
+            <dd className="mono">{entry.entityId ?? t('Sin id', 'No id')}</dd>
           </div>
           <div className="facts__row">
-            <dt>Actor</dt>
-            <dd className="mono">{entry.actorId ?? 'Sistema'}</dd>
+            <dt>{t('Actor', 'Actor')}</dt>
+            <dd className="mono">{entry.actorId ?? t('Sistema', 'System')}</dd>
           </div>
           <div className="facts__row">
-            <dt>Rol del actor</dt>
+            <dt>{t('Rol del actor', 'Actor role')}</dt>
             <dd>
               {entry.actorRole
                 ? entry.actorRole
                     .split(',')
                     .map((role) => roleLabel(role))
                     .join(', ')
-                : 'Sin rol registrado'}
+                : t('Sin rol registrado', 'No role recorded')}
             </dd>
           </div>
           <div className="facts__row">
-            <dt>Correlación</dt>
+            <dt>{t('Correlación', 'Correlation')}</dt>
             <dd className="mono">{entry.correlationId}</dd>
           </div>
           <div className="facts__row">
-            <dt>Origen</dt>
-            <dd className="mono">{entry.ipAddress ?? 'Sin dirección registrada'}</dd>
+            <dt>{t('Origen', 'Origin')}</dt>
+            <dd className="mono">{entry.ipAddress ?? t('Sin dirección registrada', 'No address recorded')}</dd>
           </div>
         </dl>
       </section>
 
       <section className="panel" aria-labelledby="audit-reason">
-        <h2 id="audit-reason">Motivo</h2>
-        <p>{entry.reason ?? 'Sin motivo registrado'}</p>
+        <h2 id="audit-reason">{t('Motivo', 'Reason')}</h2>
+        <p>{entry.reason ?? t('Sin motivo registrado', 'No reason recorded')}</p>
       </section>
 
       <section className="panel" aria-labelledby="audit-diff">
-        <h2 id="audit-diff">Antes y después</h2>
+        <h2 id="audit-diff">{t('Antes y después', 'Before and after')}</h2>
 
         {fields.length === 0 ? (
-          <p>Esta entrada no guarda snapshots: es una acción que se registra sin cambiar valores.</p>
+          <p>{t('Esta entrada no guarda snapshots: es una acción que se registra sin cambiar valores.', 'This entry stores no snapshots: it is an action recorded without changing values.')}</p>
         ) : (
           <table className="table">
             <thead>
               <tr>
-                <th scope="col">Campo</th>
-                <th scope="col">Antes</th>
-                <th scope="col">Después</th>
+                <th scope="col">{t('Campo', 'Field')}</th>
+                <th scope="col">{t('Antes', 'Before')}</th>
+                <th scope="col">{t('Después', 'After')}</th>
               </tr>
             </thead>
             <tbody>

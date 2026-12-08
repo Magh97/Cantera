@@ -15,6 +15,7 @@ import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
 import { money } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
 
 interface Draft {
@@ -198,29 +199,39 @@ export function TemplateEditor() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>{id ? 'Editar plantilla' : 'Nueva plantilla'}</h1>
+          <h1>{id ? t('Editar plantilla', 'Edit template') : t('Nueva plantilla', 'New template')}</h1>
           <p className="meta">
             {template
-              ? `Versión ${template.version}. Al guardar se crea la versión ${template.version + 1}; las vacantes existentes conservan la suya.`
-              : 'La primera versión de un puesto: propósito, banda, responsabilidades y competencias.'}
+              ? t(
+                  `Versión ${template.version}. Al guardar se crea la versión ${template.version + 1}; las vacantes existentes conservan la suya.`,
+                  `Version ${template.version}. Saving creates version ${template.version + 1}; existing vacancies keep theirs.`,
+                )
+              : t(
+                  'La primera versión de un puesto: propósito, banda, responsabilidades y competencias.',
+                  'The first version of a job: purpose, band, responsibilities and skills.',
+                )}
           </p>
         </div>
       </header>
 
       <CatalogsNav />
 
-      {restored ? <p className="note">Se restauró el borrador que quedó de tu última visita.</p> : null}
-      <p className="note">El borrador se guarda mientras trabajas, así que puedes salir y volver.</p>
+      {restored ? (
+        <p className="note">{t('Se restauró el borrador que quedó de tu última visita.', 'The draft left from your last visit was restored.')}</p>
+      ) : null}
+      <p className="note">
+        {t('El borrador se guarda mientras trabajas, así que puedes salir y volver.', 'The draft is saved as you work, so you can leave and come back.')}
+      </p>
 
       {failure ? (
         <ErrorNotice
           failure={failure}
           message={
             failure.code === 'SALARY_BAND_INVALID'
-              ? 'La banda está invertida: el máximo tiene que ser mayor o igual al mínimo.'
+              ? t('La banda está invertida: el máximo tiene que ser mayor o igual al mínimo.', 'The band is inverted: the maximum must be greater than or equal to the minimum.')
               : failure.code === 'NETWORK_UNREACHABLE'
-                ? 'Sin conexión con el servidor.'
-                : 'No se pudo guardar la plantilla.'
+                ? t('Sin conexión con el servidor.', 'No connection to the server.')
+                : t('No se pudo guardar la plantilla.', 'The template could not be saved.')
           }
         />
       ) : null}
@@ -232,12 +243,12 @@ export function TemplateEditor() {
           void save()
         }}
       >
-        <Field label="Nombre de la plantilla" type="text" value={draft.name} onChange={(name) => update({ name })} autoComplete="off" />
-        <Field label="Propósito" type="text" value={draft.purpose} onChange={(purpose) => update({ purpose })} autoComplete="off" />
+        <Field label={t('Nombre de la plantilla', 'Template name')} type="text" value={draft.name} onChange={(name) => update({ name })} autoComplete="off" />
+        <Field label={t('Propósito', 'Purpose')} type="text" value={draft.purpose} onChange={(purpose) => update({ purpose })} autoComplete="off" />
 
         <div className="field">
           <label className="field__label" htmlFor="descripcion">
-            Descripción
+            {t('Descripción', 'Description')}
           </label>
           <textarea
             id="descripcion"
@@ -251,7 +262,7 @@ export function TemplateEditor() {
 
         <div className="field">
           <label className="field__label" htmlFor="puesto">
-            Puesto
+            {t('Puesto', 'Job')}
           </label>
           <select
             id="puesto"
@@ -260,7 +271,7 @@ export function TemplateEditor() {
             onChange={(event) => update({ positionId: event.target.value })}
             required
           >
-            <option value="">Elige un puesto</option>
+            <option value="">{t('Elige un puesto', 'Choose a job')}</option>
             {positions.map((position) => (
               <option key={position.id} value={position.id}>
                 {position.title} · {position.code}
@@ -271,14 +282,14 @@ export function TemplateEditor() {
 
         <div className="form__row">
           <Field
-            label="Sueldo mínimo mensual"
+            label={t('Sueldo mínimo mensual', 'Minimum monthly salary')}
             type="text"
             value={draft.salaryMin}
             onChange={(salaryMin) => update({ salaryMin })}
             autoComplete="off"
           />
           <Field
-            label="Sueldo máximo mensual"
+            label={t('Sueldo máximo mensual', 'Maximum monthly salary')}
             type="text"
             value={draft.salaryMax}
             onChange={(salaryMax) => update({ salaryMax })}
@@ -288,12 +299,14 @@ export function TemplateEditor() {
           />
         </div>
         <p className="meta">
-          Banda actual: {money(draft.salaryMin || '0')} – {money(draft.salaryMax || '0')}
+          {t('Banda actual:', 'Current band:')} {money(draft.salaryMin || '0')} – {money(draft.salaryMax || '0')}
         </p>
 
         <section className="form__section" aria-labelledby="responsabilidades">
-          <h2 id="responsabilidades">Responsabilidades</h2>
-          <p className="meta">El orden es el que se lee. Se reordena con las flechas, sin ratón.</p>
+          <h2 id="responsabilidades">{t('Responsabilidades', 'Responsibilities')}</h2>
+          <p className="meta">
+            {t('El orden es el que se lee. Se reordena con las flechas, sin ratón.', 'The order is the reading order. Reorder with the arrow buttons, no mouse needed.')}
+          </p>
 
           <ol className="reorder">
             {draft.responsibilities.map((line, index) => (
@@ -304,7 +317,7 @@ export function TemplateEditor() {
                 <input
                   className="field__input"
                   value={line}
-                  aria-label={`Responsabilidad ${index + 1}`}
+                  aria-label={t(`Responsabilidad ${index + 1}`, `Responsibility ${index + 1}`)}
                   onChange={(event) => {
                     const next = [...draft.responsibilities]
                     next[index] = event.target.value
@@ -314,7 +327,7 @@ export function TemplateEditor() {
                 <button
                   type="button"
                   className="reorder__button"
-                  aria-label={`Subir responsabilidad ${index + 1}`}
+                  aria-label={t(`Subir responsabilidad ${index + 1}`, `Move responsibility ${index + 1} up`)}
                   onClick={() => move(index, -1)}
                   disabled={index === 0}
                 >
@@ -323,7 +336,7 @@ export function TemplateEditor() {
                 <button
                   type="button"
                   className="reorder__button"
-                  aria-label={`Bajar responsabilidad ${index + 1}`}
+                  aria-label={t(`Bajar responsabilidad ${index + 1}`, `Move responsibility ${index + 1} down`)}
                   onClick={() => move(index, 1)}
                   disabled={index === draft.responsibilities.length - 1}
                 >
@@ -332,7 +345,7 @@ export function TemplateEditor() {
                 <button
                   type="button"
                   className="reorder__button"
-                  aria-label={`Quitar responsabilidad ${index + 1}`}
+                  aria-label={t(`Quitar responsabilidad ${index + 1}`, `Remove responsibility ${index + 1}`)}
                   onClick={() => update({ responsibilities: draft.responsibilities.filter((_, at) => at !== index) })}
                 >
                   ×
@@ -342,13 +355,15 @@ export function TemplateEditor() {
           </ol>
 
           <Button variant="quiet" onClick={() => update({ responsibilities: [...draft.responsibilities, ''] })}>
-            Agregar responsabilidad
+            {t('Agregar responsabilidad', 'Add responsibility')}
           </Button>
         </section>
 
         <section className="form__section" aria-labelledby="competencias">
-          <h2 id="competencias">Competencias</h2>
-          <p className="meta">Una competencia obligatoria puede descartar a un candidato en el filtro.</p>
+          <h2 id="competencias">{t('Competencias', 'Skills')}</h2>
+          <p className="meta">
+            {t('Una competencia obligatoria puede descartar a un candidato en el filtro.', 'A mandatory skill can rule a candidate out in the filter.')}
+          </p>
 
           <ol className="reorder">
             {draft.skills.map((skill, index) => (
@@ -356,7 +371,7 @@ export function TemplateEditor() {
                 <input
                   className="field__input"
                   value={skill.name}
-                  aria-label={`Competencia ${index + 1}`}
+                  aria-label={t(`Competencia ${index + 1}`, `Skill ${index + 1}`)}
                   onChange={(event) => {
                     const next = [...draft.skills]
                     next[index] = { ...skill, name: event.target.value }
@@ -373,12 +388,12 @@ export function TemplateEditor() {
                       update({ skills: next })
                     }}
                   />
-                  Obligatoria
+                  {t('Obligatoria', 'Mandatory')}
                 </label>
                 <button
                   type="button"
                   className="reorder__button"
-                  aria-label={`Quitar competencia ${index + 1}`}
+                  aria-label={t(`Quitar competencia ${index + 1}`, `Remove skill ${index + 1}`)}
                   onClick={() => update({ skills: draft.skills.filter((_, at) => at !== index) })}
                 >
                   ×
@@ -388,16 +403,16 @@ export function TemplateEditor() {
           </ol>
 
           <Button variant="quiet" onClick={() => update({ skills: [...draft.skills, { name: '', required: true }] })}>
-            Agregar competencia
+            {t('Agregar competencia', 'Add skill')}
           </Button>
         </section>
 
         <div className="form__actions">
           <Button type="submit" loading={saving}>
-            {id ? 'Guardar como nueva versión' : 'Guardar plantilla'}
+            {id ? t('Guardar como nueva versión', 'Save as new version') : t('Guardar plantilla', 'Save template')}
           </Button>
           <Button variant="quiet" onClick={() => navigate('/catalogos')}>
-            Volver al catálogo
+            {t('Volver al catálogo', 'Back to the catalogue')}
           </Button>
         </div>
       </form>

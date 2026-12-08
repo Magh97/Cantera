@@ -4,6 +4,7 @@ import { changeInterview } from '../../api/interviews'
 import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { t } from '../../i18n/language'
 
 /**
  * V2-065. Rescheduling an interview from the agenda: the new instant becomes the current one, the
@@ -36,14 +37,14 @@ export function InterviewReschedulePanel({
 
   async function move() {
     if (!date) {
-      setFailure(new ApiFailure({ code: 'VALIDATION_FAILED', message: 'Elige la nueva fecha.', correlationId: '' }))
+      setFailure(new ApiFailure({ code: 'VALIDATION_FAILED', message: t('Elige la nueva fecha.', 'Choose the new date.'), correlationId: '' }))
       return
     }
 
     if (reason.trim().length < 10) {
       setFailure(new ApiFailure({
         code: 'VALIDATION_FAILED',
-        message: 'El cambio de fecha necesita un motivo de al menos 10 caracteres.',
+        message: t('El cambio de fecha necesita un motivo de al menos 10 caracteres.', 'A date change needs a reason of at least 10 characters.'),
         correlationId: '',
       }))
       return
@@ -60,7 +61,7 @@ export function InterviewReschedulePanel({
       })
       setOpen(false)
       setReason('')
-      setNotice('Nueva fecha vigente; la anterior quedó en el historial.')
+      setNotice(t('Nueva fecha vigente; la anterior quedó en el historial.', 'New date in effect; the previous one is kept in the history.'))
       onChanged()
     } catch (error) {
       setFailure(error instanceof ApiFailure ? error : null)
@@ -72,7 +73,7 @@ export function InterviewReschedulePanel({
   return (
     <div className="agenda__proposal">
       <button type="button" className="link" onClick={() => setOpen((value) => !value)}>
-        {open ? 'Ocultar reagenda' : 'Reagendar'}
+        {open ? t('Ocultar reagenda', 'Hide reschedule') : t('Reagendar', 'Reschedule')}
       </button>
 
       {notice ? (
@@ -88,8 +89,8 @@ export function InterviewReschedulePanel({
               failure={failure}
               message={
                 failure.code === 'INTERVIEW_CONFLICT'
-                  ? 'Alguien del panel ya tiene una entrevista en ese horario.'
-                  : failure.message || 'No se pudo reagendar la entrevista.'
+                  ? t('Alguien del panel ya tiene una entrevista en ese horario.', 'Someone on the panel already has an interview at that time.')
+                  : failure.message || t('No se pudo reagendar la entrevista.', 'Could not reschedule the interview.')
               }
             />
           ) : null}
@@ -97,7 +98,7 @@ export function InterviewReschedulePanel({
           <div className="inline-fields">
             <div className="field">
               <label className="field__label" htmlFor={`reschedule-date-${interviewId}`}>
-                Nueva fecha
+                {t('Nueva fecha', 'New date')}
               </label>
               <input
                 id={`reschedule-date-${interviewId}`}
@@ -109,7 +110,7 @@ export function InterviewReschedulePanel({
             </div>
             <div className="field">
               <label className="field__label" htmlFor={`reschedule-time-${interviewId}`}>
-                Hora
+                {t('Hora', 'Time')}
               </label>
               <input
                 id={`reschedule-time-${interviewId}`}
@@ -123,7 +124,7 @@ export function InterviewReschedulePanel({
 
           <div className="field">
             <label className="field__label" htmlFor={`reschedule-reason-${interviewId}`}>
-              Motivo del cambio
+              {t('Motivo del cambio', 'Reason for the change')}
             </label>
             <textarea
               id={`reschedule-reason-${interviewId}`}
@@ -136,10 +137,10 @@ export function InterviewReschedulePanel({
 
           <div className="row-actions">
             <Button loading={busy} onClick={() => void move()}>
-              Confirmar nueva fecha
+              {t('Confirmar nueva fecha', 'Confirm new date')}
             </Button>
             <Button variant="quiet" onClick={() => setOpen(false)}>
-              Cancelar
+              {t('Cancelar', 'Cancel')}
             </Button>
           </div>
         </>

@@ -9,6 +9,7 @@ import {
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { t } from '../../i18n/language'
 
 /**
  * V2-058. The date negotiation of one interview: the pending offer with accept and reject, and the
@@ -69,7 +70,7 @@ export function InterviewProposalPanel({
 
   function propose() {
     if (!date) {
-      setFailure(new ApiFailure({ code: 'VALIDATION_FAILED', message: 'Elige la fecha.', correlationId: '' }))
+      setFailure(new ApiFailure({ code: 'VALIDATION_FAILED', message: t('Elige la fecha.', 'Choose the date.'), correlationId: '' }))
       return
     }
 
@@ -88,7 +89,7 @@ export function InterviewProposalPanel({
     if (decision === 'rejected' && reason.trim().length < 10) {
       setFailure(new ApiFailure({
         code: 'VALIDATION_FAILED',
-        message: 'El rechazo necesita un motivo de al menos 10 caracteres.',
+        message: t('El rechazo necesita un motivo de al menos 10 caracteres.', 'A rejection needs a reason of at least 10 characters.'),
         correlationId: '',
       }))
       return
@@ -109,7 +110,7 @@ export function InterviewProposalPanel({
   return (
     <div className="agenda__proposal">
       <button type="button" className="link" onClick={() => setOpen((value) => !value)}>
-        {open ? 'Ocultar fechas' : 'Proponer o responder fecha'}
+        {open ? t('Ocultar fechas', 'Hide dates') : t('Proponer o responder fecha', 'Propose or respond to a date')}
       </button>
 
       {open ? (
@@ -119,8 +120,8 @@ export function InterviewProposalPanel({
               failure={failure}
               message={
                 failure.code === 'FORBIDDEN'
-                  ? 'Quien propone la fecha no puede responderla; espera la respuesta del otro lado.'
-                  : failure.message || 'No se pudo completar la negociación.'
+                  ? t('Quien propone la fecha no puede responderla; espera la respuesta del otro lado.', 'Whoever proposes the date cannot respond to it; wait for the other side.')
+                  : failure.message || t('No se pudo completar la negociación.', 'Could not complete the negotiation.')
               }
             />
           ) : null}
@@ -128,16 +129,16 @@ export function InterviewProposalPanel({
           {pending ? (
             <div className="portal__form">
               <p>
-                Propuesta vigente:{' '}
+                {t('Propuesta vigente:', 'Current proposal:')}{' '}
                 <strong className="mono">{moment(pending.scheduledAt)}</strong>{' '}
-                <span className="meta">por {pending.proposedByName ?? 'la contraparte'}</span>
+                <span className="meta">{t('por', 'by')} {pending.proposedByName ?? t('la contraparte', 'the other party')}</span>
               </p>
               {pending.reason ? <p className="meta">{pending.reason}</p> : null}
 
               {rejecting ? (
                 <div className="field">
                   <label className="field__label" htmlFor={`proposal-reason-${interviewId}`}>
-                    Motivo del rechazo
+                    {t('Motivo del rechazo', 'Rejection reason')}
                   </label>
                   <textarea
                     id={`proposal-reason-${interviewId}`}
@@ -148,32 +149,32 @@ export function InterviewProposalPanel({
                   />
                   <div className="row-actions">
                     <Button loading={busy} onClick={() => respond('rejected')}>
-                      Confirmar rechazo
+                      {t('Confirmar rechazo', 'Confirm rejection')}
                     </Button>
                     <Button variant="quiet" onClick={() => setRejecting(false)}>
-                      Cancelar
+                      {t('Cancelar', 'Cancel')}
                     </Button>
                   </div>
                 </div>
               ) : (
                 <div className="row-actions">
                   <Button loading={busy} onClick={() => respond('accepted')}>
-                    Aceptar fecha
+                    {t('Aceptar fecha', 'Accept date')}
                   </Button>
                   <Button variant="quiet" onClick={() => setRejecting(true)}>
-                    Rechazar
+                    {t('Rechazar', 'Reject')}
                   </Button>
                 </div>
               )}
             </div>
           ) : (
-            <p className="meta">No hay una propuesta vigente para esta entrevista.</p>
+            <p className="meta">{t('No hay una propuesta vigente para esta entrevista.', 'There is no current proposal for this interview.')}</p>
           )}
 
           <div className="inline-fields">
             <div className="field">
               <label className="field__label" htmlFor={`proposal-date-${interviewId}`}>
-                Fecha propuesta
+                {t('Fecha propuesta', 'Proposed date')}
               </label>
               <input
                 id={`proposal-date-${interviewId}`}
@@ -185,7 +186,7 @@ export function InterviewProposalPanel({
             </div>
             <div className="field">
               <label className="field__label" htmlFor={`proposal-time-${interviewId}`}>
-                Hora propuesta
+                {t('Hora propuesta', 'Proposed time')}
               </label>
               <input
                 id={`proposal-time-${interviewId}`}
@@ -197,7 +198,7 @@ export function InterviewProposalPanel({
             </div>
             <div className="field">
               <label className="field__label" htmlFor={`proposal-note-${interviewId}`}>
-                Nota (opcional)
+                {t('Nota (opcional)', 'Note (optional)')}
               </label>
               <input
                 id={`proposal-note-${interviewId}`}
@@ -210,7 +211,7 @@ export function InterviewProposalPanel({
 
           <div className="row-actions">
             <Button loading={busy} onClick={propose}>
-              Proponer fecha
+              {t('Proponer fecha', 'Propose date')}
             </Button>
           </div>
         </>

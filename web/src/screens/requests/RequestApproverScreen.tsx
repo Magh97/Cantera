@@ -14,6 +14,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
+import { t } from '../../i18n/language'
 
 type Scope = 'unit' | 'organization' | 'tenant'
 
@@ -121,10 +122,12 @@ export function RequestApproverScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Aprobadores de solicitudes</h1>
+          <h1>{t('Aprobadores de solicitudes', 'Request approvers')}</h1>
           <p className="meta">
-            Un aprobador fijo ocupa un nivel de la cadena de la unidad, la organización o todo el
-            tenant. Dirección cierra siempre la cadena.
+            {t(
+              'Un aprobador fijo ocupa un nivel de la cadena de la unidad, la organización o todo el tenant. Dirección cierra siempre la cadena.',
+              'A fixed approver occupies one level of the chain for the unit, the organization or the entire tenant. Direction always closes the chain.',
+            )}
           </p>
         </div>
       </header>
@@ -136,20 +139,26 @@ export function RequestApproverScreen() {
           failure={failure}
           message={
             failure.code === 'VALIDATION_FAILED'
-              ? 'Revisa el ámbito, el nivel y la cuenta: la cuenta debe tener rol Aprobador y el nivel no puede repetirse.'
-              : 'No se pudo completar la operación de aprobadores.'
+              ? t(
+                  'Revisa el ámbito, el nivel y la cuenta: la cuenta debe tener rol Aprobador y el nivel no puede repetirse.',
+                  'Check the scope, the level and the account: the account must have the Approver role and the level cannot repeat.',
+                )
+              : t(
+                  'No se pudo completar la operación de aprobadores.',
+                  'The approver operation could not be completed.',
+                )
           }
         />
       ) : null}
 
       <section className="panel" aria-labelledby="approver-new-title">
-        <h2 id="approver-new-title">Agregar aprobador</h2>
+        <h2 id="approver-new-title">{t('Agregar aprobador', 'Add approver')}</h2>
 
         <form className="portal__form" onSubmit={add}>
           <div className="inline-fields">
             <div className="field">
               <label className="field__label" htmlFor="approver-scope">
-                Ámbito
+                {t('Ámbito', 'Scope')}
               </label>
               <select
                 id="approver-scope"
@@ -157,16 +166,16 @@ export function RequestApproverScreen() {
                 value={scope}
                 onChange={(event) => setScope(event.target.value as Scope)}
               >
-                <option value="unit">Unidad</option>
-                <option value="organization">Organización</option>
-                <option value="tenant">Todo el tenant</option>
+                <option value="unit">{t('Unidad', 'Unit')}</option>
+                <option value="organization">{t('Organización', 'Organization')}</option>
+                <option value="tenant">{t('Todo el tenant', 'Entire tenant')}</option>
               </select>
             </div>
 
             {scope === 'unit' ? (
               <div className="field">
                 <label className="field__label" htmlFor="approver-unit">
-                  Unidad
+                  {t('Unidad', 'Unit')}
                 </label>
                 <select
                   id="approver-unit"
@@ -174,7 +183,7 @@ export function RequestApproverScreen() {
                   value={unitId}
                   onChange={(event) => setUnitId(event.target.value)}
                 >
-                  <option value="">Elige una unidad</option>
+                  <option value="">{t('Elige una unidad', 'Choose a unit')}</option>
                   {units.map((unit) => (
                     <option key={unit.id} value={unit.id}>
                       {unit.name}
@@ -187,7 +196,7 @@ export function RequestApproverScreen() {
             {scope === 'organization' ? (
               <div className="field">
                 <label className="field__label" htmlFor="approver-organization">
-                  Organización
+                  {t('Organización', 'Organization')}
                 </label>
                 <select
                   id="approver-organization"
@@ -195,7 +204,7 @@ export function RequestApproverScreen() {
                   value={organizationId}
                   onChange={(event) => setOrganizationId(event.target.value)}
                 >
-                  <option value="">Elige una organización</option>
+                  <option value="">{t('Elige una organización', 'Choose an organization')}</option>
                   {organizations.map((organization) => (
                     <option key={organization.id} value={organization.id}>
                       {organization.name}
@@ -207,7 +216,7 @@ export function RequestApproverScreen() {
 
             <div className="field">
               <label className="field__label" htmlFor="approver-level">
-                Nivel
+                {t('Nivel', 'Level')}
               </label>
               <input
                 id="approver-level"
@@ -222,7 +231,7 @@ export function RequestApproverScreen() {
 
             <div className="field">
               <label className="field__label" htmlFor="approver-account">
-                Cuenta
+                {t('Cuenta', 'Account')}
               </label>
               <select
                 id="approver-account"
@@ -230,7 +239,9 @@ export function RequestApproverScreen() {
                 value={userId}
                 onChange={(event) => setUserId(event.target.value)}
               >
-                <option value="">Elige una cuenta con rol Aprobador</option>
+                <option value="">
+                  {t('Elige una cuenta con rol Aprobador', 'Choose an account with the Approver role')}
+                </option>
                 {accounts.map((account) => (
                   <option key={account.id} value={account.id}>
                     {account.fullName} · {account.email}
@@ -242,26 +253,31 @@ export function RequestApproverScreen() {
 
           <div className="form__actions">
             <Button type="submit" loading={busy === 'create'} disabled={!canAdd}>
-              Agregar aprobador
+              {t('Agregar aprobador', 'Add approver')}
             </Button>
           </div>
         </form>
       </section>
 
       <section className="panel" aria-labelledby="approver-list-title">
-        <h2 id="approver-list-title">Aprobadores fijos</h2>
+        <h2 id="approver-list-title">{t('Aprobadores fijos', 'Fixed approvers')}</h2>
 
         {approvers.length === 0 ? (
-          <p className="empty">Todavía no hay aprobadores fijos; la cadena usa encargado y Dirección.</p>
+          <p className="empty">
+            {t(
+              'Todavía no hay aprobadores fijos; la cadena usa encargado y Dirección.',
+              'There are no fixed approvers yet; the chain uses the manager and Direction.',
+            )}
+          </p>
         ) : (
           <table className="table">
             <thead>
               <tr>
-                <th scope="col">Ámbito</th>
-                <th scope="col">Nivel</th>
-                <th scope="col">Cuenta</th>
-                <th scope="col">Estado</th>
-                <th scope="col">Acciones</th>
+                <th scope="col">{t('Ámbito', 'Scope')}</th>
+                <th scope="col">{t('Nivel', 'Level')}</th>
+                <th scope="col">{t('Cuenta', 'Account')}</th>
+                <th scope="col">{t('Estado', 'Status')}</th>
+                <th scope="col">{t('Acciones', 'Actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -270,7 +286,7 @@ export function RequestApproverScreen() {
                   <td>
                     {approver.unitName ??
                       approver.organizationName ??
-                      'Todo el tenant'}
+                      t('Todo el tenant', 'Entire tenant')}
                   </td>
                   <td className="mono">{approver.level}</td>
                   <td>
@@ -279,7 +295,7 @@ export function RequestApproverScreen() {
                   </td>
                   <td>
                     <span className={approver.active ? 'chip chip--open' : 'chip chip--paused'}>
-                      {approver.active ? 'Activo' : 'Inactivo'}
+                      {approver.active ? t('Activo', 'Active') : t('Inactivo', 'Inactive')}
                     </span>
                   </td>
                   <td>
@@ -289,7 +305,7 @@ export function RequestApproverScreen() {
                       disabled={busy === approver.id}
                       onClick={() => void toggle(approver)}
                     >
-                      {approver.active ? 'Desactivar' : 'Activar'}
+                      {approver.active ? t('Desactivar', 'Deactivate') : t('Activar', 'Activate')}
                     </button>
                   </td>
                 </tr>

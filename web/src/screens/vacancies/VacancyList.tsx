@@ -5,12 +5,13 @@ import { listVacancies, type VacancyListItem, type VacancyStatus } from '../../a
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { folio, vacancyState } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 type View = 'open' | 'all'
 
 const views: { key: View; label: string }[] = [
-  { key: 'open', label: 'Abiertas' },
-  { key: 'all', label: 'Todas' },
+  { key: 'open', label: t('Abiertas', 'Open') },
+  { key: 'all', label: t('Todas', 'All') },
 ]
 
 /**
@@ -59,10 +60,12 @@ export function VacancyList() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Vacantes</h1>
+          <h1>{t('Vacantes', 'Vacancies')}</h1>
           <p className="meta">
-            Lo que está publicado y dónde. Una vacante nace de una solicitud aprobada y conserva el
-            texto con el que se aprobó.
+            {t(
+              'Lo que está publicado y dónde. Una vacante nace de una solicitud aprobada y conserva el texto con el que se aprobó.',
+              'What is published and where. A vacancy is born from an approved request and keeps the text it was approved with.',
+            )}
           </p>
         </div>
       </header>
@@ -72,13 +75,13 @@ export function VacancyList() {
           failure={failure}
           message={
             failure.code === 'NETWORK_UNREACHABLE'
-              ? 'Sin conexión con el servidor.'
-              : 'No se pudieron leer las vacantes.'
+              ? t('Sin conexión con el servidor.', 'No connection to the server.')
+              : t('No se pudieron leer las vacantes.', 'The vacancies could not be read.')
           }
         />
       ) : null}
 
-      <div className="modes" role="tablist" aria-label="Qué vacantes ver">
+      <div className="modes" role="tablist" aria-label={t('Qué vacantes ver', 'Which vacancies to show')}>
         {views.map((candidate) => (
           <button
             key={candidate.key}
@@ -103,23 +106,25 @@ export function VacancyList() {
       {!loading && items.length === 0 ? (
         <div className="empty">
           <p>
-            No hay vacantes abiertas. Una se crea desde una solicitud aprobada, con el botón
-            «Convertir en vacante» en su detalle.
+            {t(
+              'No hay vacantes abiertas. Una se crea desde una solicitud aprobada, con el botón «Convertir en vacante» en su detalle.',
+              'There are no open vacancies. One is created from an approved request, with the “Convert to vacancy” button on its detail page.',
+            )}
           </p>
         </div>
       ) : null}
 
       {!loading && items.length > 0 ? (
         <table className="table">
-          <caption className="visually-hidden">Vacantes y días abiertos</caption>
+          <caption className="visually-hidden">{t('Vacantes y días abiertos', 'Vacancies and days open')}</caption>
           <thead>
             <tr>
-              <th scope="col">Folio</th>
-              <th scope="col">Puesto</th>
-              <th scope="col">Unidad</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Plazas</th>
-              <th scope="col">Días abierta</th>
+              <th scope="col">{t('Folio', 'Folio')}</th>
+              <th scope="col">{t('Puesto', 'Position')}</th>
+              <th scope="col">{t('Unidad', 'Unit')}</th>
+              <th scope="col">{t('Estado', 'Status')}</th>
+              <th scope="col">{t('Plazas', 'Openings')}</th>
+              <th scope="col">{t('Días abierta', 'Days open')}</th>
             </tr>
           </thead>
           <tbody>
@@ -136,7 +141,7 @@ export function VacancyList() {
                   <span className={`chip chip--${item.status}`}>{vacancyState(item.status)}</span>
                 </td>
                 <td className="mono">
-                  {item.filledCount} de {item.openings + item.filledCount}
+                  {item.filledCount} {t('de', 'of')} {item.openings + item.filledCount}
                 </td>
                 <td className="mono">{item.daysOpen ?? '—'}</td>
               </tr>

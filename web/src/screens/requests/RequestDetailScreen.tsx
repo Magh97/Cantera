@@ -14,6 +14,7 @@ import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { folio, money, requestKind, requestState, roleLabel } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 function day(value: string | null | undefined): string {
   if (!value) {
@@ -102,8 +103,8 @@ export function RequestDetailScreen() {
       <article className="page">
         <header className="page__head">
           <div>
-            <h1>Solicitud</h1>
-            <p className="meta">La solicitud no se pudo leer.</p>
+            <h1>{t('Solicitud', 'Request')}</h1>
+            <p className="meta">{t('La solicitud no se pudo leer.', 'The request could not be read.')}</p>
           </div>
         </header>
 
@@ -112,15 +113,18 @@ export function RequestDetailScreen() {
             failure={failure}
             message={
               failure.code === 'NOT_FOUND'
-                ? 'Esa solicitud no existe en esta instalación.'
-                : 'No se pudo leer la solicitud.'
+                ? t(
+                    'Esa solicitud no existe en esta instalación.',
+                    'That request does not exist in this installation.',
+                  )
+                : t('No se pudo leer la solicitud.', 'The request could not be read.')
             }
           />
         ) : null}
 
         <p>
           <Link className="link" to="/solicitudes">
-            Volver a la bandeja
+            {t('Volver a la bandeja', 'Back to the inbox')}
           </Link>
         </p>
       </article>
@@ -178,7 +182,10 @@ export function RequestDetailScreen() {
       setFailure(
         new ApiFailure({
           code: 'VALIDATION_FAILED',
-          message: 'El cambio necesita un motivo de al menos 10 caracteres.',
+          message: t(
+            'El cambio necesita un motivo de al menos 10 caracteres.',
+            'The change needs a reason of at least 10 characters.',
+          ),
           correlationId: '',
         }),
       )
@@ -216,37 +223,41 @@ export function RequestDetailScreen() {
       <header className="page__head">
         <div>
           <h1>
-            Solicitud <span className="mono">{folio(request.id)}</span>
+            {t('Solicitud', 'Request')} <span className="mono">{folio(request.id)}</span>
           </h1>
           <p className="meta">
-            {requestKind(request.kind)} · creada el {day(request.createdAt)}
+            {requestKind(request.kind)} · {t('creada el', 'created on')} {day(request.createdAt)}
           </p>
         </div>
         <Link className="link" to="/solicitudes">
-          Volver a la bandeja
+          {t('Volver a la bandeja', 'Back to the inbox')}
         </Link>
       </header>
 
       {request.scheduledAt ? (
         <p className="note">
-          Programada para {instant(request.scheduledAt)}.{' '}
+          {t('Programada para', 'Scheduled for')} {instant(request.scheduledAt)}.{' '}
           <button type="button" className="link" disabled={saving} onClick={() => void cancelSchedule()}>
-            Cancelar programación
+            {t('Cancelar programación', 'Cancel schedule')}
           </button>
         </p>
       ) : null}
 
       {terminationAhead && canChangeTermination ? (
         <section className="panel" aria-labelledby="termination-change">
-          <h2 id="termination-change">Baja programada</h2>
+          <h2 id="termination-change">{t('Baja programada', 'Scheduled termination')}</h2>
           <p className="meta">
-            La baja surte efecto el {day(request.terminationDate)}. Antes de esa fecha se puede
-            cancelar o mover con su motivo.
+            {t('La baja surte efecto el', 'The termination takes effect on')}{' '}
+            {day(request.terminationDate)}.{' '}
+            {t(
+              'Antes de esa fecha se puede cancelar o mover con su motivo.',
+              'Before that date it can be cancelled or moved with a reason.',
+            )}
           </p>
 
           <div className="field">
             <label className="field__label" htmlFor="termination-reason">
-              Motivo del cambio
+              {t('Motivo del cambio', 'Reason for the change')}
             </label>
             <textarea
               id="termination-reason"
@@ -260,7 +271,7 @@ export function RequestDetailScreen() {
           <div className="inline-fields">
             <div className="field">
               <label className="field__label" htmlFor="termination-new-date">
-                Nueva fecha
+                {t('Nueva fecha', 'New date')}
               </label>
               <input
                 id="termination-new-date"
@@ -278,14 +289,14 @@ export function RequestDetailScreen() {
               disabled={terminationDate === ''}
               onClick={() => void moveTermination('reschedule')}
             >
-              Mover la fecha
+              {t('Mover la fecha', 'Move the date')}
             </Button>
             <Button
               variant="quiet"
               loading={terminationBusy}
               onClick={() => void moveTermination('cancel')}
             >
-              Cancelar la baja
+              {t('Cancelar la baja', 'Cancel the termination')}
             </Button>
           </div>
         </section>
@@ -293,35 +304,35 @@ export function RequestDetailScreen() {
 
       <div className="detail-layout">
         <div>
-          <h2 className="ficha__title">Lo que se pide</h2>
+          <h2 className="ficha__title">{t('Lo que se pide', 'What is requested')}</h2>
           <dl className="summary">
             <div>
-              <dt>Puesto</dt>
+              <dt>{t('Puesto', 'Position')}</dt>
               <dd>{position ? `${position.code} · ${position.title}` : folio(request.positionId)}</dd>
             </div>
             <div>
-              <dt>Personas</dt>
+              <dt>{t('Personas', 'People')}</dt>
               <dd className="mono">{request.headcount}</dd>
             </div>
             <div>
-              <dt>Presupuesto mensual</dt>
+              <dt>{t('Presupuesto mensual', 'Monthly budget')}</dt>
               <dd className="mono">{money(request.budgetMonthly)}</dd>
             </div>
             <div>
-              <dt>Fondeo</dt>
+              <dt>{t('Fondeo', 'Funding')}</dt>
               <dd>{request.fundingSource}</dd>
             </div>
             <div>
-              <dt>Inicio objetivo</dt>
+              <dt>{t('Inicio objetivo', 'Target start')}</dt>
               <dd className="mono">{day(request.targetStartDate)}</dd>
             </div>
             <div>
-              <dt>Ronda de aprobación</dt>
+              <dt>{t('Ronda de aprobación', 'Approval round')}</dt>
               <dd className="mono">{request.approvalRound}</dd>
             </div>
             {request.kind === 'temporary' ? (
               <div>
-                <dt>Vigencia temporal</dt>
+                <dt>{t('Vigencia temporal', 'Temporary term')}</dt>
                 <dd className="mono">
                   {day(request.targetStartDate)} — {day(request.temporaryEndDate)}
                 </dd>
@@ -330,11 +341,11 @@ export function RequestDetailScreen() {
             {request.kind === 'extension' ? (
               <>
                 <div>
-                  <dt>Temporal que prolonga</dt>
+                  <dt>{t('Temporal que prolonga', 'Temporary position extended')}</dt>
                   <dd className="mono">{request.extendsRequestId ? folio(request.extendsRequestId) : '—'}</dd>
                 </div>
                 <div>
-                  <dt>Nueva fecha de fin</dt>
+                  <dt>{t('Nueva fecha de fin', 'New end date')}</dt>
                   <dd className="mono">{day(request.temporaryEndDate)}</dd>
                 </div>
               </>
@@ -342,39 +353,51 @@ export function RequestDetailScreen() {
             {request.kind === 'termination' ? (
               <>
                 <div>
-                  <dt>Empleado de la baja</dt>
+                  <dt>{t('Empleado de la baja', 'Employee being terminated')}</dt>
                   <dd className="mono">
                     {request.terminatesEmployeeId ? folio(request.terminatesEmployeeId) : '—'}
                   </dd>
                 </div>
                 <div>
-                  <dt>Fecha efectiva</dt>
+                  <dt>{t('Fecha efectiva', 'Effective date')}</dt>
                   <dd className="mono">{day(request.terminationDate)}</dd>
                 </div>
                 <div>
-                  <dt>Tipo de baja</dt>
-                  <dd>{request.terminationKind === 'involuntary' ? 'Involuntaria' : 'Voluntaria'}</dd>
+                  <dt>{t('Tipo de baja', 'Termination type')}</dt>
+                  <dd>
+                    {request.terminationKind === 'involuntary'
+                      ? t('Involuntaria', 'Involuntary')
+                      : t('Voluntaria', 'Voluntary')}
+                  </dd>
                 </div>
               </>
             ) : null}
             {onBehalfOf ? (
               <div>
-                <dt>A favor de</dt>
+                <dt>{t('A favor de', 'On behalf of')}</dt>
                 <dd>
                   {onBehalfOf.name}
-                  {onBehalfOf.managerName ? <span className="meta"> · su jefe es {onBehalfOf.managerName}</span> : null}
+                  {onBehalfOf.managerName ? (
+                    <span className="meta">
+                      {' '}
+                      {t('· su jefe es', '· their manager is')} {onBehalfOf.managerName}
+                    </span>
+                  ) : null}
                 </dd>
               </div>
             ) : null}
           </dl>
 
-          <h2 className="ficha__title">Justificación</h2>
+          <h2 className="ficha__title">{t('Justificación', 'Justification')}</h2>
           <p className="pending__body">{request.justification}</p>
 
-          <h2 className="ficha__title">Bitácora de aprobación</h2>
+          <h2 className="ficha__title">{t('Bitácora de aprobación', 'Approval log')}</h2>
           {approvals.length === 0 ? (
             <p className="meta">
-              Nadie ha decidido todavía. La bitácora se llena cuando el primer nivel responde.
+              {t(
+                'Nadie ha decidido todavía. La bitácora se llena cuando el primer nivel responde.',
+                'No one has decided yet. The log fills in when the first level responds.',
+              )}
             </p>
           ) : (
             <ol className="trail">
@@ -382,14 +405,14 @@ export function RequestDetailScreen() {
                 <li key={`${approval.round}-${approval.level}`} className="trail__item">
                   <div className="trail__head">
                     <span className="mono">
-                      Ronda {approval.round} · nivel {approval.level}
+                      {t('Ronda', 'Round')} {approval.round} · {t('nivel', 'level')} {approval.level}
                     </span>
                     <span className={approval.decision === 'approved' ? 'trail__decision trail__decision--yes' : 'trail__decision trail__decision--no'}>
-                      {approval.decision === 'approved' ? 'Aprobó' : 'Rechazó'}
+                      {approval.decision === 'approved' ? t('Aprobó', 'Approved') : t('Rechazó', 'Rejected')}
                     </span>
                   </div>
                   <p>
-                    {approval.actorName ?? 'Sistema'}{' '}
+                    {approval.actorName ?? t('Sistema', 'System')}{' '}
                     <span className="meta">· {roleLabel(approval.roleAtDecision)}</span>
                   </p>
                   {approval.reason ? <p className="pending__body">{approval.reason}</p> : null}
@@ -400,39 +423,51 @@ export function RequestDetailScreen() {
           )}
         </div>
 
-        <aside className="ficha" aria-label="Estado de la solicitud">
-          <h2>Estado</h2>
+        <aside className="ficha" aria-label={t('Estado de la solicitud', 'Request status')}>
+          <h2>{t('Estado', 'Status')}</h2>
           <p>{requestState(request.status)}</p>
 
-          <h3 className="ficha__title">Folio</h3>
+          <h3 className="ficha__title">{t('Folio', 'Reference')}</h3>
           <p className="mono">{folio(request.id)}</p>
 
-          <h3 className="ficha__title">Solicitante</h3>
+          <h3 className="ficha__title">{t('Solicitante', 'Requester')}</h3>
           <p>{requesterName ?? '—'}</p>
 
-          <h3 className="ficha__title">Siguiente paso</h3>
+          <h3 className="ficha__title">{t('Siguiente paso', 'Next step')}</h3>
           {waiting ? (
             <p>
-              Espera a {waiting.name} <span className="meta">· nivel {waiting.level}</span>
+              {t('Espera a', 'Awaiting')} {waiting.name}{' '}
+              <span className="meta">
+                {t('· nivel', '· level')} {waiting.level}
+              </span>
             </p>
           ) : request.status === 'pending_approval' ? (
-            <p className="meta">Esperando la decisión del nivel que sigue.</p>
+            <p className="meta">
+              {t('Esperando la decisión del nivel que sigue.', 'Waiting for the decision of the next level.')}
+            </p>
           ) : detail.vacancyId ? (
             <>
-              <p>La solicitud ya es una vacante: ahí se publica, se pausa y se cierra.</p>
+              <p>
+                {t(
+                  'La solicitud ya es una vacante: ahí se publica, se pausa y se cierra.',
+                  'The request is already a vacancy: it is published, paused and closed there.',
+                )}
+              </p>
               <Link className="button button--primary" to={`/vacantes/${detail.vacancyId}`}>
-                <span className="button__label">Ver vacante</span>
+                <span className="button__label">{t('Ver vacante', 'View vacancy')}</span>
               </Link>
             </>
           ) : request.status === 'approved' ? (
             <>
-              <p>Convierte la solicitud en vacante para publicarla.</p>
+              <p>{t('Convierte la solicitud en vacante para publicarla.', 'Turn the request into a vacancy to publish it.')}</p>
               <Button loading={converting} onClick={() => void convert()}>
-                Convertir en vacante
+                {t('Convertir en vacante', 'Convert to vacancy')}
               </Button>
             </>
           ) : (
-            <p className="meta">La solicitud no espera ninguna decisión.</p>
+            <p className="meta">
+              {t('La solicitud no espera ninguna decisión.', 'The request is not awaiting any decision.')}
+            </p>
           )}
         </aside>
       </div>

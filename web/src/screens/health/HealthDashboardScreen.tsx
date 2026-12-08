@@ -11,6 +11,7 @@ import {
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { t } from '../../i18n/language'
 
 /**
  * V2-039. The dashboard the Salud tab links to: the totals, the progress per candidate, the answer
@@ -68,19 +69,22 @@ export function HealthDashboardScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Tablero de salud</h1>
+          <h1>{t('Tablero de salud', 'Health dashboard')}</h1>
           <p className="meta">
             {dashboard?.questionnaireId
-              ? `Versión ${dashboard.version} del cuestionario publicado.`
-              : 'Sin cuestionario publicado todavía.'}
+              ? t(
+                  `Versión ${dashboard.version} del cuestionario publicado.`,
+                  `Version ${dashboard.version} of the published questionnaire.`,
+                )
+              : t('Sin cuestionario publicado todavía.', 'No published questionnaire yet.')}
           </p>
         </div>
         <div className="row-actions">
           <Link className="link" to="/salud">
-            Cuestionario y reglas
+            {t('Cuestionario y reglas', 'Questionnaire and rules')}
           </Link>
           <Button variant="quiet" loading={exporting} onClick={exportWorkbook}>
-            Exportar Excel
+            {t('Exportar Excel', 'Export Excel')}
           </Button>
         </div>
       </header>
@@ -90,8 +94,8 @@ export function HealthDashboardScreen() {
           failure={failure}
           message={
             failure.code === 'NETWORK_UNREACHABLE'
-              ? 'Sin conexión con el servidor.'
-              : 'No se pudo leer el tablero de salud.'
+              ? t('Sin conexión con el servidor.', 'No connection to the server.')
+              : t('No se pudo leer el tablero de salud.', 'Could not read the health dashboard.')
           }
         />
       ) : null}
@@ -99,7 +103,7 @@ export function HealthDashboardScreen() {
       <div className="inline-fields">
         <div className="field">
           <label className="field__label" htmlFor="health-status">
-            Estado del procedimiento
+            {t('Estado del procedimiento', 'Procedure status')}
           </label>
           <select
             id="health-status"
@@ -107,14 +111,14 @@ export function HealthDashboardScreen() {
             value={status}
             onChange={(event) => setStatus(event.target.value)}
           >
-            <option value="">Todos</option>
-            <option value="open">Pendiente</option>
-            <option value="attended">Atendido</option>
+            <option value="">{t('Todos', 'All')}</option>
+            <option value="open">{t('Pendiente', 'Pending')}</option>
+            <option value="attended">{t('Atendido', 'Attended')}</option>
           </select>
         </div>
         <div className="field">
           <label className="field__label" htmlFor="health-rule">
-            Regla
+            {t('Regla', 'Rule')}
           </label>
           <select
             id="health-rule"
@@ -122,7 +126,7 @@ export function HealthDashboardScreen() {
             value={ruleId}
             onChange={(event) => setRuleId(event.target.value)}
           >
-            <option value="">Todas</option>
+            <option value="">{t('Todas', 'All')}</option>
             {rules.map((rule) => (
               <option key={rule.id} value={rule.id}>
                 {rule.name}
@@ -134,32 +138,32 @@ export function HealthDashboardScreen() {
 
       {dashboard ? (
         <>
-          <section className="stats" aria-label="Indicadores de salud">
-            <Stat label="Candidatos" value={dashboard.totals.candidates} />
-            <Stat label="Enviados" value={dashboard.totals.submitted} />
-            <Stat label="Borradores" value={dashboard.totals.drafts} />
-            <Stat label="Completos" value={dashboard.totals.complete} />
-            <Stat label="Procedimientos abiertos" value={dashboard.totals.openProcedures} />
-            <Stat label="Procedimientos atendidos" value={dashboard.totals.attendedProcedures} />
+          <section className="stats" aria-label={t('Indicadores de salud', 'Health indicators')}>
+            <Stat label={t('Candidatos', 'Candidates')} value={dashboard.totals.candidates} />
+            <Stat label={t('Enviados', 'Submitted')} value={dashboard.totals.submitted} />
+            <Stat label={t('Borradores', 'Drafts')} value={dashboard.totals.drafts} />
+            <Stat label={t('Completos', 'Complete')} value={dashboard.totals.complete} />
+            <Stat label={t('Procedimientos abiertos', 'Open procedures')} value={dashboard.totals.openProcedures} />
+            <Stat label={t('Procedimientos atendidos', 'Attended procedures')} value={dashboard.totals.attendedProcedures} />
           </section>
 
           <section className="panel" aria-labelledby="health-candidates-title">
-            <h2 id="health-candidates-title">Progreso por candidato</h2>
+            <h2 id="health-candidates-title">{t('Progreso por candidato', 'Progress by candidate')}</h2>
 
             {dashboard.candidates.length === 0 ? (
-              <p className="empty">Ningún candidato ha contestado el cuestionario.</p>
+              <p className="empty">{t('Ningún candidato ha contestado el cuestionario.', 'No candidate has answered the questionnaire.')}</p>
             ) : (
               <table className="table">
                 <thead>
                   <tr>
-                    <th scope="col">Candidato</th>
-                    <th scope="col">Estado</th>
-                    <th scope="col">Contestadas</th>
-                    <th scope="col">Obligatorias</th>
-                    <th scope="col">Faltantes</th>
-                    <th scope="col">Completo</th>
-                    <th scope="col">Abiertos</th>
-                    <th scope="col">Atendidos</th>
+                    <th scope="col">{t('Candidato', 'Candidate')}</th>
+                    <th scope="col">{t('Estado', 'Status')}</th>
+                    <th scope="col">{t('Contestadas', 'Answered')}</th>
+                    <th scope="col">{t('Obligatorias', 'Required')}</th>
+                    <th scope="col">{t('Faltantes', 'Missing')}</th>
+                    <th scope="col">{t('Completo', 'Complete')}</th>
+                    <th scope="col">{t('Abiertos', 'Open')}</th>
+                    <th scope="col">{t('Atendidos', 'Attended')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -170,11 +174,11 @@ export function HealthDashboardScreen() {
                           {candidate.candidateName}
                         </Link>
                       </td>
-                      <td>{candidate.status === 'submitted' ? 'Enviado' : 'Borrador'}</td>
+                      <td>{candidate.status === 'submitted' ? t('Enviado', 'Submitted') : t('Borrador', 'Draft')}</td>
                       <td className="mono">{candidate.answered}</td>
                       <td className="mono">{candidate.required}</td>
                       <td className="mono">{candidate.missing}</td>
-                      <td>{candidate.complete ? 'Sí' : 'No'}</td>
+                      <td>{candidate.complete ? t('Sí', 'Yes') : t('No', 'No')}</td>
                       <td className="mono">{candidate.openProcedures}</td>
                       <td className="mono">{candidate.attendedProcedures}</td>
                     </tr>
@@ -185,16 +189,16 @@ export function HealthDashboardScreen() {
           </section>
 
           <section className="panel" aria-labelledby="health-questions-title">
-            <h2 id="health-questions-title">Distribución por pregunta</h2>
+            <h2 id="health-questions-title">{t('Distribución por pregunta', 'Distribution per question')}</h2>
 
             {dashboard.questions.length === 0 ? (
-              <p className="empty">El cuestionario publicado no tiene preguntas.</p>
+              <p className="empty">{t('El cuestionario publicado no tiene preguntas.', 'The published questionnaire has no questions.')}</p>
             ) : (
               <div className="health-distribution">
                 {dashboard.questions.map((question) => (
                   <div key={question.questionId}>
                     <p>
-                      {question.text} <span className="meta">· {question.answered} respuestas</span>
+                      {question.text} <span className="meta">· {question.answered} {t('respuestas', 'answers')}</span>
                     </p>
                     {question.distribution.map((option) => {
                       const percent =
@@ -219,19 +223,19 @@ export function HealthDashboardScreen() {
           </section>
 
           <section className="panel" aria-labelledby="health-rules-title">
-            <h2 id="health-rules-title">Reglas y procedimientos</h2>
+            <h2 id="health-rules-title">{t('Reglas y procedimientos', 'Rules and procedures')}</h2>
 
             {dashboard.rules.length === 0 ? (
-              <p className="empty">No hay reglas configuradas.</p>
+              <p className="empty">{t('No hay reglas configuradas.', 'No rules are configured.')}</p>
             ) : (
               <table className="table">
                 <thead>
                   <tr>
-                    <th scope="col">Regla</th>
-                    <th scope="col">Procedimiento</th>
-                    <th scope="col">Prioridad</th>
-                    <th scope="col">Abiertos</th>
-                    <th scope="col">Atendidos</th>
+                    <th scope="col">{t('Regla', 'Rule')}</th>
+                    <th scope="col">{t('Procedimiento', 'Procedure')}</th>
+                    <th scope="col">{t('Prioridad', 'Priority')}</th>
+                    <th scope="col">{t('Abiertos', 'Open')}</th>
+                    <th scope="col">{t('Atendidos', 'Attended')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -266,10 +270,10 @@ function Stat({ label, value }: { label: string; value: number }) {
 function priority(value: string): string {
   switch (value) {
     case 'high':
-      return 'Alta'
+      return t('Alta', 'High')
     case 'low':
-      return 'Baja'
+      return t('Baja', 'Low')
     default:
-      return 'Media'
+      return t('Media', 'Medium')
   }
 }

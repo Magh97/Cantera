@@ -16,6 +16,7 @@ import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { money } from '../../i18n/labels'
+import { t } from '../../i18n/language'
 
 /**
  * V2-116, V2-118 and V2-119. The placements and their fees: the agency sees every client, the
@@ -140,7 +141,7 @@ export function PlacementScreen() {
         fullName: newName.trim(),
         password: newPassword,
       })
-      setNotice(`Cuenta creada para ${newEmail.trim()}.`)
+      setNotice(t(`Cuenta creada para ${newEmail.trim()}.`, `Account created for ${newEmail.trim()}.`))
       setNewEmail('')
       setNewName('')
       setNewPassword('')
@@ -183,22 +184,22 @@ export function PlacementScreen() {
     <article className="page">
       <header className="page__head">
         <div>
-          <h1>Colocaciones</h1>
+          <h1>{t('Colocaciones', 'Placements')}</h1>
           <p className="meta">
             {isClient
-              ? 'Las personas colocadas en tu organización y el honorario de cada una.'
-              : 'Las colocaciones de la agencia y el honorario por cliente.'}
+              ? t('Las personas colocadas en tu organización y el honorario de cada una.', 'The people placed in your organization and the fee for each one.')
+              : t('Las colocaciones de la agencia y el honorario por cliente.', 'The agency placements and the fee per client.')}
           </p>
         </div>
         {organizations.length > 0 ? (
           <label className="portal__choice">
-            <span>Cliente</span>
+            <span>{t('Cliente', 'Client')}</span>
             <select
               className="field__input"
               value={organizationId}
               onChange={(event) => setOrganizationId(event.target.value)}
             >
-              {isTeam ? <option value="">Todos</option> : null}
+              {isTeam ? <option value="">{t('Todos', 'All')}</option> : null}
               {organizations.map((organization) => (
                 <option key={organization.id} value={organization.id}>
                   {organization.name}
@@ -210,21 +211,21 @@ export function PlacementScreen() {
       </header>
 
       {failure ? (
-        <ErrorNotice failure={failure} message={failure.message || 'No se pudieron leer las colocaciones.'} />
+        <ErrorNotice failure={failure} message={failure.message || t('No se pudieron leer las colocaciones.', 'The placements could not be read.')} />
       ) : null}
 
       {!loading ? (
         <dl className="summary">
           <div>
-            <dt>Colocaciones</dt>
+            <dt>{t('Colocaciones', 'Placements')}</dt>
             <dd className="mono">{placements.length}</dd>
           </div>
           <div>
-            <dt>Honorarios pendientes</dt>
+            <dt>{t('Honorarios pendientes', 'Pending fees')}</dt>
             <dd className="mono">{money(String(pending))}</dd>
           </div>
           <div>
-            <dt>Honorarios pagados</dt>
+            <dt>{t('Honorarios pagados', 'Paid fees')}</dt>
             <dd className="mono">{money(String(paid))}</dd>
           </div>
         </dl>
@@ -232,23 +233,23 @@ export function PlacementScreen() {
 
       {!loading && placements.length === 0 ? (
         <div className="empty">
-          <p>No hay colocaciones para este filtro.</p>
+          <p>{t('No hay colocaciones para este filtro.', 'There are no placements for this filter.')}</p>
         </div>
       ) : null}
 
       {!loading && placements.length > 0 ? (
         <table className="table">
-          <caption className="visually-hidden">Colocaciones y honorarios</caption>
+          <caption className="visually-hidden">{t('Colocaciones y honorarios', 'Placements and fees')}</caption>
           <thead>
             <tr>
-              <th scope="col">Candidato</th>
-              <th scope="col">Cliente</th>
-              <th scope="col">Inicio</th>
-              <th scope="col">Salario</th>
+              <th scope="col">{t('Candidato', 'Candidate')}</th>
+              <th scope="col">{t('Cliente', 'Client')}</th>
+              <th scope="col">{t('Inicio', 'Start')}</th>
+              <th scope="col">{t('Salario', 'Salary')}</th>
               <th scope="col">%</th>
-              <th scope="col">Honorario</th>
-              <th scope="col">Estado</th>
-              {isTeam ? <th scope="col">Acción</th> : null}
+              <th scope="col">{t('Honorario', 'Fee')}</th>
+              <th scope="col">{t('Estado', 'Status')}</th>
+              {isTeam ? <th scope="col">{t('Acción', 'Action')}</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -262,7 +263,7 @@ export function PlacementScreen() {
                 <td className="mono">{money(String(placement.feeAmount))}</td>
                 <td>
                   <span className={placement.feeStatus === 'paid' ? 'chip chip--open' : 'chip chip--paused'}>
-                    {placement.feeStatus === 'paid' ? 'Pagado' : 'Pendiente'}
+                    {placement.feeStatus === 'paid' ? t('Pagado', 'Paid') : t('Pendiente', 'Pending')}
                   </span>
                 </td>
                 {isTeam ? (
@@ -273,7 +274,7 @@ export function PlacementScreen() {
                       disabled={busy}
                       onClick={() => void markPaid(placement)}
                     >
-                      {placement.feeStatus === 'paid' ? 'Marcar pendiente' : 'Marcar pagado'}
+                      {placement.feeStatus === 'paid' ? t('Marcar pendiente', 'Mark pending') : t('Marcar pagado', 'Mark paid')}
                     </button>
                   </td>
                 ) : null}
@@ -285,18 +286,18 @@ export function PlacementScreen() {
 
       {isTeam && report.length > 0 ? (
         <section className="panel" aria-labelledby="client-report-title">
-          <h2 id="client-report-title">Reporte por cliente</h2>
+          <h2 id="client-report-title">{t('Reporte por cliente', 'Report by client')}</h2>
           <table className="table">
-            <caption className="visually-hidden">Envíos, colocaciones y honorarios por cliente</caption>
+            <caption className="visually-hidden">{t('Envíos, colocaciones y honorarios por cliente', 'Submissions, placements and fees by client')}</caption>
             <thead>
               <tr>
-                <th scope="col">Cliente</th>
-                <th scope="col">Enviados</th>
-                <th scope="col">Aceptados</th>
-                <th scope="col">Rechazados</th>
-                <th scope="col">Colocaciones</th>
-                <th scope="col">Pendiente</th>
-                <th scope="col">Pagado</th>
+                <th scope="col">{t('Cliente', 'Client')}</th>
+                <th scope="col">{t('Enviados', 'Sent')}</th>
+                <th scope="col">{t('Aceptados', 'Accepted')}</th>
+                <th scope="col">{t('Rechazados', 'Rejected')}</th>
+                <th scope="col">{t('Colocaciones', 'Placements')}</th>
+                <th scope="col">{t('Pendiente', 'Pending')}</th>
+                <th scope="col">{t('Pagado', 'Paid')}</th>
               </tr>
             </thead>
             <tbody>
@@ -318,11 +319,11 @@ export function PlacementScreen() {
 
       {isTeam && organizationId && clientProfile ? (
         <section className="panel" aria-labelledby="client-profile-title">
-          <h2 id="client-profile-title">Configuración del cliente</h2>
+          <h2 id="client-profile-title">{t('Configuración del cliente', 'Client settings')}</h2>
           <div className="inline-fields">
             <div className="field">
               <label className="field__label" htmlFor="fee-percentage">
-                Honorario (% del salario mensual)
+                {t('Honorario (% del salario mensual)', 'Fee (% of monthly salary)')}
               </label>
               <input
                 id="fee-percentage"
@@ -336,20 +337,20 @@ export function PlacementScreen() {
             </div>
             <div className="row-actions">
               <Button loading={busy} onClick={() => void saveProfile()}>
-                Guardar honorario
+                {t('Guardar honorario', 'Save fee')}
               </Button>
             </div>
           </div>
           <p className="meta">
-            El porcentaje aplica a las colocaciones nuevas; las anteriores conservan el suyo.
+            {t('El porcentaje aplica a las colocaciones nuevas; las anteriores conservan el suyo.', 'The percentage applies to new placements; previous ones keep their own.')}
           </p>
 
-          <h3>Cuenta del cliente</h3>
+          <h3>{t('Cuenta del cliente', 'Client account')}</h3>
           {notice ? <p className="meta" role="status">{notice}</p> : null}
           <div className="inline-fields">
             <div className="field">
               <label className="field__label" htmlFor="client-user-email">
-                Correo
+                {t('Correo', 'Email')}
               </label>
               <input
                 id="client-user-email"
@@ -361,7 +362,7 @@ export function PlacementScreen() {
             </div>
             <div className="field">
               <label className="field__label" htmlFor="client-user-name">
-                Nombre
+                {t('Nombre', 'Name')}
               </label>
               <input
                 id="client-user-name"
@@ -372,7 +373,7 @@ export function PlacementScreen() {
             </div>
             <div className="field">
               <label className="field__label" htmlFor="client-user-password">
-                Contraseña inicial
+                {t('Contraseña inicial', 'Initial password')}
               </label>
               <input
                 id="client-user-password"
@@ -384,7 +385,7 @@ export function PlacementScreen() {
             </div>
             <div className="row-actions">
               <Button loading={busy} onClick={() => void addUser()}>
-                Crear cuenta
+                {t('Crear cuenta', 'Create account')}
               </Button>
             </div>
           </div>
