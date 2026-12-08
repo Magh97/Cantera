@@ -143,6 +143,18 @@ const es = {
   'how.justNow': 'Hace 5 min',
   'how.cv': 'CV recibido',
 
+  'product.kicker': 'EL PRODUCTO',
+  'product.title': 'Así se ve por dentro',
+  'product.desc':
+    'Capturas reales del sistema: el embudo por etapas, la ficha del candidato y los tiempos del equipo.',
+  'product.c1t': 'Embudo por etapas',
+  'product.c1d': 'Requisición, filtro, entrevistas y finalista en un tablero.',
+  'product.c2t': 'Ficha del candidato',
+  'product.c2d': 'Perfil, postulaciones y bitácora en una sola vista.',
+  'product.c3t': 'Tiempos y SLA',
+  'product.c3d': 'Aging por etapa, duración y cumplimiento de objetivos.',
+  'product.note': 'Capturas de la interfaz en español.',
+
   'aud.title1': 'Diseñado para empresas',
   'aud.title2': 'y agencias',
   'aud.companyTitle': 'Para empresas',
@@ -457,6 +469,18 @@ const en: Record<keyof typeof es, string> = {
   'how.a4': 'Approval completed',
   'how.justNow': '5 min ago',
   'how.cv': 'CV received',
+
+  'product.kicker': 'THE PRODUCT',
+  'product.title': 'See it from the inside',
+  'product.desc':
+    'Real screenshots of the system: the pipeline by stage, the candidate record and the team timing.',
+  'product.c1t': 'Pipeline by stage',
+  'product.c1d': 'Requisition, screening, interviews and finalist on one board.',
+  'product.c2t': 'Candidate record',
+  'product.c2d': 'Profile, applications and activity in one view.',
+  'product.c3t': 'Timing and SLA',
+  'product.c3d': 'Aging by stage, duration and target compliance.',
+  'product.note': 'Screenshots of the Spanish interface.',
 
   'aud.title1': 'Built for companies',
   'aud.title2': 'and agencies',

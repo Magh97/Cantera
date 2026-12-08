@@ -8,6 +8,7 @@ import { FaqSection } from './sections/FaqSection'
 import { Hero, Problem, Solution } from './sections/Intro'
 import { Legal } from './sections/Legal'
 import { Features, HowItWorks } from './sections/Product'
+import { ProductShots } from './sections/ProductShots'
 import { Impact, Testimonials } from './sections/Proof'
 import { Pricing } from './sections/Pricing'
 import { Integrations, Security } from './sections/Security'
@@ -28,6 +29,7 @@ export default function App() {
         <Solution />
         <Features />
         <HowItWorks />
+        <ProductShots />
         <Audiences />
         <Security />
         <Integrations />

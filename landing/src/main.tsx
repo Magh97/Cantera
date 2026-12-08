@@ -36,6 +36,10 @@ function surfaceFor(path: string) {
     return <BrandPreview />
   }
 
+  if (path.startsWith('/og/en')) {
+    return <OgPreview lang="en" />
+  }
+
   if (path.startsWith('/og')) {
     return <OgPreview />
   }

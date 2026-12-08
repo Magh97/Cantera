@@ -35,8 +35,16 @@ The mark is **direction C**, the mirrored quarry step. Sources:
 - `public/brand/lockup-c.svg` — the horizontal lockup.
 - `public/brand/app-icon-c.svg` and `public/brand/export/` — the app icon at 1024/512/256/128/32/16.
 - `public/og.png` — the 1200×630 social card, rendered from the real IBM Plex at `/og`.
+- `public/og-en.png` — the English card, rendered from `/og/en`.
 
-`npm run dev` serves the brand page at `/brand` and the OG source at `/og`.
+`npm run dev` serves the brand page at `/brand` and the OG source at `/og` (`/og/en` in English).
+
+## Product screenshots
+
+`public/product/` holds real captures of the running app at 1440×900 (2×), used in the
+"See it from the inside" section: `embudo.png`, `candidato.png` and `tiempos.png`. Also kept for
+other uses: `vacante.png`, `vacantes.png`, `busqueda.png` and `entrevistas.png`. They show the
+Spanish interface, the demo tenant (Acme) and realistic demo names; no customer data is shown.
 
 ## Honest placeholders (replace before launch)
 
