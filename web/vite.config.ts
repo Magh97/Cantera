@@ -11,6 +11,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    // The demo tenant is served by host; `demo.localhost` and the loopback alias must reach the
+    // same dev server.
+    allowedHosts: ['localhost', 'demo.localhost', '127.0.0.1'],
     proxy: {
       '/api': {
         target: apiTarget,
@@ -21,6 +24,7 @@ export default defineConfig({
   },
   preview: {
     port: 4173,
+    allowedHosts: ['localhost', 'demo.localhost', '127.0.0.1'],
     // `vite preview` serves the built SPA for the end-to-end suite and needs the same
     // proxy, otherwise every call would go to the preview server itself.
     proxy: {

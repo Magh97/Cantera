@@ -121,6 +121,68 @@ services:
     volumes:
       - storage:/app/storage
 
+  # Demo tenant. Provisioned once with the demo profile, then refreshed every day by a small
+  # container that runs role.sql + seed.sql against the private database. A normal
+  # `docker compose up` never starts either service.
+  #
+  #   docker compose --profile demo up demo-provision   # one time
+  #   docker compose --profile demo up -d demo-seed     # daily loop
+  demo-provision:
+    image: cantera:dev
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: ['demo']
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ['dotnet', '/app/worker/Cantera.Worker.dll']
+    command:
+      - '--provision'
+      - '--slug'
+      - 'demo'
+      - '--email'
+      - 'demo@cantera.test'
+      - '--password'
+      - 'Cantera.2026!'
+      - '--name'
+      - 'Administrador'
+      - '--legal-name'
+      - 'Cantera Demo'
+      - '--host'
+      - 'demo.localhost'
+    environment:
+      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=cantera'
+      Storage__Root: '/app/storage'
+    volumes:
+      - storage:/app/storage
+
+  demo-seed:
+    image: postgres:18-alpine
+    profiles: ['demo']
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    environment:
+      PGHOST: 'db'
+      PGPORT: '5432'
+      PGDATABASE: 'cantera'
+      PGUSER: 'cantera'
+      PGPASSWORD: 'cantera'
+    volumes:
+      - ./scripts/demo:/demo:ro
+    command:
+      - /bin/sh
+      - -c
+      - |
+        while true; do
+          echo "[demo] refresh"
+          psql -v ON_ERROR_STOP=1 -f /demo/role.sql
+          psql -v ON_ERROR_STOP=1 -f /demo/seed.sql
+          sleep 86400
+        done
+
 volumes:
   pgdata:
   # The certificate lives in a volume because a bind mount from the host is not available in

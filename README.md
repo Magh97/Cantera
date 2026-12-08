@@ -75,6 +75,7 @@ Open with a date: the product name (P32), the e-signature provider if a client r
 | A developer starting the build | [`ONBOARDING.md`](ONBOARDING.md), then [`docs/TASKS.md`](docs/TASKS.md) and [`docs/SCAFFOLD.md`](docs/SCAFFOLD.md) |
 | An AI agent working on the code | [`docs/agent-docs/CONTEXT.md`](docs/agent-docs/CONTEXT.md) |
 | Someone operating an installation | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
+| Someone preparing a demo | [`docs/DEMO.md`](docs/DEMO.md), the dedicated tenant and its daily refresh |
 | Someone promoting the product | [`landing/README.md`](landing/README.md), the standalone marketing site |
 | Someone auditing the reasoning | [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md), which records what was rejected and why |
 

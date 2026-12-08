@@ -1,0 +1,127 @@
+# Demo environment
+
+A dedicated `demo` tenant, refreshed every day, so the product can be shown with a clean and
+predictable dataset: a pending approval, an open vacancy with candidates across stages, two
+interviews, a client and two placements. It never touches the `acme` tenant the end-to-end suite
+uses.
+
+## 1. What is where
+
+| Piece | Role |
+| :--- | :--- |
+| `tenant demo` | The demo tenant. Its own host and administrator. |
+| `scripts/demo/seed.sql` | Resets only the demo tenant's transactional rows and rebuilds the curated dataset with dates relative to today. |
+| `scripts/demo/role.sql` | Creates the runtime role `cantera_app`: `NOSUPERUSER NOBYPASSRLS`, with table and sequence grants. |
+| `scripts/demo/refresh.ps1` | Local: provisions if asked, then runs `role.sql` + `seed.sql`. |
+| `docker-compose.yml` | `demo-provision` (one shot) and `demo-seed` (daily loop), both behind the `demo` profile. |
+
+## 2. One-time setup
+
+Provision the tenant and seed it:
+
+```powershell
+# Local development database (container cantera-postgres)
+.\scripts\demo\refresh.ps1 -Provision
+```
+
+or with Docker Compose:
+
+```bash
+docker compose --profile demo up demo-provision   # creates the tenant
+docker compose --profile demo up -d demo-seed     # starts the daily loop (first refresh now)
+```
+
+The seed adds two host rows: `demo.localhost` and `127.0.0.1`. Use the first with a DNS/hosts
+entry, or the loopback one for a local demo:
+
+```text
+127.0.0.1  demo.localhost
+```
+
+## 3. The application must use the non-superuser role
+
+The demo showed the `acme` placements before this was fixed: the development database user
+`cantera` is a superuser, and PostgreSQL lets superusers bypass row-level security. The runtime
+role is `cantera_app`, created by `role.sql`, and the tenant policy then filters every query.
+
+Run the demo API with:
+
+```text
+ConnectionStrings__Default=Host=db;Port=5432;Database=cantera;Username=cantera_app;Password=cantera
+Database__MigrateOnStart=false
+AllowedHosts=localhost;cantera.local;demo.localhost;127.0.0.1
+```
+
+- `MigrateOnStart=false`: the app role does not own the schema; migrations run with the owner
+  during setup.
+- `AllowedHosts` must include the demo host or Kestrel answers `400 Invalid Hostname`.
+- The seed and the tenant provisioning keep using the owner (`cantera`), because they create and
+  reset data across the tenant.
+
+The web development server already allows `demo.localhost` and `127.0.0.1` in
+`web/vite.config.ts`; open **http://demo.localhost:5173** (or `http://127.0.0.1:5173`).
+
+## 4. The daily refresh
+
+The compose service runs `role.sql` and `seed.sql` on start and every 24 hours:
+
+```bash
+docker compose --profile demo up -d demo-seed
+docker compose logs -f demo-seed
+```
+
+On a host without Docker, schedule the same two psql files. Windows Task Scheduler:
+
+```powershell
+schtasks /Create /TN "Cantera demo refresh" /SC DAILY /ST 03:00 ^
+  /TR "powershell -ExecutionPolicy Bypass -File D:\Projects\cantera\scripts\demo\refresh.ps1"
+```
+
+Linux cron:
+
+```cron
+0 3 * * * psql -v ON_ERROR_STOP=1 -f /opt/cantera/scripts/demo/role.sql && psql -v ON_ERROR_STOP=1 -f /opt/cantera/scripts/demo/seed.sql
+```
+
+Schedule it at night: the tenant is briefly empty between the reset and the end of the seed.
+
+## 5. The dataset
+
+Every run rebuilds:
+
+- **One pending request**: Gerente Comercial, requested by Laura Méndez, waiting on the fixed
+  approver at level 2. It appears in **Esperan mi decisión**.
+- **One open vacancy**: Analista de Datos, with two openings.
+- **Six candidates** across the board: two finalists, one interview, one screening, two received.
+- **Two interviews**: one scheduled, one completed and passed.
+- **One client**: Norte Sur, with an 18% fee profile, two accepted submissions and two placements:
+  one pending ($8,640) and one paid ($6,480).
+- Dates are relative to today, so the board never shows a vacancy opened months ago.
+
+The seed does not touch users, roles, settings or catalogues beyond the demo tenant's own
+transactional rows and the demo requester.
+
+## 6. Verify
+
+```sql
+select count(*) from placement where tenant_id = (select id from tenant where slug = 'demo');
+-- 2
+
+select count(*) from candidate where tenant_id = (select id from tenant where slug = 'demo');
+-- 6
+```
+
+Then sign in at `http://demo.localhost:5173` with **demo@cantera.test / Cantera.2026!** and check:
+
+- Solicitudes → Esperan mi decisión: the Gerente Comercial request.
+- Vacantes → Analista de Datos → Embudo: 6 active applications.
+- Colocaciones: 2 placements, one client, $8,640 pending and $6,480 paid.
+
+## 7. Safety rules
+
+- The seed is **only** for the `demo` slug; it refuses to run if the tenant is missing.
+- The demo tenant must never hold real candidates or customer data.
+- `cantera_app` must stay `NOSUPERUSER NOBYPASSRLS`; a superuser runtime silently disables the
+  tenant isolation.
+- The refresh job uses the owner role to reset and seed; do not expose that connection to the
+  application.
