@@ -1,4 +1,5 @@
 import { Icon } from '../components/Icon'
+import type { CopyKey } from '../i18n/copy'
 import { useLanguage } from '../i18n/LanguageContext'
 import './product-shots.css'
 
@@ -10,8 +11,7 @@ import './product-shots.css'
 export function ProductShots() {
   const { t } = useLanguage()
 
-  const alt = (title: 'product.c1t' | 'product.c2t' | 'product.c3t', body: 'product.c1d' | 'product.c2d' | 'product.c3d') =>
-    `${t(title)} — ${t(body)}`
+  const alt = (title: CopyKey, body: CopyKey) => `${t(title)} — ${t(body)}`
 
   return (
     <section className="product-shots" id="producto">
@@ -42,7 +42,7 @@ export function ProductShots() {
           </figcaption>
         </figure>
 
-        <div className="product-shots__pair">
+        <div className="product-shots__grid">
           <figure className="product-shot">
             <img
               src="/product/candidato.png"
@@ -68,6 +68,34 @@ export function ProductShots() {
             <figcaption>
               <h3>{t('product.c3t')}</h3>
               <p>{t('product.c3d')}</p>
+            </figcaption>
+          </figure>
+
+          <figure className="product-shot">
+            <img
+              src="/product/aprobacion.png"
+              alt={alt('product.c4t', 'product.c4d')}
+              width={1440}
+              height={900}
+              loading="lazy"
+            />
+            <figcaption>
+              <h3>{t('product.c4t')}</h3>
+              <p>{t('product.c4d')}</p>
+            </figcaption>
+          </figure>
+
+          <figure className="product-shot">
+            <img
+              src="/product/colocaciones.png"
+              alt={alt('product.c5t', 'product.c5d')}
+              width={1440}
+              height={900}
+              loading="lazy"
+            />
+            <figcaption>
+              <h3>{t('product.c5t')}</h3>
+              <p>{t('product.c5d')}</p>
             </figcaption>
           </figure>
         </div>

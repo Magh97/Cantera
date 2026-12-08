@@ -42,9 +42,12 @@ The mark is **direction C**, the mirrored quarry step. Sources:
 ## Product screenshots
 
 `public/product/` holds real captures of the running app at 1440×900 (2×), used in the
-"See it from the inside" section: `embudo.png`, `candidato.png` and `tiempos.png`. Also kept for
-other uses: `vacante.png`, `vacantes.png`, `busqueda.png` and `entrevistas.png`. They show the
-Spanish interface, the demo tenant (Acme) and realistic demo names; no customer data is shown.
+"See it from the inside" section: `embudo.png`, `candidato.png`, `tiempos.png`,
+`aprobacion.png` and `colocaciones.png`. Also kept for other uses: `aprobaciones.png`,
+`vacante.png`, `vacantes.png`, `busqueda.png` and `entrevistas.png`. They show the Spanish
+interface, the demo tenant (Acme) and realistic demo names; no customer data is shown. The
+approval shot is a pending replacement with a fixed approver, and the placements belong to the
+demo client Norte Sur; both are seeded demo rows, not real records.
 
 ## Honest placeholders (replace before launch)
 

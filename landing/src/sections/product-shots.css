@@ -41,7 +41,7 @@
   margin-top: 4px;
 }
 
-.product-shots__pair {
+.product-shots__grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
@@ -55,7 +55,7 @@
 }
 
 @media (max-width: 1200px) {
-  .product-shots__pair {
+  .product-shots__grid {
     grid-template-columns: 1fr;
   }
 }
