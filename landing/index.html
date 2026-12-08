@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#f5f4f0" />
+    <title>Cantera — Sistema de reclutamiento y selección</title>
+    <meta
+      name="description"
+      content="Solicitudes, vacantes, CVs, entrevistas, contratos y colocaciones de agencia en un solo flujo, con trazabilidad y aprobaciones reales."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Cantera — Controla todo el ciclo de contratación" />
+    <meta
+      property="og:description"
+      content="Sistema de reclutamiento y selección para empresas y agencias con aprobaciones multinivel, portal del candidato y auditoría."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Cantera — Controla todo el ciclo de contratación" />
+    <meta
+      name="twitter:description"
+      content="Solicitudes, vacantes, CVs, entrevistas, contratos y colocaciones de agencia en un solo flujo."
+    />
+    <!-- Sin og:image todavía: falta la pieza gráfica definitiva (ver landing/README.md). -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "Cantera",
+            "description": "Sistema de reclutamiento y selección para empresas y agencias."
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "Cantera",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web",
+            "description": "Solicitudes, vacantes, CVs, entrevistas, contratos y colocaciones de agencia en un solo flujo."
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "¿Qué incluye el sistema de reclutamiento y selección?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Cubre el ciclo completo: solicitud y aprobación, vacante, recepción de CVs, cuestionario, filtro, entrevistas, finalista, oferta, contrato y colocación, además de portal del candidato, notificaciones y reportes."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿Cantera es solo para empresas o también para agencias?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Es para ambos: la empresa gestiona sus contrataciones internas y la agencia envía candidatos a clientes, registra colocaciones y controla honorarios en el mismo sistema."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿Cómo accede el candidato al proceso?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Con un enlace de acceso y una verificación, sin crear cuenta. Desde ahí completa su expediente y su cuestionario."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

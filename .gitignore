@@ -19,6 +19,8 @@ project.assets.json
 node_modules/
 web/dist/
 web/.vite/
+landing/dist/
+landing/.vite/
 npm-debug.log*
 *.tsbuildinfo
 
@@ -33,6 +35,7 @@ appsettings.Local.json
 .env
 .env.*
 !/.env.example
+!/landing/.env.example
 certs/
 *.pfx
 *.key
