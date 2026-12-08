@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { CopyKey } from '../i18n/copy'
 import { useLanguage } from '../i18n/LanguageContext'
+import { Mark } from '../brand/Mark'
 import { Icon } from './Icon'
 import { LanguageSwitch } from './LanguageSwitch'
 
@@ -23,7 +24,7 @@ export function Header() {
   return (
     <header className="site-header">
       <a href="#top" className="brand" aria-label="Cantera">
-        <Icon name="logo" size={24} />
+        <Mark variant="c" size={24} title={null} />
         <span>cantera</span>
       </a>
 

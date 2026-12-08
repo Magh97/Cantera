@@ -1,6 +1,6 @@
 import { DemoForm } from '../components/DemoForm'
-import { Icon } from '../components/Icon'
 import { useLanguage } from '../i18n/LanguageContext'
+import { Mark } from '../brand/Mark'
 
 export function Demo() {
   const { t } = useLanguage()
@@ -11,7 +11,7 @@ export function Demo() {
         <div className="demo-grid">
           <div className="demo-left">
             <span className="demo-seal" aria-hidden="true">
-              <Icon name="logo" size={26} />
+              <Mark variant="c" size={26} title={null} color="#FFFFFF" />
             </span>
             <h2>{t('demo.title')}</h2>
             <p>{t('demo.desc')}</p>

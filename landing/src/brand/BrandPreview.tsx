@@ -1,7 +1,7 @@
 import { Mark, type MarkVariant } from './Mark'
 import './brand.css'
 
-const variants: { id: MarkVariant; name: string; note: string; recommended?: boolean }[] = [
+const variants: { id: MarkVariant; name: string; note: string; chosen?: boolean }[] = [
   {
     id: 'a',
     name: 'A · Rampa',
@@ -11,12 +11,12 @@ const variants: { id: MarkVariant; name: string; note: string; recommended?: boo
     id: 'b',
     name: 'B · Escalón',
     note: 'Escalón de cantera con repisa. La más fiel al símbolo actual y la más reconocible como “bloque cortado”.',
-    recommended: true,
   },
   {
     id: 'c',
     name: 'C · Escalón espejado',
-    note: 'El escalón sube hacia la derecha. Más dinámica; sugiere crecimiento sin perder la idea de estratos.',
+    note: 'El escalón sube hacia la derecha. Es la dirección elegida: dinámica, sugiere crecimiento sin perder los estratos.',
+    chosen: true,
   },
 ]
 
@@ -41,8 +41,8 @@ export function BrandPreview() {
         <p className="brand__eyebrow">CANTERA · IDENTIDAD</p>
         <h1>Propuestas de símbolo</h1>
         <p className="brand__lead">
-          Tres direcciones construidas en SVG, a tamaño real. La B es la recomendada por
-          continuidad con la marca actual y por legibilidad a 16 px.
+          Tres direcciones construidas en SVG, a tamaño real. La C es la elegida para integrar:
+          dinámica y reconocible como un bloque de cantera con sus estratos.
         </p>
       </header>
 
@@ -51,7 +51,7 @@ export function BrandPreview() {
           <div className="brand__info">
             <h2>
               {variant.name}
-              {variant.recommended ? <span className="brand__badge">Recomendada</span> : null}
+              {variant.chosen ? <span className="brand__badge">Elegida</span> : null}
             </h2>
             <p>{variant.note}</p>
           </div>

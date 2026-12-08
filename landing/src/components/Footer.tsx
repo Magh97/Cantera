@@ -1,5 +1,6 @@
 import type { CopyKey } from '../i18n/copy'
 import { useLanguage } from '../i18n/LanguageContext'
+import { Mark } from '../brand/Mark'
 import { Icon } from './Icon'
 
 const productLinks: { href: string; key: CopyKey }[] = [
@@ -22,7 +23,7 @@ export function Footer() {
         <div className="footer-top">
           <div className="footer-brand-col">
             <a href="#top" className="brand" aria-label="Cantera">
-              <Icon name="logo" size={24} />
+              <Mark variant="c" size={24} title={null} />
               <span>cantera</span>
             </a>
             <p className="footer-tagline">{t('hero.title1')} {t('hero.title2')}</p>

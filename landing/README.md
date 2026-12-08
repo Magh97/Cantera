@@ -25,6 +25,18 @@ npm run preview  # serve dist/ on http://localhost:4174
   closed answers from the accessibility tree, and a form with inline errors linked through
   `aria-describedby` / `aria-invalid` and focus moved to the first invalid field.
 
+## Brand
+
+The chosen mark is **direction C**, the mirrored quarry step. Sources:
+
+- `public/favicon.svg` — the C mark on a paper tile.
+- `public/brand/mark-c.svg` and `mark-c-inverted.svg` — the mark, in ink and in white.
+- `public/brand/lockup-c.svg` — the horizontal lockup.
+- `public/brand/app-icon-c.svg` and `public/brand/export/` — the app icon at 1024/512/256/128/32/16.
+
+The three explored directions (A ramp, B step, C mirrored step) stay in `public/brand/` for
+reference, and `npm run dev` serves a comparison page at `/brand`.
+
 ## Honest placeholders (replace before launch)
 
 The page says what is not real yet instead of inventing it:

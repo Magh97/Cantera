@@ -9,7 +9,7 @@ const TOP: Record<MarkVariant, string> = {
 }
 
 export function Mark({
-  variant = 'b',
+  variant = 'c',
   size = 64,
   color = '#1B1D19',
   title = 'Cantera',
@@ -17,10 +17,16 @@ export function Mark({
   variant?: MarkVariant
   size?: number
   color?: string
-  title?: string
+  /** The accessible name. Pass null where the mark sits inside an already labelled link. */
+  title?: string | null
 }) {
+  const a11y =
+    title === null
+      ? { 'aria-hidden': true as const }
+      : { role: 'img' as const, 'aria-label': title }
+
   return (
-    <svg viewBox="0 0 64 64" width={size} height={size} role="img" aria-label={title} fill={color}>
+    <svg viewBox="0 0 64 64" width={size} height={size} fill={color} {...a11y}>
       <path d={TOP[variant]} />
       <rect x="10" y="26" width="44" height="12" />
       <rect x="10" y="43" width="44" height="12" />
