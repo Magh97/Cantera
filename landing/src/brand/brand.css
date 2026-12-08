@@ -31,6 +31,32 @@
   line-height: 23px;
 }
 
+.brand__hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 48px;
+  padding: 32px 0;
+  border-top: 1px solid var(--rule-main);
+}
+
+.brand__hero-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 220px;
+}
+
+.brand__hero-lockup {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.brand__hero .brand__wordmark {
+  font-size: 56px;
+}
+
 .brand__variant {
   border-top: 1px solid var(--rule-main);
   padding: 32px 0;
@@ -109,6 +135,14 @@
 
 .brand__tile--olive figcaption {
   color: var(--olive-ink);
+}
+
+.brand__tile--wide {
+  min-width: 180px;
+}
+
+.brand__tile img {
+  display: block;
 }
 
 .brand__lockup {

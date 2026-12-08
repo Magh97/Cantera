@@ -1,13 +1,6 @@
 import type { ReactNode } from 'react'
 
 const glyphs = {
-  logo: (
-    <>
-      <path d="M3 7h14l4 2H3V7z" />
-      <path d="M3 12h16l2 2H3v-2z" />
-      <path d="M3 17h18v2H3v-2z" />
-    </>
-  ),
   arrow: (
     <>
       <line x1="5" y1="12" x2="19" y2="12" />

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Cantera">
+  <rect width="64" height="64" rx="14" fill="#F5F4F0" />
+  <g fill="#1B1D19">
+    <path d="M10 7 H36 L44 14 H54 V20 H10 Z" />
+    <rect x="10" y="26" width="44" height="13" />
+    <rect x="10" y="45" width="44" height="13" />
+  </g>
+</svg>

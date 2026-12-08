@@ -23,7 +23,7 @@ export function Footer() {
         <div className="footer-top">
           <div className="footer-brand-col">
             <a href="#top" className="brand" aria-label="Cantera">
-              <Mark variant="c" size={24} title={null} />
+              <Mark size={24} title={null} />
               <span>cantera</span>
             </a>
             <p className="footer-tagline">{t('hero.title1')} {t('hero.title2')}</p>

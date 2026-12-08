@@ -17,6 +17,7 @@ import './styles/base.css'
 import './styles/app.css'
 import App from './App'
 import { BrandPreview } from './brand/BrandPreview'
+import { OgPreview } from './brand/OgPreview'
 import { LanguageProvider } from './i18n/LanguageContext'
 
 const root = document.getElementById('root')
@@ -25,9 +26,24 @@ if (!root) {
   throw new Error('The document has no #root element; index.html is out of sync with main.tsx.')
 }
 
-// A dev-only comparison page for the logo directions: `npm run dev` then open /brand.
-const surface =
-  import.meta.env.DEV && window.location.pathname.startsWith('/brand') ? <BrandPreview /> : <App />
+// Dev-only preview routes: /brand for the mark, /og for the social card.
+function surfaceFor(path: string) {
+  if (!import.meta.env.DEV) {
+    return <App />
+  }
+
+  if (path.startsWith('/brand')) {
+    return <BrandPreview />
+  }
+
+  if (path.startsWith('/og')) {
+    return <OgPreview />
+  }
+
+  return <App />
+}
+
+const surface = surfaceFor(window.location.pathname)
 
 createRoot(root).render(
   <StrictMode>

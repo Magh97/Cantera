@@ -1,24 +1,5 @@
-import { Mark, type MarkVariant } from './Mark'
+import { Mark } from './Mark'
 import './brand.css'
-
-const variants: { id: MarkVariant; name: string; note: string; chosen?: boolean }[] = [
-  {
-    id: 'a',
-    name: 'A · Rampa',
-    note: 'Corte diagonal continuo en la banda superior. La más limpia y la que mejor escala a 16 px.',
-  },
-  {
-    id: 'b',
-    name: 'B · Escalón',
-    note: 'Escalón de cantera con repisa. La más fiel al símbolo actual y la más reconocible como “bloque cortado”.',
-  },
-  {
-    id: 'c',
-    name: 'C · Escalón espejado',
-    note: 'El escalón sube hacia la derecha. Es la dirección elegida: dinámica, sugiere crecimiento sin perder los estratos.',
-    chosen: true,
-  },
-]
 
 const palette: { name: string; hex: string }[] = [
   { name: 'Papel', hex: '#F5F4F0' },
@@ -30,65 +11,87 @@ const palette: { name: string; hex: string }[] = [
 ]
 
 /**
- * A dev-only comparison page at /brand. It renders the three SVG directions at real sizes, on
- * paper, ink and olive, plus the lockup and the palette, so a direction can be chosen by eye
- * rather than from a description.
+ * The brand page at /brand. It shows the chosen mark (direction C) at real sizes, on paper, ink
+ * and olive, with the lockup, the app icon, the favicons and the palette.
  */
 export function BrandPreview() {
   return (
     <div className="brand-preview">
       <header className="brand__header">
         <p className="brand__eyebrow">CANTERA · IDENTIDAD</p>
-        <h1>Propuestas de símbolo</h1>
+        <h1>Marca Cantera</h1>
         <p className="brand__lead">
-          Tres direcciones construidas en SVG, a tamaño real. La C es la elegida para integrar:
-          dinámica y reconocible como un bloque de cantera con sus estratos.
+          Dirección C: escalón espejado. Tres estratos con la banda superior subiendo hacia la
+          derecha; el corte de la cantera en un bloque sólido.
         </p>
       </header>
 
-      {variants.map((variant) => (
-        <section className="brand__variant" key={variant.id}>
-          <div className="brand__info">
-            <h2>
-              {variant.name}
-              {variant.chosen ? <span className="brand__badge">Elegida</span> : null}
-            </h2>
-            <p>{variant.note}</p>
-          </div>
+      <section className="brand__hero">
+        <div className="brand__hero-mark">
+          <Mark size={160} title="Cantera" />
+        </div>
+        <div className="brand__hero-lockup">
+          <Mark size={56} title={null} />
+          <span className="brand__wordmark">cantera</span>
+        </div>
+      </section>
 
-          <div className="brand__row">
-            <figure className="brand__tile">
-              <Mark variant={variant.id} size={96} title={`Propuesta ${variant.id.toUpperCase()}`} />
-              <figcaption>96 px</figcaption>
-            </figure>
-            <figure className="brand__tile">
-              <Mark variant={variant.id} size={64} title={`Propuesta ${variant.id.toUpperCase()}`} />
-              <figcaption>64 px</figcaption>
-            </figure>
-            <figure className="brand__tile">
-              <Mark variant={variant.id} size={32} title={`Propuesta ${variant.id.toUpperCase()}`} />
-              <figcaption>32 px</figcaption>
-            </figure>
-            <figure className="brand__tile">
-              <Mark variant={variant.id} size={16} title={`Propuesta ${variant.id.toUpperCase()}`} />
-              <figcaption>16 px</figcaption>
-            </figure>
-            <figure className="brand__tile brand__tile--ink">
-              <Mark variant={variant.id} size={64} color="#FFFFFF" title={`Propuesta ${variant.id.toUpperCase()} invertida`} />
-              <figcaption>Invertida</figcaption>
-            </figure>
-            <figure className="brand__tile brand__tile--olive">
-              <Mark variant={variant.id} size={64} color="#FFFFFF" title={`Propuesta ${variant.id.toUpperCase()} sobre oliva`} />
-              <figcaption>Sobre oliva</figcaption>
-            </figure>
-          </div>
+      <section className="brand__variant">
+        <h2>Tamaños y fondos</h2>
+        <div className="brand__row">
+          <figure className="brand__tile">
+            <Mark size={96} title="Cantera 96 px" />
+            <figcaption>96 px</figcaption>
+          </figure>
+          <figure className="brand__tile">
+            <Mark size={64} title="Cantera 64 px" />
+            <figcaption>64 px</figcaption>
+          </figure>
+          <figure className="brand__tile">
+            <Mark size={32} title="Cantera 32 px" />
+            <figcaption>32 px</figcaption>
+          </figure>
+          <figure className="brand__tile">
+            <Mark size={16} title="Cantera 16 px" />
+            <figcaption>16 px</figcaption>
+          </figure>
+          <figure className="brand__tile brand__tile--ink">
+            <Mark size={64} color="#FFFFFF" title="Cantera invertida" />
+            <figcaption>Invertida</figcaption>
+          </figure>
+          <figure className="brand__tile brand__tile--olive">
+            <Mark size={64} color="#FFFFFF" title="Cantera sobre oliva" />
+            <figcaption>Sobre oliva</figcaption>
+          </figure>
+        </div>
+      </section>
 
-          <div className="brand__lockup">
-            <Mark variant={variant.id} size={56} />
-            <span className="brand__wordmark">cantera</span>
-          </div>
-        </section>
-      ))}
+      <section className="brand__variant">
+        <h2>Aplicaciones</h2>
+        <div className="brand__row">
+          <figure className="brand__tile brand__tile--wide">
+            <img src="/brand/app-icon-c.svg" alt="App icon de Cantera" width={128} height={128} />
+            <figcaption>App icon</figcaption>
+          </figure>
+          <figure className="brand__tile brand__tile--wide">
+            <img
+              src="/brand/export/app-icon-c-1024.png"
+              alt="App icon de Cantera a 1024 px"
+              width={128}
+              height={128}
+            />
+            <figcaption>PNG 1024</figcaption>
+          </figure>
+          <figure className="brand__tile brand__tile--wide">
+            <img src="/favicon-32.png" alt="Favicon de Cantera a 32 px" width={32} height={32} />
+            <figcaption>Favicon 32</figcaption>
+          </figure>
+          <figure className="brand__tile brand__tile--wide">
+            <img src="/favicon-16.png" alt="Favicon de Cantera a 16 px" width={16} height={16} />
+            <figcaption>Favicon 16</figcaption>
+          </figure>
+        </div>
+      </section>
 
       <section className="brand__palette">
         <h2>Paleta</h2>
@@ -104,7 +107,8 @@ export function BrandPreview() {
       </section>
 
       <footer className="brand__foot">
-        SVG en <code>landing/public/brand/</code> · wordmark en IBM Plex Serif Medium
+        SVG en <code>landing/public/brand/</code> · OG en <code>landing/public/og.png</code> ·
+        wordmark en IBM Plex Serif Medium
       </footer>
     </div>
   )

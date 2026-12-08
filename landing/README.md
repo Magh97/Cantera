@@ -27,15 +27,16 @@ npm run preview  # serve dist/ on http://localhost:4174
 
 ## Brand
 
-The chosen mark is **direction C**, the mirrored quarry step. Sources:
+The mark is **direction C**, the mirrored quarry step. Sources:
 
-- `public/favicon.svg` — the C mark on a paper tile.
+- `public/favicon.svg` — the C mark on a paper tile; `favicon-16/32/48.png` are the raster fallbacks and `apple-touch-icon.png` the 180 px touch icon.
 - `public/brand/mark-c.svg` and `mark-c-inverted.svg` — the mark, in ink and in white.
+- `public/brand/mark-c-small.svg` — a thicker-bar variant for the 16 px favicon.
 - `public/brand/lockup-c.svg` — the horizontal lockup.
 - `public/brand/app-icon-c.svg` and `public/brand/export/` — the app icon at 1024/512/256/128/32/16.
+- `public/og.png` — the 1200×630 social card, rendered from the real IBM Plex at `/og`.
 
-The three explored directions (A ramp, B step, C mirrored step) stay in `public/brand/` for
-reference, and `npm run dev` serves a comparison page at `/brand`.
+`npm run dev` serves the brand page at `/brand` and the OG source at `/og`.
 
 ## Honest placeholders (replace before launch)
 
@@ -46,7 +47,7 @@ The page says what is not real yet instead of inventing it:
 - **Pricing**: "A consultar" / "A medida", no invented figures.
 - **Legal**: real `#privacidad`, `#terminos` and `#transparencia` sections that state the text is
   in preparation. They are anchors, not dead links to `#demo`.
-- **OG image**: still missing; add a 1200×630 asset and `og:image` in `index.html`.
+- **OG image**: generated from `/og`; regenerate `public/og.png` after copy changes.
 
 ## Configure the demo endpoint
 
@@ -60,5 +61,5 @@ Without it, the form validates and shows a success message with a "demo mode" no
 
 ## Not included yet
 
-Analytics, a CRM integration, a real OG image, and the final legal text. These are content or
-backend tasks, not layout.
+Analytics, a CRM integration, and the final legal text. These are content or backend tasks, not
+layout.

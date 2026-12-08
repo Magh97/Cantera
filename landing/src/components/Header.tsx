@@ -24,7 +24,7 @@ export function Header() {
   return (
     <header className="site-header">
       <a href="#top" className="brand" aria-label="Cantera">
-        <Mark variant="c" size={24} title={null} />
+        <Mark size={24} title={null} />
         <span>cantera</span>
       </a>
 

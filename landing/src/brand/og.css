@@ -1,0 +1,128 @@
+.og {
+  position: relative;
+  width: 1200px;
+  height: 630px;
+  overflow: hidden;
+  background-color: var(--bg-paper);
+  color: var(--ink-primary);
+  padding: 54px 64px 52px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.og__strata {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0 33px,
+    rgba(27, 29, 25, 0.05) 33px 34px
+  );
+  pointer-events: none;
+}
+
+.og__top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.og__lockup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.og__wordmark {
+  font-family: var(--font-serif);
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: -0.6px;
+}
+
+.og__kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--ink-muted);
+}
+
+.og__main {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 392px;
+  gap: 56px;
+  align-items: center;
+  flex: 1;
+}
+
+.og__left {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.og h1 {
+  font-family: var(--font-serif);
+  font-size: 55px;
+  line-height: 59px;
+  font-weight: 500;
+  letter-spacing: -1.3px;
+  max-width: 640px;
+}
+
+.og__sub {
+  font-size: 18px;
+  line-height: 26px;
+  color: var(--ink-body);
+  max-width: 540px;
+}
+
+.og__card {
+  background-color: var(--dark-bg);
+  border: 1px solid var(--dark-border);
+  border-radius: 16px;
+  padding: 30px 30px 34px;
+  color: #ffffff;
+}
+
+.og__card-kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--olive-ink);
+  margin-bottom: 22px;
+}
+
+.og__step {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.og__dot {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: var(--olive);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.og__step-label {
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.og__line {
+  width: 2px;
+  height: 26px;
+  background-color: var(--olive-mid);
+  margin: 2px 0 2px 17px;
+}

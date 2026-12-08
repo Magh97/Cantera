@@ -11,7 +11,7 @@ export function Demo() {
         <div className="demo-grid">
           <div className="demo-left">
             <span className="demo-seal" aria-hidden="true">
-              <Mark variant="c" size={26} title={null} color="#FFFFFF" />
+              <Mark size={26} title={null} color="#FFFFFF" />
             </span>
             <h2>{t('demo.title')}</h2>
             <p>{t('demo.desc')}</p>
