@@ -125,3 +125,15 @@ Then sign in at `http://demo.localhost:5173` with **demo@cantera.test / Cantera.
   tenant isolation.
 - The refresh job uses the owner role to reset and seed; do not expose that connection to the
   application.
+
+## 8. Shared development database
+
+The seed only resets the demo tenant, but two things are shared when the e2e suite and the demo
+use the same `cantera` database:
+
+- `scripts/reset-dev-data.sql` is tenant-agnostic: a test run deletes the demo rows too. Run
+  `.\scripts\demo\refresh.ps1` after the suite, or point the e2e at another database.
+- The e2e API runs with the owner role, which bypasses RLS. A demo API on that same role would see
+  the demo rows mixed with `acme`; always run the demo API with `cantera_app`.
+
+For a hosted demo, the clean setup is a separate database or instance for `demo`.
