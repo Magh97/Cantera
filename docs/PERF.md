@@ -85,6 +85,90 @@ dotnet run --project src/Cantera.Api --no-build -- `
 The API listens on `https://localhost:7080` and resolves the tenant from `Host: perf.localhost`.
 k6 sends that header and `insecureSkipTLSVerify: true`; the certificate is the development one.
 
+## Windows + WSL: 4 vCPU / 8 GB under test
+
+A 12 core / 24 GB Windows host is a good fit: give the WSL distro the target shape and keep
+the load generator on Windows, outside that budget. Do not run k6 inside the 4 vCPU.
+
+1. Copy [`scripts/perf/wslconfig.example`](../scripts/perf/wslconfig.example) to
+   `%UserProfile%\.wslconfig`, run `wsl --shutdown`, reopen the distro and verify:
+
+   ```bash
+   nproc        # 4
+   free -h      # about 7.8 GiB
+   ```
+
+2. Install **Docker Engine inside the distro**, not Docker Desktop: Desktop runs its engine in
+   its own WSL VM and `.wslconfig` does not cap it, so the SUT would not really be 4/8. Clone
+   the repository inside the Linux filesystem (not `/mnt/c`) and start PostgreSQL:
+
+   ```bash
+   git clone https://github.com/Magh97/Cantera.git ~/cantera
+   cd ~/cantera
+   bash scripts/perf/db.sh     # same container, credentials and port as dev-db.ps1
+   ```
+
+3. Build the artifact the installer ships and seed the tenant:
+
+   ```bash
+   dotnet build Cantera.sln -c Release
+   bash scripts/perf/publish.sh          # SPA + API, Release, linux-x64, wwwroot
+   bash scripts/perf/refresh.sh --provision
+   ```
+
+4. Run the API as `cantera_app`, with TLS on 7080 and the request log off:
+
+   ```bash
+   bash scripts/perf/api.sh
+   ```
+
+   It creates the development certificate if it is missing, sets `Tls__CertificatePath`,
+   `AllowedHosts=localhost;perf.localhost` and `Auth__RateLimit__PermitLimit=2000`.
+
+5. From Windows, verify the WSL port forwarding:
+
+   ```powershell
+   curl.exe -k -H "Host: perf.localhost" https://localhost:7080/api/v1/health/live
+   ```
+
+6. Install k6 on Windows (`winget install k6` or the official zip). Keep a Windows clone of the
+   repository for the profiles and copy the fixtures after every refresh, because the seed
+   regenerates candidate and application ids:
+
+   ```bash
+   # inside WSL, to a Windows clone at C:\Projects\cantera
+   cp -R ~/cantera/perf/data /mnt/c/Projects/cantera/perf/
+   ```
+
+   ```powershell
+   .\scripts\perf\k6.ps1 reads.js
+   .\scripts\perf\k6.ps1 writes.js -Env @{ DURATION = '2m' }
+   ```
+
+   `k6.ps1` uses the native binary when it is on `PATH` and falls back to the image. The
+   Docker fallback rewrites `localhost` to `host.docker.internal`, which does not always reach
+   a WSL-forwarded port; native k6 is the reliable path for this setup.
+
+7. The published API already serves the SPA. Add `127.0.0.1 perf.localhost` to the Windows
+   `hosts` file and measure the browser from Windows:
+
+   ```powershell
+   $env:PERF_URL='https://perf.localhost:7080'
+   node perf/chart.mjs
+   npx --yes lighthouse https://perf.localhost:7080/ `
+     --only-categories=performance `
+     --chrome-flags="--headless=new --ignore-certificate-errors" `
+     --output=json --output-path=perf/results/lighthouse.json
+   ```
+
+   `perf/chart.mjs` sets `ignoreHTTPSErrors` because the development certificate is issued for
+   `localhost`, not `perf.localhost`. The host header still resolves the perf tenant. If WSL
+   localhost forwarding is disabled, point `perf.localhost` in the Windows `hosts` file at the
+   distro address (`wsl hostname -I`) instead of `127.0.0.1`.
+
+If you use Docker Desktop despite the caveat, cap its Resources to 4 CPUs / 8 GB as well; but
+the honest setup is Docker Engine inside the limited distro.
+
 ## The profiles
 
 | Profile | Scenario | Threshold | NFR |
@@ -98,9 +182,9 @@ Each VU signs in with its own seeded account in `setup()`, so the roles lookup, 
 binding and RLS run on every request. The profiles tag each request with `endpoint`, and the
 thresholds name the endpoint that failed, not just the average.
 
-Run one profile through the official image without a bind mount (Docker Desktop mounted the
-repository subfolder as empty in this environment; the helper copies `perf/` into the
-container instead):
+`scripts/perf/k6.ps1` runs the profile with the native k6 binary when it is on `PATH`; the
+official image is the fallback (it copies `perf/` into the container because Docker Desktop
+mounted the repository subfolder as empty in this environment):
 
 ```powershell
 .\scripts\perf\k6.ps1 writes.js
@@ -108,15 +192,16 @@ container instead):
 ```
 
 `-Summary` writes `perf/results/<profile>.json`. With a local k6 binary the same profiles run
-directly:
+directly from the repository root:
 
 ```bash
 k6 run perf/k6/reads.js --summary-export=perf/results/reads.json
 ```
 
-The profiles are ordered: run `refresh.ps1` before `writes.js` so the 10,000 cards start in
-Received and every move is a valid transition. A second run without a refresh answers 409 on
-the cards the first run already moved; that is the state machine working, not a load failure.
+The profiles are ordered: run `refresh.ps1` (Windows) or `refresh.sh` (WSL/Linux) before
+`writes.js` so the 10,000 cards start in Received and every move is a valid transition. A
+second run without a refresh answers 409 on the cards the first run already moved; that is the
+state machine working, not a load failure.
 
 ## The client
 
@@ -201,8 +286,13 @@ Neither is a load failure; both are the unhandled unique violation already liste
 | :--- | :--- |
 | [`scripts/perf/seed.sql`](../scripts/perf/seed.sql) | Reset and bulk-load the `perf` tenant |
 | [`scripts/perf/role.sql`](../scripts/perf/role.sql) | `cantera_app`, the non-superuser runtime role |
-| [`scripts/perf/refresh.ps1`](../scripts/perf/refresh.ps1) | Provision (optional), reset, seed, export fixtures |
-| [`scripts/perf/k6.ps1`](../scripts/perf/k6.ps1) | Run a profile through the k6 image and collect the summary |
+| [`scripts/perf/refresh.ps1`](../scripts/perf/refresh.ps1) | Windows: provision (optional), reset, seed, export fixtures |
+| [`scripts/perf/db.sh`](../scripts/perf/db.sh) | WSL/Linux twin of `dev-db.ps1` |
+| [`scripts/perf/refresh.sh`](../scripts/perf/refresh.sh) | WSL/Linux twin of `refresh.ps1` |
+| [`scripts/perf/publish.sh`](../scripts/perf/publish.sh) | Build the SPA and publish the self-contained Linux API |
+| [`scripts/perf/api.sh`](../scripts/perf/api.sh) | Run the published API as `cantera_app`, TLS, logging off |
+| [`scripts/perf/wslconfig.example`](../scripts/perf/wslconfig.example) | 4 vCPU / 8 GB for the WSL distro |
+| [`scripts/perf/k6.ps1`](../scripts/perf/k6.ps1) | Run a profile with native k6, or the image, and collect the summary |
 | [`perf/k6/reads.js`](../perf/k6/reads.js) | NFR-1.1 and NFR-2.5 |
 | [`perf/k6/writes.js`](../perf/k6/writes.js) | NFR-1.2 |
 | [`perf/k6/pipeline.js`](../perf/k6/pipeline.js) | NFR-1.3 |

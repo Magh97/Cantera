@@ -1,0 +1,17 @@
+# Copy to %UserProfile%\.wslconfig on the Windows machine, then run `wsl --shutdown`.
+#
+# It gives the WSL VM the 4 vCPU / 8 GB the NFR describes, on a 12 core / 24 GB host.
+# Keep k6 on Windows, outside this budget, so the generator does not steal CPU from the API.
+#
+# Do not measure with Docker Desktop: its engine runs in its own WSL VM and is not capped by
+# this file. Install Docker Engine inside the Ubuntu distro (or PostgreSQL natively) so every
+# process under test shares these 4 CPUs and 8 GB.
+
+[wsl2]
+processors=4
+memory=8GB
+swap=2GB
+
+# WSL forwards ports bound inside the distro to Windows localhost. The API listens on
+# 0.0.0.0:7080, so https://localhost:7080 works from Windows and from k6.
+localhostForwarding=true

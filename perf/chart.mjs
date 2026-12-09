@@ -38,7 +38,11 @@ function percentile(values, p) {
 }
 
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const page = await browser.newPage({
+  viewport: { width: 1440, height: 900 },
+  // The WSL/Linux measurement uses the development certificate, issued for localhost.
+  ignoreHTTPSErrors: true,
+});
 const samples = Object.fromEntries(modes.map((mode) => [mode.name, []]));
 
 page.on('pageerror', (error) => console.error(`pageerror: ${error.message}`));
