@@ -75,6 +75,7 @@ Implementation through `2.2.0`. The first three waves (`0.0.1` through `0.2.2`),
 - **Bilingual interface.** A selector in the topbar and on the sign-in sheet stores the choice in the browser and renders the whole surface in Spanish or English, with `es-MX` / `en-US` dates and amounts. The browser suite proves the switch.
 - **Marketing site.** [`landing/README.md`](landing/README.md) is a standalone React 19 + Vite project: bilingual in place, self-hosted IBM Plex, the direction C mark, a 1200×630 social card in both languages, and real product captures. Client logos, testimonials, pricing and legal text are visibly marked placeholders, not invented facts.
 - **Demo.** [`docs/DEMO.md`](docs/DEMO.md) describes a dedicated `demo` tenant with a curated dataset (pending approval, open vacancy, candidates across stages, interviews, a client and two placements) and a daily container refresh. The runtime uses `cantera_app`, a `NOSUPERUSER NOBYPASSRLS` role, so row-level security is actually enforced.
+- **Performance harness.** [`docs/PERF.md`](docs/PERF.md) describes a separate `perf` tenant with 50,000 candidates, 500 positions, 10,000 writable applications and 50 sessions, four k6 profiles with the NFR thresholds, a Playwright org-chart render measurement and a Lighthouse pass. It runs as `cantera_app`, so RLS is part of the number, and the first run found two quadratic reports (84 s and 92 s) now fixed to 1.2 s and 0.8 s.
 
 Open items: the e-signature provider if a client requires one, the uptime target for hosted mode, and the production domain for the landing. See [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md).
 
@@ -87,6 +88,7 @@ Open items: the e-signature provider if a client requires one, the uptime target
 | An AI agent working on the code | [`docs/agent-docs/CONTEXT.md`](docs/agent-docs/CONTEXT.md) |
 | Someone operating an installation | [`docs/OPERATIONS.md`](docs/OPERATIONS.md) |
 | Someone preparing a demo | [`docs/DEMO.md`](docs/DEMO.md), the dedicated tenant and its daily refresh |
+| Someone measuring performance | [`docs/PERF.md`](docs/PERF.md), the seed, the k6 profiles and the baseline |
 | Someone promoting the product | [`landing/README.md`](landing/README.md), the standalone marketing site |
 | Someone auditing the reasoning | [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md), which records what was rejected and why |
 
@@ -110,6 +112,7 @@ Open items: the e-signature provider if a client requires one, the uptime target
 | [`RIESGOS.md`](docs/RIESGOS.md) | What can go wrong, its early signal and its mitigation |
 | [`OPERATIONS.md`](docs/OPERATIONS.md) | Install, update, backup, restore, incidents |
 | [`DEMO.md`](docs/DEMO.md) | The demo tenant, its curated seed and its daily refresh |
+| [`PERF.md`](docs/PERF.md) | The performance tenant, the k6 profiles, the baseline and its open findings |
 | [`ROADMAP.md`](docs/ROADMAP.md) | Releases, their definition of done and the demo each one enables |
 | [`GLOSSARY.md`](docs/GLOSSARY.md) | The vocabulary and the terms deliberately avoided |
 | [`landing/README.md`](landing/README.md) | The marketing site, its brand and its honest placeholders |

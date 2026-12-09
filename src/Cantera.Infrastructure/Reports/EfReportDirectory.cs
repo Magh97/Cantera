@@ -278,6 +278,9 @@ public sealed class EfReportDirectory(
             .Select(transition => new { transition.ApplicationId, transition.ToStageId, transition.OccurredAt })
             .ToListAsync(cancellationToken);
 
+        var entries = StageEntries.Build(
+            history.Select(row => (row.ApplicationId, row.ToStageId, row.OccurredAt)));
+
         var createdQuery =
             from application in db.Applications.AsNoTracking()
             join candidate in db.Candidates.AsNoTracking() on application.CandidateId equals candidate.Id
@@ -322,15 +325,7 @@ public sealed class EfReportDirectory(
 
             foreach (var exit in exits.Where(exit => exit.FromStageId == stage.Id))
             {
-                var entry = history
-                    .Where(row => row.ApplicationId == exit.ApplicationId
-                        && row.ToStageId == stage.Id
-                        && row.OccurredAt < exit.OccurredAt)
-                    .OrderByDescending(row => row.OccurredAt)
-                    .Select(row => (DateTimeOffset?)row.OccurredAt)
-                    .FirstOrDefault();
-
-                var entryAt = entry
+                var entryAt = StageEntries.LastBefore(entries, exit.ApplicationId, stage.Id, exit.OccurredAt)
                     ?? (created.TryGetValue(exit.ApplicationId, out var at) ? at : exit.OccurredAt);
 
                 var entryDate = DateOnly.FromDateTime(entryAt.UtcDateTime);

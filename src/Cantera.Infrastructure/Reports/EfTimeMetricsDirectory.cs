@@ -92,6 +92,9 @@ public sealed class EfTimeMetricsDirectory(
             .Select(row => new { row.ApplicationId, row.ToStageId, row.OccurredAt })
             .ToListAsync(cancellationToken);
 
+        var entries = StageEntries.Build(
+            history.Select(row => (row.ApplicationId, row.ToStageId, row.OccurredAt)));
+
         var entryCreated = await (
             from application in db.Applications.AsNoTracking()
             join candidate in db.Candidates.AsNoTracking() on application.CandidateId equals candidate.Id
@@ -109,13 +112,7 @@ public sealed class EfTimeMetricsDirectory(
 
             foreach (var exit in exits.Where(row => row.FromStageId == stage.Id))
             {
-                var entryAt = history
-                    .Where(row => row.ApplicationId == exit.ApplicationId
-                        && row.ToStageId == stage.Id
-                        && row.OccurredAt < exit.OccurredAt)
-                    .OrderByDescending(row => row.OccurredAt)
-                    .Select(row => (DateTimeOffset?)row.OccurredAt)
-                    .FirstOrDefault()
+                var entryAt = StageEntries.LastBefore(entries, exit.ApplicationId, stage.Id, exit.OccurredAt)
                     ?? entryCreated.GetValueOrDefault(exit.ApplicationId, exit.OccurredAt);
 
                 var days = await workingDays.BetweenAsync(
