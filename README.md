@@ -1,8 +1,8 @@
 # Cantera
 
-A recruitment system for a company that hires through an approval, not through an inbox. It covers the process from a request for a new position or a replacement of someone who left, to the vacancy being filled: catalogs, publication, CV intake, an intake questionnaire with dependent questions, screening, interviews, the offer and the registered contract.
+A recruitment system for companies and agencies that hire through an approval, not through an inbox. It covers the process from a request for a new position or a replacement of someone who left to the vacancy being filled — catalogs, publication, CV intake, a dependent questionnaire, screening, interviews, the offer and the registered contract — and, in agency mode, the submission of a candidate to a client, the placement and its fee. The interface is bilingual (Spanish/English) and the product ships with a standalone marketing site and a daily-refreshed demo tenant.
 
-**Working name.** Cantera is the name used through this documentation. It is verified against trademark and domain availability before v0.1; the decision is recorded in [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md) (P32).
+**Working name.** Cantera is the name used through this documentation. The name and its verification are recorded in [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md) (P32).
 
 ---
 
@@ -46,7 +46,7 @@ flowchart LR
 
 ## Stack
 
-.NET 10 · ASP.NET Core · PostgreSQL 18 · EF Core · React 19 + Vite + TypeScript · IBM Plex · xUnit + Testcontainers + Playwright · one self-contained binary, no Docker on the client's host.
+.NET 10 · ASP.NET Core · PostgreSQL 18 · EF Core · React 19 + Vite + TypeScript · IBM Plex · xUnit + Testcontainers + Playwright · one self-contained binary, no Docker on the client's host. The marketing site is a separate React 19 + Vite project; the demo tenant shares the same stack and is refreshed by a small container job.
 
 ## Scope
 
@@ -54,18 +54,29 @@ flowchart LR
 | :--- | :--- |
 | Functional requirements | 148 across 18 modules |
 | Non-functional targets | 42 in 8 groups |
-| Releases | 7 themes, 11 slices |
+| Releases | `0.0.1` through `2.2.0`; the V2 parity cycle adds 136 tasks |
 | Data model | 79 tables, every one with a row-level security policy |
 | API contract | 234 operations, specified before implementation |
 | Decision records | 9 |
-| Three waves, interviews, closing, the record, the product, the hosted service and its hardening, task-ready | 145 tasks · 836 h · `0.0.1` to `1.2.0` |
-| Build estimate | 756 h, about 893 with integration |
+| Backend suite | 516 cases: 430 integration, 84 unit, 2 contract |
+| Browser suite | 55 cases in Chromium, Chrome, Firefox and WebKit |
+| Marketing site | `landing/`, React 19 + TypeScript + Vite, bilingual, no CMS |
+| Demo | dedicated `demo` tenant, curated seed, daily container refresh |
+| `0.0.1`–`1.2.0` baseline | 145 tasks · 836 h |
+| Original build estimate | 756 h, about 893 with integration |
 
 ## Status
 
 Implementation through `2.2.0`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`), the offer-and-contract slice (`0.3.2`), the closing patch (`0.3.3`), the record slice (`0.4.1`), the product slice (`0.5.1`), the hosted service (`1.0.0`), its operational closure (`1.1.0`) and the hardening release (`1.2.0`) are complete. The V2 parity cycle is complete through `2.2.0`: foundation and agency in one product, portal and health, requests, interviews and finalist, contract and cycle, notifications, times and reports, agency, and the four-engine polish. All 148 requirement IDs are traced. `1.2.0` leaves two annotated pendings: the coverage threshold and the rollback/Windows service rehearsal. The scope is in [`docs/V2.md`](docs/V2.md) and its delivery plan in [`docs/V2-TASKS.md`](docs/V2-TASKS.md).
 
-Open with a date: the product name (P32), the e-signature provider if a client requires one, and the uptime target for hosted mode. See [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md).
+## Beyond the corporate core
+
+- **Agency mode.** Client organizations, memberships, submissions, placements and fees; client reports and an XLSX export. The same tenant serves a company and an agency without crossing their rows.
+- **Bilingual interface.** A selector in the topbar and on the sign-in sheet stores the choice in the browser and renders the whole surface in Spanish or English, with `es-MX` / `en-US` dates and amounts. The browser suite proves the switch.
+- **Marketing site.** [`landing/README.md`](landing/README.md) is a standalone React 19 + Vite project: bilingual in place, self-hosted IBM Plex, the direction C mark, a 1200×630 social card in both languages, and real product captures. Client logos, testimonials, pricing and legal text are visibly marked placeholders, not invented facts.
+- **Demo.** [`docs/DEMO.md`](docs/DEMO.md) describes a dedicated `demo` tenant with a curated dataset (pending approval, open vacancy, candidates across stages, interviews, a client and two placements) and a daily container refresh. The runtime uses `cantera_app`, a `NOSUPERUSER NOBYPASSRLS` role, so row-level security is actually enforced.
+
+Open items: the e-signature provider if a client requires one, the uptime target for hosted mode, and the production domain for the landing. See [`docs/ACLARACIONES.md`](docs/ACLARACIONES.md).
 
 ## Where to start
 
@@ -95,15 +106,38 @@ Open with a date: the product name (P32), the e-signature provider if a client r
 | [`SPEC.md`](docs/SPEC.md) | Business rules, validations, error scenarios, testing |
 | [`TRACEABILITY.md`](docs/TRACEABILITY.md) | Requirement to endpoint to table to test, both directions |
 | [`TASKS.md`](docs/TASKS.md) | The next release in tasks of at most 8 hours |
+| [`V2.md`](docs/V2.md) + [`V2-TASKS.md`](docs/V2-TASKS.md) | The parity cycle: scope, releases and delivery plan |
 | [`RIESGOS.md`](docs/RIESGOS.md) | What can go wrong, its early signal and its mitigation |
 | [`OPERATIONS.md`](docs/OPERATIONS.md) | Install, update, backup, restore, incidents |
+| [`DEMO.md`](docs/DEMO.md) | The demo tenant, its curated seed and its daily refresh |
 | [`ROADMAP.md`](docs/ROADMAP.md) | Releases, their definition of done and the demo each one enables |
 | [`GLOSSARY.md`](docs/GLOSSARY.md) | The vocabulary and the terms deliberately avoided |
+| [`landing/README.md`](landing/README.md) | The marketing site, its brand and its honest placeholders |
+| [`CHANGELOG.md`](CHANGELOG.md) | The release history |
 
 ## Verification
 
 ```bash
+# Docs: completeness, traceability, cross-consistency and task arithmetic
 python .agents/skills/docs-pipeline/scripts/run-all.py .
+
+# Anti-slop: the prohibitions in DESIGN-SYSTEM.md section 11
+python scripts/check-slop.py .
+
+# Backend: 516 cases (430 integration, 84 unit, 2 contract)
+dotnet test
+
+# Browser: 55 cases in each engine
+powershell -ExecutionPolicy Bypass -File .\scripts\e2e.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\e2e.ps1 -Project chrome
+powershell -ExecutionPolicy Bypass -File .\scripts\e2e.ps1 -Project firefox
+powershell -ExecutionPolicy Bypass -File .\scripts\e2e.ps1 -Project webkit
+
+# Landing
+cd landing; npm run build
+
+# Demo: reset and reseed the demo tenant
+.\scripts\demo\refresh.ps1
 ```
 
-Four gates: completeness, traceability, cross-consistency and task arithmetic. A set that passes them is complete and internally consistent, which is the floor, not the verdict.
+The four docs gates must pass; a set that passes them is complete and internally consistent, which is the floor, not the verdict.
