@@ -145,6 +145,13 @@ public interface IRequestDirectory
 
     Task<IReadOnlyList<ApprovalView>> ApprovalsAsync(Guid requestId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The same trail for several requests in two queries. The list used to ask per request,
+    /// which turned a backlog into hundreds of round trips (NFR-1.1).
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, IReadOnlyList<ApprovalView>>> ApprovalsForAsync(
+        IReadOnlyCollection<Guid> requestIds, CancellationToken cancellationToken);
+
     Task<RequestView> SubmitAsync(
         HeadcountRequest request,
         RequestApproval? automatic,
@@ -893,6 +900,15 @@ public sealed class ListRequestsHandler(
         var allowed = await visible.AllowedAsync(cancellationToken);
         var all = await requests.ListVisibleAsync(ParseStatus(status), allowed, cancellationToken);
         var items = new List<RequestListItem>(all.Count);
+        var pending = all
+            .Where(request => request.Status == RequestStatus.PendingApproval)
+            .ToList();
+
+        // One trail query and one chain resolution for the whole page, not one per pending
+        // request. Both are read-only dictionaries by request id.
+        var approvalsByRequest = await requests.ApprovalsForAsync(
+            pending.Select(request => request.Id).ToList(), cancellationToken);
+        var chains = await chain.ResolveManyAsync(pending, cancellationToken);
 
         foreach (var request in all)
         {
@@ -902,13 +918,14 @@ public sealed class ListRequestsHandler(
                 continue;
             }
 
-            var approvals = await requests.ApprovalsAsync(request.Id, cancellationToken);
-            var decided = approvals
-                .Where(approval => approval.Round == request.ApprovalRound)
-                .Select(approval => approval.Level)
-                .ToHashSet();
+            HashSet<short> decided = approvalsByRequest.TryGetValue(request.Id, out var approvals)
+                ? approvals
+                    .Where(approval => approval.Round == request.ApprovalRound)
+                    .Select(approval => approval.Level)
+                    .ToHashSet()
+                : new HashSet<short>();
 
-            var currentChain = await chain.ResolveAsync(request, cancellationToken);
+            var currentChain = chains[request.Id];
             var waitingFor = currentChain
                 .Where(candidate => !decided.Contains(candidate.Level))
                 .OrderBy(candidate => candidate.Level)

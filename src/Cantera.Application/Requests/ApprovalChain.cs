@@ -63,39 +63,48 @@ public sealed class ApprovalChainResolver(
     public async Task<IReadOnlyList<ExpectedApprover>> ResolveAsync(
         HeadcountRequest request, CancellationToken cancellationToken)
     {
-        var chain = new List<ExpectedApprover> { await FirstLevelAsync(request, cancellationToken) };
-
+        var first = await FirstLevelAsync(request, cancellationToken);
         var unit = await units.FindAsync(request.UnitId, cancellationToken);
         var rows = await approvers.ListActiveAsync(request.UnitId, unit?.OrganizationId, cancellationToken);
 
-        // The most specific scope with rows wins: a unit names its chain, otherwise the organization
-        // does, otherwise the tenant default. Mixing them would make a level mean two people.
-        var scope = rows.Where(row => row.UnitId == request.UnitId).ToList();
+        return BuildChain(first, Scoped(rows, request.UnitId, unit?.OrganizationId));
+    }
 
-        if (scope.Count == 0)
+    /// <summary>
+    /// NFR-1.1. The same chains for a page of requests: positions, units, the active roster and
+    /// the fixed approvers are read once and reused. The list used to resolve one request at a
+    /// time, which made 63 pending requests pay ~190 round trips.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<ExpectedApprover>>> ResolveManyAsync(
+        IReadOnlyList<HeadcountRequest> requests, CancellationToken cancellationToken)
+    {
+        if (requests.Count == 0)
         {
-            scope = rows
-                .Where(row => row.UnitId is null && row.OrganizationId == unit?.OrganizationId)
-                .ToList();
+            return new Dictionary<Guid, IReadOnlyList<ExpectedApprover>>();
         }
 
-        if (scope.Count == 0)
+        var positionsById = (await positions.ListAsync(null, cancellationToken))
+            .ToDictionary(position => position.Id);
+        var unitsById = (await units.ListAsync(null, cancellationToken))
+            .ToDictionary(unit => unit.Id);
+        var roster = await employees.ListAsync(null, null, EmployeeStatus.Active, cancellationToken);
+        var holders = ReportingLine.HoldersByPosition(roster);
+        var approverRows = await approvers.ListActiveAllAsync(cancellationToken);
+
+        var chains = new Dictionary<Guid, IReadOnlyList<ExpectedApprover>>(requests.Count);
+
+        foreach (var request in requests)
         {
-            scope = rows.Where(row => row.UnitId is null && row.OrganizationId is null).ToList();
+            var first = positionsById.TryGetValue(request.PositionId, out var position)
+                ? FirstLevel(position, holders)
+                : ExpectedApprover.Automatic;
+            var organizationId = unitsById.GetValueOrDefault(request.UnitId)?.OrganizationId;
+
+            chains[request.Id] = BuildChain(
+                first, Scoped(approverRows, request.UnitId, organizationId));
         }
 
-        short level = 1;
-
-        foreach (var row in scope.OrderBy(row => row.Level).ThenBy(row => row.FullName, StringComparer.Ordinal))
-        {
-            level++;
-            chain.Add(new ExpectedApprover(level, "fixed", null, row.Email, row.FullName, row.UserId));
-        }
-
-        // Direction always closes the chain, whatever its length.
-        chain.Add(new ExpectedApprover(++level, "direction", null, null, "Dirección"));
-
-        return chain;
+        return chains;
     }
 
     public async Task<ExpectedApprover> FirstLevelAsync(
@@ -110,11 +119,59 @@ public sealed class ApprovalChainResolver(
         var holders = ReportingLine.HoldersByPosition(
             await employees.ListAsync(position.ParentPositionId, null, EmployeeStatus.Active, cancellationToken));
 
+        return FirstLevel(position, holders);
+    }
+
+    private static ExpectedApprover FirstLevel(
+        Position position, IReadOnlyDictionary<Guid, Employee> holders)
+    {
         var manager = ReportingLine.ManagerOf(position, holders);
 
         return manager.Basis == "manager"
             ? new ExpectedApprover(1, "manager", manager.EmployeeId, manager.Email, manager.Name)
             : ExpectedApprover.Automatic;
+    }
+
+    /// <summary>
+    /// The most specific scope with rows wins: a unit names its chain, otherwise the organization
+    /// does, otherwise the tenant default. Mixing them would make a level mean two people.
+    /// </summary>
+    private static List<RequestApproverRow> Scoped(
+        IReadOnlyList<RequestApproverRow> rows, Guid unitId, Guid? organizationId)
+    {
+        var scope = rows.Where(row => row.UnitId == unitId).ToList();
+
+        if (scope.Count == 0)
+        {
+            scope = rows
+                .Where(row => row.UnitId is null && row.OrganizationId == organizationId)
+                .ToList();
+        }
+
+        if (scope.Count == 0)
+        {
+            scope = rows.Where(row => row.UnitId is null && row.OrganizationId is null).ToList();
+        }
+
+        return scope;
+    }
+
+    private static List<ExpectedApprover> BuildChain(
+        ExpectedApprover first, IReadOnlyList<RequestApproverRow> scope)
+    {
+        var chain = new List<ExpectedApprover> { first };
+        short level = 1;
+
+        foreach (var row in scope.OrderBy(row => row.Level).ThenBy(row => row.FullName, StringComparer.Ordinal))
+        {
+            level++;
+            chain.Add(new ExpectedApprover(level, "fixed", null, row.Email, row.FullName, row.UserId));
+        }
+
+        // Direction always closes the chain, whatever its length.
+        chain.Add(new ExpectedApprover(++level, "direction", null, null, "Dirección"));
+
+        return chain;
     }
 
     /// <summary>

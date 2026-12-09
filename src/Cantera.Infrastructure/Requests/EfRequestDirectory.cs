@@ -80,17 +80,49 @@ public sealed class EfRequestDirectory(
             .Where(account => actorIds.Contains(account.Id))
             .ToDictionaryAsync(account => account.Id, account => account.FullName, cancellationToken);
 
-        var rows = approvals
-            .Select(approval => new ApprovalView(
-                approval.Round,
-                approval.Level,
-                approval.Decision == ApprovalDecision.Approved ? "approved" : "rejected",
-                approval.Reason,
-                approval.ActorId,
-                approval.ActorId is { } actor ? names.GetValueOrDefault(actor) : null,
-                approval.RoleAtDecision,
-                approval.DecidedAt))
+        var rows = Views(approvals, names);
+
+        await transaction.CommitAsync(cancellationToken);
+        return rows;
+    }
+
+    /// <summary>
+    /// NFR-1.1. The list needs the trail of every pending request; asking one by one turned a
+    /// backlog of 63 into ~190 round trips per page. One query for the rows and one for the
+    /// actor names, grouped by request.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<ApprovalView>>> ApprovalsForAsync(
+        IReadOnlyCollection<Guid> requestIds, CancellationToken cancellationToken)
+    {
+        if (requestIds.Count == 0)
+        {
+            return new Dictionary<Guid, IReadOnlyList<ApprovalView>>();
+        }
+
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var approvals = await db.RequestApprovals.AsNoTracking()
+            .Where(approval => requestIds.Contains(approval.RequestId))
+            .OrderBy(approval => approval.RequestId)
+            .ThenBy(approval => approval.Round)
+            .ThenBy(approval => approval.Level)
+            .ToListAsync(cancellationToken);
+
+        var actorIds = approvals
+            .Where(approval => approval.ActorId is not null)
+            .Select(approval => approval.ActorId!.Value)
+            .Distinct()
             .ToList();
+
+        var names = await db.UserAccounts.AsNoTracking()
+            .Where(account => actorIds.Contains(account.Id))
+            .ToDictionaryAsync(account => account.Id, account => account.FullName, cancellationToken);
+
+        var rows = approvals
+            .GroupBy(approval => approval.RequestId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<ApprovalView>)Views(group, names));
 
         await transaction.CommitAsync(cancellationToken);
         return rows;
@@ -390,6 +422,21 @@ public sealed class EfRequestDirectory(
                 cancellationToken);
         }
     }
+
+    private static List<ApprovalView> Views(
+        IEnumerable<RequestApproval> approvals,
+        IReadOnlyDictionary<Guid, string> names) =>
+        approvals
+            .Select(approval => new ApprovalView(
+                approval.Round,
+                approval.Level,
+                approval.Decision == ApprovalDecision.Approved ? "approved" : "rejected",
+                approval.Reason,
+                approval.ActorId,
+                approval.ActorId is { } actor ? names.GetValueOrDefault(actor) : null,
+                approval.RoleAtDecision,
+                approval.DecidedAt))
+            .ToList();
 
     private async Task<IDbContextTransaction> BeginAsync(CancellationToken cancellationToken)
     {

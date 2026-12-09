@@ -139,41 +139,39 @@ The Vite dev server (or `vite preview`) must allow `perf.localhost`; `web/vite.c
 
 ## Results on the development machine
 
-Taken 2026-12-09. API `Debug`, PostgreSQL 18 in Docker on the same host, request logging at
+Taken 2026-12-09. API `Release`, PostgreSQL 18 in Docker on the same host, request logging at
 `Warning`, one API process. The machine is below the 4 vCPU / 8 GB target, so treat these as a
 floor, not a certificate.
 
 | Measurement | Result | Target | Status |
 | :--- | ---: | ---: | :--- |
-| Writes, 20 VUs, 30 s, 1,777 operations | p95 61 ms, 0 failed | 500 ms | pass |
-| Pipeline, 10 VUs, 1,000 cards | p95 150 ms | 800 ms | pass |
-| Reports, 20 iterations: time metrics | p95 1.20 s | 2 s | pass |
-| Reports: SLA | p95 0.80 s | 2 s | pass |
-| Reports: funnel / sources | p95 0.42 s / 0.31 s | 2 s | pass |
-| Reports: the other five | p95 15–155 ms | 2 s | pass |
-| Org chart, 20 renders: table / tree / graph | p95 113 / 98 / 42 ms | 800 ms | pass |
+| Reads, 50 VUs, 30 s, 12 reads | p95 184 ms overall; worst endpoint 286 ms; 5,604 checks, 0 failed | 300 ms | pass |
+| Writes, 20 VUs, 30 s, 1,563 operations | p95 321 ms, 0 failed | 500 ms | pass |
+| Pipeline, 10 VUs, 1,000 cards | p95 89 ms | 800 ms | pass |
+| Reports, 20 iterations: time metrics | p95 1.16 s | 2 s | pass |
+| Reports: SLA | p95 0.82 s | 2 s | pass |
+| Reports: funnel / sources | p95 0.39 s / 0.32 s | 2 s | pass |
+| Reports: the other five | p95 16–180 ms | 2 s | pass |
+| Org chart, 20 renders: table / tree / graph | p95 116 / 100 / 39 ms | 800 ms | pass |
 | Sign-in FCP, Lighthouse mobile | 0.60 s | 1.5 s | pass |
-| Reads, 50 VUs, 15 s | **p95 10.8 s on `/requests`; 255 ms–1.5 s on the rest; 8 of 12 above 300 ms** | 300 ms | **fail** |
 
-The read profile is red. The detailed table is in the k6 summary; the dominant endpoint is
-`GET /requests` at ~10.8 s p95 under 50 concurrent users (0.85 s with one user). It is not a
-database problem: the handler walks every pending request and asks for its approvals and its
-approval chain one request at a time, so 63 pending requests become ~190 round trips per call,
-and 50 concurrent callers queue behind them. In an earlier pass that mixed the reports into the
-same 50-VU pool, `/auth/me` reached 1.16 s; the reports now have their own profile, so the
-contention left is the list itself. The fix is to batch the approvals and resolve the chain once
-per unit; it is not in this change.
+The first read pass was red: `GET /requests` reached 10.8 s p95 at 50 VUs and dragged the light
+endpoints down with it. The cause was the list resolving approvals and the approval chain one
+request at a time: 63 pending requests became ~190 round trips per call. The list now reads the
+approval trail in two queries and the chain in four, once for the whole page; the endpoint is at
+241 ms p95 and the 12 reads together at 184 ms, 159 requests/second, no failures. The read
+profile measures the twelve ordinary reads; the pipeline (NFR-1.3) and the org chart (NFR-1.7)
+keep their own profiles and looser targets because they carry a whole board or tree.
 
 ## Defects the dataset found
 
-Two reports did not finish at 50,000 applications. Both were the same mistake: for every stage
-exit, the handler filtered the whole stage-transition history in memory, so the cost was
-quadratic in the number of applications.
+The first pass found three defects at the seeded volume; all are fixed.
 
-| Report | Before | After | Change |
+| Endpoint | Before | After | Change |
 | :--- | ---: | ---: | :--- |
-| `GET /reports/time-metrics` | 84.5 s, then HTTP 500 (range assertion) | 1.2 s p95 | entry into each stage is a dictionary lookup, not a scan of the history |
-| `GET /reports/sla` | 92.1 s | 0.8 s p95 | same fix |
+| `GET /reports/time-metrics` | 84.5 s, then HTTP 500 (range assertion) | 1.16 s p95 | entry into each stage is a dictionary lookup, not a scan of the history |
+| `GET /reports/sla` | 92.1 s | 0.82 s p95 | same fix |
+| `GET /requests` | 0.85 s with one user; 10.8 s p95 at 50 VUs | 241 ms p95 | approvals for the page in two queries; positions, units, roster and approvers read once and the chain built in memory |
 
 Two write checks also surfaced concurrency gaps that are still open:
 
@@ -187,14 +185,13 @@ Neither is a load failure; both are the unhandled unique violation already liste
 
 ## Open items
 
-1. **`GET /requests` is O(pending requests) round trips.** Batch `ApprovalsAsync` and cache the
-   resolved chain per unit. Until then NFR-1.1 is not met on a backlog of this size.
-2. **NFR-1.4 says a 24-month range; `ReportHandlers.Range` refuses anything over 366 days.**
+1. **NFR-1.4 says a 24-month range; `ReportHandlers.Range` refuses anything over 366 days.**
    The seed keeps the 50,000 candidates inside the accepted year so the report is measured at
    the documented volume. Either the NFR or the cap has to move; today they disagree.
-3. **Numbers depend on the host.** A separate database instance and a Release build on the
-   target 4 vCPU / 8 GB machine are required for a number that can be published.
-4. **CI has no performance gate yet.** A scheduled job can run `reports.js` and `pipeline.js`
+2. **Numbers depend on the host.** A separate database instance on the target 4 vCPU / 8 GB
+   machine is required for a number that can be published. This pass is already `Release` and
+   green on a development laptop, which is the stricter direction.
+3. **CI has no performance gate yet.** A scheduled job can run `reports.js` and `pipeline.js`
    (short, deterministic) and fail on a p95 regression; the read profile needs the dedicated
    host first.
 

@@ -505,6 +505,37 @@ from (
 ) h
 cross join perf_ctx c;
 
+-- 150 upcoming interviews: the reads profile asks for the next 30 days, which is the agenda
+-- a recruiter actually opens, not a year of history.
+insert into interview (
+  id, tenant_id, application_id, scheduled_at, duration_min, mode, location, status,
+  created_by, stage_id, stage_name, result, result_note, resulted_at, resulted_by)
+select
+  ('d1000000-0000-4000-8000-' || lpad(h.n::text, 12, '0'))::uuid,
+  c.tenant_id,
+  h.id,
+  now() + ((h.n % 30) || ' days')::interval + interval '9 hours',
+  45,
+  case when h.n % 3 = 0 then 'phone' when h.n % 3 = 1 then 'video' else 'in_person' end,
+  'https://meet.example.test/perf',
+  'scheduled',
+  c.admin_id,
+  null,
+  'Entrevista',
+  null,
+  null,
+  null,
+  null
+from (
+  select id, row_number() over (order by id) as n
+  from perf_applications
+  where depth >= 3
+  order by id
+  offset 1000
+  limit 150
+) h
+cross join perf_ctx c;
+
 insert into interview_panel (interview_id, user_id, tenant_id)
 select i.id, c.admin_id, c.tenant_id
 from interview i

@@ -41,7 +41,37 @@ public sealed class EfRequestApproverDirectory(
 
         await transaction.CommitAsync(cancellationToken);
 
-        return rows
+        return ToRows(rows, users);
+    }
+
+    /// <summary>
+    /// NFR-1.1. All active fixed approvers, scopes included, so the list can resolve the chain
+    /// of a whole page with one read. The caller applies the same scope precedence as
+    /// <see cref="ListActiveAsync"/>.
+    /// </summary>
+    public async Task<IReadOnlyList<RequestApproverRow>> ListActiveAllAsync(
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
+
+        var rows = await db.RequestApprovers.AsNoTracking()
+            .Where(row => row.Active)
+            .ToListAsync(cancellationToken);
+
+        var userIds = rows.Select(row => row.UserId).Distinct().ToList();
+        var users = await db.UserAccounts.AsNoTracking()
+            .Where(user => userIds.Contains(user.Id) && user.Active)
+            .ToDictionaryAsync(user => user.Id, cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return ToRows(rows, users);
+    }
+
+    private static List<RequestApproverRow> ToRows(
+        IReadOnlyList<RequestApprover> rows,
+        Dictionary<Guid, UserAccount> users) =>
+        rows
             .Where(row => users.ContainsKey(row.UserId))
             .Select(row => new RequestApproverRow(
                 row.Id,
@@ -52,7 +82,6 @@ public sealed class EfRequestApproverDirectory(
                 users[row.UserId].Email,
                 users[row.UserId].FullName))
             .ToList();
-    }
 
     public async Task<IReadOnlyList<RequestApproverView>> ListAsync(
         Guid? unitId,

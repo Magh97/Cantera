@@ -20,4 +20,10 @@ public interface IRequestApproverDirectory
         Guid unitId,
         Guid? organizationId,
         CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Every active fixed approver of the tenant, with its scope. The list resolves the chain
+    /// for a page in one read instead of one read per pending request (NFR-1.1).
+    /// </summary>
+    Task<IReadOnlyList<RequestApproverRow>> ListActiveAllAsync(CancellationToken cancellationToken);
 }

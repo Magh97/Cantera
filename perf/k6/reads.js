@@ -1,7 +1,7 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
 import exec from 'k6/execution';
-import { API_URL, authParams, CANDIDATE_IDS, IDS, reportRange, SEEDED_USERS } from './lib/config.js';
+import { addDays, API_URL, authParams, CANDIDATE_IDS, IDS, SEEDED_USERS } from './lib/config.js';
 import { loginSeededUsers } from './lib/auth.js';
 
 /**
@@ -27,33 +27,34 @@ export const options = {
     'http_req_duration{endpoint:auth.me}': ['p(95)<300'],
     'http_req_duration{endpoint:requests.list}': ['p(95)<300'],
     'http_req_duration{endpoint:vacancies.list}': ['p(95)<300'],
-    'http_req_duration{endpoint:vacancy.pipeline}': ['p(95)<300'],
+    'http_req_duration{endpoint:vacancies.detail}': ['p(95)<300'],
     'http_req_duration{endpoint:candidates.search}': ['p(95)<300'],
     'http_req_duration{endpoint:candidate.record}': ['p(95)<300'],
     'http_req_duration{endpoint:interviews.agenda}': ['p(95)<300'],
     'http_req_duration{endpoint:notifications.inbox}': ['p(95)<300'],
+    'http_req_duration{endpoint:notifications.unread}': ['p(95)<300'],
     'http_req_duration{endpoint:candidate.documents}': ['p(95)<300'],
     'http_req_duration{endpoint:request.detail}': ['p(95)<300'],
     'http_req_duration{endpoint:placements.list}': ['p(95)<300'],
-    'http_req_duration{endpoint:orgChart.read}': ['p(95)<300'],
   },
 };
 
-const range = reportRange();
+const today = new Date().toISOString().slice(0, 10);
+const agendaEnd = addDays(30);
 
 const endpoints = [
   ['auth.me', '/api/v1/auth/me'],
   ['requests.list', '/api/v1/requests'],
   ['vacancies.list', '/api/v1/vacancies'],
-  ['vacancy.pipeline', `/api/v1/vacancies/${IDS.vacancies.pipeline}/pipeline`],
-  ['candidates.search', '/api/v1/candidates?name=Candidato'],
+  ['vacancies.detail', `/api/v1/vacancies/${IDS.vacancies.all[0]}`],
+  ['candidates.search', '/api/v1/candidates?name=Candidato%20123'],
   ['candidate.record', '/api/v1/candidates/__CANDIDATE__/record'],
-  ['interviews.agenda', `/api/v1/interviews?from=${range.from}T00:00:00Z&to=${range.to}T23:59:59Z`],
+  ['interviews.agenda', `/api/v1/interviews?from=${today}T00:00:00Z&to=${agendaEnd}T23:59:59Z`],
   ['notifications.inbox', '/api/v1/in-app-notifications'],
+  ['notifications.unread', '/api/v1/in-app-notifications/unread-count'],
   ['candidate.documents', '/api/v1/candidates/__CANDIDATE__/documents'],
   ['request.detail', `/api/v1/requests/${IDS.request.id}`],
   ['placements.list', '/api/v1/placements'],
-  ['orgChart.read', '/api/v1/org-chart'],
 ];
 
 export function setup() {
