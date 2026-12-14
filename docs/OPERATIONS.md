@@ -116,6 +116,8 @@ It reads `manifest.json` from the previous package, refuses to run without it, p
 
 **Rehearsed 2026-12-05** against the 0.5.1 win-x64 package and a scratch database: restore 2.3 s, binary swap 1.3 s, start 0.9 s, health 2.7 s, total **7.3 s**. The version reported after the rollback was the package's, the schema went back one migration, and the `license` table the update had added was gone.
 
+**Rehearsed 2026-12-14** against the 1.1.0 win-x64 package and a fresh database: 1.1.0 installed and provisioned (schema `20261205085655_OidcRedirectUri`), backup took 0.7 s, the update installed 1.2.0 and applied `20261214003934_SearchTrigrams`, and the rollback restored the dump, swapped the folder and answered `/health/version` with 1.1.0 and `/health/ready` 200. Restore 2.1 s, swap 0.6 s, start 0.1 s, health 5.4 s, total **8.3 s**. The rehearsal found and fixed a stderr handling bug in `rollback.ps1` (the `NOTICE` lines of the schema reset aborted the script under `ErrorActionPreference = Stop`). It ran with `-NoServices` and without elevation, so the database role ACL needed a reset on the rehearsal folder; the elevated Windows service registration is still the open half of T-145.
+
 ### 2.4 Timed rehearsal, 0.5.1
 
 A fresh Windows folder and a new database, the win-x64 package:

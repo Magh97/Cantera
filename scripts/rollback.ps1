@@ -111,6 +111,9 @@ if (-not $SkipDatabase) {
     $env:PGPASSWORD = Get-Part $parts 'password' ''
 
     Step 'restore' {
+        # The reset emits NOTICE lines on stderr (the cascade count). PowerShell treats a native
+        # stderr line as an error under Stop, so this block decides by exit code, not by prompt.
+        $ErrorActionPreference = 'Continue'
         $reset = 'drop schema public cascade; create schema public;'
         $native = Get-Command pg_restore -ErrorAction SilentlyContinue
 
