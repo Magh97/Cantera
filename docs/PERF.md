@@ -292,6 +292,23 @@ request date described below.
 The following day's scheduled gate and the integration suite stayed green; the API log was
 silent at `Warning` during the runs. The 24-month range is the widest the report handler accepts.
 
+### Beyond the target: 100 concurrent readers
+
+`VUS=100` overrides the 50-VU target of `reads.js` (`DURATION=5m`, same 4 vCPU / 8 GB VM):
+
+| Measurement | Result |
+| :--- | ---: |
+| Requests / throughput | 79,068 in 5 min, 255 req/s; 0 failed |
+| Overall latency | median 124 ms, p90 399 ms, p95 593 ms, max 2.35 s |
+| Worst endpoints (p95) | `candidates.search` 1.03 s, `vacancies.list` 0.68 s, `requests.list` 0.30 s |
+| The other nine reads (p95) | 73–268 ms |
+
+The thresholds remain the 50-VU target of 300 ms, so the 100-VU run exits with the crossed
+thresholds; it measures the ceiling, not the NFR pass. A one-minute sample with `vmstat` showed
+the 4 vCPUs saturated: user 70–73 %, system 27–29 %, idle 0–1 %, run queue 42–54. Memory kept
+headroom: about 4.8 of 7.8 GiB free, PostgreSQL at 549 MiB, no swap. At twice the target
+concurrency the CPU is the limit, not memory, and no request failed.
+
 ## Global search
 
 The topbar search compares unaccented text with `ILIKE '%term%'`. The extension's `unaccent` is

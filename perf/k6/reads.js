@@ -9,14 +9,14 @@ import { loginSeededUsers } from './lib/auth.js';
  *
  * Each VU keeps its own session, so the roles lookup, the tenant binding and RLS all run on
  * every request. The threshold is per endpoint as well as for the scenario: an average hides
- * the one screen that is slow.
+ * the one screen that is slow. `VUS` overrides the 50 for exploratory runs beyond the target.
  */
 export const options = {
   insecureSkipTLSVerify: true,
   scenarios: {
     reads: {
       executor: 'constant-vus',
-      vus: 50,
+      vus: Number(__ENV.VUS || 50),
       duration: __ENV.DURATION || '5m',
       gracefulStop: '30s',
     },
