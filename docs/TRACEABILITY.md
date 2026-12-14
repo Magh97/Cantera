@@ -86,7 +86,7 @@ Requirement to endpoint, table and test, in both directions. A requirement with 
 
 | Requirement | Endpoints | Tables | Test |
 | :--- | :--- | :--- | :--- |
-| REQ-01 | `GET /requests` `POST /requests` | headcount_request | integration: draft created |
+| REQ-01 | `GET /requests` `GET /requests/summary` `POST /requests` | headcount_request | integration: draft created |
 | REQ-02 | `POST /requests` | headcount_request, employee | integration: replacement needs a termination |
 | REQ-03 | `POST /requests` | headcount_request | unit: 39-character justification rejected |
 | REQ-04 | `POST /requests/{id}/submit` `DELETE /requests/{id}/schedule` | headcount_request | integration: fields frozen; V2-047 schedule in the future and cancel before sending |

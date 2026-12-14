@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiFailure } from '../../api/client'
 import { listActivePositions, type PositionOption } from '../../api/catalogs'
-import { decideRequest, listRequests, type RequestListItem } from '../../api/requests'
+import { decideRequest, listRequests, requestSummary, type RequestListItem, type RequestSummary } from '../../api/requests'
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
@@ -32,6 +32,7 @@ export function RequestInbox() {
   const [hasMore, setHasMore] = useState(false)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
   const [deciding, setDeciding] = useState<RequestListItem | null>(null)
+  const [summary, setSummary] = useState<RequestSummary>({ all: 0, awaitingMe: 0 })
 
   const PAGE = 50
 
@@ -41,11 +42,15 @@ export function RequestInbox() {
     Promise.all([
       listRequests(currentToken(), view === 'mine', 0, PAGE),
       listActivePositions(currentToken()),
+      requestSummary(currentToken()).catch(() => null),
     ])
-      .then(([rows, available]) => {
+      .then(([rows, available, counts]) => {
         if (alive) {
           setItems(rows)
           setPositions(available)
+          if (counts) {
+            setSummary(counts)
+          }
           setHasMore(rows.length === PAGE)
           setLoading(false)
         }
@@ -143,6 +148,9 @@ export function RequestInbox() {
             onClick={() => changeView(candidate.key)}
           >
             {candidate.label}
+            <span className="modes__count mono">
+              {candidate.key === 'mine' ? summary.awaitingMe : summary.all}
+            </span>
           </button>
         ))}
       </div>

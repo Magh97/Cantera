@@ -393,7 +393,7 @@ Twenty tasks: the catalogues every later screen reads from, the staff roster, th
 - 148 functional requirements across 18 modules, with the intake questionnaire as its own module.
 - 42 non-functional targets in 8 groups, each with a measurement method.
 - 79 tables with row-level security, UUIDv7 identifiers and `numeric(19,4)` money.
-- 235 API operations declared in `docs/api/openapi.yaml` before implementation.
+- 236 API operations declared in `docs/api/openapi.yaml` before implementation.
 - Nine architecture decision records, each with the alternatives that were rejected.
 - The first three waves, the interviews slice, the offer-and-contract slice, its closing patch, the record, the product, the hosted service and its operational closure decomposed into 145 atomic tasks across `0.0.1`, `0.1.1`, `0.1.2`, `0.1.3`, `0.2.1`, `0.2.2`, `0.3.1`, `0.3.2`, `0.3.3`, `0.4.1`, `0.5.1`, `1.0.0`, `1.1.0` and `1.2.0`.
 - The four documentation gates the set references, written as four Python scripts under `.agents/skills/docs-pipeline/` with no third-party dependency.

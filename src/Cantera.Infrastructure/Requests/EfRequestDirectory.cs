@@ -257,6 +257,65 @@ public sealed class EfRequestDirectory(
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
+        var query = VisibleQuery(status, organizations);
+
+        if (cursor is { } cursorId)
+        {
+            var key = await db.HeadcountRequests.AsNoTracking()
+                .Where(request => request.Id == cursorId)
+                .Select(request => new { request.CreatedAt, request.Id })
+                .SingleOrDefaultAsync(cancellationToken)
+                ?? throw new DomainException(
+                    ErrorCodes.ValidationFailed, "The cursor is not a request of this list.", "cursor");
+
+            query = query.Where(request => EF.Functions.LessThan(
+                new ValueTuple<DateTimeOffset, Guid>(request.CreatedAt, request.Id),
+                new ValueTuple<DateTimeOffset, Guid>(key.CreatedAt, key.Id)));
+        }
+
+        var rows = await query
+            .OrderByDescending(request => request.CreatedAt)
+            .ThenByDescending(request => request.Id)
+            .Skip(cursor is null ? skip : 0)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return rows;
+    }
+
+    public async Task<int> CountVisibleAsync(
+        RequestStatus? status,
+        IReadOnlySet<Guid>? organizations,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var count = await VisibleQuery(status, organizations).CountAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return count;
+    }
+
+    public async Task<IReadOnlyList<HeadcountRequest>> ListPendingVisibleAsync(
+        IReadOnlySet<Guid>? organizations,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await BeginAsync(cancellationToken);
+
+        var rows = await VisibleQuery(RequestStatus.PendingApproval, organizations)
+            .OrderByDescending(request => request.CreatedAt)
+            .ThenByDescending(request => request.Id)
+            .ToListAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+        return rows;
+    }
+
+    private IQueryable<HeadcountRequest> VisibleQuery(
+        RequestStatus? status,
+        IReadOnlySet<Guid>? organizations)
+    {
         var query =
             from request in db.HeadcountRequests.AsNoTracking()
             join unit in db.OrgUnits.AsNoTracking() on request.UnitId equals unit.Id
@@ -273,30 +332,7 @@ public sealed class EfRequestDirectory(
                 row.OrganizationId != null && organizations.Contains(row.OrganizationId.Value));
         }
 
-        if (cursor is { } cursorId)
-        {
-            var key = await db.HeadcountRequests.AsNoTracking()
-                .Where(request => request.Id == cursorId)
-                .Select(request => new { request.CreatedAt, request.Id })
-                .SingleOrDefaultAsync(cancellationToken)
-                ?? throw new DomainException(
-                    ErrorCodes.ValidationFailed, "The cursor is not a request of this list.", "cursor");
-
-            query = query.Where(row => EF.Functions.LessThan(
-                new ValueTuple<DateTimeOffset, Guid>(row.Request.CreatedAt, row.Request.Id),
-                new ValueTuple<DateTimeOffset, Guid>(key.CreatedAt, key.Id)));
-        }
-
-        var rows = await query
-            .OrderByDescending(row => row.Request.CreatedAt)
-            .ThenByDescending(row => row.Request.Id)
-            .Skip(cursor is null ? skip : 0)
-            .Take(take)
-            .Select(row => row.Request)
-            .ToListAsync(cancellationToken);
-
-        await transaction.CommitAsync(cancellationToken);
-        return rows;
+        return query.Select(row => row.Request);
     }
 
     public async Task<RequestView> CancelAsync(

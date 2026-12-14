@@ -519,6 +519,13 @@ paths:
         "201": { description: Created }
 
   # -------------------------------------------------------------- Requests
+  /requests/summary:
+    get:
+      tags: [Requests]
+      summary: Counts for the request inbox tabs
+      x-status: v2.2
+      responses:
+        "200": { description: All visible requests and the ones awaiting my decision }
   /requests:
     get:
       tags: [Requests]

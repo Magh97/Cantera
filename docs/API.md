@@ -88,6 +88,7 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `GET /document-types` | 0.1.1 | Hiring document types |
 | `POST /document-types` | 0.1.1 | Add a type |
 | `GET /requests` | 0.1.2 | Headcount requests |
+| `GET /requests/summary` | 2.2 | Counts for the inbox tabs |
 | `POST /requests` | 0.1.2 | Create new or replacement |
 | `GET /requests/{id}` | 0.1.2 | Request with approval trail |
 | `POST /requests/{id}/submit` | 0.1.2 | Submit for approval |

@@ -56,9 +56,9 @@ flowchart LR
 | Non-functional targets | 42 in 8 groups |
 | Releases | `0.0.1` through `2.2.0`; the V2 parity cycle adds 136 tasks |
 | Data model | 79 tables, every one with a row-level security policy |
-| API contract | 235 operations, specified before implementation |
+| API contract | 236 operations, specified before implementation |
 | Decision records | 9 |
-| Backend suite | 525 cases: 439 integration, 84 unit, 2 contract |
+| Backend suite | 526 cases: 440 integration, 84 unit, 2 contract |
 | Browser suite | 55 cases in Chromium, Chrome, Firefox and WebKit |
 | Marketing site | `landing/`, React 19 + TypeScript + Vite, bilingual, no CMS |
 | Demo | dedicated `demo` tenant, curated seed, daily container refresh |
@@ -127,7 +127,7 @@ python .agents/skills/docs-pipeline/scripts/run-all.py .
 # Anti-slop: the prohibitions in DESIGN-SYSTEM.md section 11
 python scripts/check-slop.py .
 
-# Backend: 525 cases (439 integration, 84 unit, 2 contract)
+# Backend: 526 cases (440 integration, 84 unit, 2 contract)
 dotnet test tests/Cantera.UnitTests/Cantera.UnitTests.csproj
 dotnet test tests/Cantera.ContractTests/Cantera.ContractTests.csproj
 powershell -ExecutionPolicy Bypass -File .\scripts\test-integration.ps1

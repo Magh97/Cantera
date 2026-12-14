@@ -89,6 +89,11 @@ export interface RequestListItem {
   canDecide: boolean
 }
 
+export interface RequestSummary {
+  all: number
+  awaitingMe: number
+}
+
 export interface Decision {
   decision: 'approved' | 'rejected'
   level: number
@@ -111,6 +116,11 @@ export function listRequests(
 
   const suffix = query.size > 0 ? `?${query.toString()}` : ''
   return apiRequest<RequestListItem[]>(`/requests${suffix}`, { token })
+}
+
+/** The two counts the inbox tabs print, without loading both pages. */
+export function requestSummary(token: string): Promise<RequestSummary> {
+  return apiRequest<RequestSummary>('/requests/summary', { token })
 }
 
 export function decideRequest(token: string, id: string, body: Decision): Promise<RequestDetail> {

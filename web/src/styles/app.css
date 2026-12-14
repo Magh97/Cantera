@@ -593,6 +593,18 @@
   font-weight: 600;
 }
 
+.modes__count {
+  margin-left: var(--s2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+}
+
+.modes__item--active .modes__count {
+  color: var(--ink);
+}
+
 .chart-positions {
   margin: var(--s1) 0 var(--s2) var(--s6);
   padding-left: var(--s4);

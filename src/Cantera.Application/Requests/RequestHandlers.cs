@@ -130,6 +130,9 @@ public sealed record RequestListItem(
     ExpectedApprover? WaitingFor,
     bool CanDecide);
 
+/// <summary>The two counts the inbox tabs print: every visible request and the ones this account can decide.</summary>
+public sealed record RequestSummary(int All, int AwaitingMe);
+
 public interface IRequestDirectory
 {
     Task<RequestView> AddAsync(HeadcountRequest request, CancellationToken cancellationToken);
@@ -147,6 +150,17 @@ public interface IRequestDirectory
         int skip = 0,
         int take = 200,
         Guid? cursor = null);
+
+    /// <summary>The size of the list the account can see, without loading its rows.</summary>
+    Task<int> CountVisibleAsync(
+        RequestStatus? status,
+        IReadOnlySet<Guid>? organizations,
+        CancellationToken cancellationToken);
+
+    /// <summary>The pending requests of the account, for the inbox count.</summary>
+    Task<IReadOnlyList<HeadcountRequest>> ListPendingVisibleAsync(
+        IReadOnlySet<Guid>? organizations,
+        CancellationToken cancellationToken);
 
     Task<IReadOnlyList<ApprovalView>> ApprovalsAsync(Guid requestId, CancellationToken cancellationToken);
 
@@ -910,20 +924,87 @@ public sealed class ListRequestsHandler(
         }
 
         var allowed = await visible.AllowedAsync(cancellationToken);
+        var limit = Math.Clamp(take, 1, 200);
+
+        if (awaitingMe)
+        {
+            var pending = await requests.ListPendingVisibleAsync(allowed, cancellationToken);
+            var mapped = await MapAsync(actor, pending, cancellationToken);
+            var decidable = mapped.Where(item => item.CanDecide).ToList();
+
+            if (cursor is { } cursorId)
+            {
+                var index = decidable.FindIndex(item => item.Request.Id == cursorId);
+
+                if (index < 0)
+                {
+                    throw new DomainException(
+                        ErrorCodes.ValidationFailed,
+                        "The cursor is not a request waiting for this account.",
+                        "cursor");
+                }
+
+                decidable = decidable[(index + 1)..];
+            }
+            else if (skip > 0)
+            {
+                decidable = decidable.Skip(skip).ToList();
+            }
+
+            return decidable.Take(limit).ToList();
+        }
+
         var all = await requests.ListVisibleAsync(
-            ParseStatus(status), allowed, cancellationToken, Math.Max(0, skip), Math.Clamp(take, 1, 200), cursor);
-        var items = new List<RequestListItem>(all.Count);
-        var pending = all
+            ParseStatus(status), allowed, cancellationToken, Math.Max(0, skip), limit, cursor);
+
+        return await MapAsync(actor, all, cancellationToken);
+    }
+
+    /// <summary>
+    /// The same counts the inbox prints, without loading the page: the size of the visible list and
+    /// the pending requests whose next level this account can decide. The inbox reads the same
+    /// pending set, so the tab number and the rows behind it cannot disagree.
+    /// </summary>
+    public async Task<RequestSummary> SummaryAsync(
+        SessionUser actor, CancellationToken cancellationToken)
+    {
+        var allowed = await visible.AllowedAsync(cancellationToken);
+        var all = await requests.CountVisibleAsync(null, allowed, cancellationToken);
+        var pending = await requests.ListPendingVisibleAsync(allowed, cancellationToken);
+
+        if (pending.Count == 0)
+        {
+            return new RequestSummary(all, 0);
+        }
+
+        var mapped = await MapAsync(actor, pending, cancellationToken);
+
+        return new RequestSummary(all, mapped.Count(item => item.CanDecide));
+    }
+
+    private async Task<IReadOnlyList<RequestListItem>> MapAsync(
+        SessionUser actor,
+        IReadOnlyList<HeadcountRequest> page,
+        CancellationToken cancellationToken)
+    {
+        var pending = page
             .Where(request => request.Status == RequestStatus.PendingApproval)
             .ToList();
 
         // One trail query and one chain resolution for the whole page, not one per pending
         // request. Both are read-only dictionaries by request id.
-        var approvalsByRequest = await requests.ApprovalsForAsync(
-            pending.Select(request => request.Id).ToList(), cancellationToken);
-        var chains = await chain.ResolveManyAsync(pending, cancellationToken);
+        IReadOnlyDictionary<Guid, IReadOnlyList<ApprovalView>> approvalsByRequest = pending.Count == 0
+            ? new Dictionary<Guid, IReadOnlyList<ApprovalView>>()
+            : await requests.ApprovalsForAsync(
+                pending.Select(request => request.Id).ToList(), cancellationToken);
 
-        foreach (var request in all)
+        IReadOnlyDictionary<Guid, IReadOnlyList<ExpectedApprover>> chains = pending.Count == 0
+            ? new Dictionary<Guid, IReadOnlyList<ExpectedApprover>>()
+            : await chain.ResolveManyAsync(pending, cancellationToken);
+
+        var items = new List<RequestListItem>(page.Count);
+
+        foreach (var request in page)
         {
             if (request.Status != RequestStatus.PendingApproval)
             {
@@ -931,30 +1012,37 @@ public sealed class ListRequestsHandler(
                 continue;
             }
 
-            HashSet<short> decided = approvalsByRequest.TryGetValue(request.Id, out var approvals)
-                ? approvals
-                    .Where(approval => approval.Round == request.ApprovalRound)
-                    .Select(approval => approval.Level)
-                    .ToHashSet()
-                : new HashSet<short>();
-
-            var currentChain = chains[request.Id];
-            var waitingFor = currentChain
-                .Where(candidate => !decided.Contains(candidate.Level))
-                .OrderBy(candidate => candidate.Level)
-                .FirstOrDefault() ?? currentChain[^1];
-            var level = waitingFor.Level;
+            var waitingFor = WaitingFor(
+                request,
+                approvalsByRequest.GetValueOrDefault(request.Id),
+                chains[request.Id]);
 
             items.Add(new RequestListItem(
                 RequestView.From(request),
-                level,
+                waitingFor.Level,
                 waitingFor,
                 ApprovalBasis.For(actor, waitingFor) is not null));
         }
 
-        return awaitingMe
-            ? items.Where(item => item.CanDecide).ToList()
-            : items;
+        return items;
+    }
+
+    private static ExpectedApprover WaitingFor(
+        HeadcountRequest request,
+        IReadOnlyList<ApprovalView>? approvals,
+        IReadOnlyList<ExpectedApprover> chain)
+    {
+        HashSet<short> decided = approvals is not null
+            ? approvals
+                .Where(approval => approval.Round == request.ApprovalRound)
+                .Select(approval => approval.Level)
+                .ToHashSet()
+            : new HashSet<short>();
+
+        return chain
+            .Where(candidate => !decided.Contains(candidate.Level))
+            .OrderBy(candidate => candidate.Level)
+            .FirstOrDefault() ?? chain[^1];
     }
 
     private static RequestStatus? ParseStatus(string? status)

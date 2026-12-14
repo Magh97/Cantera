@@ -74,6 +74,15 @@ public static class RequestEndpoints
             .WithSummary("Create a new-position or replacement request")
             .RequireRoles(RoleKeys.Requester, RoleKeys.Recruiter, RoleKeys.Administrator);
 
+        group.MapGet("/summary", async (
+                CurrentSession session,
+                ListRequestsHandler handler,
+                CancellationToken cancellationToken) =>
+                Results.Ok(await handler.SummaryAsync(session.Require(), cancellationToken)))
+            .WithName("requests.summary")
+            .WithSummary("Counts for the request inbox tabs")
+            .RequireSignedIn();
+
         group.MapGet("/{id:guid}", async (Guid id, GetRequestHandler handler, CancellationToken cancellationToken) =>
                 Results.Ok(await handler.HandleAsync(id, cancellationToken)))
             .WithName("requests.get")
