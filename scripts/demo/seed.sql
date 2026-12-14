@@ -295,5 +295,169 @@ begin
   -- The unit names the administrator as its fixed approver, so the request waits at level 2 on them.
   insert into request_approver (id, tenant_id, organization_id, unit_id, level, user_id, active, created_at)
   values (gen_random_uuid(), t, null, unit_com, 1, admin, true, now() - interval '5 days');
+
+  -- ---------------------------------------------------------------- Health and portal
+  -- The same published questionnaire the development flow uses, with two submitted records and
+  -- one draft so the dashboard shows both states. IDs are demo-specific: the dev tenant may hold
+  -- its own questionnaire in the same database, and the primary keys are global.
+  insert into health_questionnaire (id, tenant_id, version, status, published_at, published_by, created_at)
+  values ('d1000000-0000-4000-8000-000000000001', t, 1, 'published', now() - interval '10 days',
+          admin, now() - interval '11 days');
+
+  insert into health_question (id, tenant_id, questionnaire_id, key, text, help_text, kind, position,
+                               required, active, created_at) values
+    ('d1100000-0000-4000-8000-000000000001', t, 'd1000000-0000-4000-8000-000000000001', 'vision',
+     '¿Cómo es tu visión con corrección?', 'Considera lentes o lentes de contacto.', 'single_choice', 1,
+     true, true, now() - interval '10 days'),
+    ('d1100000-0000-4000-8000-000000000002', t, 'd1000000-0000-4000-8000-000000000001', 'chronic',
+     '¿Tienes alguna condición crónica diagnosticada?', null, 'single_choice', 2,
+     true, true, now() - interval '10 days'),
+    ('d1100000-0000-4000-8000-000000000003', t, 'd1000000-0000-4000-8000-000000000001', 'chronic_detail',
+     'Describe la condición y su tratamiento.', 'Solo se pide cuando reportas una condición.',
+     'text', 3, false, true, now() - interval '10 days'),
+    ('d1100000-0000-4000-8000-000000000004', t, 'd1000000-0000-4000-8000-000000000001', 'allergies',
+     '¿Tienes alergias que requieran protocolo?', null, 'single_choice', 4,
+     true, true, now() - interval '10 days'),
+    ('d1100000-0000-4000-8000-000000000005', t, 'd1000000-0000-4000-8000-000000000001', 'weight',
+     'Peso en kilogramos', 'Se usa para el expediente de medicina laboral.', 'number', 5,
+     true, true, now() - interval '10 days'),
+    ('d1100000-0000-4000-8000-000000000006', t, 'd1000000-0000-4000-8000-000000000001', 'notes',
+     'Observaciones para medicina laboral', null, 'text', 6,
+     false, true, now() - interval '10 days');
+
+  insert into health_option (id, tenant_id, question_id, key, label, position, active) values
+    ('d1200000-0000-4000-8000-000000000001', t, 'd1100000-0000-4000-8000-000000000001', 'none',
+     'Veo bien sin corrección', 1, true),
+    ('d1200000-0000-4000-8000-000000000002', t, 'd1100000-0000-4000-8000-000000000001', 'glasses',
+     'Uso lentes', 2, true),
+    ('d1200000-0000-4000-8000-000000000003', t, 'd1100000-0000-4000-8000-000000000001', 'contact',
+     'Uso lentes de contacto', 3, true),
+    ('d1200000-0000-4000-8000-000000000004', t, 'd1100000-0000-4000-8000-000000000002', 'none',
+     'Ninguna', 1, true),
+    ('d1200000-0000-4000-8000-000000000005', t, 'd1100000-0000-4000-8000-000000000002', 'hypertension',
+     'Hipertensión', 2, true),
+    ('d1200000-0000-4000-8000-000000000006', t, 'd1100000-0000-4000-8000-000000000002', 'diabetes',
+     'Diabetes', 3, true),
+    ('d1200000-0000-4000-8000-000000000007', t, 'd1100000-0000-4000-8000-000000000002', 'other',
+     'Otra condición', 4, true),
+    ('d1200000-0000-4000-8000-000000000008', t, 'd1100000-0000-4000-8000-000000000004', 'no',
+     'No', 1, true),
+    ('d1200000-0000-4000-8000-000000000009', t, 'd1100000-0000-4000-8000-000000000004', 'yes',
+     'Sí', 2, true);
+
+  insert into health_condition (id, tenant_id, question_id, parent_question_id, parent_option_id,
+                                effect, created_at) values
+    ('d1300000-0000-4000-8000-000000000001', t, 'd1100000-0000-4000-8000-000000000003',
+     'd1100000-0000-4000-8000-000000000002', 'd1200000-0000-4000-8000-000000000005', 'required',
+     now() - interval '10 days'),
+    ('d1300000-0000-4000-8000-000000000002', t, 'd1100000-0000-4000-8000-000000000003',
+     'd1100000-0000-4000-8000-000000000002', 'd1200000-0000-4000-8000-000000000006', 'required',
+     now() - interval '10 days'),
+    ('d1300000-0000-4000-8000-000000000003', t, 'd1100000-0000-4000-8000-000000000003',
+     'd1100000-0000-4000-8000-000000000002', 'd1200000-0000-4000-8000-000000000007', 'required',
+     now() - interval '10 days');
+
+  insert into health_rule (id, tenant_id, key, name, question_id, option_id, procedure_key, priority,
+                           alert_text, active, created_at) values
+    ('d1400000-0000-4000-8000-000000000001', t, 'hipertension_seguimiento',
+     'Seguimiento por hipertensión', 'd1100000-0000-4000-8000-000000000002',
+     'd1200000-0000-4000-8000-000000000005', 'consulta_medica', 'high',
+     'Agendar valoración con medicina laboral antes del ingreso.', true, now() - interval '10 days'),
+    ('d1400000-0000-4000-8000-000000000002', t, 'alergias_protocolo',
+     'Protocolo por alergias', 'd1100000-0000-4000-8000-000000000004',
+     'd1200000-0000-4000-8000-000000000009', 'protocolo_alergias', 'medium',
+     'Entregar el protocolo de alergias y capacitar a la persona.', true, now() - interval '10 days');
+
+  insert into health_answer (id, tenant_id, candidate_id, questionnaire_id, question_id, option_id,
+                             text_value, number_value, boolean_value, submitted_at, created_at, updated_at) values
+    ('d1700000-0000-4000-8000-000000000001', t, cand_lucia,
+     'd1000000-0000-4000-8000-000000000001', 'd1100000-0000-4000-8000-000000000001',
+     'd1200000-0000-4000-8000-000000000002', null, null, null, now() - interval '3 days',
+     now() - interval '3 days', now() - interval '3 days'),
+    ('d1700000-0000-4000-8000-000000000002', t, cand_lucia,
+     'd1000000-0000-4000-8000-000000000001', 'd1100000-0000-4000-8000-000000000002',
+     'd1200000-0000-4000-8000-000000000005', null, null, null, now() - interval '3 days',
+     now() - interval '3 days', now() - interval '3 days'),
+    ('d1700000-0000-4000-8000-000000000003', t, cand_lucia,
+     'd1000000-0000-4000-8000-000000000001', 'd1100000-0000-4000-8000-000000000003',
+     null, 'Hipertensión controlada con tratamiento desde 2019.', null, null, now() - interval '3 days',
+     now() - interval '3 days', now() - interval '3 days'),
+    ('d1700000-0000-4000-8000-000000000004', t, cand_lucia,
+     'd1000000-0000-4000-8000-000000000001', 'd1100000-0000-4000-8000-000000000004',
+     'd1200000-0000-4000-8000-000000000009', null, null, null, now() - interval '3 days',
+     now() - interval '3 days', now() - interval '3 days'),
+    ('d1700000-0000-4000-8000-000000000005', t, cand_lucia,
+     'd1000000-0000-4000-8000-000000000001', 'd1100000-0000-4000-8000-000000000005',
+     null, null, 62.50, null, now() - interval '3 days', now() - interval '3 days', now() - interval '3 days'),
+    ('d1700000-0000-4000-8000-000000000006', t, cand_lucia,
+     'd1000000-0000-4000-8000-000000000001', 'd1100000-0000-4000-8000-000000000006',
+     null, 'Sin observaciones adicionales.', null, null, now() - interval '3 days',
+     now() - interval '3 days', now() - interval '3 days'),
+    ('d1700000-0000-4000-8000-000000000007', t, cand_diego,
+     'd1000000-0000-4000-8000-000000000001', 'd1100000-0000-4000-8000-000000000001',
+     'd1200000-0000-4000-8000-000000000001', null, null, null, now() - interval '4 days',
+     now() - interval '4 days', now() - interval '4 days'),
+    ('d1700000-0000-4000-8000-000000000008', t, cand_diego,
+     'd1000000-0000-4000-8000-000000000001', 'd1100000-0000-4000-8000-000000000002',
+     'd1200000-0000-4000-8000-000000000004', null, null, null, now() - interval '4 days',
+     now() - interval '4 days', now() - interval '4 days'),
+    ('d1700000-0000-4000-8000-000000000009', t, cand_diego,
+     'd1000000-0000-4000-8000-000000000001', 'd1100000-0000-4000-8000-000000000004',
+     'd1200000-0000-4000-8000-000000000008', null, null, null, now() - interval '4 days',
+     now() - interval '4 days', now() - interval '4 days'),
+    ('d1700000-0000-4000-8000-000000000010', t, cand_diego,
+     'd1000000-0000-4000-8000-000000000001', 'd1100000-0000-4000-8000-000000000005',
+     null, null, 78.00, null, now() - interval '4 days', now() - interval '4 days', now() - interval '4 days'),
+    ('d1700000-0000-4000-8000-000000000011', t, cand_sofia,
+     'd1000000-0000-4000-8000-000000000001', 'd1100000-0000-4000-8000-000000000001',
+     'd1200000-0000-4000-8000-000000000002', null, null, null, null,
+     now() - interval '1 day', now() - interval '1 day'),
+    ('d1700000-0000-4000-8000-000000000012', t, cand_sofia,
+     'd1000000-0000-4000-8000-000000000001', 'd1100000-0000-4000-8000-000000000002',
+     'd1200000-0000-4000-8000-000000000004', null, null, null, null,
+     now() - interval '1 day', now() - interval '1 day'),
+    ('d1700000-0000-4000-8000-000000000013', t, cand_sofia,
+     'd1000000-0000-4000-8000-000000000001', 'd1100000-0000-4000-8000-000000000004',
+     'd1200000-0000-4000-8000-000000000008', null, null, null, null,
+     now() - interval '1 day', now() - interval '1 day'),
+    ('d1700000-0000-4000-8000-000000000014', t, cand_sofia,
+     'd1000000-0000-4000-8000-000000000001', 'd1100000-0000-4000-8000-000000000005',
+     null, null, 58.00, null, null, now() - interval '1 day', now() - interval '1 day');
+
+  insert into health_procedure (id, tenant_id, candidate_id, rule_id, status, priority, notes,
+                                assigned_to, opened_at, attended_at, attended_by) values
+    ('d1500000-0000-4000-8000-000000000001', t, cand_lucia,
+     'd1400000-0000-4000-8000-000000000001', 'open', 'high',
+     'Pendiente de cita con medicina laboral.', admin, now() - interval '3 days', null, null),
+    ('d1500000-0000-4000-8000-000000000002', t, cand_lucia,
+     'd1400000-0000-4000-8000-000000000002', 'attended', 'medium',
+     'Se entregó el protocolo de alergias y se capacitó a la persona.', admin,
+     now() - interval '4 days', now() - interval '1 day', admin);
+
+  insert into health_procedure_log (id, tenant_id, procedure_id, actor_id, action, note, occurred_at) values
+    ('d1600000-0000-4000-8000-000000000001', t, 'd1500000-0000-4000-8000-000000000001', null,
+     'opened', 'La respuesta al cuestionario abrió el procedimiento.', now() - interval '3 days'),
+    ('d1600000-0000-4000-8000-000000000002', t, 'd1500000-0000-4000-8000-000000000001', admin,
+     'assigned', 'Se canalizó a RH para agendar la cita.', now() - interval '2 days'),
+    ('d1600000-0000-4000-8000-000000000003', t, 'd1500000-0000-4000-8000-000000000002', null,
+     'opened', 'La respuesta al cuestionario abrió el procedimiento.', now() - interval '4 days'),
+    ('d1600000-0000-4000-8000-000000000004', t, 'd1500000-0000-4000-8000-000000000002', admin,
+     'assigned', 'Se canalizó a RH para el protocolo.', now() - interval '3 days'),
+    ('d1600000-0000-4000-8000-000000000005', t, 'd1500000-0000-4000-8000-000000000002', admin,
+     'attended', 'Capacitación de alergias completada.', now() - interval '1 day');
+
+  insert into health_access_log (id, tenant_id, candidate_id, actor_id, purpose, occurred_at)
+  values ('d1800000-0000-4000-8000-000000000001', t, cand_lucia, admin,
+          'Revisión previa a la contratación.', now() - interval '2 days');
+
+  -- A portal link per candidate. The CURP hash stays null until the candidate's first access
+  -- enrolls it; that keeps the demo seed free of the application's encryption keys.
+  insert into candidate_portal_identity (id, tenant_id, candidate_id, access_id, curp_hash,
+                                         expires_at, attempts, locked_until, last_access_at,
+                                         created_at, updated_at) values
+    ('d1900000-0000-4000-8000-000000000001', t, cand_lucia,
+     'd2000000-0000-4000-8000-000000000001', null, now() + interval '30 days', 0, null, null, now(), now()),
+    ('d1900000-0000-4000-8000-000000000002', t, cand_diego,
+     'd2000000-0000-4000-8000-000000000002', null, now() + interval '30 days', 0, null, null, now(), now());
 end
 $$;

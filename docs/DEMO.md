@@ -96,6 +96,10 @@ Every run rebuilds:
 - **Two interviews**: one scheduled, one completed and passed.
 - **One client**: Norte Sur, with an 18% fee profile, two accepted submissions and two placements:
   one pending ($8,640) and one paid ($6,480).
+- **One published health questionnaire**: two submitted records, one draft, one open procedure and
+  one attended procedure with their consultation log.
+- **Two portal links**: Lucía Mena and Diego Castro. The first access enrolls the CURP; their
+  personal record starts empty and can be filled from the portal.
 - Dates are relative to today, so the board never shows a vacancy opened months ago.
 
 The development dataset in `scripts/dev/flows.sql` mirrors that commercial slice for `acme`
@@ -103,6 +107,17 @@ The development dataset in `scripts/dev/flows.sql` mirrors that commercial slice
 submitted answers, open and attended procedures; `scripts/dev/flows.ps1` links candidate 9's
 portal access and saves the personal record through the API, so the portal and health screens are
 demo-ready without handcrafting rows.
+
+The demo portal links are stable across refreshes:
+
+| Candidate | Access | CURP for the first access | Birth date |
+| :--- | :--- | :--- | :--- |
+| Lucía Mena | `http://demo.localhost:5173/portal?acceso=d2000000-0000-4000-8000-000000000001` | `MEML900515MDFNNN09` | 1990-05-15 |
+| Diego Castro | `http://demo.localhost:5173/portal?acceso=d2000000-0000-4000-8000-000000000002` | `CADI920810HDFSTR07` | 1992-08-10 |
+
+Use the same host the demo is opened on (`demo.localhost:5173` or `127.0.0.1:5173`). The seed does
+not store encrypted profile data; the first access enrols the CURP and the candidate saves the
+record, which is the portal flow itself.
 
 The seed does not touch users, roles, settings or catalogues beyond the demo tenant's own
 transactional rows and the demo requester.
@@ -115,6 +130,15 @@ select count(*) from placement where tenant_id = (select id from tenant where sl
 
 select count(*) from candidate where tenant_id = (select id from tenant where slug = 'demo');
 -- 6
+
+select count(*) from health_answer where tenant_id = (select id from tenant where slug = 'demo');
+-- 14
+
+select count(*) from health_procedure where tenant_id = (select id from tenant where slug = 'demo');
+-- 2
+
+select count(*) from candidate_portal_identity where tenant_id = (select id from tenant where slug = 'demo');
+-- 2
 ```
 
 Then sign in at `http://demo.localhost:5173` with **demo@cantera.test / Cantera.2026!** and check:
@@ -122,6 +146,9 @@ Then sign in at `http://demo.localhost:5173` with **demo@cantera.test / Cantera.
 - Solicitudes → Esperan mi decisión: the Gerente Comercial request.
 - Vacantes → Analista de Datos → Embudo: 6 active applications.
 - Colocaciones: 2 placements, one client, $8,640 pending and $6,480 paid.
+- Salud → Tablero: 3 candidates (2 submitted, 1 draft), 1 open and 1 attended procedure.
+- Open a portal link, enter the CURP and birth date from the table above, and check the submitted
+  health answers; the personal record starts empty and can be saved.
 
 ## 7. Safety rules
 
