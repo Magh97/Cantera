@@ -72,7 +72,10 @@ public static class ErrorCatalog
             return 401;
         }
 
-        if (code is ErrorCodes.Forbidden or ErrorCodes.NotInReportingChain or ErrorCodes.MfaEnrollmentRequired)
+        if (code is ErrorCodes.Forbidden
+            or ErrorCodes.NotInReportingChain
+            or ErrorCodes.MfaEnrollmentRequired
+            or ErrorCodes.PasswordChangeRequired)
         {
             return 403;
         }

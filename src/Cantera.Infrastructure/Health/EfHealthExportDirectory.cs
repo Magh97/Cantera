@@ -4,6 +4,7 @@ using Cantera.Application.Health;
 using Cantera.Domain.Common;
 using Cantera.Domain.Health;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.Infrastructure.Health;
@@ -18,7 +19,8 @@ public sealed class EfHealthExportDirectory(
     ICurrentTenant currentTenant,
     IHealthDashboardDirectory dashboard,
     IAuditWriter audit,
-    IClock clock) : IHealthExportDirectory
+    IClock clock,
+    ISecretProtector protector) : IHealthExportDirectory
 {
     private const string ContentType =
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -162,21 +164,23 @@ public sealed class EfHealthExportDirectory(
                     row.OpenedAt,
                     row.AttendedAt,
                     row.AssignedTo is { } assigned ? users.GetValueOrDefault(assigned) : null,
-                    row.Notes);
+                    ProtectedText.RevealNullable(protector, row.Notes));
             })
             .ToList();
     }
 
-    private static string Text(HealthAnswer answer, Dictionary<Guid, string>? labels)
+    private string Text(HealthAnswer answer, Dictionary<Guid, string>? labels)
     {
         if (answer.OptionId is { } option && labels is not null && labels.TryGetValue(option, out var label))
         {
             return label;
         }
 
-        if (answer.NumberValue is { } number)
+        var (text, number) = ProtectedText.DecodeAnswer(protector, answer.TextValue, answer.NumberValue);
+
+        if (number is { } parsedNumber)
         {
-            return number.ToString(CultureInfo.InvariantCulture);
+            return parsedNumber.ToString(CultureInfo.InvariantCulture);
         }
 
         if (answer.BooleanValue is { } boolean)
@@ -184,7 +188,7 @@ public sealed class EfHealthExportDirectory(
             return boolean ? "Sí" : "No";
         }
 
-        return answer.TextValue ?? string.Empty;
+        return text ?? string.Empty;
     }
 
     private static bool IsAnswered(HealthAnswer answer) =>

@@ -44,7 +44,7 @@ Group-level traceability is the convention: [`TRACEABILITY.md`](TRACEABILITY.md)
 | ID | Target | Measurement |
 | :--- | :--- | :--- |
 | NFR-4.1 | TLS 1.2 or higher on every non-loopback connection | TLS scan against the installed host; a TLS 1.0 handshake is refused |
-| NFR-4.2 | Passwords stored with Argon2id, memory ≥ 19 MiB, iterations ≥ 2 | Configuration assertion in a test reading the hasher options |
+| NFR-4.2 | Passwords stored with Argon2id, memory = 64 MiB, iterations = 3, parallelism = 4 (12 to 128 characters) | Configuration assertion in a test reading the hasher options |
 | NFR-4.3 | A refresh token is single-use; reuse revokes the family | Automated test: rotate once, replay the old token, assert `UNAUTHORIZED` and a revoked family |
 | NFR-4.4 | Cross-tenant reads return zero rows, proved with two tenants | Automated isolation test issuing the same unfiltered query under both tenant sessions |
 | NFR-4.5 | Every upload is type-sniffed, size-capped and stored outside the web root | Test with a renamed executable and a 20 MB file; both rejected, neither present in storage |

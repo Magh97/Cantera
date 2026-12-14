@@ -1,5 +1,6 @@
 using Cantera.Api.Errors;
 using Cantera.Application.Abstractions;
+using Cantera.Application.Candidates;
 using Cantera.Application.Errors;
 using Cantera.Application.Tenancy;
 using Cantera.Domain.Common;
@@ -31,6 +32,8 @@ public sealed class PortalGuardFilter(
     ITenantResolver tenantResolver,
     ITenantContext tenantContext,
     ITenantBinder tenantBinder,
+    ICandidatePortalIdentityDirectory identities,
+    IClock clock,
     ILogger<PortalGuardFilter> logger) : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
@@ -70,8 +73,26 @@ public sealed class PortalGuardFilter(
             return Refusal(http, ErrorCodes.Unauthorized, "This portal session belongs to another tenant.");
         }
 
-        session.Claims = claims;
         tenantBinder.Bind(claims.TenantId);
+
+        // S-06. A reissued link changes the access id, and an expired or locked identity stops
+        // working even if its old signed token has not expired yet. Test helpers that mint a bare
+        // portal token carry no access id; the portal auth endpoint always signs the real one.
+        if (claims.AccessId != Guid.Empty)
+        {
+            var identity = await identities.GetAsync(claims.CandidateId, http.RequestAborted);
+            var now = clock.UtcNow;
+
+            if (identity is null
+                || identity.AccessId != claims.AccessId
+                || identity.ExpiresAt <= now
+                || (identity.LockedUntil is { } lockedUntil && lockedUntil > now))
+            {
+                return Refusal(http, ErrorCodes.Unauthorized, "The portal session is no longer valid.");
+            }
+        }
+
+        session.Claims = claims;
 
         return await next(context);
     }

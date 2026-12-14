@@ -12,12 +12,14 @@ public sealed record SessionUser(
     string FullName,
     bool Active,
     bool MfaEnabled,
+    bool MustChangePassword,
     IReadOnlySet<string> Roles);
 
 public interface IIdentityDirectory
 {
     /// <summary>Returns null when the account does not exist in that tenant.</summary>
-    Task<SessionUser?> FindSessionUserAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken);
+    Task<SessionUser?> FindSessionUserAsync(
+        Guid userId, Guid tenantId, CancellationToken cancellationToken, Guid? familyId = null);
 
     /// <summary>The roles the tenant has, seeded with the five fixed ones (IAM-03).</summary>
     Task<IReadOnlyList<TenantRole>> ListRolesAsync(Guid tenantId, CancellationToken cancellationToken);

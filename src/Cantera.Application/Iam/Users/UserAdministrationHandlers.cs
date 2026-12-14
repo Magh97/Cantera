@@ -99,6 +99,14 @@ public sealed class UserAdministrationHandlers(
                 field: "password");
         }
 
+        if (chosen.Length > UserAccount.MaximumPasswordLength)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                $"The password cannot exceed {UserAccount.MaximumPasswordLength} characters.",
+                field: "password");
+        }
+
         account.SetPassword(await passwords.HashAsync(chosen, cancellationToken), mustChange: temporaryPassword is not null);
 
         var saved = await users.AddAsync(account, cancellationToken);

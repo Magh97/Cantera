@@ -17,11 +17,17 @@ public sealed class LocalFileStorage : IStorage
     private readonly string _root;
     private readonly ICurrentTenant? _tenant;
     private readonly IStorageQuota? _quota;
+    private readonly IFileCipher? _cipher;
 
-    public LocalFileStorage(string? root, ICurrentTenant? tenant = null, IStorageQuota? quota = null)
+    public LocalFileStorage(
+        string? root,
+        ICurrentTenant? tenant = null,
+        IStorageQuota? quota = null,
+        IFileCipher? cipher = null)
     {
         _tenant = tenant;
         _quota = quota;
+        _cipher = cipher;
         _root = Path.GetFullPath(
             string.IsNullOrWhiteSpace(root)
                 ? Path.Combine(AppContext.BaseDirectory, "storage")
@@ -77,8 +83,9 @@ public sealed class LocalFileStorage : IStorage
 
             // Write beside the target and move into place: a half-written file is never readable
             // under its final name, and two writers of the same bytes settle on one of them.
+            var payload = _cipher is null ? bytes : _cipher.Protect(bytes, key, _tenant?.TenantId);
             var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
-            await File.WriteAllBytesAsync(temporary, bytes, cancellationToken);
+            await File.WriteAllBytesAsync(temporary, payload, cancellationToken);
 
             try
             {
@@ -98,7 +105,7 @@ public sealed class LocalFileStorage : IStorage
             Path.GetFileName(originalName));
     }
 
-    public Task<Stream> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default)
+    public async Task<Stream> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default)
     {
         var path = Resolve(storageKey);
 
@@ -107,10 +114,13 @@ public sealed class LocalFileStorage : IStorage
             throw new FileNotFoundException("The stored file does not exist.", storageKey);
         }
 
-        Stream stream = new FileStream(
-            path, FileMode.Open, FileAccess.Read, FileShare.Read, CopyBuffer, useAsync: true);
+        var stored = await File.ReadAllBytesAsync(path, cancellationToken);
 
-        return Task.FromResult(stream);
+        // S-01. Files are encrypted at rest; a file written before the encryption existed has no
+        // CTF1 magic and is returned as it is by the cipher.
+        var bytes = _cipher is null ? stored : _cipher.Reveal(stored, storageKey, _tenant?.TenantId);
+
+        return new MemoryStream(bytes, writable: false);
     }
 
     public Task DeleteAsync(string storageKey, CancellationToken cancellationToken = default)

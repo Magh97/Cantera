@@ -51,10 +51,17 @@ public sealed class PortalAccessTests : IClassFixture<PostgresFixture>
             new { accessId = first.AccessId, curp = Curp },
             CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        var firstToken = (await login.Content.ReadFromJsonAsync<TokenBody>(CancellationToken.None))!.AccessToken;
 
         var reissued = await PostAsync(rh, candidateId, reissue: true);
         var second = await reissued.Content.ReadFromJsonAsync<AccessBody>(CancellationToken.None);
         Assert.NotEqual(first.AccessId, second!.AccessId);
+
+        // S-06. The portal token signed with the old access id stops opening the portal at once.
+        using var stalePortal = factory.CreateClient();
+        stalePortal.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", firstToken);
+        var stale = await stalePortal.GetAsync("/api/v1/portal/documents", CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Unauthorized, stale.StatusCode);
 
         var old = await portal.PostAsJsonAsync(
             "/api/v1/portal/auth",

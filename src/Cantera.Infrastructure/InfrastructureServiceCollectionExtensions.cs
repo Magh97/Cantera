@@ -135,6 +135,17 @@ public static class InfrastructureServiceCollectionExtensions
 
             return new AesSecretProtector(key, previous);
         });
+        services.AddSingleton<IFileCipher>(_ =>
+        {
+            var key = configuration["Secrets:Key"]
+                ?? configuration["Auth:SigningKey"]
+                ?? throw new InvalidOperationException("Secrets:Key or Auth:SigningKey is required.");
+
+            var previous = (configuration["Secrets:PreviousKeys"] ?? string.Empty)
+                .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            return new AesFileCipher(key, previous);
+        });
         services.AddSingleton<ISensitiveData, SensitiveData>();
         services.AddScoped<IVacancyDirectory, EfVacancyDirectory>();
         services.AddScoped<IPublicationLog, EfVacancyDirectory>();
@@ -200,7 +211,8 @@ public static class InfrastructureServiceCollectionExtensions
     services.AddScoped<IStorage>(provider => new LocalFileStorage(
         configuration["Storage:Root"],
         provider.GetRequiredService<ICurrentTenant>(),
-        provider.GetRequiredService<IStorageQuota>()));
+        provider.GetRequiredService<IStorageQuota>(),
+        provider.GetRequiredService<IFileCipher>()));
         services.AddScoped<SystemProbe>();
 
         return services;

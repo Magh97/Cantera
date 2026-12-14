@@ -27,7 +27,8 @@ public static class MfaEndpoints
             .WithName("auth.mfa.enroll")
             .WithSummary("Start MFA enrollment; returns the secret and the otpauth URI")
             .RequireSignedIn()
-            .AllowMfaEnrollment();
+            .AllowMfaEnrollment()
+            .AllowPasswordChange();
 
         group.MapPost("/confirm", async (
                 ConfirmRequest request,
@@ -39,7 +40,8 @@ public static class MfaEndpoints
             .WithName("auth.mfa.confirm")
             .WithSummary("Confirm the factor with a code and store the secret encrypted")
             .RequireSignedIn()
-            .AllowMfaEnrollment();
+            .AllowMfaEnrollment()
+            .AllowPasswordChange();
 
         group.MapPost("/verify", async (
                 HttpContext http,

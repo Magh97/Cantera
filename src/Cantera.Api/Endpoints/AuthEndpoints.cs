@@ -22,6 +22,8 @@ public static class AuthEndpoints
 
     private sealed record AcceptInvitationRequest(string? Token, string? Password);
 
+    private sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
+
     private sealed record LoginResponse(
         string? AccessToken,
         int? ExpiresIn,
@@ -110,11 +112,13 @@ public static class AuthEndpoints
                     user.Email,
                     user.FullName,
                     user.MfaEnabled,
+                    user.MustChangePassword,
                     user.Roles.Order(StringComparer.Ordinal).ToArray()));
             })
             .WithName("auth.me")
             .WithSummary("Current user, roles and permissions")
-            .RequireSignedIn();
+            .RequireSignedIn()
+            .AllowPasswordChange();
 
         group.MapPost("/logout", async (HttpContext http, CurrentSession session, LogoutHandler handler, CancellationToken cancellationToken) =>
             {
@@ -131,7 +135,35 @@ public static class AuthEndpoints
             })
             .WithName("auth.logout")
             .WithSummary("Revoke the current session family")
-            .RequireSignedIn();
+            .RequireSignedIn()
+            .AllowPasswordChange();
+
+        group.MapPost("/change-password", async (
+                HttpContext http,
+                CurrentSession session,
+                ChangePasswordRequest request,
+                ChangePasswordHandler handler,
+                CancellationToken cancellationToken) =>
+            {
+                // S-08. Every other session family is revoked; the answer carries a fresh one so
+                // the person who just chose their password keeps working without signing in again.
+                var pair = await handler.HandleAsync(
+                    session.Require().Id,
+                    new ChangePasswordCommand(request.CurrentPassword, request.NewPassword),
+                    cancellationToken);
+                RefreshCookie.Write(http, pair.RefreshToken);
+
+                return Results.Ok(new
+                {
+                    accessToken = pair.AccessToken,
+                    expiresIn = pair.ExpiresIn,
+                });
+            })
+            .WithName("auth.change-password")
+            .WithSummary("Change the password and revoke every other session")
+            .RequireRateLimiting("auth")
+            .RequireSignedIn()
+            .AllowPasswordChange();
 
         return endpoints;
     }

@@ -78,10 +78,10 @@ if ((Invoke-OidcCompose @('up', '-d', 'keycloak')) -ne 0) { throw 'Keycloak coul
 
 Write-Host 'Starting the API on https://cantera.local:7080...' -ForegroundColor Cyan
 $env:ConnectionStrings__Default = $appConnection
-$env:ConnectionStrings__Owner = $ownerConnection
-# The suite owns this database; applying the migrations keeps a new schema (tenant_host) present
-# without a separate step before the browser starts.
-$env:Database__MigrateOnStart = 'true'
+# S-03: migrations were applied by --seed-catalogues (owner); the API service runs as cantera_app
+# and its configuration carries no owner credential.
+Remove-Item Env:ConnectionStrings__Owner -ErrorAction SilentlyContinue
+$env:Database__MigrateOnStart = 'false'
 # TEN-05: the browser suite runs against a fresh, unlicensed install whose vendor key is the
 # development key committed beside it. The activation test writes the file to this path.
 $licenseDir = Join-Path $env:TEMP 'cantera-e2e-license'

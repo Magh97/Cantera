@@ -10,4 +10,5 @@ public sealed record MeResult(
     string Email,
     string FullName,
     bool MfaEnabled,
+    bool MustChangePassword,
     IReadOnlyList<string> Roles);

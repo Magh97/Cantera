@@ -23,11 +23,14 @@ public sealed class UserAdministrationTests : IClassFixture<PostgresFixture>
         using var factory = new CanteraApiFactory(_fixture);
         using var admin = await AdminClientAsync(factory);
 
+        const string chosen = "Propia.Clave.2026!";
         var created = await CreateUserAsync(admin, $"dual-{Guid.NewGuid():N}"[..16] + "@login.test",
-            [RoleKeys.Recruiter, RoleKeys.Approver]);
+            [RoleKeys.Recruiter, RoleKeys.Approver], password: chosen);
+        Assert.Null(created.TemporaryPassword);
+        Assert.False(created.MustChangePassword);
 
         using var member = factory.CreateClient();
-        var token = await TokenAsync(member, created.Email, created.TemporaryPassword!);
+        var token = await TokenAsync(member, created.Email, chosen);
         member.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var profile = await member.GetFromJsonAsync<ProfileBody>("/api/v1/auth/me", CancellationToken.None);
@@ -81,6 +84,28 @@ public sealed class UserAdministrationTests : IClassFixture<PostgresFixture>
         using var client = factory.CreateClient();
         var token = await TokenAsync(client, email, created.TemporaryPassword!);
         Assert.False(string.IsNullOrWhiteSpace(token));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var profile = await client.GetFromJsonAsync<ProfileBody>("/api/v1/auth/me", CancellationToken.None);
+        Assert.True(profile!.MustChangePassword);
+
+        var blocked = await client.GetAsync("/api/v1/requests", CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Forbidden, blocked.StatusCode);
+        var refusal = await blocked.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
+        Assert.Equal("PASSWORD_CHANGE_REQUIRED", refusal!.Code);
+
+        // S-08. Choosing a password owns the account: the block lifts on the next request.
+        var changed = await client.PostAsJsonAsync(
+            "/api/v1/auth/change-password",
+            new { currentPassword = created.TemporaryPassword, newPassword = "Propia.Clave.2026!" },
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        var pair = await changed.Content.ReadFromJsonAsync<TokenBody>(CancellationToken.None);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", pair!.AccessToken);
+
+        var after = await client.GetFromJsonAsync<ProfileBody>("/api/v1/auth/me", CancellationToken.None);
+        Assert.False(after!.MustChangePassword);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/v1/requests", CancellationToken.None)).StatusCode);
     }
 
     [Fact]
@@ -106,10 +131,11 @@ public sealed class UserAdministrationTests : IClassFixture<PostgresFixture>
         var renew = await member.PostAsJsonAsync("/api/v1/auth/refresh", new { }, CancellationToken.None);
         Assert.Equal(HttpStatusCode.Unauthorized, renew.StatusCode);
 
-        // The access token that was already issued still works until it expires. That is the
-        // documented trade of a stateless bearer (SECURITY.md G2); revocation reaches the
-        // refresh chain, not a signature that was already handed out.
-        Assert.Equal(HttpStatusCode.OK, (await member.GetAsync("/api/v1/auth/me", CancellationToken.None)).StatusCode);
+        // S-06. The reset revoked the refresh family; the guard checks the family on every
+        // request, so the access token already issued is dead at once.
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await member.GetAsync("/api/v1/auth/me", CancellationToken.None)).StatusCode);
 
         using var fresh = factory.CreateClient();
         var renewed = await LoginAsync(fresh, email, temporary);
@@ -192,10 +218,11 @@ public sealed class UserAdministrationTests : IClassFixture<PostgresFixture>
         return (body!.AccessToken, header.Split(';', 2)[0]);
     }
 
-    private static async Task<CreatedUser> CreateUserAsync(HttpClient admin, string email, string[] roles)
+    private static async Task<CreatedUser> CreateUserAsync(
+        HttpClient admin, string email, string[] roles, string? password = null)
     {
         var response = await admin.PostAsJsonAsync(
-            "/api/v1/users", new { email, fullName = $"Usuario {email}", roles }, CancellationToken.None);
+            "/api/v1/users", new { email, fullName = $"Usuario {email}", roles, password }, CancellationToken.None);
 
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<CreatedBody>(CancellationToken.None);
@@ -208,7 +235,7 @@ public sealed class UserAdministrationTests : IClassFixture<PostgresFixture>
 
     private sealed record UserBody(Guid Id, string Email, string FullName, bool Active, bool MustChangePassword, List<string> Roles);
 
-    private sealed record ProfileBody(Guid Id, string Email, List<string> Roles);
+    private sealed record ProfileBody(Guid Id, string Email, bool MustChangePassword, List<string> Roles);
 
     private sealed record TemporaryBody(string TemporaryPassword);
 

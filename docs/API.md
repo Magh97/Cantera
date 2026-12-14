@@ -41,7 +41,8 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `POST /auth/refresh` | 0.1.1 | Rotate the refresh token |
 | `POST /auth/invitations/accept` | 2.0.1 | Accept an invitation and choose the password |
 | `POST /auth/logout` | 0.1.1 | Revoke the session family |
-| `GET /auth/me` | 0.1.1 | Current user, roles and permissions |
+| `POST /auth/change-password` | 1.2.0 | Change the own password and revoke every other session |
+| `GET /auth/me` | 0.1.1 | Current user, roles, permissions and mustChangePassword |
 | `GET /users` | 0.1.1 | List accounts |
 | `POST /users` | 0.1.1 | Create an account |
 | `GET /users/{id}` | 0.1.1 | Read one account |
@@ -274,7 +275,7 @@ Permanent. A code is never reused for a different condition, and an HTTP status 
 | Family | HTTP | Codes |
 | :--- | :--- | :--- |
 | Authentication | 401 | `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED`, `UNAUTHORIZED`, `TOKEN_EXPIRED`, `TOKEN_REUSED` |
-| Authorization | 403 | `FORBIDDEN`, `NOT_IN_REPORTING_CHAIN` |
+| Authorization | 403 | `FORBIDDEN`, `NOT_IN_REPORTING_CHAIN`, `MFA_ENROLLMENT_REQUIRED`, `PASSWORD_CHANGE_REQUIRED` |
 | Validation | 422 | `VALIDATION_FAILED`, `REQUEST_INCOMPLETE`, `SALARY_BAND_INVALID`, `PUBLICATION_TOO_LONG`, `TEMPLATE_PLACEHOLDER_UNKNOWN`, `QUESTION_CONDITION_INVALID`, `QUESTION_ANSWER_REQUIRED`, `REJECTION_REASON_REQUIRED`, `OFFER_OUT_OF_BAND`, `HIRING_DOCUMENTS_MISSING`, `CANDIDATE_DOCUMENTS_INCOMPLETE`, `TERMINATION_INVALID`, `REPLACEMENT_EMPLOYEE_REQUIRED`, `CSV_HEADER_INVALID`, `CHART_TOO_LARGE` |
 | State | 409 | `REQUEST_STATE_INVALID`, `APPROVAL_OUT_OF_ORDER`, `REQUEST_ALREADY_CONVERTED`, `VACANCY_STATE_INVALID`, `STAGE_TRANSITION_INVALID`, `INTERVIEW_CONFLICT`, `OFFER_EXPIRED`, `CONTRACT_TAMPERED`, `CANDIDATE_HAS_ACTIVE_APPLICATION`, `POSITION_OCCUPIED`, `RETRY_LIMIT_REACHED`, `CONFLICT`, `ORG_CYCLE` |
 | Resource | 404 | `NOT_FOUND` |

@@ -11,6 +11,9 @@ public sealed partial class UserAccount
 {
     public const int MinimumPasswordLength = 12;
 
+    // S-08. A bound keeps a huge payload from reaching the Argon2 hasher.
+    public const int MaximumPasswordLength = 128;
+
     public void Register(string email, string fullName)
     {
         UpdateProfile(fullName, email);

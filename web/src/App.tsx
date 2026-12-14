@@ -2,6 +2,7 @@ import { lazy, useEffect, useState } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { resume, signOut, type Profile } from './api/session'
 import { Login } from './screens/Login'
+import { ChangePassword } from './screens/ChangePassword'
 import { AreaPending } from './screens/AreaPending'
 import { AppShell } from './shell/AppShell'
 import { t } from './i18n/language'
@@ -92,6 +93,18 @@ export default function App() {
   async function handleSignOut() {
     await signOut()
     setProfile(null)
+  }
+
+  // S-08. A temporary password only opens the password-change sheet; the API refuses the
+  // business routes with PASSWORD_CHANGE_REQUIRED until it is replaced.
+  if (profile.mustChangePassword) {
+    return (
+      <ChangePassword
+        profile={profile}
+        onChanged={setProfile}
+        onSignedOut={() => setProfile(null)}
+      />
+    )
   }
 
   return (

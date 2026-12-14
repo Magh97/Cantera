@@ -82,14 +82,14 @@ No se identificaron hallazgos críticos.
 
 | ID | Sev. | Área | Hallazgo | Acción |
 | :--- | :--- | :--- | :--- | :--- |
-| S-01 | 🔴 Alto | Datos en reposo | Archivos sensibles sin cifrado; contradice `SECURITY.md` | P0 |
-| S-02 | 🔴 Alto | Datos en reposo | Salud y PII no identificatoria en claro en BD/backups | P0 |
-| S-03 | 🔴 Alto | Secretos / RLS | Credencial de owner en `appsettings.Production.json` legible por el servicio | P0 |
-| S-04 | 🔴 Alto | Secretos / Auth | Claves y credenciales de desarrollo/Compose aceptadas en Producción | P0 |
+| S-01 | 🔴 Alto | Datos en reposo | Archivos sensibles sin cifrado; contradice `SECURITY.md` | P0 — corregido |
+| S-02 | 🔴 Alto | Datos en reposo | Salud y PII no identificatoria en claro en BD/backups | P0 — corregido (PII residual G7) |
+| S-03 | 🔴 Alto | Secretos / RLS | Credencial de owner en `appsettings.Production.json` legible por el servicio | P0 — corregido |
+| S-04 | 🔴 Alto | Secretos / Auth | Claves y credenciales de desarrollo/Compose aceptadas en Producción | P0 — corregido |
 | S-05 | 🟠 Medio | Portal | Hash de CURP = SHA-256 sin pepper | P1 |
-| S-06 | 🟠 Medio | Sesión | Access token/portal token sin revocación inmediata; logout/reset revocan refresh pero no el access vigente | P1 |
+| S-06 | 🟠 Medio | Sesión | Access token/portal token sin revocación inmediata; logout/reset revocan refresh pero no el access vigente | P1 — corregido |
 | S-07 | 🟠 Medio | MFA | TOTP y challenge reutilizables dentro de su ventana | P1 |
-| S-08 | 🟠 Medio | Cuentas | `MustChangePassword` no se aplica; no hay cambio de contraseña propio; reset revoca refresh pero no access vigente | P1 |
+| S-08 | 🟠 Medio | Cuentas | `MustChangePassword` no se aplica; no hay cambio de contraseña propio; reset revoca refresh pero no access vigente | P1 — corregido |
 | S-09 | 🟠 Medio | OIDC | Descubrimiento/JWKS fetch desde issuer configurable sin restricción de red (SSRF del tenant admin) | P1 |
 | S-10 | 🟠 Medio | Salud | Trigger append-only de salud se bypassa con el GUC `app.allow_health_delete` | P1 |
 | S-11 | 🟠 Medio | Disponibilidad | Saturación de CPU a 100 VUs; sin límites en endpoints autenticados; pool de conexiones al límite | P1 |
@@ -98,7 +98,23 @@ No se identificaron hallazgos críticos.
 | S-14 | 🟢 Bajo | Web | Ticket OIDC y enlace de portal viajan en query string | Aceptado/P2 |
 | S-15 | 🟢 Bajo | Operación | Advertencia de DataProtection sin cifrado (no se encontró uso directo) | P2 |
 | S-16 | 🟢 Bajo | Cadena de suministro | Falta vigilancia automatizada periódica de vulnerabilidades en CI | P2 |
-| S-17 | 🟢 Bajo | Documentación | NFR-4.2 (Argon2 19 MiB/2) no coincide con implementación (64 MiB/3) | P2 |
+| S-17 | 🟢 Bajo | Documentación | NFR-4.2 (Argon2 19 MiB/2) no coincide con implementación (64 MiB/3) | P2 — corregido |
+
+### Estado de remediación (2026-12-14)
+
+Los P0 y los dos hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la misma ola; S-17 se alineó al fijar los parámetros reales. Cada fila tiene prueba automatizada.
+
+| ID | Cambio aplicado | Evidencia |
+| :--- | :--- | :--- |
+| S-03 | `ConnectionStrings:Owner` fuera de `appsettings.Production.json`; el worker tiene `--migrate`; instaladores y Compose ejecutan un job one-shot con owner antes de arrancar; API/worker solo con `cantera_app`; en Linux el backup lee el owner de `/etc/cantera/backup.env` (600) en vez de la unidad legible | `scripts/install.ps1`, `scripts/install.sh`, `docker-compose.yml`, `src/Cantera.Api/Program.cs`, `src/Cantera.Worker/Program.cs` |
+| S-04 | `StartupGuards` rechaza claves de firma conocidas/placeholder y `Password=cantera` fuera de Development; Compose exige `CANTERA_DB_PASSWORD`, `CANTERA_APP_PASSWORD`, `CANTERA_SIGNING_KEY`; `.env.example` y `scripts/docker-up.ps1`; instaladores rechazan la contraseña por defecto | `StartupGuardsTests` (7), Compose `config`, validación de scripts |
+| S-01 | `IFileCipher` + `AesFileCipher` (AES-256-GCM por tenant derivada del key ring, AAD con `storage_key`, prefijo `CTF1`, lectura de archivos previos en claro); `LocalFileStorage` cifra al escribir y descifra al leer | `FileEncryptionTests` (4) + `StorageTests` (4) |
+| S-02 | `ProtectedText` cifra en reposo texto, número (`num:v1:`) y notas/logs de salud; lectura descifra y tolera filas previas en claro; exportación y dashboard leen el valor descifrado | `Health` (26) + `HealthAtRestTests` + `HealthProcedureTests` (verificación de filas cifradas) |
+| S-06 | El guard valida que la familia del refresh token siga activa (`sid`); logout, reset y cambio de contraseña matan el access token en la siguiente petición; el token de portal incluye `access_id` y el guard valida identidad vigente | `PasswordLifecycleTests`, `UserAdministrationTests`, `PortalAccessTests` |
+| S-08 | `POST /auth/change-password`, `mustChangePassword` en `/auth/me`, `PASSWORD_CHANGE_REQUIRED` (403) en rutas de negocio, `AllowPasswordChange` en perfil/logout/cambio/MFA, UI forzada de cambio de contraseña, máximo 128 caracteres y validación en login/alta/invitación/cambio | `UserAdministrationTests`, `PasswordLifecycleTests`, `EndpointInventoryTests`, `ContractInventoryTests` |
+| S-17 | `NFR-4.2` fijado a Argon2id 64 MiB / 3 iteraciones / p=4 con prueba de parámetros del hasher | `PasswordHasherTests` |
+
+**Residual de S-02:** teléfono del candidato y domicilio/contacto de emergencia del perfil siguen en claro en la base (G7); los dumps `pg_dump` no se cifran por el producto (G5). El cifrado de archivos y salud depende de respaldar la clave fuera del host.
 
 ---
 
@@ -322,14 +338,14 @@ Al corte: 0 vulnerabilidades en NuGet (8 proyectos) y npm (web + landing). Exist
 | ID | Gap | Estado | Comentario del análisis |
 | :--- | :--- | :--- | :--- |
 | G1 | Sin antivirus en archivos | Abierto | Aceptable para LAN; para hosted o clientes con requisito, implementar ClamAV opcional. Combinar con S-12. |
-| G2 | Sin token binding/DPoP | Aceptado | Aceptable; mitigar con S-06 y vida corta de tokens. |
+| G2 | Sin token binding/DPoP | Aceptado | S-06 cerrado: el access token muere al revocar su familia; sigue sin atarse a IP/cliente. |
 | G3 | Sin doble control administrativo | Abierto | Un admin puede desactivar/borrar; añadir aprobación de segundo admin para acciones destructivas si >50 usuarios. |
 | G4 | Auditoría append-only sin hash-chain | Abierto | Un DBA puede borrar la tabla completa; añadir digest diario firmado fuera de BD. |
-| G5 | Cifrado de backups depende del cliente | Abierto | Ahora más relevante por S-01/S-02: sin cifrado de backups, los datos sensibles quedan expuestos. |
+| G5 | Cifrado de backups depende del cliente | Abierto | Los archivos viajan cifrados (S-01), pero el `pg_dump` lleva salud y PII legibles y la clave vive en el host; el disco/backup cifrado sigue siendo requisito contractual. |
 | G6 | Licencia offline burlable | Aceptado | Control comercial, no de seguridad (ADR-0005). La clave privada del vendor no está en el repo. |
-| G7 | Sin cifrado de campo para teléfono | Abierto | Extender a domicilio/contacto de emergencia/salud (S-02). |
+| G7 | Sin cifrado de campo para teléfono | Abierto (salud ya cifrada) | S-02 cifra respuestas, notas y logs de salud; quedan teléfono y domicilio/contacto de emergencia. |
 | G8 | Sin WAF/bot protection | Abierto (hosted) | Necesario en modo hospedado; el on-premise LAN no tiene superficie pública. |
-| G9 | Secretos SMTP/IMAP comparten host con la clave de aplicación | Aceptado | Con S-03, la credencial de owner también queda en el host; revisar el alcance de G9 y proteger archivos/secretos. |
+| G9 | Secretos SMTP/IMAP comparten host con la clave de aplicación | Aceptado | S-03 sacó la credencial de owner de la configuración del servicio; el owner sigue en el host para mantenimiento y el backup en archivo 600. |
 | — | G10 (servicio como owner) | **Cerrado** | `cantera_app` en dev/e2e/Compose/instaladores; verificado en WSL y paquete win-x64. |
 
 ---
@@ -356,6 +372,8 @@ Tomados de `docs/RIESGOS.md` y re-evaluados con el estado actual:
 ---
 
 ## 7. Respuestas concretas
+
+> Nota de estado: las respuestas de esta sección reflejan la foto del análisis al 2026-12-14 antes de la remediación. Para S-01–S-04, S-06, S-08 y S-17, ver **Estado de remediación** en la sección 4.
 
 **¿Está listo para producción?**  
 Para una instalación **on-premise en LAN controlada**, la base es sólida y los NFR están medidos; yo exigiría antes de datos reales los P0: S-01 (cifrado de archivos o corrección/aceptación formal), S-02 (salud/PII en reposo), S-03 (owner fuera de la configuración del servicio) y S-04 (prohibir secretos por defecto en Producción), más S-06/S-08 para ciclo de sesión/contraseña. Para **hosted multi-tenant en Internet**, no lo recomendaría aún: faltan S-03/S-04, WAF/proxy (G8), rate limiting en endpoints autenticados y revisión de S-09.

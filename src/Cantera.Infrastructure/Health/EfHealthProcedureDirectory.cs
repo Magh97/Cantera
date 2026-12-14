@@ -3,6 +3,7 @@ using Cantera.Application.Health;
 using Cantera.Domain.Common;
 using Cantera.Domain.Health;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.Infrastructure.Health;
@@ -16,7 +17,8 @@ public sealed class EfHealthProcedureDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
     IAuditWriter audit,
-    IClock clock) : IHealthProcedureDirectory
+    IClock clock,
+    ISecretProtector protector) : IHealthProcedureDirectory
 {
     private const int NoteLimit = 1000;
 
@@ -102,6 +104,7 @@ public sealed class EfHealthProcedureDirectory(
         EnsureOpen(procedure);
 
         var changed = new List<string>();
+        string? plainNote = null;
 
         if (!string.IsNullOrWhiteSpace(command.Priority))
         {
@@ -111,7 +114,8 @@ public sealed class EfHealthProcedureDirectory(
 
         if (!string.IsNullOrWhiteSpace(command.Notes))
         {
-            procedure.Notes = Required(command.Notes, "notes", NoteLimit);
+            plainNote = Required(command.Notes, "notes", NoteLimit);
+            procedure.Notes = ProtectedText.Protect(protector, plainNote);
             changed.Add("notes");
         }
 
@@ -138,7 +142,7 @@ public sealed class EfHealthProcedureDirectory(
             ProcedureId = procedure.Id,
             ActorId = actorId,
             Action = changed.Contains("assignedTo") ? "assigned" : "updated",
-            Note = string.IsNullOrWhiteSpace(command.Notes) ? null : procedure.Notes,
+            Note = plainNote is null ? null : ProtectedText.Protect(protector, plainNote),
             OccurredAt = now,
         });
 
@@ -182,7 +186,7 @@ public sealed class EfHealthProcedureDirectory(
         procedure.Status = HealthProcedureStatus.Attended;
         procedure.AttendedAt = now;
         procedure.AttendedBy = actorId;
-        procedure.Notes = text;
+        procedure.Notes = ProtectedText.Protect(protector, text);
 
         db.HealthProcedureLogs.Add(new HealthProcedureLog
         {
@@ -190,7 +194,7 @@ public sealed class EfHealthProcedureDirectory(
             ProcedureId = procedure.Id,
             ActorId = actorId,
             Action = "attended",
-            Note = text,
+            Note = ProtectedText.Protect(protector, text),
             OccurredAt = now,
         });
 
@@ -254,7 +258,7 @@ public sealed class EfHealthProcedureDirectory(
                     rule?.AlertText,
                     HealthWords.Procedure(row.Status),
                     HealthWords.Priority(row.Priority),
-                    row.Notes,
+                    ProtectedText.RevealNullable(protector, row.Notes),
                     row.AssignedTo,
                     row.AssignedTo is { } assigned ? users.GetValueOrDefault(assigned) : null,
                     row.OpenedAt,
@@ -287,7 +291,7 @@ public sealed class EfHealthProcedureDirectory(
             .Select(row => new HealthProcedureLogView(
                 row.Id,
                 row.Action,
-                row.Note,
+                ProtectedText.RevealNullable(protector, row.Note),
                 row.ActorId,
                 row.ActorId is { } actor ? users.GetValueOrDefault(actor) : null,
                 row.OccurredAt))

@@ -44,7 +44,8 @@ echo "Package: version ${VERSION:-unknown}, schema ${SCHEMA:-unknown}."
 if [[ "$CHECK_ONLY" == "1" ]]; then
     echo "Validation only. The install would:"
     echo "  create or refresh the runtime role cantera_app (NOSUPERUSER NOBYPASSRLS)"
-    echo "  write  $INSTALL_PATH/appsettings.Production.json"
+    echo "  apply the pending migrations with the owner connection"
+    echo "  write  $INSTALL_PATH/appsettings.Production.json (runtime connection only)"
     echo "  create $STORAGE, $BACKUPS and $(dirname "$LICENSE")"
     echo "  register $SERVICE_NAME and $WORKER_NAME for tenant $TENANT_SLUG"
     echo "  start the API and wait for https://localhost/api/v1/health/ready"
@@ -53,6 +54,11 @@ fi
 
 if [[ "$EUID" -ne 0 ]]; then
     echo "Run as root: sudo $0 $INSTALL_PATH" >&2
+    exit 1
+fi
+
+if [[ "$CONNECTION" =~ [Pp](assword|wd)=cantera(;|$) ]]; then
+    echo "The connection string uses the development database password. Set a unique password for the owner before installing." >&2
     exit 1
 fi
 
@@ -75,9 +81,9 @@ if [[ -z "$RUNTIME_PASSWORD" ]]; then
     RUNTIME_PASSWORD="$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
 fi
 
-# Create or refresh cantera_app before the service starts. The owner connection travels only in
-# the worker's environment; the installer never writes it to its own process or the unit files for
-# the application. The last line is the runtime connection string the API uses.
+# S-03. Create or refresh cantera_app and apply the pending migrations before the service starts.
+# The owner connection travels only in the worker's environment; it is removed before the API
+# starts and is never written to the service configuration or the world-readable unit files.
 RUNTIME_CONNECTION="$(ConnectionStrings__Default="$CONNECTION" CANTERA_RUNTIME_PASSWORD="$RUNTIME_PASSWORD" \
     "$WORKER" --ensure-runtime-role | tail -n1)"
 
@@ -86,14 +92,18 @@ if [[ "$RUNTIME_CONNECTION" != Host=* ]]; then
     exit 1
 fi
 
-echo "Runtime role cantera_app ready (NOSUPERUSER NOBYPASSRLS)."
+if ! ConnectionStrings__Default="$CONNECTION" "$WORKER" --migrate >/dev/null; then
+    echo "The worker could not apply the database migrations." >&2
+    exit 1
+fi
+
+echo "Runtime role cantera_app ready (NOSUPERUSER NOBYPASSRLS) and schema migrated."
 
 cat > "$INSTALL_PATH/appsettings.Production.json" <<JSON
 {
   "AllowedHosts": "cantera.local;localhost",
   "ConnectionStrings": {
-    "Default": "$RUNTIME_CONNECTION",
-    "Owner": "$CONNECTION"
+    "Default": "$RUNTIME_CONNECTION"
   },
   "Tls": {
     "Host": "cantera.local",
@@ -101,7 +111,7 @@ cat > "$INSTALL_PATH/appsettings.Production.json" <<JSON
     "CertificatePath": "$CERT",
     "CertificatePassword": "$CERT_PASSWORD"
   },
-  "Database": { "MigrateOnStart": true },
+  "Database": { "MigrateOnStart": false },
   "Tenant": { "Slug": "$TENANT_SLUG" },
   "Auth": { "SigningKey": "$CANTERA_SIGNING_KEY" },
   "Storage": { "Root": "$STORAGE" },
@@ -115,6 +125,16 @@ chown -R "$SERVICE_USER":"$SERVICE_USER" "$INSTALL_PATH"
 # private key. Only the service account and root read them.
 chmod 600 "$INSTALL_PATH/appsettings.Production.json"
 chmod 640 "$CERT"
+
+# The backup needs the owner to pg_dump, but the service units are world-readable. Keep that
+# credential in a root-only EnvironmentFile that systemd reads before dropping to the service user.
+mkdir -p /etc/cantera
+(
+    umask 077
+    printf 'ConnectionStrings__Default=%s\nStorage__Root=%s\n' "$CONNECTION" "$STORAGE" \
+        > /etc/cantera/backup.env
+)
+chmod 600 /etc/cantera/backup.env
 
 cat > "/etc/systemd/system/$SERVICE_NAME.service" <<UNIT
 [Unit]
@@ -168,8 +188,7 @@ Description=Cantera daily backup
 [Service]
 Type=oneshot
 Environment=ASPNETCORE_ENVIRONMENT=Production
-Environment=ConnectionStrings__Default=$CONNECTION
-Environment=Storage__Root=$STORAGE
+EnvironmentFile=/etc/cantera/backup.env
 Environment=CANTERA_BACKUP_DIR=$BACKUPS
 ExecStart=$INSTALL_PATH/scripts/backup.sh
 User=$SERVICE_USER

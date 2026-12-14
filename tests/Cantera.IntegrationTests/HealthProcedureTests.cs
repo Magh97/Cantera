@@ -86,6 +86,21 @@ public sealed class HealthProcedureTests : IClassFixture<PostgresFixture>
         Assert.Equal("attended", attendedBody.Log[^1].Action);
         Assert.Equal("Se revisó la alergia.", attendedBody.Log[^1].Note);
 
+        // S-02. The note and the log entry are sealed at rest and read back decrypted.
+        await using (var db = _fixture.CreateContext())
+        {
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+            var procedureRow = await db.HealthProcedures.AsNoTracking()
+                .SingleAsync(row => row.Id == procedure.Id);
+            Assert.StartsWith("enc:v1:", procedureRow.Notes, StringComparison.Ordinal);
+            Assert.DoesNotContain("Se revisó la alergia.", procedureRow.Notes, StringComparison.Ordinal);
+
+            var logRow = await db.HealthProcedureLogs.AsNoTracking()
+                .SingleAsync(row => row.ProcedureId == procedure.Id && row.Action == "attended");
+            Assert.StartsWith("enc:v1:", logRow.Note, StringComparison.Ordinal);
+            Assert.DoesNotContain("Se revisó la alergia.", logRow.Note, StringComparison.Ordinal);
+        }
+
         var again = await admin.PostAsJsonAsync(
             $"/api/v1/health/procedures/{procedure.Id}/attend",
             new { note = "Otra vez." },

@@ -137,6 +137,15 @@ paths:
         "200": { description: Access token, with the refresh cookie set }
         "401": { description: INVITATION_INVALID }
         "422": { description: VALIDATION_FAILED, password shorter than 12 characters }
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      summary: Change the signed-in password and revoke every other session
+      x-status: v2.2
+      responses:
+        "200": { description: New access token, with the refresh cookie set }
+        "401": { description: INVALID_CREDENTIALS or ACCOUNT_LOCKED }
+        "422": { description: VALIDATION_FAILED, password length or reuse }
   /auth/logout:
     post:
       tags: [Auth]
@@ -147,10 +156,10 @@ paths:
   /auth/me:
     get:
       tags: [Auth]
-      summary: Current user, roles and permissions
+      summary: Current user, roles, permissions and whether the password must be changed
       x-status: v0.1
       responses:
-        "200": { description: User profile }
+        "200": { description: User profile, including mustChangePassword }
 
   # ----------------------------------------------------------------- Users
   /users:

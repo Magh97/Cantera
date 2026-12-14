@@ -13,12 +13,9 @@ services:
     environment:
       POSTGRES_DB: cantera
       POSTGRES_USER: cantera
-      POSTGRES_PASSWORD: cantera
+      POSTGRES_PASSWORD: '${CANTERA_DB_PASSWORD:?Set CANTERA_DB_PASSWORD in .env}'
     volumes:
       - pgdata:/var/lib/postgresql
-      # The runtime role exists from the first start. The init script is idempotent; db-init below
-      # runs it again for a volume that predates this file.
-      - ./scripts/dev/app-role.sql:/docker-entrypoint-initdb.d/10-app-role.sql:ro
     # No host port: the app reaches it by service name and the host already runs its own
     # PostgreSQL for `dotnet run`. Use `docker compose exec db psql -U cantera` to look inside.
     healthcheck:
@@ -27,22 +24,45 @@ services:
       timeout: 3s
       retries: 20
 
-  # The runtime role, applied on every `up` so an older volume gains it too. The app and the
-  # dispatcher wait for this job to finish before they connect.
-  db-init:
-    image: postgres:18-alpine
+  # The runtime role is created or refreshed from the env password on every `up`. The role script
+  # is the worker's, so the password is not stored in a SQL file; db-role runs as the owner and
+  # leaves only the grants and default privileges for the migrations that follow.
+  db-role:
+    image: cantera:dev
+    build:
+      context: .
+      dockerfile: Dockerfile
     depends_on:
       db:
         condition: service_healthy
+    entrypoint: ['dotnet', '/app/worker/Cantera.Worker.dll']
+    command: ['--ensure-runtime-role']
     environment:
-      PGHOST: 'db'
-      PGPORT: '5432'
-      PGDATABASE: 'cantera'
-      PGUSER: 'cantera'
-      PGPASSWORD: 'cantera'
+      ConnectionStrings__Owner: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=${CANTERA_DB_PASSWORD:?Set CANTERA_DB_PASSWORD in .env}'
+      CANTERA_RUNTIME_PASSWORD: '${CANTERA_APP_PASSWORD:?Set CANTERA_APP_PASSWORD in .env}'
+      Storage__Root: '/app/storage'
     volumes:
-      - ./scripts/dev/app-role.sql:/role.sql:ro
-    command: ['psql', '--set', 'ON_ERROR_STOP=1', '--file', '/role.sql']
+      - storage:/app/storage
+
+  # S-03. The owner credential is used here, in a one-shot job, and nowhere in the app/worker
+  # service configuration. The runtime services only ever receive cantera_app.
+  db-migrate:
+    image: cantera:dev
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      db-role:
+        condition: service_completed_successfully
+    entrypoint: ['dotnet', '/app/worker/Cantera.Worker.dll']
+    command: ['--migrate']
+    environment:
+      ConnectionStrings__Owner: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=${CANTERA_DB_PASSWORD:?Set CANTERA_DB_PASSWORD in .env}'
+      Storage__Root: '/app/storage'
+    volumes:
+      - storage:/app/storage
 
   app:
     image: cantera:dev
@@ -52,12 +72,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      db-init:
+      db-role:
+        condition: service_completed_successfully
+      db-migrate:
         condition: service_completed_successfully
     environment:
-      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera_app;Password=cantera'
-      ConnectionStrings__Owner: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=cantera'
-      Auth__SigningKey: 'container-signing-key-change-me-0123456789abcdef'
+      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera_app;Password=${CANTERA_APP_PASSWORD:?Set CANTERA_APP_PASSWORD in .env}'
+      Auth__SigningKey: '${CANTERA_SIGNING_KEY:?Set CANTERA_SIGNING_KEY in .env}'
       Tls__CertificatePath: 'certs/cantera.local.pfx'
       Tls__CertificatePassword: 'cantera-dev'
       Tenant__Slug: 'acme'
@@ -65,7 +86,7 @@ services:
       # scripts/docker-up.ps1 turns this off for local exploration, like the e2e and perf harnesses
       # already do; a client or hosted installation keeps the default.
       Auth__MfaRequiredForAdministrators: '${CANTERA_MFA_REQUIRED_FOR_ADMINISTRATORS:-true}'
-      Database__MigrateOnStart: 'true'
+      Database__MigrateOnStart: 'false'
       Storage__Root: '/app/storage'
       # The allowlist is the host's decision, not the image's: a client reached by its LAN
       # address needs that address here, and a hosted tenant behind a proxy needs its name.
@@ -89,13 +110,15 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      db-init:
+      db-role:
+        condition: service_completed_successfully
+      db-migrate:
         condition: service_completed_successfully
       app:
         condition: service_healthy
     environment:
-      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera_app;Password=cantera'
-      Auth__SigningKey: 'container-signing-key-change-me-0123456789abcdef'
+      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera_app;Password=${CANTERA_APP_PASSWORD:?Set CANTERA_APP_PASSWORD in .env}'
+      Auth__SigningKey: '${CANTERA_SIGNING_KEY:?Set CANTERA_SIGNING_KEY in .env}'
       Tenant__Slug: 'acme'
       Storage__Root: '/app/storage'
     entrypoint: ['dotnet', '/app/worker/Cantera.Worker.dll']
@@ -153,6 +176,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      db-role:
+        condition: service_completed_successfully
+      db-migrate:
+        condition: service_completed_successfully
     entrypoint: ['dotnet', '/app/worker/Cantera.Worker.dll']
     command:
       - '--provision'
@@ -161,13 +188,13 @@ services:
       - '--email'
       - 'admin@acme.test'
       - '--password'
-      - 'Cantera.2026!'
+      - '${CANTERA_ADMIN_PASSWORD:-Cantera.2026!}'
       - '--name'
       - 'Administrador'
       - '--legal-name'
       - 'Acme, S.A. de C.V.'
     environment:
-      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=cantera'
+      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=${CANTERA_DB_PASSWORD:?Set CANTERA_DB_PASSWORD in .env}'
       Storage__Root: '/app/storage'
     volumes:
       - storage:/app/storage
@@ -187,6 +214,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      db-role:
+        condition: service_completed_successfully
+      db-migrate:
+        condition: service_completed_successfully
     entrypoint: ['dotnet', '/app/worker/Cantera.Worker.dll']
     command:
       - '--provision'
@@ -195,7 +226,7 @@ services:
       - '--email'
       - 'demo@cantera.test'
       - '--password'
-      - 'Cantera.2026!'
+      - '${CANTERA_DEMO_PASSWORD:-Cantera.2026!}'
       - '--name'
       - 'Administrador'
       - '--legal-name'
@@ -203,7 +234,7 @@ services:
       - '--host'
       - 'demo.localhost'
     environment:
-      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=cantera'
+      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=${CANTERA_DB_PASSWORD:?Set CANTERA_DB_PASSWORD in .env}'
       Storage__Root: '/app/storage'
     volumes:
       - storage:/app/storage
@@ -220,7 +251,7 @@ services:
       PGPORT: '5432'
       PGDATABASE: 'cantera'
       PGUSER: 'cantera'
-      PGPASSWORD: 'cantera'
+      PGPASSWORD: '${CANTERA_DB_PASSWORD:?Set CANTERA_DB_PASSWORD in .env}'
     volumes:
       - ./scripts/demo:/demo:ro
     command:

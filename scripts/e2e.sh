@@ -93,9 +93,11 @@ else
     echo "Docker Compose is not available; the directory spec will skip." >&2
 fi
 
+# S-03: the migrations were applied by --seed-catalogues (owner). The API service runs as
+# cantera_app and its environment carries no owner credential.
+unset ConnectionStrings__Owner
 export ConnectionStrings__Default="$APP_CONNECTION"
-export ConnectionStrings__Owner="$OWNER_CONNECTION"
-export Database__MigrateOnStart=true
+export Database__MigrateOnStart=false
 export Tenant__Slug="$SLUG"
 export License__Path="$LICENSE_PATH"
 export License__PublicKey="$(cat "$ROOT/scripts/license/dev-public.txt")"

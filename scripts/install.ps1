@@ -53,6 +53,16 @@ if (-not (Test-Path $manifestPath)) { throw "Not found: $manifestPath. The packa
 
 $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
 
+function Assert-NotDevelopmentPassword {
+    param([string] $Connection)
+
+    if ($Connection -match '(?i)(?:Password|Pwd)\s*=\s*"?cantera"?\s*(?:;|$)') {
+        throw 'The connection string uses the development database password. Set a unique password for the owner before installing.'
+    }
+}
+
+Assert-NotDevelopmentPassword -Connection $ConnectionString
+
 $certificate = if ([System.IO.Path]::IsPathRooted($CertificatePath)) { $CertificatePath } else { Join-Path $publish $CertificatePath }
 if (-not (Test-Path $certificate)) {
     throw "The certificate is not at $certificate. Install it before the service (OPERATIONS.md step 7)."
@@ -88,7 +98,8 @@ Write-Host "Package: version $($manifest.version), schema $($manifest.schema), r
 if ($ValidateOnly) {
     Write-Host 'Validation only. The install would:'
     Write-Host "  create or refresh the runtime role cantera_app (NOSUPERUSER NOBYPASSRLS)"
-    Write-Host "  write  $publish\appsettings.Production.json"
+    Write-Host "  apply the pending migrations with the owner connection"
+    Write-Host "  write  $publish\appsettings.Production.json (runtime connection only)"
     Write-Host "  create $storage, $backups and $(Split-Path $license -Parent)"
     Write-Host "  register $ServiceName (API) and $WorkerServiceName (worker) for tenant $TenantSlug"
     if (-not $SkipBackupTask) { Write-Host '  register the Cantera backup task (daily at 02:00)' }
@@ -96,9 +107,9 @@ if ($ValidateOnly) {
     return
 }
 
-# Create or refresh cantera_app before the service starts. The worker prints the runtime
-# connection string; the owner connection is passed only through its environment and is removed
-# before the API starts, so no child process inherits it.
+# S-03. Create or refresh cantera_app and apply the pending migrations before the service starts.
+# The owner connection is passed only through the worker environment and is removed before the API
+# starts, so no child process inherits it and it is never written to the service configuration.
 $previousConnection = $env:ConnectionStrings__Default
 $previousRuntimePassword = $env:CANTERA_RUNTIME_PASSWORD
 $runtimeConnection = $null
@@ -106,9 +117,13 @@ $runtimeConnection = $null
 try {
     $env:ConnectionStrings__Default = $ConnectionString
     $env:CANTERA_RUNTIME_PASSWORD = $RuntimePassword
+
     $output = & $worker '--ensure-runtime-role'
     if ($LASTEXITCODE -ne 0) { throw 'The worker could not create the runtime role cantera_app.' }
     $runtimeConnection = ($output | Select-Object -Last 1).Trim()
+
+    & $worker '--migrate' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'The worker could not apply the database migrations.' }
 }
 finally {
     $env:ConnectionStrings__Default = $previousConnection
@@ -119,7 +134,7 @@ if (-not $runtimeConnection -or -not $runtimeConnection.StartsWith('Host=')) {
     throw 'The worker did not return the runtime connection string.'
 }
 
-Write-Host 'Runtime role cantera_app ready (NOSUPERUSER NOBYPASSRLS).' -ForegroundColor Green
+Write-Host 'Runtime role cantera_app ready (NOSUPERUSER NOBYPASSRLS) and schema migrated.' -ForegroundColor Green
 
 foreach ($directory in @($storage, $backups, (Split-Path $license -Parent), (Join-Path $publish 'certs'))) {
     New-Item -ItemType Directory -Force -Path $directory | Out-Null
@@ -129,7 +144,6 @@ $configuration = [ordered]@{
     AllowedHosts      = 'cantera.local;localhost'
     ConnectionStrings = [ordered]@{
         Default = $runtimeConnection
-        Owner   = $ConnectionString
     }
     Tls               = [ordered]@{
         Host                = 'cantera.local'
@@ -137,7 +151,7 @@ $configuration = [ordered]@{
         CertificatePath     = $certificate
         CertificatePassword = $CertificatePassword
     }
-    Database          = [ordered]@{ MigrateOnStart = $true }
+    Database          = [ordered]@{ MigrateOnStart = $false }
     Tenant            = [ordered]@{ Slug = $TenantSlug }
     Auth              = [ordered]@{ SigningKey = $SigningKey }
     Storage           = [ordered]@{ Root = $storage }

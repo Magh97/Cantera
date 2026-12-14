@@ -22,7 +22,7 @@ public sealed record MfaTicketClaims(Guid UserId, Guid TenantId);
 public sealed record IssuedPortalSession(string AccessToken, int ExpiresInSeconds);
 
 /// <summary>V2-013. The candidate a valid portal token names, with the tenant the host must match.</summary>
-public sealed record PortalTicketClaims(Guid CandidateId, Guid TenantId);
+public sealed record PortalTicketClaims(Guid CandidateId, Guid TenantId, Guid AccessId);
 
 public interface ISessionTokens
 {
@@ -42,7 +42,7 @@ public interface ISessionTokens
     Task<MfaTicketClaims?> ValidateMfaTicketAsync(string? token, string scope);
 
     /// <summary>V2-013. Issues a twelve-hour portal bearer for one candidate. No account, no roles.</summary>
-    IssuedPortalSession IssuePortal(Guid candidateId, Guid tenantId);
+    IssuedPortalSession IssuePortal(Guid candidateId, Guid tenantId, Guid? accessId = null);
 
     /// <summary>V2-013. Validates a portal bearer; null when it is expired, altered or an internal token.</summary>
     Task<PortalTicketClaims?> ValidatePortalAsync(string? token);

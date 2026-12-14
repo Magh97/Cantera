@@ -5,6 +5,7 @@ export interface Profile {
   email: string
   fullName: string
   mfaEnabled: boolean
+  mustChangePassword: boolean
   roles: string[]
 }
 
@@ -168,6 +169,21 @@ export async function resume(): Promise<Profile | null> {
     forget()
     return null
   }
+}
+
+/**
+ * S-08. Replaces the signed-in account's password. The API revokes every other session family and
+ * answers a fresh one, so the caller keeps working without signing in again.
+ */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<Profile> {
+  const pair = await apiRequest<TokenPair>('/auth/change-password', {
+    method: 'POST',
+    token: accessToken,
+    body: { currentPassword, newPassword },
+  })
+
+  remember(pair)
+  return loadProfile()
 }
 
 async function loadProfile(): Promise<Profile> {

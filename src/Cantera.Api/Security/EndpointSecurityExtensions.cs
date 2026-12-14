@@ -48,4 +48,12 @@ public static class EndpointSecurityExtensions
         builder.WithMetadata(new AllowMfaEnrollmentAttribute());
         return builder;
     }
+
+    /// <summary>S-08: reachable while the account still carries a temporary password.</summary>
+    public static TBuilder AllowPasswordChange<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        builder.WithMetadata(new AllowPasswordChangeAttribute());
+        return builder;
+    }
 }

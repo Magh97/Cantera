@@ -4,6 +4,7 @@ using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
 using Cantera.Domain.Health;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.Infrastructure.Health;
@@ -17,7 +18,8 @@ public sealed class EfHealthRecordDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
     IHealthQuestionnaireDirectory questionnaires,
-    IClock clock) : IHealthRecordDirectory
+    IClock clock,
+    ISecretProtector protector) : IHealthRecordDirectory
 {
     public async Task<PortalHealthView> GetAsync(Guid candidateId, CancellationToken cancellationToken)
     {
@@ -117,6 +119,9 @@ public sealed class EfHealthRecordDirectory(
                 continue;
             }
 
+            var text = string.IsNullOrWhiteSpace(input?.TextValue) ? null : input.TextValue.Trim();
+            var number = input?.NumberValue;
+
             db.HealthAnswers.Add(new HealthAnswer
             {
                 TenantId = TenantId(),
@@ -124,8 +129,14 @@ public sealed class EfHealthRecordDirectory(
                 QuestionnaireId = questionnaire.Id,
                 QuestionId = question.Id,
                 OptionId = input?.OptionId,
-                TextValue = string.IsNullOrWhiteSpace(input?.TextValue) ? null : input.TextValue.Trim(),
-                NumberValue = input?.NumberValue,
+                // S-02. Free text is sealed as is; a number travels sealed in text_value because
+                // number_value is numeric and cannot hold a ciphertext. The read path decodes both.
+                TextValue = text is not null
+                    ? ProtectedText.Protect(protector, text)
+                    : number is not null
+                        ? ProtectedText.ProtectNumber(protector, number.Value)
+                        : null,
+                NumberValue = text is null && number is not null ? null : number,
                 BooleanValue = input?.BooleanValue,
                 SubmittedAt = submit ? now : null,
                 CreatedAt = now,
@@ -219,11 +230,20 @@ public sealed class EfHealthRecordDirectory(
             .Where(row => row.CandidateId == candidateId && row.QuestionnaireId == questionnaireId)
             .ToListAsync(cancellationToken);
 
-    private static PortalHealthView Build(
+    private PortalHealthView Build(
         HealthQuestionnaireView questionnaire,
         IReadOnlyList<HealthAnswer> answers)
     {
-        var inputs = answers
+        var decoded = answers.ToDictionary(
+            answer => answer.QuestionId,
+            answer =>
+            {
+                var (text, number) = ProtectedText.DecodeAnswer(protector, answer.TextValue, answer.NumberValue);
+                return new HealthAnswerView(
+                    answer.QuestionId, answer.OptionId, text, number, answer.BooleanValue);
+            });
+
+        var inputs = decoded.Values
             .Select(answer => new HealthAnswerInput(
                 answer.QuestionId,
                 answer.OptionId,
@@ -238,19 +258,11 @@ public sealed class EfHealthRecordDirectory(
         var questions = questionnaire.Questions
             .Select(question =>
             {
-                var answer = answers.SingleOrDefault(row => row.QuestionId == question.Id);
                 var state = states.GetValueOrDefault(question.Id);
 
                 return new PortalHealthQuestionView(
                     question,
-                    answer is null
-                        ? null
-                        : new HealthAnswerView(
-                            answer.QuestionId,
-                            answer.OptionId,
-                            answer.TextValue,
-                            answer.NumberValue,
-                            answer.BooleanValue),
+                    decoded.GetValueOrDefault(question.Id),
                     state?.Visible ?? true,
                     state?.Required ?? question.Required);
             })

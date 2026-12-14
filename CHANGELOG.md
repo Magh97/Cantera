@@ -4,6 +4,11 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 ## [Unreleased]
 
+### Security
+
+- P0 remediation from `docs/ANALISIS-SEGURIDAD.md`: S-03 keeps the owner credential out of the service configuration (worker `--migrate`, one-shot Compose job, installers migrate before start, Linux backup credential in root-only `/etc/cantera/backup.env`); S-04 refuses known/placeholder signing keys and the default database password outside Development and makes Compose secrets mandatory (`.env.example`, `scripts/docker-up.ps1`); S-01 encrypts stored files at rest with AES-256-GCM per tenant (`AesFileCipher`, `CTF1` prefix, legacy plaintext readable, `Secrets:PreviousKeys` rotation); S-02 encrypts health text/number answers, procedure notes and logs at rest (`ProtectedText`, `enc:v1:`/`num:v1:`, legacy rows readable).
+- Session and password lifecycle: S-06 makes every access token check that its refresh family is still live (logout, reset and password change revoke it on the next request) and ties portal tokens to the current access id (reissue, expiry and lock invalidate old tokens); S-08 adds `POST /auth/change-password`, exposes `mustChangePassword` in `GET /auth/me`, answers `PASSWORD_CHANGE_REQUIRED` (403) on business routes until a temporary password is replaced, forces the change screen in the SPA, and caps passwords at 128 characters. `NFR-4.2` now states the real Argon2id parameters (64 MiB / 3 / p=4) with a hasher assertion test.
+
 ### Added
 
 - The interface is bilingual (ESP / EN): a selector in the topbar and on the sign-in sheet stores the choice in the browser under `cantera.language` and reloads the surface, so every screen — the shell, login, home, requests, vacancies, candidates, health, interviews, notifications, times, reports, catalogs, organization, staff, audits, licensing, security, the candidate portal, the client submissions and the placements board — renders in one language at a time. Spanish is the default and preserves the existing copy; English is a full second pass with locale-aware dates and amounts (es-MX / en-US). The browser suite adds a language case and stays green in Chromium, Chrome, Firefox and WebKit at 55 cases.

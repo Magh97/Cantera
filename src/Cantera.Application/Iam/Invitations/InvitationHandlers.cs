@@ -45,6 +45,14 @@ public sealed class AcceptInvitationHandler(
                 field: "password");
         }
 
+        if (password.Length > UserAccount.MaximumPasswordLength)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed,
+                $"The password cannot exceed {UserAccount.MaximumPasswordLength} characters.",
+                field: "password");
+        }
+
         var now = clock.UtcNow;
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token.Trim()))).ToLowerInvariant();
         var invitation = await invitations.FindAsync(hash, cancellationToken);

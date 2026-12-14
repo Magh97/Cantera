@@ -65,8 +65,9 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 
 | Control | Implementation | Requirement |
 | :--- | :--- | :--- |
-| Authentication | Argon2id, uniform error, lockout with a fixed window | IAM-01, IAM-02 |
-| Session | 8 h access token, single-use refresh, family revocation on replay | IAM-07 |
+| Authentication | Argon2id (64 MiB, 3 iterations), 12 to 128 character passwords, uniform error, lockout with a fixed window | IAM-01, IAM-02 |
+| Session | 8 h access token whose refresh family must still be live on every request (S-06: logout, reset and password change revoke it at once); single-use refresh; family revocation on replay; a temporary password only reaches the profile, sign-out, MFA enrollment and the password change (S-08) | IAM-07 |
+| Portal session | Portal token signed with the access id of its link; reissuing the link, expiring or locking the identity stops the old token at once (S-06) | V2-013 |
 | Authorization | Endpoint metadata resolved against the permission matrix; an inventory test fails on a route without a role | IAM-05 |
 | Tenancy | Session-derived tenant, `set local`, RLS | TEN-04 |
 | Input validation | One validator per request, allow list, length caps | All |
@@ -80,7 +81,7 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Control | Implementation |
 | :--- | :--- |
 | Encryption in transit | TLS for HTTP, IMAP and SMTP where the server supports it |
-| Encryption at rest | Secrets encrypted per tenant with an application key; file bytes encrypted with a per-tenant key; the database volume relies on the client's disk encryption |
+| Encryption at rest | Secrets encrypted per tenant with AES-256-GCM; file bytes encrypted with AES-256-GCM and a per-tenant key derived from the same key ring (`Secrets:Key` / `Auth:SigningKey` and `Secrets:PreviousKeys`), with the storage key and tenant as associated data; health free text, numeric answers and procedure notes/logs encrypted per row (`enc:v1:` / `num:v1:`); rows written before encryption stay readable. The database volume, candidate phone and profile address/emergency contact rely on the client's disk encryption (G5, G7) |
 | Minimisation | The roster holds no salary, no national ID, no home address; the candidate holds only what the process needs |
 | Retention | 24 months default, per-tenant override, sweep with a report |
 | Erasure | Anonymisation that keeps the decision history with an anonymous actor |
@@ -89,7 +90,7 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Backups | Dump plus files; the runbook states what is inside and where it goes |
 | Health logs | V2-040. The health access and procedure logs are append-only: the trigger refuses UPDATE and DELETE for every request. Only a tenant deletion and the browser suite's reset raise the flag `app.allow_health_delete` for the DELETE they perform; a request never sets it |
 
-**Rotating the data key (V2-025).** Generate a new `Secrets:Key`, move the current one to `Secrets:PreviousKeys` and restart the API. Reads continue because the protector tries the primary key and then the previous ones; every candidate profile written after the restart is protected with the new key. Keep the previous key until the profiles and invitation secrets have been written again, then remove it. A lost key makes its rows unreadable: back it up with the same care as the database.
+**Rotating the data key (V2-025, S-01, S-02).** Generate a new `Secrets:Key`, move the current one to `Secrets:PreviousKeys` and restart the API. Reads continue because the secret protector, the file cipher and the protected health values try the primary key and then the previous ones; every candidate profile, stored file and health value written after the restart uses the new key. Files already on disk stay readable with the old key and are re-encrypted only if they are written again, so keep the previous key until the storage files and rows have been rewritten or until a separate re-encryption job runs, then remove it. A lost key makes its rows and files unreadable: back it up with the same care as the database, and never inside the database dump.
 
 ### 3.5 Human
 
@@ -110,9 +111,9 @@ Open on purpose, each with the date and the trigger that closes it.
 | G2 | No token binding or DPoP | A stolen bearer token works from any IP | Not planned; revisit if a hosted tenant requires it |
 | G3 | No dual control on destructive administrator actions | One administrator can deactivate users and erase candidates | v1.1, on the first client with more than 50 users |
 | G4 | Audit log is append-only but not hash-chained | A DBA can delete the whole table, not edit one row unnoticed | v1.1 adds a daily digest signed and stored outside the database |
-| G5 | Backup encryption depends on the client's disk | A stolen backup drive is readable | The runbook requires an encrypted volume; the product does not enforce it |
+| G5 | Backup encryption depends on the client's disk | Storage files travel encrypted (S-01), but the `pg_dump` carries health values and PII fields readable and the key ring lives on the host | The runbook requires an encrypted volume; the product does not encrypt the dump or enforce it |
 | G6 | Licence validation is offline and bypassable | A determined customer can patch the binary | Never closed; it is a commercial control, not a security boundary (ADR-0005) |
-| G7 | No field-level encryption for candidate phone | A database read exposes phones | v1.1 if a client requires it |
+| G7 | No field-level encryption for candidate phone and profile address/emergency contact | A database read exposes those fields; health answers, notes and logs are encrypted (S-02) | v1.1 if a client requires it |
 | G8 | No WAF or bot protection | The single-tenant install has no public surface; the hosted mode relies on the proxy | Hosted mode only, with the provider's WAF |
 | G9 | SMTP and IMAP secrets share the host with the application key | Root on the host reads both | Accepted for on-premise; hosted mode uses a managed secret store |
 

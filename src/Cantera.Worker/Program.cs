@@ -53,6 +53,12 @@ if (options.EnsureRuntimeRole)
     return;
 }
 
+if (options.Migrate)
+{
+    await MigrateAsync();
+    return;
+}
+
 if (options.Worker)
 {
     await RunWorkerAsync(options.Slug);
@@ -71,6 +77,7 @@ Console.WriteLine("Export a tenant with: --export-tenant <slug> [--output <zip>]
 Console.WriteLine("Delete a tenant with: --delete-tenant <slug> --confirm <slug>");
 Console.WriteLine("Repair the catalogues of an existing tenant with: --seed-catalogues --slug <slug>");
 Console.WriteLine("Create or refresh the runtime role with: --ensure-runtime-role (password in CANTERA_RUNTIME_PASSWORD)");
+Console.WriteLine("Apply the pending migrations as the owner with: --migrate");
 
 /// <summary>
 /// T-106 and NOT-02. The outbox dispatcher: one scope per pass so the tenant binding and the
@@ -399,6 +406,33 @@ static async Task EnsureRuntimeRoleAsync()
     Console.WriteLine(runtime.ConnectionString);
 }
 
+/// <summary>
+/// S-03. Applies the pending migrations with the owner connection, before the API service starts.
+/// The API service itself is configured with the runtime role only, so the owner credential never
+/// sits in the file the service account reads. The installer or the one-shot Compose job calls
+/// this with the owner in the environment.
+/// </summary>
+static async Task MigrateAsync()
+{
+    var configuration = BuildAdminConfiguration("acme");
+
+    if (string.IsNullOrWhiteSpace(configuration.GetConnectionString("Default")))
+    {
+        throw new InvalidOperationException(
+            "ConnectionStrings__Owner is not set. Export the owner connection before --migrate.");
+    }
+
+    var services = new ServiceCollection();
+    services.AddInfrastructure(configuration);
+    await using var provider = services.BuildServiceProvider();
+
+    await using var scope = provider.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<CanteraDbContext>();
+
+    await db.Database.MigrateAsync();
+    Console.WriteLine("Schema migrated.");
+}
+
 static async Task ProvisionAsync(ProvisionOptions provision)
 {
     var baseConfiguration = BuildConfiguration(provision.Slug);
@@ -566,6 +600,11 @@ static WorkerOptions Parse(string[] arguments)
         return new WorkerOptions(null, null, false, slug ?? "acme", EnsureRuntimeRole: true);
     }
 
+    if (arguments.Contains("--migrate"))
+    {
+        return new WorkerOptions(null, null, false, slug ?? "acme", Migrate: true);
+    }
+
     if (arguments.Contains("--worker"))
     {
         return new WorkerOptions(null, null, true, slug ?? "acme");
@@ -597,7 +636,8 @@ internal sealed record WorkerOptions(
     string Slug,
     PlatformOptions? Platform = null,
     bool BackfillEvents = false,
-    bool EnsureRuntimeRole = false);
+    bool EnsureRuntimeRole = false,
+    bool Migrate = false);
 
 internal sealed record PlatformOptions(string Action, string Slug, string? Confirm, string? Output);
 

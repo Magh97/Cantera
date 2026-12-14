@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.ResponseCompression;
 using Cantera.Api.Security;
 using Cantera.Application.Iam.Login;
 using Cantera.Application.Iam.Logout;
+using Cantera.Application.Iam.Profile;
 using Cantera.Application.Iam.Refresh;
 using Cantera.Api.Json;
 using Cantera.Application.Abstractions;
@@ -163,6 +164,7 @@ builder.Services.AddScoped<LoginHandler>();
 builder.Services.AddScoped<RefreshSessionHandler>();
 builder.Services.AddScoped<AcceptInvitationHandler>();
 builder.Services.AddScoped<LogoutHandler>();
+builder.Services.AddScoped<ChangePasswordHandler>();
 builder.Services.AddScoped<CurrentSession>();
 builder.Services.AddScoped<CurrentPortalSession>();
 builder.Services.AddHttpContextAccessor();
@@ -314,12 +316,12 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 // The bearer is validated with the key that signed it. `MapInboundClaims` stays off so the
 // claims keep the names the issuer wrote (sub, tenant_id, sid) instead of the long SOAP URIs.
+// S-04: a known development key or the default database password refuses to boot in Production.
 var signingKey = builder.Configuration["Auth:SigningKey"];
-if (string.IsNullOrWhiteSpace(signingKey) || signingKey.Length < 32)
-{
-    throw new InvalidOperationException(
-        "Auth:SigningKey is missing or shorter than 32 characters. Set Auth__SigningKey on the host.");
-}
+StartupGuards.EnsureUsable(
+    signingKey,
+    builder.Configuration.GetConnectionString("Default"),
+    builder.Environment.IsDevelopment());
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -333,7 +335,7 @@ builder.Services
             ValidateAudience = true,
             ValidAudience = builder.Configuration["Auth:Audience"] ?? "cantera-api",
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey!)),
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromSeconds(30),
             NameClaimType = "email",
@@ -386,13 +388,26 @@ await EnsureSchemaIsNotAheadAsync(app);
 
 if (app.Configuration.GetValue("Database:MigrateOnStart", false))
 {
-    // The runtime connection is the application role, which is not the owner and does not bypass
-    // the tenant policy. Applying DDL and reading the migration history as that role would either
-    // fail or run around RLS, so the one migration step uses the owner connection.
-    var owner = app.Configuration.GetConnectionString("Owner")
-        ?? app.Configuration.GetConnectionString("Default")
-        ?? throw new InvalidOperationException(
-            "ConnectionStrings:Owner and ConnectionStrings:Default are both unset; nothing can migrate.");
+    // S-03. The runtime connection is the application role, which is not the owner and does not
+    // bypass the tenant policy. Applying DDL and reading the migration history as that role would
+    // either fail or run around RLS, so the migration step needs the owner connection. The
+    // installers apply migrations with the worker before starting this service and keep the owner
+    // credential out of this file; a Production start with MigrateOnStart and no Owner is refused.
+    var owner = app.Configuration.GetConnectionString("Owner");
+
+    if (string.IsNullOrWhiteSpace(owner))
+    {
+        if (!app.Environment.IsDevelopment())
+        {
+            throw new InvalidOperationException(
+                "Database:MigrateOnStart needs ConnectionStrings:Owner outside Development. " +
+                "Apply migrations with the worker --migrate and keep MigrateOnStart off.");
+        }
+
+        owner = app.Configuration.GetConnectionString("Default")
+            ?? throw new InvalidOperationException(
+                "ConnectionStrings:Owner and ConnectionStrings:Default are both unset; nothing can migrate.");
+    }
 
     var options = new DbContextOptionsBuilder<CanteraDbContext>()
         .UseNpgsql(owner)

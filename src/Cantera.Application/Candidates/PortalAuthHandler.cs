@@ -25,7 +25,7 @@ public sealed class PortalAuthHandler(
         }
 
         var candidateId = await identities.VerifyAsync(accessId, curp, cancellationToken);
-        var session = sessions.IssuePortal(candidateId, tenantId);
+        var session = sessions.IssuePortal(candidateId, tenantId, accessId);
 
         return new PortalAuthResult(session.AccessToken, session.ExpiresInSeconds);
     }

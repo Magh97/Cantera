@@ -101,10 +101,26 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
     /// V2-013. A twelve-hour bearer for one candidate, with the portal audience. It is not an
     /// account token: no email, no roles and no refresh; the portal guard is the only reader.
     /// </summary>
-    public IssuedPortalSession IssuePortal(Guid candidateId, Guid tenantId)
+    public IssuedPortalSession IssuePortal(Guid candidateId, Guid tenantId, Guid? accessId = null)
     {
         var minutes = ReadInt(configuration["Portal:SessionMinutes"], 720);
         var now = clock.UtcNow;
+
+        var claims = new List<Claim>
+        {
+            new("sub", candidateId.ToString("D")),
+            new("tenant_id", tenantId.ToString("D")),
+            new("scope", PortalScope),
+            new("jti", Guid.CreateVersion7().ToString("D")),
+        };
+
+        // S-06. Production signs the link's access id; reissuing the link changes it and the old
+        // token stops matching the identity row. The optional parameter keeps test helpers that
+        // mint a bare portal token working (those tokens carry no access id).
+        if (accessId is { } id && id != Guid.Empty)
+        {
+            claims.Add(new Claim("access_id", id.ToString("D")));
+        }
 
         var descriptor = new SecurityTokenDescriptor
         {
@@ -113,13 +129,7 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
             IssuedAt = now.UtcDateTime,
             NotBefore = now.UtcDateTime,
             Expires = now.AddMinutes(minutes).UtcDateTime,
-            Subject = new ClaimsIdentity(
-            [
-                new Claim("sub", candidateId.ToString("D")),
-                new Claim("tenant_id", tenantId.ToString("D")),
-                new Claim("scope", PortalScope),
-                new Claim("jti", Guid.CreateVersion7().ToString("D")),
-            ]),
+            Subject = new ClaimsIdentity(claims),
             SigningCredentials = new SigningCredentials(
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKey())),
                 SecurityAlgorithms.HmacSha256),
@@ -158,7 +168,14 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
             return null;
         }
 
-        return new PortalTicketClaims(candidateId, tenantId);
+        var accessId = Guid.Empty;
+        if (result.Claims.TryGetValue("access_id", out var rawAccess)
+            && Guid.TryParse(rawAccess?.ToString(), out var parsedAccess))
+        {
+            accessId = parsedAccess;
+        }
+
+        return new PortalTicketClaims(candidateId, tenantId, accessId);
     }
 
     private TokenValidationParameters TicketValidation() => new()

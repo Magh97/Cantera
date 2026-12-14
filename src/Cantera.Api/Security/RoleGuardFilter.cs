@@ -56,7 +56,12 @@ public sealed class RoleGuardFilter(
             return Refusal(http, ErrorCodes.Unauthorized, "The token does not identify an account.");
         }
 
-        var user = await directory.FindSessionUserAsync(userId, tenantId, http.RequestAborted);
+        var familyId = Guid.TryParse(http.User.FindFirst("sid")?.Value, out var parsedFamily)
+            ? parsedFamily
+            : (Guid?)null;
+
+        var user = await directory.FindSessionUserAsync(
+            userId, tenantId, http.RequestAborted, familyId);
 
         if (user is null || !user.Active)
         {
@@ -98,6 +103,17 @@ public sealed class RoleGuardFilter(
             {
                 return Refusal(http, ErrorCodes.Unauthorized, "This ticket is not a session.");
             }
+        }
+
+        // S-08. A temporary password is a credential the administrator knows: it buys the
+        // profile, the password change and the way out, not the business routes.
+        if (user.MustChangePassword
+            && endpoint?.Metadata.GetMetadata<AllowPasswordChangeAttribute>() is null)
+        {
+            return Refusal(
+                http,
+                ErrorCodes.PasswordChangeRequired,
+                "The password must be changed before using the system.");
         }
 
         if (requirement is not null && !requirement.Roles.Any(user.Roles.Contains))

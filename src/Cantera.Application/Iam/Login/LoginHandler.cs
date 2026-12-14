@@ -45,6 +45,14 @@ public sealed class LoginHandler(
             throw new DomainException(ErrorCodes.InvalidCredentials, "Email and password are required.");
         }
 
+        // S-08. An oversized password is refused before the hasher sees it; a fixed dummy verify
+        // keeps the refusal time in line with a wrong password.
+        if (password.Length > UserAccount.MaximumPasswordLength)
+        {
+            await passwords.VerifyAsync(null, "oversized-password", cancellationToken);
+            throw new DomainException(ErrorCodes.InvalidCredentials, "The credentials are not valid.");
+        }
+
         var now = clock.UtcNow;
         var user = await identity.FindByEmailAsync(email, cancellationToken);
 
