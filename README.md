@@ -104,6 +104,7 @@ Open items: the e-signature provider if a client requires one, the uptime target
 | [`UI.md`](docs/UI.md) | Every screen and its empty, error and edge states |
 | [`DESIGN-SYSTEM.md`](docs/DESIGN-SYSTEM.md) | Tokens, motion, prohibitions, voice |
 | [`SECURITY.md`](docs/SECURITY.md) | Threats, controls and the declared gaps |
+| [`ANALISIS-SEGURIDAD.md`](docs/ANALISIS-SEGURIDAD.md) | Security and risk review of 2026-12-14: findings, evidence, prioritized fixes and answers |
 | [`FLOWS.md`](docs/FLOWS.md) | The flows that carry correctness, with their failure paths |
 | [`SPEC.md`](docs/SPEC.md) | Business rules, validations, error scenarios, testing |
 | [`TRACEABILITY.md`](docs/TRACEABILITY.md) | Requirement to endpoint to table to test, both directions |
