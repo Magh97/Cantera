@@ -13,7 +13,7 @@ uses.
 | `scripts/demo/seed.sql` | Resets only the demo tenant's transactional rows and rebuilds the curated dataset with dates relative to today. |
 | `scripts/demo/role.sql` | Creates the runtime role `cantera_app`: `NOSUPERUSER NOBYPASSRLS`, with table and sequence grants. |
 | `scripts/demo/refresh.ps1` | Local: provisions if asked, then runs `role.sql` + `seed.sql`. |
-| `docker-compose.yml` | `demo-provision` (one shot) and `demo-seed` (daily loop), both behind the `demo` profile. |
+| `docker-compose.yml` | `demo-provision` (one shot) and `demo-seed` (daily loop), both behind the `demo` profile. The `db` service creates `cantera_app` on every start (`db-init`), and the app and worker connect as it. |
 
 ## 2. One-time setup
 

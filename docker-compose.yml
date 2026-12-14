@@ -16,6 +16,9 @@ services:
       POSTGRES_PASSWORD: cantera
     volumes:
       - pgdata:/var/lib/postgresql
+      # The runtime role exists from the first start. The init script is idempotent; db-init below
+      # runs it again for a volume that predates this file.
+      - ./scripts/dev/app-role.sql:/docker-entrypoint-initdb.d/10-app-role.sql:ro
     # No host port: the app reaches it by service name and the host already runs its own
     # PostgreSQL for `dotnet run`. Use `docker compose exec db psql -U cantera` to look inside.
     healthcheck:
@@ -23,6 +26,23 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  # The runtime role, applied on every `up` so an older volume gains it too. The app and the
+  # dispatcher wait for this job to finish before they connect.
+  db-init:
+    image: postgres:18-alpine
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: 'db'
+      PGPORT: '5432'
+      PGDATABASE: 'cantera'
+      PGUSER: 'cantera'
+      PGPASSWORD: 'cantera'
+    volumes:
+      - ./scripts/dev/app-role.sql:/role.sql:ro
+    command: ['psql', '--set', 'ON_ERROR_STOP=1', '--file', '/role.sql']
 
   app:
     image: cantera:dev
@@ -32,8 +52,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
     environment:
-      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=cantera'
+      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera_app;Password=cantera'
+      ConnectionStrings__Owner: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=cantera'
       Auth__SigningKey: 'container-signing-key-change-me-0123456789abcdef'
       Tls__CertificatePath: 'certs/cantera.local.pfx'
       Tls__CertificatePassword: 'cantera-dev'
@@ -66,10 +89,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
       app:
         condition: service_healthy
     environment:
-      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera;Password=cantera'
+      ConnectionStrings__Default: 'Host=db;Port=5432;Database=cantera;Username=cantera_app;Password=cantera'
       Auth__SigningKey: 'container-signing-key-change-me-0123456789abcdef'
       Tenant__Slug: 'acme'
       Storage__Root: '/app/storage'

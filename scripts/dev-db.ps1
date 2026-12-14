@@ -20,12 +20,28 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+$roleSql = Join-Path $PSScriptRoot 'dev/app-role.sql'
+
+# The runtime role is part of the development database: the API and the worker connect as it and
+# the tenant policy is enforced. The owner (`cantera`) keeps running migrations and provisioning.
+function Set-AppRole {
+    if (-not (Test-Path $roleSql)) { throw "The runtime role script is missing: $roleSql" }
+
+    docker cp $roleSql "${ContainerName}:/tmp/cantera-app-role.sql" | Out-Null
+    docker exec $ContainerName psql --username cantera --dbname cantera `
+        --set ON_ERROR_STOP=1 --file /tmp/cantera-app-role.sql | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'The runtime role could not be created.' }
+
+    Write-Host 'Runtime role cantera_app ready (NOSUPERUSER NOBYPASSRLS).' -ForegroundColor Green
+}
+
 if ($Recreate) {
     docker rm --force $ContainerName 2>$null | Out-Null
 }
 
 $running = docker ps --filter "name=^/$ContainerName$" --filter 'status=running' --format '{{.Names}}'
 if ($running -eq $ContainerName) {
+    Set-AppRole
     Write-Host "PostgreSQL is already running in $ContainerName." -ForegroundColor Green
     return
 }
@@ -59,4 +75,6 @@ for ($attempt = 0; $attempt -lt 30; $attempt++) {
 
 if (-not $ready) { throw 'PostgreSQL did not become ready within 30 seconds.' }
 
-Write-Host 'Ready: Host=localhost;Port=5432;Database=cantera;Username=cantera' -ForegroundColor Green
+Set-AppRole
+
+Write-Host "Ready: owner cantera, runtime cantera_app (Host=localhost;Port=$Port;Database=cantera)" -ForegroundColor Green

@@ -22,7 +22,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$connection = 'Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera'
+$ownerConnection = 'Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera'
+$appConnection = 'Host=localhost;Port=5432;Database=cantera;Username=cantera_app;Password=cantera'
 $compose = Join-Path $root 'docker-compose.yml'
 
 # Compose writes progress to stderr; with Stop preference PowerShell turns that into a
@@ -51,7 +52,7 @@ finally {
 }
 
 Write-Host 'Repairing the catalogues the flows read...' -ForegroundColor Cyan
-$env:ConnectionStrings__Default = $connection
+$env:ConnectionStrings__Default = $ownerConnection
 & dotnet run --project (Join-Path $root 'src/Cantera.Worker') --no-build -- --seed-catalogues --slug $Slug
 if ($LASTEXITCODE -ne 0) { throw 'The catalogue seed failed.' }
 
@@ -62,13 +63,22 @@ if ($LASTEXITCODE -ne 0) {
     throw 'The suite could not clear the rows of its earlier runs. Is cantera-postgres up?'
 }
 
+# The browser suite also exercises the tenant policy: the API runs as cantera_app, not as the owner.
+Write-Host 'Applying the runtime role...' -ForegroundColor Cyan
+$role = Join-Path $PSScriptRoot 'dev/app-role.sql'
+& cmd /c "docker exec -i cantera-postgres psql -U cantera -d cantera -v ON_ERROR_STOP=1 < `"$role`""
+if ($LASTEXITCODE -ne 0) {
+    throw 'The runtime role could not be applied. Is cantera-postgres up?'
+}
+
 # T-138: a real issuer for the directory spec. The oidc profile is not part of the product; the
 # suite brings it up, waits for discovery and stops it at the end.
 Write-Host 'Starting the real directory (Keycloak, oidc profile)...' -ForegroundColor Cyan
 if ((Invoke-OidcCompose @('up', '-d', 'keycloak')) -ne 0) { throw 'Keycloak could not start.' }
 
 Write-Host 'Starting the API on https://cantera.local:7080...' -ForegroundColor Cyan
-$env:ConnectionStrings__Default = $connection
+$env:ConnectionStrings__Default = $appConnection
+$env:ConnectionStrings__Owner = $ownerConnection
 # The suite owns this database; applying the migrations keeps a new schema (tenant_host) present
 # without a separate step before the browser starts.
 $env:Database__MigrateOnStart = 'true'

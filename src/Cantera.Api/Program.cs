@@ -386,8 +386,20 @@ await EnsureSchemaIsNotAheadAsync(app);
 
 if (app.Configuration.GetValue("Database:MigrateOnStart", false))
 {
-    await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<CanteraDbContext>().Database.MigrateAsync();
+    // The runtime connection is the application role, which is not the owner and does not bypass
+    // the tenant policy. Applying DDL and reading the migration history as that role would either
+    // fail or run around RLS, so the one migration step uses the owner connection.
+    var owner = app.Configuration.GetConnectionString("Owner")
+        ?? app.Configuration.GetConnectionString("Default")
+        ?? throw new InvalidOperationException(
+            "ConnectionStrings:Owner and ConnectionStrings:Default are both unset; nothing can migrate.");
+
+    var options = new DbContextOptionsBuilder<CanteraDbContext>()
+        .UseNpgsql(owner)
+        .Options;
+
+    await using var migration = new CanteraDbContext(options);
+    await migration.Database.MigrateAsync();
 }
 else
 {

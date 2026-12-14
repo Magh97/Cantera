@@ -88,5 +88,5 @@ jobs:
 
       - name: End to end
         env:
-          ConnectionStrings__Default: Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera
+          ConnectionStrings__Owner: Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera
         run: ./scripts/e2e.sh

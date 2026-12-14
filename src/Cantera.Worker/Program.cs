@@ -200,7 +200,7 @@ static async Task RunWorkerAsync(string slug)
 /// </summary>
 static async Task SeedCataloguesAsync(string slug)
 {
-    var configuration = BuildConfiguration(slug);
+    var configuration = BuildAdminConfiguration(slug);
 
     var services = new ServiceCollection();
     services.AddInfrastructure(configuration);
@@ -321,7 +321,7 @@ static async Task ProvisionAsync(ProvisionOptions provision)
 {
     var baseConfiguration = BuildConfiguration(provision.Slug);
     var connection = string.IsNullOrWhiteSpace(provision.ConnectionString)
-        ? baseConfiguration.GetConnectionString("Default")
+        ? baseConfiguration.GetConnectionString("Owner") ?? baseConfiguration.GetConnectionString("Default")
         : provision.ConnectionString;
 
     if (string.IsNullOrWhiteSpace(connection))
@@ -364,7 +364,7 @@ static async Task ProvisionAsync(ProvisionOptions provision)
 
 static async Task RunPlatformAsync(PlatformOptions platform)
 {
-    var configuration = BuildConfiguration(platform.Slug);
+    var configuration = BuildAdminConfiguration(platform.Slug);
 
     if (string.IsNullOrWhiteSpace(configuration.GetConnectionString("Default")))
     {
@@ -415,6 +415,30 @@ static IConfiguration BuildConfiguration(string? slug)
         .AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Tenant:Slug"] = slug,
+        })
+        .Build();
+}
+
+/// <summary>
+/// Provisioning, the catalogue repair and the export/delete commands run before a tenant is bound:
+/// they create schema, tenants or roles. When the package configures an owner connection they use
+/// it, so the command is not stopped by the tenant policy; the dispatcher keeps the runtime role.
+/// </summary>
+static IConfiguration BuildAdminConfiguration(string slug)
+{
+    var baseConfiguration = BuildConfiguration(slug);
+    var owner = baseConfiguration.GetConnectionString("Owner");
+
+    if (string.IsNullOrWhiteSpace(owner))
+    {
+        return baseConfiguration;
+    }
+
+    return new ConfigurationBuilder()
+        .AddConfiguration(baseConfiguration)
+        .AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Default"] = owner,
         })
         .Build();
 }

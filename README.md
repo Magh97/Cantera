@@ -127,7 +127,7 @@ python .agents/skills/docs-pipeline/scripts/run-all.py .
 # Anti-slop: the prohibitions in DESIGN-SYSTEM.md section 11
 python scripts/check-slop.py .
 
-# Backend: 527 cases (441 integration, 84 unit, 2 contract)
+# Backend: 533 cases (447 integration, 84 unit, 2 contract)
 dotnet test tests/Cantera.UnitTests/Cantera.UnitTests.csproj
 dotnet test tests/Cantera.ContractTests/Cantera.ContractTests.csproj
 powershell -ExecutionPolicy Bypass -File .\scripts\test-integration.ps1

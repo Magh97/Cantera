@@ -2,8 +2,9 @@
 # Runs the browser suite against a real API and a real database. The twin of e2e.ps1
 # for Linux and CI.
 #
-# Prerequisites: PostgreSQL reachable at ConnectionStrings__Default, and
-# `npx playwright install chromium` in web/.
+# Prerequisites: PostgreSQL reachable at ConnectionStrings__Owner (the owner, for the reset,
+# the catalogue repair and the migrations), and `npx playwright install chromium` in web/.
+# The API itself runs as cantera_app, the NOSUPERUSER NOBYPASSRLS role from scripts/dev/app-role.sql.
 #
 # The suite owns its database. It resets the rows earlier runs left behind, seeds the
 # catalogues the flows read, starts the API with the development licence and the MFA
@@ -12,7 +13,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CONNECTION="${ConnectionStrings__Default:-Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera}"
+OWNER_CONNECTION="${ConnectionStrings__Owner:-Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera}"
+APP_CONNECTION="${ConnectionStrings__Default:-Host=localhost;Port=5432;Database=cantera;Username=cantera_app;Password=cantera}"
 SLUG="${CANTERA_E2E_SLUG:-acme}"
 EMAIL="${CANTERA_E2E_EMAIL:-admin@acme.test}"
 PASSWORD="${CANTERA_E2E_PASSWORD:-Cantera.2026!}"
@@ -52,9 +54,15 @@ if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx 'cantera-postgres'; th
         < "$ROOT/scripts/reset-dev-data.sql"
 fi
 
-ConnectionStrings__Default="$CONNECTION" \
+ConnectionStrings__Default="$OWNER_CONNECTION" \
     dotnet run --project "$ROOT/src/Cantera.Worker" --no-build -- \
     --seed-catalogues --slug "$SLUG"
+
+# The suite also exercises the tenant policy: the API runs as cantera_app, not as the owner.
+if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx 'cantera-postgres'; then
+    docker exec -i cantera-postgres psql -U cantera -d cantera -v ON_ERROR_STOP=1 \
+        < "$ROOT/scripts/dev/app-role.sql"
+fi
 
 # T-138: a real issuer for the directory spec, when Docker Compose is available. The
 # spec skips itself if the issuer never answers; a missing Docker is a warning, not a
@@ -85,7 +93,8 @@ else
     echo "Docker Compose is not available; the directory spec will skip." >&2
 fi
 
-export ConnectionStrings__Default="$CONNECTION"
+export ConnectionStrings__Default="$APP_CONNECTION"
+export ConnectionStrings__Owner="$OWNER_CONNECTION"
 export Database__MigrateOnStart=true
 export Tenant__Slug="$SLUG"
 export License__Path="$LICENSE_PATH"
