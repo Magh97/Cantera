@@ -1,9 +1,13 @@
+using Cantera.Application.Abstractions;
+using Cantera.Application.Vacancies;
 using Cantera.Domain.Catalogs;
+using Cantera.Domain.Common;
 using Cantera.Domain.Org;
 using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Cantera.IntegrationTests;
@@ -196,6 +200,56 @@ public sealed class VacancyPersistenceTests : IClassFixture<PostgresFixture>
             await db.SaveChangesAsync();
             await transaction.CommitAsync();
         }
+    }
+
+    [Fact]
+    public async Task The_list_page_after_a_cursor_continues_after_the_last_vacancy()
+    {
+        var seeds = new[]
+        {
+            await SeedAsync("vcur-a"),
+            await SeedAsync("vcur-b"),
+            await SeedAsync("vcur-c"),
+        };
+
+        var created = new List<Guid>();
+
+        foreach (var (seed, index) in seeds.Select((seed, index) => (seed, index)))
+        {
+            await using var db = _fixture.CreateContext();
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Acme.Id);
+
+            var vacancy = VacancyFor(seed);
+            vacancy.Folio = $"VAC-CUR-{index}";
+            db.Vacancies.Add(vacancy);
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+
+            created.Add(vacancy.Id);
+        }
+
+        await using var provider = _fixture.BuildServices();
+        await using var scope = provider.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ITenantBinder>().Bind(_fixture.Acme.Id);
+        var directory = scope.ServiceProvider.GetRequiredService<IVacancyDirectory>();
+
+        var first = await directory.ListVisibleAsync(
+            VacancyStatus.Open, null, null, _fixture.Clock.UtcNow, CancellationToken.None, take: 2);
+
+        Assert.Equal(2, first.Count);
+
+        var second = await directory.ListVisibleAsync(
+            VacancyStatus.Open, null, null, _fixture.Clock.UtcNow, CancellationToken.None,
+            first[^1].Id, 1);
+
+        var last = Assert.Single(second);
+        Assert.Equal(created.Except(first.Select(row => row.Id)).Single(), last.Id);
+
+        var refused = await Assert.ThrowsAsync<DomainException>(() => directory.ListVisibleAsync(
+            VacancyStatus.Open, null, null, _fixture.Clock.UtcNow, CancellationToken.None, Guid.NewGuid(), 2));
+
+        Assert.Equal(ErrorCodes.ValidationFailed, refused.Code);
+        Assert.Equal("cursor", refused.Field);
     }
 
     private Vacancy VacancyFor(Seed seed) => new()

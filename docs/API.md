@@ -14,7 +14,7 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | Transport | HTTPS only. A plain HTTP request is redirected, never served (NFR-4.1) |
 | Auth | Bearer JWT, 8-hour access token, rotated refresh token. No API keys in v1.0 |
 | Tenancy | Resolved from the session. The client never sends a tenant identifier |
-| Pagination | Most lists use `?skip=0&take=50` with an array response. The audit log and requests also accept `?cursor=<id of the last row>` for keyset paging; `cursor` and `skip` are mutually exclusive. User administration uses `?page=1&size=50` with `{ items, total, page, size }` |
+| Pagination | Most lists use `?skip=0&take=50` with an array response. The audit log, requests, candidates and vacancies also accept `?cursor=<id of the last row>` for keyset paging; `cursor` and `skip` are mutually exclusive. User administration uses `?page=1&size=50` with `{ items, total, page, size }` |
 | Filtering | Explicit query parameters per operation. No generic query language |
 | Idempotency | Mutating operations that can be retried by the worker accept `Idempotency-Key` |
 | Concurrency | Entities that two users can edit carry `version`; a stale `If-Match` returns `CONFLICT` |

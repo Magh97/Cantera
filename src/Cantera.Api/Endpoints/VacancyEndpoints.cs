@@ -41,9 +41,12 @@ public static class VacancyEndpoints
         group.MapGet("/", async (
                 string? status,
                 Guid? unitId,
+                string? cursor,
+                int? take,
                 VacancyQueries queries,
                 CancellationToken cancellationToken) =>
-                Results.Ok(await queries.ListAsync(status, unitId, cancellationToken)))
+                Results.Ok(await queries.ListAsync(
+                    status, unitId, CursorQuery.Parse(cursor), take ?? 200, cancellationToken)))
             .WithName("vacancies.list")
             .WithSummary("List vacancies with status and unit filters")
             .RequireSignedIn();

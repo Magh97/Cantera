@@ -55,7 +55,8 @@ export function CandidateSearch() {
     setLoadingMore(true)
 
     try {
-      const rows = await searchCandidates(currentToken(), filters, items?.length ?? 0, PAGE)
+      const cursor = items?.[items.length - 1]?.id
+      const rows = await searchCandidates(currentToken(), filters, 0, PAGE, cursor)
       setItems([...(items ?? []), ...rows])
       setHasMore(rows.length === PAGE)
     } catch (error) {

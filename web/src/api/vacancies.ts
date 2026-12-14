@@ -101,10 +101,14 @@ export function listVacancies(
   token: string,
   status?: VacancyStatus,
   unitId?: string,
+  cursor?: string,
+  take = 200,
 ): Promise<VacancyListItem[]> {
   const query = new URLSearchParams()
   if (status) query.set('status', status)
   if (unitId) query.set('unitId', unitId)
+  if (cursor) query.set('cursor', cursor)
+  query.set('take', String(take))
   const suffix = query.toString()
 
   return apiRequest<VacancyListItem[]>(`/vacancies${suffix ? `?${suffix}` : ''}`, { token })

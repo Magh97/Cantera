@@ -82,12 +82,13 @@ public sealed class VacancyQueries(
     IClock clock)
 {
     public async Task<IReadOnlyList<VacancyListItem>> ListAsync(
-        string? status, Guid? unitId, CancellationToken cancellationToken)
+        string? status, Guid? unitId, Guid? cursor, int take, CancellationToken cancellationToken)
     {
         var allowed = await visible.AllowedAsync(cancellationToken);
 
         return await vacancies.ListVisibleAsync(
-            ParseStatus(status), unitId, allowed, clock.UtcNow, cancellationToken);
+            ParseStatus(status), unitId, allowed, clock.UtcNow, cancellationToken,
+            cursor, Math.Clamp(take, 1, 200));
     }
 
     public async Task<VacancyDetail> GetAsync(Guid id, CancellationToken cancellationToken)

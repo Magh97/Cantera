@@ -88,6 +88,7 @@ export function searchCandidates(
   filters: CandidateFilters,
   skip = 0,
   take = 100,
+  cursor?: string,
 ): Promise<CandidateSummary[]> {
   const query = new URLSearchParams()
 
@@ -99,6 +100,10 @@ export function searchCandidates(
 
   query.set('skip', String(skip))
   query.set('take', String(take))
+
+  if (cursor) {
+    query.set('cursor', cursor)
+  }
 
   return apiRequest<CandidateSummary[]>(`/candidates?${query.toString()}`, { token })
 }

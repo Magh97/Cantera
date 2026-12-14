@@ -875,6 +875,20 @@ paths:
       tags: [Vacancies]
       summary: List vacancies with status and unit filters
       x-status: v0.3
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [open, paused, closed_filled, closed_abandoned] }
+        - in: query
+          name: unitId
+          schema: { type: string, format: uuid }
+        - in: query
+          name: cursor
+          schema: { type: string, format: uuid }
+          description: Id of the last row of the previous page; it replaces any offset.
+        - in: query
+          name: take
+          schema: { type: integer, minimum: 1, maximum: 200, default: 200 }
       responses:
         "200": { description: Vacancies }
     post:
@@ -1020,6 +1034,10 @@ paths:
         - in: query
           name: take
           schema: { type: integer, minimum: 1, maximum: 200 }
+        - in: query
+          name: cursor
+          schema: { type: string, format: uuid }
+          description: Id of the last row of the previous page; it replaces skip.
       responses:
         "200": { description: Candidates }
     post:

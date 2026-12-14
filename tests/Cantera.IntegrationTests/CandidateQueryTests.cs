@@ -2,6 +2,7 @@ using Cantera.Application.Candidates;
 using Cantera.Application.Pipeline;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Catalogs;
+using Cantera.Domain.Common;
 using Cantera.Domain.Org;
 using Cantera.Domain.Pipeline;
 using Cantera.Domain.Requests;
@@ -57,6 +58,37 @@ public sealed class CandidateQueryTests : IClassFixture<PostgresFixture>
         Assert.Equal("Recepción", application.Stage);
         Assert.Equal("active", application.Status);
         Assert.Equal(seed.ChannelId, application.SourceChannelId);
+    }
+
+    [Fact]
+    public async Task A_search_page_after_a_cursor_continues_after_the_last_row()
+    {
+        var seed = await SeedAsync("cursor", vacancies: 1);
+
+        foreach (var name in new[] { "Persona Cursor A", "Persona Cursor B", "Persona Cursor C" })
+        {
+            await CandidateAsync(name, $"cursor-{Guid.NewGuid():N}@example.test", seed.Vacancies[0], seed);
+        }
+
+        await using var db = _fixture.CreateContext();
+        var first = await Directory(db).SearchAsync(
+            "Persona Cursor", null, null, null, 0, 2, CancellationToken.None);
+
+        Assert.Equal(2, first.Count);
+        Assert.Equal("Persona Cursor A", first[0].FullName);
+        Assert.Equal("Persona Cursor B", first[1].FullName);
+
+        var second = await Directory(db).SearchAsync(
+            "Persona Cursor", null, null, null, 0, 2, CancellationToken.None, first[^1].Id);
+
+        var third = Assert.Single(second);
+        Assert.Equal("Persona Cursor C", third.FullName);
+
+        var refused = await Assert.ThrowsAsync<DomainException>(() => Directory(db).SearchAsync(
+            "Persona Cursor", null, null, null, 0, 2, CancellationToken.None, Guid.NewGuid()));
+
+        Assert.Equal(ErrorCodes.ValidationFailed, refused.Code);
+        Assert.Equal("cursor", refused.Field);
     }
 
     [Fact]

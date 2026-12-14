@@ -35,7 +35,7 @@ public interface ICandidateDirectory
 
     Task<IReadOnlyList<CandidateSummary>> SearchAsync(
         string? name, string? email, Guid? stageId, Guid? channelId,
-        int skip, int take, CancellationToken cancellationToken);
+        int skip, int take, CancellationToken cancellationToken, Guid? cursor = null);
 
     Task<CandidateDetail?> GetAsync(Guid candidateId, CancellationToken cancellationToken);
 
@@ -104,7 +104,7 @@ public sealed class CandidateQueries(ICandidateDirectory candidates)
 {
     public Task<IReadOnlyList<CandidateSummary>> SearchAsync(
         string? name, string? email, Guid? stageId, Guid? channelId,
-        int skip, int take, CancellationToken cancellationToken) =>
+        int skip, int take, CancellationToken cancellationToken, Guid? cursor = null) =>
         candidates.SearchAsync(
             string.IsNullOrWhiteSpace(name) ? null : name.Trim(),
             string.IsNullOrWhiteSpace(email) ? null : email.Trim(),
@@ -112,7 +112,8 @@ public sealed class CandidateQueries(ICandidateDirectory candidates)
             channelId,
             Math.Max(0, skip),
             Math.Clamp(take, 1, 200),
-            cancellationToken);
+            cancellationToken,
+            cursor);
 
     public async Task<CandidateDetail> GetAsync(Guid candidateId, CancellationToken cancellationToken) =>
         await candidates.GetAsync(candidateId, cancellationToken)

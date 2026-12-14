@@ -24,6 +24,8 @@ const statusOptions: { key: string; label: string }[] = [
  * Both filters live in the query string: a filtered list is a link a recruiter can send, and a
  * reload keeps the unit and the status instead of resetting to the default.
  */
+const PAGE = 50
+
 export function VacancyList() {
   const [params, setParams] = useSearchParams()
   const rawStatus = params.get('estado')
@@ -35,6 +37,8 @@ export function VacancyList() {
   const [items, setItems] = useState<VacancyListItem[]>([])
   const [units, setUnits] = useState<OrgUnit[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [hasMore, setHasMore] = useState(false)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
 
   useEffect(() => {
@@ -51,16 +55,18 @@ export function VacancyList() {
 
     const status = statusParam === 'all' ? undefined : (statusParam as VacancyStatus)
 
-    listVacancies(currentToken(), status, unitParam || undefined)
+    listVacancies(currentToken(), status, unitParam || undefined, undefined, PAGE)
       .then((rows) => {
         if (alive) {
           setItems(rows)
+          setHasMore(rows.length === PAGE)
           setLoading(false)
         }
       })
       .catch((error) => {
         if (alive) {
           setFailure(error instanceof ApiFailure ? error : null)
+          setHasMore(false)
           setLoading(false)
         }
       })
@@ -69,6 +75,35 @@ export function VacancyList() {
       alive = false
     }
   }, [statusParam, unitParam])
+
+  async function loadMore() {
+    const last = items[items.length - 1]
+
+    if (!last) {
+      return
+    }
+
+    setLoadingMore(true)
+
+    try {
+      const status = statusParam === 'all' ? undefined : (statusParam as VacancyStatus)
+      const rows = await listVacancies(
+        currentToken(),
+        status,
+        unitParam || undefined,
+        last.id,
+        PAGE,
+      )
+      setItems([...items, ...rows])
+      setHasMore(rows.length === PAGE)
+    } catch (error) {
+      if (error instanceof ApiFailure) {
+        setFailure(error)
+      }
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   function setFilter(key: 'estado' | 'unidad', value: string) {
     const next = new URLSearchParams(params)
@@ -278,6 +313,21 @@ export function VacancyList() {
             })}
           </tbody>
         </Table>
+      ) : null}
+
+      {!loading && items.length > 0 && hasMore ? (
+        <div className="row-actions">
+          <button
+            type="button"
+            className="button button--quiet"
+            disabled={loadingMore}
+            onClick={() => void loadMore()}
+          >
+            <span className="button__label">
+              {loadingMore ? t('Cargando…', 'Loading…') : t('Ver más', 'Show more')}
+            </span>
+          </button>
+        </div>
       ) : null}
     </article>
   )

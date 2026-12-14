@@ -279,15 +279,18 @@ public sealed class EfVacancyDirectory(
     }
 
     public Task<IReadOnlyList<VacancyListItem>> ListAsync(
-        VacancyStatus? status, Guid? unitId, DateTimeOffset now, CancellationToken cancellationToken) =>
-        ListVisibleAsync(status, unitId, organizations: null, now, cancellationToken);
+        VacancyStatus? status, Guid? unitId, DateTimeOffset now, CancellationToken cancellationToken,
+        Guid? cursor = null, int take = 200) =>
+        ListVisibleAsync(status, unitId, organizations: null, now, cancellationToken, cursor, take);
 
     public async Task<IReadOnlyList<VacancyListItem>> ListVisibleAsync(
         VacancyStatus? status,
         Guid? unitId,
         IReadOnlySet<Guid>? organizations,
         DateTimeOffset now,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? cursor = null,
+        int take = 200)
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
@@ -312,9 +315,24 @@ public sealed class EfVacancyDirectory(
                 row.OrganizationId != null && organizations.Contains(row.OrganizationId.Value));
         }
 
+        if (cursor is { } cursorId)
+        {
+            var key = await db.Vacancies.AsNoTracking()
+                .Where(vacancy => vacancy.Id == cursorId)
+                .Select(vacancy => new { vacancy.CreatedAt, vacancy.Id })
+                .SingleOrDefaultAsync(cancellationToken)
+                ?? throw new DomainException(
+                    ErrorCodes.ValidationFailed, "The cursor is not a vacancy of this list.", "cursor");
+
+            query = query.Where(row => EF.Functions.LessThan(
+                new ValueTuple<DateTimeOffset, Guid>(row.Vacancy.CreatedAt, row.Vacancy.Id),
+                new ValueTuple<DateTimeOffset, Guid>(key.CreatedAt, key.Id)));
+        }
+
         var rows = await query
             .OrderByDescending(row => row.Vacancy.CreatedAt)
-            .Take(200)
+            .ThenByDescending(row => row.Vacancy.Id)
+            .Take(take)
             .Select(row => row.Vacancy)
             .ToListAsync(cancellationToken);
 

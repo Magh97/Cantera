@@ -90,9 +90,13 @@ public interface IVacancyDirectory
     Task<VacancyView> CloseFilledAsync(
         Vacancy vacancy, HeadcountRequest request, CancellationToken cancellationToken);
 
-    /// <summary>Newest first, optionally one state and one unit; <c>now</c> is passed so the age is testable.</summary>
+    /// <summary>
+    /// Newest first, optionally one state and one unit; <c>now</c> is passed so the age is testable.
+    /// The cursor is the id of the last row of the previous page, at most <c>take</c> rows.
+    /// </summary>
     Task<IReadOnlyList<VacancyListItem>> ListAsync(
-        VacancyStatus? status, Guid? unitId, DateTimeOffset now, CancellationToken cancellationToken);
+        VacancyStatus? status, Guid? unitId, DateTimeOffset now, CancellationToken cancellationToken,
+        Guid? cursor = null, int take = 200);
 
     /// <summary>V2-009. Null organizations means every organization of the tenant.</summary>
     Task<IReadOnlyList<VacancyListItem>> ListVisibleAsync(
@@ -100,7 +104,9 @@ public interface IVacancyDirectory
         Guid? unitId,
         IReadOnlySet<Guid>? organizations,
         DateTimeOffset now,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Guid? cursor = null,
+        int take = 200);
 
     Task<VacancyDetail?> FindDetailAsync(Guid id, CancellationToken cancellationToken);
 }

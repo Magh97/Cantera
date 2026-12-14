@@ -158,7 +158,7 @@ public sealed class EfCandidateDirectory(
 
     public async Task<IReadOnlyList<CandidateSummary>> SearchAsync(
         string? name, string? email, Guid? stageId, Guid? channelId,
-        int skip, int take, CancellationToken cancellationToken)
+        int skip, int take, CancellationToken cancellationToken, Guid? cursor = null)
     {
         var tenantId = currentTenant.TenantId
             ?? throw new InvalidOperationException("A candidate search runs inside a tenant; none is bound.");
@@ -189,10 +189,24 @@ public sealed class EfCandidateDirectory(
                 db.Applications.Any(application => application.CandidateId == candidate.Id && application.SourceChannelId == channel));
         }
 
+        if (cursor is { } cursorId)
+        {
+            var key = await db.Candidates.AsNoTracking()
+                .Where(candidate => candidate.Id == cursorId)
+                .Select(candidate => new { candidate.FullName, candidate.Id })
+                .SingleOrDefaultAsync(cancellationToken)
+                ?? throw new DomainException(
+                    ErrorCodes.ValidationFailed, "The cursor is not a candidate of this list.", "cursor");
+
+            query = query.Where(candidate => EF.Functions.GreaterThan(
+                new ValueTuple<string, Guid>(candidate.FullName, candidate.Id),
+                new ValueTuple<string, Guid>(key.FullName, key.Id)));
+        }
+
         var people = await query
             .OrderBy(candidate => candidate.FullName)
             .ThenBy(candidate => candidate.Id)
-            .Skip(skip)
+            .Skip(cursor is null ? skip : 0)
             .Take(take)
             .ToListAsync(cancellationToken);
 
