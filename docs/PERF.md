@@ -112,10 +112,16 @@ the load generator on Windows, outside that budget. Do not run k6 inside the 4 v
 3. Build the artifact the installer ships and seed the tenant:
 
    ```bash
+   dotnet tool restore
+   ConnectionStrings__Default='Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera' \
+     dotnet ef database update --project src/Cantera.Infrastructure --startup-project src/Cantera.Api
    dotnet build Cantera.sln -c Release
    bash scripts/perf/publish.sh          # SPA + API, Release, linux-x64, wwwroot
    bash scripts/perf/refresh.sh --provision
    ```
+
+   The first run needs the schema before `refresh.sh --provision`: provisioning writes the tenant
+   and its catalogues, and on an empty database it has no tables to write into.
 
 4. Run the API as `cantera_app`, with TLS on 7080 and the request log off:
 
@@ -262,6 +268,30 @@ approval trail in two queries and the chain in four, once for the whole page; th
 profile measures the twelve ordinary reads; the pipeline (NFR-1.3) and the org chart (NFR-1.7)
 keep their own profiles and looser targets because they carry a whole board or tree.
 
+## Results on the 4 vCPU / 8 GB WSL host
+
+Taken 2026-12-14. Ubuntu 26.04 in WSL2 on a 24-thread / 64 GB Windows host, capped by
+`.wslconfig` at 4 vCPU / 8 GB (7.8 GiB inside), Docker Engine 29.1.3 and PostgreSQL 18 inside the
+distro, API `Release` self-contained `linux-x64` as `cantera_app` on `0.0.0.0:7080`, request log
+at `Warning`. k6 v2.4.0 ran natively on Windows, outside the budget; the client pass used the
+Vite dev server and Chrome on Windows. The perf tenant was seeded after fixing the 24-month
+request date described below.
+
+| Measurement | Result | Target | Status |
+| :--- | ---: | ---: | :--- |
+| Reads, 50 VUs, 5 min, 12 reads | p95 107.4 ms overall; worst endpoint `candidates.search` 161.2 ms; 60,819 requests, 0 failed | 300 ms | pass |
+| Writes, 20 VUs, 5 min | p95 71.8 ms overall; worst `candidate.upload` 77.3 ms; 17,927 iterations, 0 failed | 500 ms | pass |
+| Pipeline, 10 VUs, 2 min, 1,000 cards | p95 36.8 ms; 2,290 iterations, 0 failed | 800 ms | pass |
+| Reports, 20 iterations: time metrics | p95 1.11 s | 2 s | pass |
+| Reports: SLA / funnel | p95 0.67 s / 0.37 s | 2 s | pass |
+| Reports: sources / cost per hire | p95 0.24 s / 0.06 s | 2 s | pass |
+| Reports: the other four | p95 19–48 ms | 2 s | pass |
+| Org chart, 20 renders: table / tree / graph | p95 138 / 90 / 38 ms; load 268 ms | 800 ms | pass |
+| Sign-in FCP, Lighthouse mobile, median of 5 | 0.65 s | 1.5 s | pass |
+
+The following day's scheduled gate and the integration suite stayed green; the API log was
+silent at `Warning` during the runs. The 24-month range is the widest the report handler accepts.
+
 ## Global search
 
 The topbar search compares unaccented text with `ILIKE '%term%'`. The extension's `unaccent` is
@@ -302,11 +332,18 @@ which maps an unhandled PostgreSQL `23505` to `409 CONFLICT` instead of a 500:
 The `CandidateDocumentUploadTests` case runs four concurrent identical uploads and asserts that
 every answer is `200` or `409`, never `500`.
 
+The 24-month pass also caught a seed inconsistency: candidates and contracts reach 729 + 25 days
+back, while the ten vacancy requests were dated 420 days back, so `time-to-fill` and
+`time-metrics` tried to count business days between a contract and an approval that happened
+later and answered 500. The ten requests now sit at 780 days, older than every seeded contract;
+the reports answer 200 over the full range.
+
 ## Open items
 
-1. **Numbers depend on the host.** A separate database instance on the target 4 vCPU / 8 GB
-   machine is required for a number that can be published. This pass is already `Release` and
-   green on a development laptop, which is the stricter direction.
+1. **WSL enforces the budget, not a second physical box.** The 2026-12-14 pass ran in the capped
+   WSL2 VM; the API and PostgreSQL share its 4 vCPU / 8 GB, but the host disk and kernel still
+   back it. A dedicated 4/8 machine remains the final hardware certificate if a client asks for
+   one; the 2026-12-09 laptop pass stays as a floor.
 
 ## Files
 

@@ -282,10 +282,11 @@ select
   1,
   c.admin_id,
   -- The ten requests behind the vacancies are older than every seeded contract, so the
-  -- time-to-fill report never reads a hire registered before its request was sent.
-  case when g <= 10 then now() - interval '420 days'
+  -- time-to-fill report never reads a hire registered before its request was sent. Candidates
+  -- reach 729 days back and contracts add 25, so the approval goes back 780 days.
+  case when g <= 10 then now() - interval '780 days'
        else now() - ((g % 240) || ' days')::interval end,
-  case when g <= 10 then now() - interval '420 days' + interval '1 hour'
+  case when g <= 10 then now() - interval '780 days' + interval '1 hour'
        else now() - ((g % 240) || ' days')::interval + interval '1 hour' end
 from generate_series(1, 200) g
 cross join perf_ctx c;
