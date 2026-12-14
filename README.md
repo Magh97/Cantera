@@ -67,7 +67,7 @@ flowchart LR
 
 ## Status
 
-Implementation through `2.2.0`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`), the offer-and-contract slice (`0.3.2`), the closing patch (`0.3.3`), the record slice (`0.4.1`), the product slice (`0.5.1`), the hosted service (`1.0.0`), its operational closure (`1.1.0`) and the hardening release (`1.2.0`) are complete. The V2 parity cycle is complete through `2.2.0`: foundation and agency in one product, portal and health, requests, interviews and finalist, contract and cycle, notifications, times and reports, agency, and the four-engine polish. All 148 requirement IDs are traced. `1.2.0` leaves two annotated pendings: the coverage threshold and the rollback/Windows service rehearsal. The scope is in [`docs/V2.md`](docs/V2.md) and its delivery plan in [`docs/V2-TASKS.md`](docs/V2-TASKS.md).
+Implementation through `2.2.0`. The first three waves (`0.0.1` through `0.2.2`), the interviews slice (`0.3.1`), the offer-and-contract slice (`0.3.2`), the closing patch (`0.3.3`), the record slice (`0.4.1`), the product slice (`0.5.1`), the hosted service (`1.0.0`), its operational closure (`1.1.0`) and the hardening release (`1.2.0`) are complete. The V2 parity cycle is complete through `2.2.0`: foundation and agency in one product, portal and health, requests, interviews and finalist, contract and cycle, notifications, times and reports, agency, and the four-engine polish. All 148 requirement IDs are traced. `1.2.0` leaves one annotated pending: the rollback/Windows service rehearsal. The scope is in [`docs/V2.md`](docs/V2.md) and its delivery plan in [`docs/V2-TASKS.md`](docs/V2-TASKS.md).
 
 ## Beyond the corporate core
 
@@ -131,6 +131,8 @@ python scripts/check-slop.py .
 dotnet test tests/Cantera.UnitTests/Cantera.UnitTests.csproj
 dotnet test tests/Cantera.ContractTests/Cantera.ContractTests.csproj
 powershell -ExecutionPolicy Bypass -File .\scripts\test-integration.ps1
+# The same run with the coverage ratchet (Application 81.0 %, Domain 80.0 %)
+powershell -ExecutionPolicy Bypass -File .\scripts\test-integration.ps1 -Coverage
 
 # Browser: 55 cases in each engine
 powershell -ExecutionPolicy Bypass -File .\scripts\e2e.ps1

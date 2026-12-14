@@ -5,13 +5,18 @@
 #
 # CI builds first: bash scripts/test-integration.sh --no-build
 # Local:           bash scripts/test-integration.sh
+# With coverage:   bash scripts/test-integration.sh --no-build --coverage
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 project="$root/tests/Cantera.IntegrationTests/Cantera.IntegrationTests.csproj"
+unit_project="$root/tests/Cantera.UnitTests/Cantera.UnitTests.csproj"
+contract_project="$root/tests/Cantera.ContractTests/Cantera.ContractTests.csproj"
 chunk_size="${CHUNK_SIZE:-8}"
 skip_build=0
 list_only=0
+coverage=0
+coverage_root="$root/artifacts/coverage"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -25,6 +30,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --list)
             list_only=1
+            shift
+            ;;
+        --coverage)
+            coverage=1
             shift
             ;;
         *)
@@ -44,6 +53,13 @@ if [[ "$skip_build" -eq 0 ]]; then
     if ! dotnet build "$project" -v q; then
         echo "The integration tests did not build." >&2
         exit 1
+    fi
+
+    if [[ "$coverage" -eq 1 ]]; then
+        if ! dotnet build "$unit_project" -v q || ! dotnet build "$contract_project" -v q; then
+            echo "The unit or contract tests did not build." >&2
+            exit 1
+        fi
     fi
 fi
 
@@ -70,6 +86,24 @@ if [[ "$list_only" -eq 1 ]]; then
     exit 0
 fi
 
+if [[ "$coverage" -eq 1 ]]; then
+    rm -rf "$coverage_root"
+    mkdir -p "$coverage_root"
+
+    echo "Collecting coverage from the unit and contract suites..."
+    if ! dotnet test "$unit_project" --no-build -v q \
+        --collect "XPlat Code Coverage" --results-directory "$coverage_root/unit"; then
+        echo "The unit suite failed while collecting coverage." >&2
+        exit 1
+    fi
+
+    if ! dotnet test "$contract_project" --no-build -v q \
+        --collect "XPlat Code Coverage" --results-directory "$coverage_root/contract"; then
+        echo "The contract suite failed while collecting coverage." >&2
+        exit 1
+    fi
+fi
+
 total_chunks=$(( (${#classes[@]} + chunk_size - 1) / chunk_size ))
 failed=()
 
@@ -85,7 +119,13 @@ for ((i = 0; i < ${#classes[@]}; i += chunk_size)); do
 
     echo "Chunk $index/$total_chunks: ${chunk[*]}"
 
-    if ! dotnet test "$project" --no-build --filter "$filter" -v q; then
+    test_args=(test "$project" --no-build --filter "$filter" -v q)
+
+    if [[ "$coverage" -eq 1 ]]; then
+        test_args+=(--collect "XPlat Code Coverage" --results-directory "$coverage_root/chunk-$index")
+    fi
+
+    if ! dotnet "${test_args[@]}"; then
         failed+=("chunk $index")
         echo "Chunk $index failed." >&2
     fi
@@ -97,6 +137,13 @@ done
 if [[ "${#failed[@]}" -gt 0 ]]; then
     echo "The integration suite failed in: ${failed[*]}" >&2
     exit 1
+fi
+
+if [[ "$coverage" -eq 1 ]]; then
+    if ! python3 "$root/scripts/coverage/check.py" "$coverage_root"; then
+        echo "The coverage ratchet failed: a critical path dropped below its floor." >&2
+        exit 1
+    fi
 fi
 
 echo "All integration chunks passed."

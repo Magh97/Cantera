@@ -1,0 +1,7 @@
+{
+  "type": "line",
+  "assemblies": {
+    "Cantera.Application": 81.0,
+    "Cantera.Domain": 80.0
+  }
+}

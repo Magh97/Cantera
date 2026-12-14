@@ -1,6 +1,6 @@
 # Plan de tareas — Sistema de Reclutamiento
 
-Ola progresiva. `v0.0` a `v1.2` están desglosadas y completas, con dos pendientes operativos anotados. `V2` se planifica en [`V2.md`](V2.md) y [`V2-TASKS.md`](V2-TASKS.md).
+Ola progresiva. `v0.0` a `v1.2` están desglosadas y completas, con un pendiente operativo anotado. `V2` se planifica en [`V2.md`](V2.md) y [`V2-TASKS.md`](V2-TASKS.md).
 
 **Escala:** 1 h = 1 punto · 3 h = 2 puntos · 8 h = 3 puntos. **Techo:** 8 horas por tarea. Las horas incluyen lectura, pruebas, ejecución, corrección y auto-QA.
 
@@ -25,7 +25,7 @@ Ola progresiva. `v0.0` a `v1.2` están desglosadas y completas, con dos pendient
 | 0.5.1 | 6 | 8 | 50 h | 24 | completa |
 | 1.0.0 | 2 | 6 | 40 h | 18 | completa |
 | 1.1.0 | 4 | 4 | 26 h | 12 | completa |
-| 1.2.0 | 3 | 6 | 42 h | 18 | completa (dos pendientes) |
+| 1.2.0 | 3 | 6 | 42 h | 18 | completa (un pendiente) |
 
 **Totales de la ola:** 145 tareas · 836 h · 422 puntos de techo. La ola cubre 143 IDs de los 148; `1.2.0` no agrega IDs, endurece los existentes.
 
@@ -332,10 +332,10 @@ Ola progresiva. `v0.0` a `v1.2` están desglosadas y completas, con dos pendient
 | T-144 | Contrato contra rutas | Inventario de `EndpointDataSource` comparado con OpenAPI: una operación sin ruta o una ruta sin operación falla. La cobertura de caminos críticos se mide y se reporta; el umbral queda como ratchet | NFR-8.1, NFR-8.2 | 1.2.0 | 8 h | 3 | T-001 | El build falla si el contrato y las rutas se separan; la cobertura se reporta (Application 75.9%, Domain 80.9%) y su umbral se cierra en 2.0.1 |
 | T-145 | Ensayar restore/rollback 1.1.0 y Windows elevado | Restore y rollback cronometrados sobre 1.1.0 en host limpio; instalación Windows con servicios reales; duración y conteos anotados en la guía | SYS-03, SYS-05, SYS-06 | 1.2.0 | 8 h | 3 | T-139 | El log trae duración y filas recuperadas; los dos servicios de Windows quedan registrados y corriendo |
 
-T-140 a T-144 están cerradas. Quedan dos pendientes anotados: el umbral de cobertura de T-144 (Application 75.9%, Domain 80.9%) y el rollback/servicios Windows de T-145; el restore se ensayó en 4.0 s. El plan de V2 está en [`V2-TASKS.md`](V2-TASKS.md).
+T-140 a T-144 están cerradas. El umbral de cobertura de T-144 quedó como ratchet: `scripts/coverage/thresholds.json` fija Application 81.0% y Domain 80.0%, `scripts/coverage/check.py` combina los Cobertura de unitarias, contrato y todos los lotes de integración y `test-integration.ps1 -Coverage` (y CI) falla si uno baja. La medición al cerrarlo fue Application 81.5% (5798/7118 líneas) y Domain 80.4% (2043/2541), por encima del 80% de NFR-8.1. Queda un pendiente anotado: el rollback/servicios Windows de T-145; el restore se ensayó en 4.0 s. El plan de V2 está en [`V2-TASKS.md`](V2-TASKS.md).
 
 ---
 
 ## Releases declaradas
 
-No queda ninguna del roadmap: `1.0.0` era la última y ya está completa. `1.1.0` cerró los huecos operativos de 1.0.0. `1.2.0` es el endurecimiento, liberado con dos pendientes anotados: el umbral de cobertura y el rollback/servicios Windows. `V2` es el siguiente ciclo; su plan está en [`V2-TASKS.md`](V2-TASKS.md) y arranca en `2.0.1`.
+No queda ninguna del roadmap: `1.0.0` era la última y ya está completa. `1.1.0` cerró los huecos operativos de 1.0.0. `1.2.0` es el endurecimiento, liberado con un pendiente anotado: el rollback/servicios Windows. `V2` es el siguiente ciclo; su plan está en [`V2-TASKS.md`](V2-TASKS.md) y arranca en `2.0.1`.
