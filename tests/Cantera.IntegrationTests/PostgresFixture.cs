@@ -66,12 +66,12 @@ public sealed class PostgresFixture : IAsyncLifetime
     }
 
     /// <summary>Wires the real adapters against the container, with the test clock in place of the wall clock.</summary>
-    public ServiceProvider BuildServices(string tenantSlug = LoginSlug)
+    public ServiceProvider BuildServices(string tenantSlug = LoginSlug, string? connectionString = null)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:Default"] = ApplicationConnectionString,
+                ["ConnectionStrings:Default"] = connectionString ?? ApplicationConnectionString,
                 ["Tenant:Slug"] = tenantSlug,
                 ["Auth:SigningKey"] = SigningKey,
                 ["Auth:AccessTokenMinutes"] = "480",

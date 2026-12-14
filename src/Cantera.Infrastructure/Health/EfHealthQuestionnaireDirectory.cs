@@ -23,6 +23,7 @@ public sealed class EfHealthQuestionnaireDirectory(
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
 
         var rows = await db.HealthQuestionnaires.AsNoTracking()
+            .Where(row => row.TenantId == TenantId())
             .OrderByDescending(row => row.Version)
             .Select(row => new HealthQuestionnaireView(
                 row.Id,
@@ -50,7 +51,7 @@ public sealed class EfHealthQuestionnaireDirectory(
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
 
         var id = await db.HealthQuestionnaires.AsNoTracking()
-            .Where(row => row.Status == HealthQuestionnaireStatus.Published)
+            .Where(row => row.TenantId == TenantId() && row.Status == HealthQuestionnaireStatus.Published)
             .Select(row => (Guid?)row.Id)
             .SingleOrDefaultAsync(cancellationToken);
 
@@ -64,6 +65,7 @@ public sealed class EfHealthQuestionnaireDirectory(
         await using var transaction = await db.BeginTenantTransactionAsync(TenantId(), cancellationToken);
 
         var version = (await db.HealthQuestionnaires
+            .Where(row => row.TenantId == TenantId())
             .MaxAsync(row => (int?)row.Version, cancellationToken) ?? 0) + 1;
 
         var questionnaire = new HealthQuestionnaire
@@ -119,7 +121,9 @@ public sealed class EfHealthQuestionnaireDirectory(
         }
 
         var published = await db.HealthQuestionnaires
-            .SingleOrDefaultAsync(row => row.Status == HealthQuestionnaireStatus.Published, cancellationToken);
+            .SingleOrDefaultAsync(
+                row => row.TenantId == TenantId() && row.Status == HealthQuestionnaireStatus.Published,
+                cancellationToken);
 
         if (published is not null && published.Id != id)
         {
