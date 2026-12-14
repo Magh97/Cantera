@@ -37,8 +37,9 @@ It is safe to run repeatedly; never point it at a tenant with real data.
 | client / profile / submission / placement | 20 / 20 / 200 / 200 | client report, placements |
 | `user_account` | 50 (`perf1@perf.test` … `perf50@perf.test`) | NFR-2.5 |
 
-Dates are relative to the run. Candidates are created inside the last 365 days so the report
-cohort is all 50,000; the contract trail covers the same window.
+Dates are relative to the run. Candidates are created inside the last 24 months so the report
+cohort is all 50,000 at the widest range NFR-1.4 measures; the contract trail covers the same
+window.
 
 ## Isolation and the role that measures
 
@@ -290,13 +291,10 @@ every answer is `200` or `409`, never `500`.
 
 ## Open items
 
-1. **NFR-1.4 says a 24-month range; `ReportHandlers.Range` refuses anything over 366 days.**
-   The seed keeps the 50,000 candidates inside the accepted year so the report is measured at
-   the documented volume. Either the NFR or the cap has to move; today they disagree.
-2. **Numbers depend on the host.** A separate database instance on the target 4 vCPU / 8 GB
+1. **Numbers depend on the host.** A separate database instance on the target 4 vCPU / 8 GB
    machine is required for a number that can be published. This pass is already `Release` and
    green on a development laptop, which is the stricter direction.
-3. **CI has no performance gate yet.** A scheduled job can run `reports.js` and `pipeline.js`
+2. **CI has no performance gate yet.** A scheduled job can run `reports.js` and `pipeline.js`
    (short, deterministic) and fail on a p95 regression; the read profile needs the dedicated
    host first.
 

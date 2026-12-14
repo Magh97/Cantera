@@ -88,8 +88,9 @@ public interface IReportDirectory
 
 /// <summary>
 /// T-109, RPT-01 to RPT-04. The range is validated once for all four reports: a start after the end
-/// is a field error, and more than a year is refused because a report nobody can read is not a
-/// report. The default is the last thirty days.
+/// is a field error, and more than 24 months is refused because a report nobody can read is not a
+/// report. The default is the last thirty days. The cap follows NFR-1.4: the retention window and the
+/// widest report are the same 24 months, so a range that covers every retained record is legal.
 /// </summary>
 public sealed class ReportHandlers(
     IReportDirectory reports,
@@ -166,10 +167,10 @@ public sealed class ReportHandlers(
                 ErrorCodes.ValidationFailed, "The start date is before the end date.", field: "from");
         }
 
-        if (end.DayNumber - start.DayNumber > 366)
+        if (end > start.AddMonths(24))
         {
             throw new DomainException(
-                ErrorCodes.ValidationFailed, "The range is at most a year.", field: "from");
+                ErrorCodes.ValidationFailed, "The range is at most 24 months.", field: "from");
         }
 
         return new ReportRange(start, end);

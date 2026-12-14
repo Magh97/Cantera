@@ -19,10 +19,14 @@ export const WRITE_APPS = new SharedArray('write-applications', () =>
 
 export const CANDIDATE_IDS = IDS.candidateIds;
 
-/** The NFR range is one year because the report handler refuses more (ReportHandlers.Range). */
+/**
+ * The NFR-1.4 range: 24 months, the same window the report handler accepts and the retention
+ * policy keeps. The seed spreads all 50,000 candidates and their contract trail inside it.
+ */
 export function reportRange() {
   const to = new Date();
-  const from = new Date(to.getTime() - 364 * 24 * 60 * 60 * 1000);
+  const from = new Date(to.getTime());
+  from.setUTCMonth(from.getUTCMonth() - 24);
 
   return {
     from: from.toISOString().slice(0, 10),

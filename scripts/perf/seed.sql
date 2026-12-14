@@ -354,12 +354,12 @@ select
 from generate_series(1, 10) g
 cross join perf_ctx c;
 
--- ------------------------------------------------------------------ 50,000 candidates (last 12 months)
+-- ------------------------------------------------------------------ 50,000 candidates (last 24 months)
 create temp table perf_candidates as
 select
   gen_random_uuid() as id,
   g,
-  now() - (((g % 300) + 65) || ' days')::interval as created_at,
+  now() - (((g % 700) + 30) || ' days')::interval as created_at,
   (
     select pc.id
     from publication_channel pc

@@ -6,10 +6,9 @@ import { login } from './lib/auth.js';
 /**
  * NFR-1.4: every report in <= 2 s for a 24-month dataset with 50,000 candidates.
  *
- * The seed spreads the candidates over the last twelve months because the handler refuses a
- * range longer than 366 days; the 50,000 cohort is therefore inside the measured range. Each
- * iteration reads all nine reports once, and the threshold is per report: a fast funnel does
- * not excuse a slow time-to-fill.
+ * The seed spreads the candidates over the same 24 months the handler accepts, so the whole
+ * cohort falls inside the measured range. Each iteration reads all nine reports once, and the
+ * threshold is per report: a fast funnel does not excuse a slow time-to-fill.
  */
 export const options = {
   insecureSkipTLSVerify: true,
