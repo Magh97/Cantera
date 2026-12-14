@@ -1422,6 +1422,16 @@
   overflow-x: auto;
 }
 
+/* The matrix keeps its row label in view while the comparison scrolls sideways. */
+.table-scroll__viewport .compare th:first-child,
+.table-scroll__viewport .compare td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: 1px 0 0 var(--rule);
+}
+
 /* ------------------------------------------------------------------ Form */
 
 .form {
@@ -2006,6 +2016,18 @@
 .tabbar,
 .more-overlay {
   display: none;
+}
+
+@media (max-width: 359px) {
+  .tabbar__item {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .tabbar__label {
+    font-size: 11px;
+    letter-spacing: -0.02em;
+  }
 }
 
 @media (max-width: 760px) {
