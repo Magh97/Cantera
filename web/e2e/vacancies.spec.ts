@@ -9,8 +9,6 @@ const adminEmail = process.env.CANTERA_E2E_EMAIL ?? 'admin@acme.test'
 const adminPassword = process.env.CANTERA_E2E_PASSWORD ?? 'Cantera.2026!'
 
 /** The folio the screen shows: the last characters, not the timestamped first ones. */
-const folio = (id: string) => id.replace(/-/g, '').slice(-8).toUpperCase()
-
 async function signIn(page: Page) {
   await page.goto('/')
   await page.getByLabel('Correo corporativo').fill(adminEmail)
@@ -108,7 +106,10 @@ test('the vacancy detail lists three channels with their address and date', asyn
     data: { decision: 'approved', level: 2 },
   })
 
-  const vacancy = await created(`/api/v1/requests/${requestId}/vacancy`, {})
+  const vacancy = (await created(`/api/v1/requests/${requestId}/vacancy`, {})) as {
+    id: string
+    folio: string
+  }
 
   // Three channels, each with its own template, each with a published record.
   const channels = (await (await request.get('/api/v1/publication-channels', { headers: authorization })).json()) as {
@@ -189,7 +190,7 @@ test('the vacancy detail lists three channels with their address and date', asyn
 
   // The list shows it open, with its days open computed server-side.
   await page.getByRole('navigation', { name: 'Áreas' }).getByRole('link', { name: 'Vacantes' }).click()
-  const listed = page.getByRole('row', { name: new RegExp(folio(vacancy.id)) })
+  const listed = page.getByRole('row', { name: new RegExp(vacancy.folio) })
   await expect(listed).toBeVisible()
   await expect(listed).toContainText('Abierta')
 })

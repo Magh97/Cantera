@@ -74,17 +74,17 @@ test('a temporary is scheduled and cancelled and a termination ends the employee
   await signIn(page, setup.directionEmail, password)
   await page.getByRole('link', { name: 'Solicitudes' }).click()
 
-  const row = page.getByRole('row', { name: new RegExp(folio(termination!)) })
+  const row = page.getByRole('row', { name: new RegExp(termination!.folio) })
   await row.getByRole('button', { name: 'Decidir' }).click()
   await page.getByRole('radio', { name: 'Aprobar' }).check()
   await page.getByRole('button', { name: 'Registrar decisión' }).click()
-  await expect(page.getByRole('row', { name: new RegExp(folio(termination!)) })).toHaveCount(0)
+  await expect(page.getByRole('row', { name: new RegExp(termination!.folio) })).toHaveCount(0)
 
   const employeeResponse = await request.get(`/api/v1/employees/${setup.employeeId}`, { headers })
   const employee = (await employeeResponse.json()) as { status: string }
   expect(employee.status).toBe('terminated')
 
-  const vacancy = await request.post(`/api/v1/requests/${termination}/vacancy`, { headers, data: {} })
+  const vacancy = await request.post(`/api/v1/requests/${termination!.id}/vacancy`, { headers, data: {} })
   expect(vacancy.status()).toBe(409)
 })
 
@@ -141,20 +141,16 @@ async function prepare(
 async function latestTermination(
   request: APIRequestContext,
   headers: Headers,
-): Promise<string | null> {
+): Promise<{ id: string; folio: string } | null> {
   const rows = (await (
     await request.get('/api/v1/requests', { headers })
-  ).json()) as { request: { id: string; kind: string; status: string; createdAt: string } }[]
+  ).json()) as { request: { id: string; folio: string; kind: string; status: string; createdAt: string } }[]
 
   const terminations = rows
     .filter((row) => row.request.kind === 'termination' && row.request.status === 'pending_approval')
     .sort((left, right) => right.request.createdAt.localeCompare(left.request.createdAt))
 
-  return terminations[0]?.request.id ?? null
-}
-
-function folio(id: string): string {
-  return id.replace(/-/g, '').slice(-8).toUpperCase()
+  return terminations[0]?.request ?? null
 }
 
 function dateIn(days: number): string {

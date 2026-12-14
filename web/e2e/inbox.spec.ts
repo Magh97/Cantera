@@ -8,9 +8,6 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 const adminEmail = process.env.CANTERA_E2E_EMAIL ?? 'admin@acme.test'
 const adminPassword = process.env.CANTERA_E2E_PASSWORD ?? 'Cantera.2026!'
 
-/** The folio the screen shows: the last characters, not the timestamped first ones. */
-const folio = (id: string) => id.replace(/-/g, '').slice(-8).toUpperCase()
-
 async function signIn(page: Page, email: string, password: string) {
   await page.goto('/')
   await page.getByLabel('Correo corporativo').fill(email)
@@ -97,30 +94,30 @@ test('the approver decides from the tray and the request moves to the next level
     },
   })
 
-  const requestId = await id(
-    await request.post('/api/v1/requests', {
-      headers: authorization,
-      data: {
-        kind: 'new',
-        positionId: childId,
-        templateId: (
-          await (
-            await request.get('/api/v1/job-templates', { headers: authorization })
-          ).json()
-        ).find((template: { positionId: string }) => template.positionId === childId).id,
-        justification: 'La gerencia quedó vacante y sostiene las cuentas del corredor norte del país.',
-        budgetMonthly: '38000.0000',
-        fundingSource: 'Presupuesto de operación',
-      },
-    }),
-  )
+  const createdRequest = await request.post('/api/v1/requests', {
+    headers: authorization,
+    data: {
+      kind: 'new',
+      positionId: childId,
+      templateId: (
+        await (
+          await request.get('/api/v1/job-templates', { headers: authorization })
+        ).json()
+      ).find((template: { positionId: string }) => template.positionId === childId).id,
+      justification: 'La gerencia quedó vacante y sostiene las cuentas del corredor norte del país.',
+      budgetMonthly: '38000.0000',
+      fundingSource: 'Presupuesto de operación',
+    },
+  })
+  const requestBody = (await createdRequest.json()) as { id: string; folio: string }
+  const requestId = requestBody.id
 
   await request.post(`/api/v1/requests/${requestId}/submit`, { headers: authorization, data: {} })
 
   await signIn(page, managerEmail, managerPassword)
   await page.getByRole('link', { name: 'Solicitudes' }).click()
 
-  const row = page.getByRole('row', { name: new RegExp(folio(requestId)) })
+  const row = page.getByRole('row', { name: new RegExp(requestBody.folio) })
   await expect(row).toBeVisible()
   await expect(row).toContainText('nivel 1')
 

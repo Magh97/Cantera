@@ -282,7 +282,7 @@ export function AppShell({ profile, onSignedOut }: { profile: Profile; onSignedO
               type="button"
               className="mobilebar__account"
               onClick={moreOpen ? closeMore : openMore}
-              aria-label={t('Cuenta y más áreas', 'Account and more areas')}
+              aria-label={t('Abrir el índice de áreas', 'Open the area index')}
               aria-expanded={moreOpen}
               aria-haspopup="dialog"
               aria-controls={moreOpen ? 'more-sheet' : undefined}
