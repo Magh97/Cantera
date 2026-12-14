@@ -183,6 +183,19 @@ Each VU signs in with its own seeded account in `setup()`, so the roles lookup, 
 binding and RLS run on every request. The profiles tag each request with `endpoint`, and the
 thresholds name the endpoint that failed, not just the average.
 
+## The scheduled gate
+
+[`.github/workflows/perf.yml`](../.github/workflows/perf.yml) runs
+[`scripts/perf/gate.sh`](../scripts/perf/gate.sh) every Monday and on demand. The script starts
+PostgreSQL, migrates as the owner, seeds the perf tenant, publishes the API, starts it as
+`cantera_app`, and runs `reports.js` and `pipeline.js`: a p95 outside the threshold fails the job.
+It is the two profiles whose numbers do not depend on the host, not a replacement for the
+measured pass below. The evidence (`perf/results/reports.json`, `pipeline.json`, `api.log`) is
+uploaded when the job fails.
+
+The read and write profiles stay out of CI until the dedicated 4 vCPU / 8 GB host exists: their
+thresholds measure that machine, and a shared runner would turn host variance into a red build.
+
 `scripts/perf/k6.ps1` runs the profile with the native k6 binary when it is on `PATH`; the
 official image is the fallback (it copies `perf/` into the container because Docker Desktop
 mounted the repository subfolder as empty in this environment):
@@ -294,9 +307,6 @@ every answer is `200` or `409`, never `500`.
 1. **Numbers depend on the host.** A separate database instance on the target 4 vCPU / 8 GB
    machine is required for a number that can be published. This pass is already `Release` and
    green on a development laptop, which is the stricter direction.
-2. **CI has no performance gate yet.** A scheduled job can run `reports.js` and `pipeline.js`
-   (short, deterministic) and fail on a p95 regression; the read profile needs the dedicated
-   host first.
 
 ## Files
 
@@ -309,6 +319,8 @@ every answer is `200` or `409`, never `500`.
 | [`scripts/perf/refresh.sh`](../scripts/perf/refresh.sh) | WSL/Linux twin of `refresh.ps1` |
 | [`scripts/perf/publish.sh`](../scripts/perf/publish.sh) | Build the SPA and publish the self-contained Linux API |
 | [`scripts/perf/api.sh`](../scripts/perf/api.sh) | Run the published API as `cantera_app`, TLS, logging off |
+| [`scripts/perf/gate.sh`](../scripts/perf/gate.sh) | The scheduled gate: seed, publish, run `reports.js` and `pipeline.js` |
+| [`.github/workflows/perf.yml`](../.github/workflows/perf.yml) | Weekly schedule and manual dispatch for the gate |
 | [`scripts/perf/wslconfig.example`](../scripts/perf/wslconfig.example) | 4 vCPU / 8 GB for the WSL distro |
 | [`scripts/perf/k6.ps1`](../scripts/perf/k6.ps1) | Run a profile with native k6, or the image, and collect the summary |
 | [`perf/k6/reads.js`](../perf/k6/reads.js) | NFR-1.1 and NFR-2.5 |
