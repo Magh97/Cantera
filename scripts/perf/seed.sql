@@ -15,8 +15,6 @@
 \timing off
 \set ON_ERROR_STOP on
 
-select set_config('app.allow_health_delete', 'on', false);
-
 do $$
 begin
   if not exists (select 1 from tenant where slug = 'perf') then

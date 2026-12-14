@@ -13,5 +13,11 @@ public interface ISensitiveData
 
     string Hash(string value);
 
+    /// <summary>S-05. Fixed-time check against a current HMAC hash or a legacy SHA-256 hex hash.</summary>
+    bool VerifyHash(string value, string storedHash);
+
+    /// <summary>S-05. True when a verified hash should be rewritten with the current key and format.</summary>
+    bool NeedsHashUpgrade(string value, string storedHash);
+
     string Mask(string value);
 }

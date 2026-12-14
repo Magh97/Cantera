@@ -89,12 +89,13 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
             || !result.Claims.TryGetValue("scope", out var actual)
             || !string.Equals(actual?.ToString(), scope, StringComparison.Ordinal)
             || !Guid.TryParse(result.Claims["sub"]?.ToString(), out var userId)
-            || !Guid.TryParse(result.Claims["tenant_id"]?.ToString(), out var tenantId))
+            || !Guid.TryParse(result.Claims["tenant_id"]?.ToString(), out var tenantId)
+            || !Guid.TryParse(result.Claims["jti"]?.ToString(), out var ticketId))
         {
             return null;
         }
 
-        return new MfaTicketClaims(userId, tenantId);
+        return new MfaTicketClaims(userId, tenantId, ticketId);
     }
 
     /// <summary>
@@ -197,6 +198,7 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
     private IssuedTicket Ticket(UserAccount user, string scope, int minutes)
     {
         var now = clock.UtcNow;
+        var id = Guid.CreateVersion7();
 
         var descriptor = new SecurityTokenDescriptor
         {
@@ -212,14 +214,15 @@ public sealed class JwtSessionTokens(IConfiguration configuration, IClock clock)
                 // The scope is what makes this ticket useless as a session: the guard refuses it
                 // everywhere except the two enrollment endpoints.
                 new Claim("scope", scope),
-                new Claim("jti", Guid.CreateVersion7().ToString("D")),
+                // S-07. The jti identifies the challenge the account has to still name.
+                new Claim("jti", id.ToString("D")),
             ]),
             SigningCredentials = new SigningCredentials(
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SigningKey())),
                 SecurityAlgorithms.HmacSha256),
         };
 
-        return new IssuedTicket(new JsonWebTokenHandler().CreateToken(descriptor), minutes * 60);
+        return new IssuedTicket(new JsonWebTokenHandler().CreateToken(descriptor), minutes * 60, id);
     }
 
     private string SigningKey()

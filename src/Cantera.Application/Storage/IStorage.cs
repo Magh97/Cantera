@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Cantera.Domain.Common;
 
 namespace Cantera.Application.Storage;
@@ -51,7 +52,15 @@ public static class FileRules
         ".exe", ".dll", ".com", ".bat", ".cmd", ".scr", ".msi", ".jar", ".ps1", ".sh", ".lnk", ".vbs", ".js",
     };
 
-    public static void Validate(string originalName, ReadOnlySpan<byte> content)
+    private const string PdfMime = "application/pdf";
+    private const string DocxMime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    private const string OdtMime = "application/vnd.oasis.opendocument.text";
+
+    /// <summary>
+    /// S-12. Validates the bytes and returns the MIME detected from them, so the caller stores that
+    /// value and never the Content-Type the client claimed.
+    /// </summary>
+    public static string Validate(string originalName, ReadOnlySpan<byte> content)
     {
         var extension = Path.GetExtension(originalName).ToLowerInvariant();
 
@@ -97,10 +106,54 @@ public static class FileRules
             throw Rejected("The file is a password-protected archive.");
         }
 
-        if (extension == ".pdf" && content.IndexOf("/Encrypt"u8) >= 0)
+        if (extension == ".pdf")
         {
-            throw Rejected("The file is a password-protected PDF.");
+            if (content.IndexOf("/Encrypt"u8) >= 0)
+            {
+                throw Rejected("The file is a password-protected PDF.");
+            }
+
+            return PdfMime;
         }
+
+        var detected = DetectZipDocument(content);
+        var expected = extension == ".docx" ? DocxMime : OdtMime;
+
+        if (!string.Equals(detected, expected, StringComparison.Ordinal))
+        {
+            throw Rejected(extension == ".docx"
+                ? "The file says Word but its content is not a Word document."
+                : "The file says OpenDocument but its content is not an OpenDocument document.");
+        }
+
+        return detected;
+    }
+
+    private static string DetectZipDocument(ReadOnlySpan<byte> content)
+    {
+        try
+        {
+            using var archive = new ZipArchive(new MemoryStream(content.ToArray()), ZipArchiveMode.Read);
+            var names = archive.Entries.Select(entry => entry.FullName).ToList();
+
+            if (names.Any(name => name.Equals("mimetype", StringComparison.OrdinalIgnoreCase)
+                    || name.Equals("content.xml", StringComparison.OrdinalIgnoreCase)))
+            {
+                return OdtMime;
+            }
+
+            if (names.Any(name => name.Equals("[Content_Types].xml", StringComparison.OrdinalIgnoreCase)
+                    || name.StartsWith("word/", StringComparison.OrdinalIgnoreCase)))
+            {
+                return DocxMime;
+            }
+        }
+        catch (InvalidDataException)
+        {
+            throw Rejected("The ZIP document cannot be read.");
+        }
+
+        throw Rejected("The package is not a Word or OpenDocument file.");
     }
 
     private static bool StartsWithExecutableHeader(ReadOnlySpan<byte> content) =>

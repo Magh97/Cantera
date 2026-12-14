@@ -156,7 +156,7 @@ public sealed class TenantLifecycleTests : IClassFixture<PostgresFixture>
         new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:Default"] = _fixture.ApplicationConnectionString,
+                ["ConnectionStrings:Default"] = _fixture.OwnerConnectionString,
                 ["Auth:SigningKey"] = PostgresFixture.SigningKey,
                 ["Storage:Root"] = storageRoot,
                 ["Hosts:BaseDomain"] = "test.local",

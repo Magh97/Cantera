@@ -55,7 +55,9 @@ public sealed class MfaTests : IClassFixture<PostgresFixture>
 
         client.DefaultRequestHeaders.Authorization = null;
 
-        var session = await VerifyAsync(client, again.MfaChallenge!, code);
+        // S-07. Confirmation consumed the current step; signing in uses the next one.
+        var signInCode = TestTotp.Code(enrollment.Secret, _fixture.Clock.UtcNow.AddSeconds(30));
+        var session = await VerifyAsync(client, again.MfaChallenge!, signInCode);
         Assert.False(string.IsNullOrWhiteSpace(session.AccessToken));
 
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
@@ -104,7 +106,8 @@ public sealed class MfaTests : IClassFixture<PostgresFixture>
         Assert.Equal("MFA_CODE_INVALID", wrongBody!.Code);
 
         // A correct code at login can issue the session directly; from there enrollment is closed.
-        var signedIn = await LoginAsync(client, email, Password, code);
+        var signInCode = TestTotp.Code(enrollment.Secret, _fixture.Clock.UtcNow.AddSeconds(30));
+        var signedIn = await LoginAsync(client, email, Password, signInCode);
         Assert.False(string.IsNullOrWhiteSpace(signedIn.AccessToken));
 
         client.DefaultRequestHeaders.Authorization =
@@ -115,6 +118,72 @@ public sealed class MfaTests : IClassFixture<PostgresFixture>
 
         var conflict = await retry.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
         Assert.Equal("MFA_ALREADY_ENABLED", conflict!.Code);
+    }
+
+    [Fact]
+    public async Task A_used_code_and_a_used_challenge_are_refused()
+    {
+        var email = await CreateUserAsync("administrator");
+        using var factory = new CanteraApiFactory(_fixture, mfaRequired: true);
+        using var client = factory.CreateClient();
+
+        var ticket = (await LoginAsync(client, email, Password)).MfaEnrollmentToken!;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ticket);
+
+        var enrolled = await client.PostAsync("/api/v1/auth/mfa/enroll", content: null, CancellationToken.None);
+        var enrollment = (await enrolled.Content.ReadFromJsonAsync<EnrollmentBody>(CancellationToken.None))!;
+        var confirmCode = TestTotp.Code(enrollment.Secret, _fixture.Clock.UtcNow);
+
+        var confirmed = await client.PostAsJsonAsync(
+            "/api/v1/auth/mfa/confirm",
+            new { secret = enrollment.Secret, code = confirmCode },
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = null;
+        var challenge = (await LoginAsync(client, email, Password)).MfaChallenge!;
+
+        // Reusing the code that confirmed enrollment is a TOTP replay.
+        var replayCode = await client.PostAsJsonAsync(
+            "/api/v1/auth/mfa/verify",
+            new { challenge, code = confirmCode },
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Unauthorized, replayCode.StatusCode);
+        Assert.Equal(
+            "MFA_CODE_INVALID",
+            (await replayCode.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None))!.Code);
+
+        // The next step opens the session and consumes the challenge.
+        var nextCode = TestTotp.Code(enrollment.Secret, _fixture.Clock.UtcNow.AddSeconds(30));
+        var verified = await VerifyAsync(client, challenge, nextCode);
+        Assert.False(string.IsNullOrWhiteSpace(verified.AccessToken));
+
+        // Same challenge with a fresh code after moving to the next window: the challenge is gone.
+        _fixture.Clock.Advance(TimeSpan.FromSeconds(30));
+        var freshCode = TestTotp.Code(enrollment.Secret, _fixture.Clock.UtcNow.AddSeconds(30));
+        var reusedChallenge = await client.PostAsJsonAsync(
+            "/api/v1/auth/mfa/verify",
+            new { challenge, code = freshCode },
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Unauthorized, reusedChallenge.StatusCode);
+        Assert.Equal(
+            "INVALID_CREDENTIALS",
+            (await reusedChallenge.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None))!.Code);
+
+        // A new challenge with the already accepted step is refused as a code replay.
+        var newChallenge = (await LoginAsync(client, email, Password)).MfaChallenge!;
+        var replayedStep = await client.PostAsJsonAsync(
+            "/api/v1/auth/mfa/verify",
+            new { challenge = newChallenge, code = nextCode },
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Unauthorized, replayedStep.StatusCode);
+        Assert.Equal(
+            "MFA_CODE_INVALID",
+            (await replayedStep.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None))!.Code);
+
+        // The fresh step still works on the new challenge.
+        var final = await VerifyAsync(client, newChallenge, freshCode);
+        Assert.False(string.IsNullOrWhiteSpace(final.AccessToken));
     }
 
     [Fact]

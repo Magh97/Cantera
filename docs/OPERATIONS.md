@@ -21,7 +21,7 @@ Target: under 60 minutes, excluding the PostgreSQL install (NFR-6.1).
 
 | # | Step | Verify |
 | :--- | :--- | :--- |
-| 1 | Install PostgreSQL 18; create the database and a login with `createdb` rights only for migrations | `psql -c "select version()"` |
+| 1 | Install PostgreSQL 18; create the database and a login with `CREATEDB` and `CREATEROLE` (it owns the database and tables, runs migrations and creates/refreshes `cantera_app`) | `psql -c "select version()"` |
 | 2 | Extract the package (`cantera-<version>-<runtime>.zip`) to `C:\Cantera` or `/opt/cantera` and copy the PFX to `certs/cantera.local.pfx` | `manifest.json`, `Cantera.Api(.exe)`, `worker/` and `certs/` are present |
 | 3 | Run the installer with the connection string and the certificate password; it creates or refreshes `cantera_app`, applies the pending migrations with the owner connection, writes `appsettings.Production.json` with the runtime connection only, certificate, storage, tenant and signing key, creates `data/storage`, `data/backups` and `license/`, and registers the daily backup | `scripts/install.ps1 -ValidateOnly` or `CANTERA_INSTALL_CHECK=1 scripts/install.sh` prints the plan without changes |
 | 4 | The installer registers `Cantera` and `Cantera.Worker`, starts the API and waits for readiness before the worker | `sc query` or `systemctl status` shows both running; `GET /health/version` returns the manifest version |
@@ -42,7 +42,7 @@ Without a file the installation is **unlicensed** and sign-in stays open, so the
 
 ### 2.2 The package
 
-`scripts/publish.ps1` writes `artifacts/cantera-<version>-<runtime>.zip`. It carries the API as one self-contained binary, `wwwroot/`, `worker/Cantera.Worker` and `manifest.json`: the product version, the schema (the last migration the binary knows), the runtime, the build instant and a SHA-256 for every file. The development settings file is removed on purpose.
+`scripts/publish.ps1` writes `artifacts/cantera-<version>-<runtime>.zip`. It carries the API as one self-contained binary, `wwwroot/`, `worker/Cantera.Worker` and `manifest.json`: the product version, the schema (the last migration the binary knows), the runtime, the build instant and a SHA-256 for every file. Each runtime is published into an empty folder, the development settings file is removed, and a `appsettings.Production.json` in the output aborts the publish (S-04), so a package never carries a host key or an owner credential from an earlier rehearsal.
 
 On start the binary reads `__EFMigrationsHistory` and compares it with the migrations it carries. An applied id it does not know stops startup with **`SCHEMA_AHEAD`** before any migration runs; the update then restores the previous binary or installs the newer one. A database it cannot reach does not stop startup: readiness reports the outage.
 
@@ -146,10 +146,11 @@ When a reverse proxy terminates TLS or rewrites the host, it must send `X-Forwar
 
 ```
 worker\Cantera.Worker.exe --export-tenant acme --output acme.zip
+$env:ConnectionStrings__Owner = 'Host=localhost;Port=5432;Database=cantera;Username=owner;Password=<owner-password>'
 worker\Cantera.Worker.exe --delete-tenant acme --confirm acme
 ```
 
-The export writes the same zip the administrator downloads: the three CSVs, the stored files and the manifest. The deletion requires the slug as its confirmation, removes the rows in reverse dependency order computed from the catalogue, the host row, the audit rows and the storage prefix, and appends a line to `platform.log` beside the worker. It refuses the on-premise tenant this installation serves. Host resolution is not cached, so the deleted host answers 404 on the next request; the other tenant keeps its rows and files.
+The export writes the same zip the administrator downloads: the three CSVs, the stored files and the manifest. The deletion requires the slug as its confirmation, removes the rows in reverse dependency order computed from the catalogue, the host row, the audit and health log rows and the storage prefix, and appends a line to `platform.log` beside the worker. It runs with the owner connection (`ConnectionStrings__Owner`); the append-only triggers allow DELETE only to the table owner, never to `cantera_app` (S-10). It refuses the on-premise tenant this installation serves. Host resolution is not cached, so the deleted host answers 404 on the next request; the other tenant keeps its rows and files.
 
 ### 2.7 Directory sign-in
 

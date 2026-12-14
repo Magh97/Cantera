@@ -45,9 +45,11 @@ public sealed class LocalFileStorage : IStorage
     {
         var bytes = await ReadWithinLimitAsync(content, FileRules.MaxBytes, cancellationToken);
 
-        FileRules.Validate(originalName, bytes);
+        // S-12. The MIME comes from the bytes, never from the Content-Type the client sent.
+        var detectedMime = FileRules.Validate(originalName, bytes);
+        _ = mime;
 
-        return await WriteAsync(bytes, originalName, mime, cancellationToken);
+        return await WriteAsync(bytes, originalName, detectedMime, cancellationToken);
     }
 
     public async Task<StoredBlob> PutPhotoAsync(

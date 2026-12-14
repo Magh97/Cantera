@@ -8,7 +8,6 @@
 
 -- The health access and procedure logs are append-only too; the suite clears the candidates that
 -- own them, so this session asks the trigger to allow the cascade. The flag dies with the session.
-select set_config('app.allow_health_delete', 'on', false);
 
 delete from publication_record;
 delete from vacancy_channel;

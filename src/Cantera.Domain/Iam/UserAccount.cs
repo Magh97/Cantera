@@ -25,6 +25,12 @@ public sealed partial class UserAccount
 
     public byte[]? MfaSecretEncrypted { get; set; }
 
+    /// <summary>S-07. Last accepted TOTP step; a matching code from that step or earlier is a replay.</summary>
+    public long? LastMfaStep { get; set; }
+
+    /// <summary>S-07. The one challenge ticket that may become a session for this account.</summary>
+    public Guid? MfaChallengeId { get; set; }
+
     public short FailedAttempts { get; set; }
 
     public DateTimeOffset? LockedUntil { get; set; }
@@ -71,6 +77,33 @@ public sealed partial class UserAccount
     {
         FailedAttempts = 0;
         LockedUntil = null;
+    }
+
+    /// <summary>S-07. Issues the single challenge ticket this account may exchange for a session.</summary>
+    public void BeginMfaChallenge(Guid challengeId)
+    {
+        if (challengeId == Guid.Empty)
+        {
+            throw new InvalidOperationException("An MFA challenge needs its identifier.");
+        }
+
+        MfaChallengeId = challengeId;
+    }
+
+    /// <summary>
+    /// S-07. Accepts a TOTP step only when it moves past the last accepted one and consumes the
+    /// pending challenge, so neither a code nor a challenge can be replayed within its window.
+    /// </summary>
+    public bool TryAcceptMfaStep(long step)
+    {
+        if (LastMfaStep is { } last && step <= last)
+        {
+            return false;
+        }
+
+        LastMfaStep = step;
+        MfaChallengeId = null;
+        return true;
     }
 }
 

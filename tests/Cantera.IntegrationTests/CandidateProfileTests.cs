@@ -47,10 +47,12 @@ public sealed class CandidateProfileTests : IClassFixture<PostgresFixture>
 
             Assert.NotEqual(data.Curp, row.CurpCiphertext);
             Assert.NotEqual(data.Nss, row.NssCiphertext);
-            Assert.Equal(64, row.CurpHash.Length);
+            var sensitive = Sensitive();
+            Assert.StartsWith("h1:", row.CurpHash, StringComparison.Ordinal);
+            Assert.True(row.CurpHash.Length <= 64);
+            Assert.True(sensitive.VerifyHash(data.Curp, row.CurpHash));
             Assert.NotEqual(data.Curp, row.CurpHash);
 
-            var sensitive = Sensitive();
             Assert.Equal(data.Curp, sensitive.Reveal(row.CurpCiphertext));
             Assert.Equal(data.Nss, sensitive.Reveal(row.NssCiphertext));
 
@@ -135,7 +137,7 @@ public sealed class CandidateProfileTests : IClassFixture<PostgresFixture>
     }
 
     private static SensitiveData Sensitive() =>
-        new(new AesSecretProtector(PostgresFixture.SigningKey));
+        new(new AesSecretProtector(PostgresFixture.SigningKey), PostgresFixture.SigningKey);
 
     private async Task<Guid> CandidateAsync()
     {

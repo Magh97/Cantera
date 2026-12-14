@@ -86,14 +86,14 @@ No se identificaron hallazgos críticos.
 | S-02 | 🔴 Alto | Datos en reposo | Salud y PII no identificatoria en claro en BD/backups | P0 — corregido (PII residual G7) |
 | S-03 | 🔴 Alto | Secretos / RLS | Credencial de owner en `appsettings.Production.json` legible por el servicio | P0 — corregido |
 | S-04 | 🔴 Alto | Secretos / Auth | Claves y credenciales de desarrollo/Compose aceptadas en Producción | P0 — corregido |
-| S-05 | 🟠 Medio | Portal | Hash de CURP = SHA-256 sin pepper | P1 |
+| S-05 | 🟠 Medio | Portal | Hash de CURP = SHA-256 sin pepper | P1 — corregido |
 | S-06 | 🟠 Medio | Sesión | Access token/portal token sin revocación inmediata; logout/reset revocan refresh pero no el access vigente | P1 — corregido |
-| S-07 | 🟠 Medio | MFA | TOTP y challenge reutilizables dentro de su ventana | P1 |
+| S-07 | 🟠 Medio | MFA | TOTP y challenge reutilizables dentro de su ventana | P1 — corregido |
 | S-08 | 🟠 Medio | Cuentas | `MustChangePassword` no se aplica; no hay cambio de contraseña propio; reset revoca refresh pero no access vigente | P1 — corregido |
 | S-09 | 🟠 Medio | OIDC | Descubrimiento/JWKS fetch desde issuer configurable sin restricción de red (SSRF del tenant admin) | P1 |
-| S-10 | 🟠 Medio | Salud | Trigger append-only de salud se bypassa con el GUC `app.allow_health_delete` | P1 |
+| S-10 | 🟠 Medio | Salud | Trigger append-only de salud se bypassa con el GUC `app.allow_health_delete` | P1 — corregido |
 | S-11 | 🟠 Medio | Disponibilidad | Saturación de CPU a 100 VUs; sin límites en endpoints autenticados; pool de conexiones al límite | P1 |
-| S-12 | 🟠 Medio | Archivos | MIME de documentos confiado al cliente al guardar/descargar | P1 |
+| S-12 | 🟠 Medio | Archivos | MIME de documentos confiado al cliente al guardar/descargar | P1 — corregido |
 | S-13 | 🟢 Bajo | Web | CSP permite `style-src 'unsafe-inline'` | P2 |
 | S-14 | 🟢 Bajo | Web | Ticket OIDC y enlace de portal viajan en query string | Aceptado/P2 |
 | S-15 | 🟢 Bajo | Operación | Advertencia de DataProtection sin cifrado (no se encontró uso directo) | P2 |
@@ -102,7 +102,7 @@ No se identificaron hallazgos críticos.
 
 ### Estado de remediación (2026-12-14)
 
-Los P0 y los dos hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la misma ola; S-17 se alineó al fijar los parámetros reales. Cada fila tiene prueba automatizada.
+Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la primera ola; S-17 se alineó al fijar los parámetros reales. La segunda ola cerró S-05, S-07, S-10 y S-12. Cada fila tiene prueba automatizada.
 
 | ID | Cambio aplicado | Evidencia |
 | :--- | :--- | :--- |
@@ -113,6 +113,10 @@ Los P0 y los dos hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en
 | S-06 | El guard valida que la familia del refresh token siga activa (`sid`); logout, reset y cambio de contraseña matan el access token en la siguiente petición; el token de portal incluye `access_id` y el guard valida identidad vigente | `PasswordLifecycleTests`, `UserAdministrationTests`, `PortalAccessTests` |
 | S-08 | `POST /auth/change-password`, `mustChangePassword` en `/auth/me`, `PASSWORD_CHANGE_REQUIRED` (403) en rutas de negocio, `AllowPasswordChange` en perfil/logout/cambio/MFA, UI forzada de cambio de contraseña, máximo 128 caracteres y validación en login/alta/invitación/cambio | `UserAdministrationTests`, `PasswordLifecycleTests`, `EndpointInventoryTests`, `ContractInventoryTests` |
 | S-17 | `NFR-4.2` fijado a Argon2id 64 MiB / 3 iteraciones / p=4 con prueba de parámetros del hasher | `PasswordHasherTests` |
+| S-05 | `SensitiveData.Hash` usa HMAC-SHA-256 con la clave del key ring (`h1:` + base64url, rotación con `PreviousKeys`); `VerifyHash` acepta el SHA-256 hexadecimal legacy y `NeedsHashUpgrade` dispara el rehash de perfil e identidad en el siguiente acceso al portal | `SensitiveDataTests` (4), `PortalAccessTests` (upgrade legacy) |
+| S-07 | `user_account` guarda `mfa_last_step` y `mfa_challenge_id`; `Totp.VerifyStep` devuelve el paso; confirmar, login con código y verificar challenge rechazan un paso ya aceptado; el challenge es de un solo uso por `jti` | `MfaTests` (código/challenge reutilizados), `OidcLoginTests`, `TotpTests` |
+| S-10 | El trigger append-only de salud y el de auditoría ya no consultan GUCs; solo permiten DELETE al dueño de la tabla (conexión de owner del borrado de tenant/reset), nunca a `cantera_app`; el borrado de tenant usa la conexión de owner | `HealthLogImmutabilityTests`, `TenantLifecycleTests` |
+| S-12 | `FileRules.Validate` devuelve el MIME detectado por bytes (PDF/DOCX/ODT distinguiendo el ZIP); `LocalFileStorage` ignora el `Content-Type` del cliente y guarda el detectado | `FileRulesTests`, `IntakeEndpointTests` (PDF enviado como `text/html`) |
 
 **Residual de S-02:** teléfono del candidato y domicilio/contacto de emergencia del perfil siguen en claro en la base (G7); los dumps `pg_dump` no se cifran por el producto (G5). El cifrado de archivos y salud depende de respaldar la clave fuera del host.
 
@@ -373,7 +377,7 @@ Tomados de `docs/RIESGOS.md` y re-evaluados con el estado actual:
 
 ## 7. Respuestas concretas
 
-> Nota de estado: las respuestas de esta sección reflejan la foto del análisis al 2026-12-14 antes de la remediación. Para S-01–S-04, S-06, S-08 y S-17, ver **Estado de remediación** en la sección 4.
+> Nota de estado: las respuestas de esta sección reflejan la foto del análisis al 2026-12-14 antes de la remediación. Para S-01–S-08, S-10, S-12 y S-17, ver **Estado de remediación** en la sección 4.
 
 **¿Está listo para producción?**  
 Para una instalación **on-premise en LAN controlada**, la base es sólida y los NFR están medidos; yo exigiría antes de datos reales los P0: S-01 (cifrado de archivos o corrección/aceptación formal), S-02 (salud/PII en reposo), S-03 (owner fuera de la configuración del servicio) y S-04 (prohibir secretos por defecto en Producción), más S-06/S-08 para ciclo de sesión/contraseña. Para **hosted multi-tenant en Internet**, no lo recomendaría aún: faltan S-03/S-04, WAF/proxy (G8), rate limiting en endpoints autenticados y revisión de S-09.

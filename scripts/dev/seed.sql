@@ -19,7 +19,6 @@
 select set_config('cantera.seed_slug', :'slug', false);
 
 -- The consultation log is append-only; the reset below is the one place that removes it.
-select set_config('app.allow_health_delete', 'on', false);
 
 do $$
 declare

@@ -58,13 +58,8 @@ public sealed partial class EfTenantLifecycle(
 
         await using var transaction = await db.BeginTenantTransactionAsync(tenant.Id, cancellationToken);
 
-        // The audit trigger is append-only. This transaction is the one exception, and the flag
-        // dies with the commit: a request never sets it. The health logs follow the same rule.
-        await db.Database.ExecuteSqlInterpolatedAsync(
-            $"select set_config('app.allow_audit_delete', 'on', true)", cancellationToken);
-        await db.Database.ExecuteSqlInterpolatedAsync(
-            $"select set_config('app.allow_health_delete', 'on', true)", cancellationToken);
-
+        // S-10. The audit and health triggers only allow DELETE to the table owner. This platform
+        // command runs with the owner connection; a request with cantera_app cannot get here.
         foreach (var table in order)
         {
             if (!TableNamePattern().IsMatch(table))

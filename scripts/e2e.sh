@@ -16,6 +16,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OWNER_CONNECTION="${ConnectionStrings__Owner:-Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera}"
 APP_CONNECTION="${ConnectionStrings__Default:-Host=localhost;Port=5432;Database=cantera;Username=cantera_app;Password=cantera}"
 SLUG="${CANTERA_E2E_SLUG:-acme}"
+
+# S-04: Compose requires the three secrets at interpolation time even when only the oidc/keycloak
+# profile is raised. The browser suite never brings up the db/app services, so placeholders are
+# enough to let the keycloak service start; a real deployment sets unique values.
+export CANTERA_DB_PASSWORD="${CANTERA_DB_PASSWORD:-e2e-owner-not-used}"
+export CANTERA_APP_PASSWORD="${CANTERA_APP_PASSWORD:-e2e-runtime-not-used}"
+export CANTERA_SIGNING_KEY="${CANTERA_SIGNING_KEY:-e2e-signing-not-used-0123456789abcdef}"
 EMAIL="${CANTERA_E2E_EMAIL:-admin@acme.test}"
 PASSWORD="${CANTERA_E2E_PASSWORD:-Cantera.2026!}"
 PROJECT="${CANTERA_E2E_PROJECT:-chromium}"

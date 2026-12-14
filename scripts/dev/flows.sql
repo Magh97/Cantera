@@ -29,7 +29,6 @@ select set_config('cantera.contract_sha', :'contract_sha', false);
 select set_config('cantera.contract_size', :'contract_size', false);
 
 -- The consultation log is append-only; the reset below is the one place that removes it.
-select set_config('app.allow_health_delete', 'on', false);
 
 begin;
 

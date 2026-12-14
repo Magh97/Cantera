@@ -51,7 +51,7 @@ test('an administrator enrolls a factor and then needs the code to sign in', asy
   const secret = ((await page.locator('.login__secret').first().textContent()) ?? '').trim()
   expect(secret).toMatch(/^[A-Z2-7]{32}$/)
 
-  await page.getByLabel('Código de verificación').fill(totp(secret))
+  await page.getByLabel('Código de verificación').fill(totp(secret, Date.now() - 30_000))
   await page.getByRole('button', { name: 'Confirmar el segundo factor' }).click()
   await expect(page.getByText('Segundo factor activo')).toBeVisible()
   await expect(page.locator('.login__secret')).toHaveCount(0)

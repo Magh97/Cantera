@@ -8,8 +8,6 @@
 --
 --   psql -v ON_ERROR_STOP=1 -f scripts/demo/seed.sql
 
-select set_config('app.allow_health_delete', 'on', false);
-
 do $$
 declare
   t uuid;

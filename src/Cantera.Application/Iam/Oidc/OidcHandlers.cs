@@ -253,6 +253,8 @@ public sealed class ExchangeOidcHandler(
         if (user.MfaSecretEncrypted is { Length: > 0 })
         {
             var ticketForCode = sessions.IssueMfaChallenge(user);
+            user.BeginMfaChallenge(ticketForCode.Id);
+            await identity.SaveAsync(user, null, cancellationToken);
             return new OidcExchangeResult(null, ticketForCode.Token, ticketForCode.ExpiresInSeconds);
         }
 

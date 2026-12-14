@@ -58,7 +58,9 @@ public sealed class ConfirmMfaHandler(
                 "MFA is already enabled for this account.");
         }
 
-        if (!totp.Verify(trimmed, code, clock.UtcNow))
+        var step = totp.VerifyStep(trimmed, code, clock.UtcNow);
+
+        if (step is null || !user.TryAcceptMfaStep(step.Value))
         {
             throw new DomainException(
                 ErrorCodes.MfaCodeInvalid,
@@ -107,9 +109,16 @@ public sealed class VerifyMfaHandler(
             throw new DomainException(ErrorCodes.InvalidCredentials, "The challenge is not valid.");
         }
 
-        var now = clock.UtcNow;
+        // S-07. Only the challenge the account still remembers can be exchanged, once.
+        if (user.MfaChallengeId != ticket.TicketId)
+        {
+            throw new DomainException(ErrorCodes.InvalidCredentials, "The challenge is not valid.");
+        }
 
-        if (!totp.Verify(protector.Unprotect(encrypted), code, now))
+        var now = clock.UtcNow;
+        var step = totp.VerifyStep(protector.Unprotect(encrypted), code, now);
+
+        if (step is null || !user.TryAcceptMfaStep(step.Value))
         {
             user.RegisterFailedAttempt(now);
             await identity.SaveAsync(user, null, cancellationToken);

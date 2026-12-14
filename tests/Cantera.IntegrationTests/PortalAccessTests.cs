@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Candidates;
 using Cantera.Domain.Candidates;
@@ -109,6 +111,54 @@ public sealed class PortalAccessTests : IClassFixture<PostgresFixture>
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
     }
 
+    [Fact]
+    public async Task A_legacy_sha256_curp_hash_is_upgraded_on_the_first_portal_sign_in()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        var candidateId = await CandidateAsync();
+        using var rh = await RhClientAsync(factory);
+
+        var issued = await (await PostAsync(rh, candidateId, reissue: false))
+            .Content.ReadFromJsonAsync<AccessBody>(CancellationToken.None);
+        var legacy = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Curp)));
+
+        await using (var db = _fixture.CreateContext())
+        {
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+            var profile = await db.CandidateProfiles.SingleAsync(row => row.CandidateId == candidateId);
+            profile.CurpHash = legacy;
+            var identity = await db.CandidatePortalIdentities.SingleAsync(row => row.CandidateId == candidateId);
+            identity.CurpHash = legacy;
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+        }
+
+        using var portal = factory.CreateClient();
+        var login = await portal.PostAsJsonAsync(
+            "/api/v1/portal/auth",
+            new { accessId = issued!.AccessId, curp = Curp },
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+
+        await using (var db = _fixture.CreateContext())
+        {
+            await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+            var profileHash = await db.CandidateProfiles.AsNoTracking()
+                .Where(row => row.CandidateId == candidateId)
+                .Select(row => row.CurpHash)
+                .SingleAsync();
+            var identityHash = await db.CandidatePortalIdentities.AsNoTracking()
+                .Where(row => row.CandidateId == candidateId)
+                .Select(row => row.CurpHash)
+                .SingleAsync();
+
+            Assert.StartsWith("h1:", profileHash, StringComparison.Ordinal);
+            Assert.StartsWith("h1:", identityHash, StringComparison.Ordinal);
+            Assert.NotEqual(legacy, profileHash);
+            await transaction.CommitAsync();
+        }
+    }
+
     private static Task<HttpResponseMessage> PostAsync(HttpClient client, Guid candidateId, bool reissue) =>
         client.PostAsJsonAsync(
             $"/api/v1/candidates/{candidateId}/portal-access",
@@ -167,7 +217,7 @@ public sealed class PortalAccessTests : IClassFixture<PostgresFixture>
     }
 
     private static SensitiveData Sensitive() =>
-        new(new AesSecretProtector(PostgresFixture.SigningKey));
+        new(new AesSecretProtector(PostgresFixture.SigningKey), PostgresFixture.SigningKey);
 
     private static CandidateProfileData ProfileData() => new(
         Curp: Curp,

@@ -62,6 +62,25 @@ public sealed class IntakeEndpointTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public async Task The_stored_mime_comes_from_the_bytes_not_the_content_type_header()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        var (client, _) = await RecruiterAsync(factory);
+
+        var response = await UploadAsync(client, Pdf(), "cv.pdf", "text/html");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var receipt = await response.Content.ReadFromJsonAsync<IntakeBody>(Json, CancellationToken.None);
+        Assert.Equal("application/pdf", receipt!.Mime);
+
+        await using var db = _fixture.CreateContext();
+        await using var transaction = await db.BeginTenantTransactionAsync(_fixture.Login.Id);
+        var stored = await db.StoredFiles.AsNoTracking().SingleAsync(file => file.Id == receipt.FileId);
+        Assert.Equal("application/pdf", stored.Mime);
+        await transaction.CommitAsync();
+    }
+
+    [Fact]
     public async Task An_executable_is_refused_with_its_code_and_leaves_no_row()
     {
         using var factory = new CanteraApiFactory(_fixture);

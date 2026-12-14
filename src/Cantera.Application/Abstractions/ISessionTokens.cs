@@ -13,10 +13,10 @@ public sealed record IssuedSession(
     RefreshToken RefreshTokenRecord);
 
 /// <summary>IAM-09. A short-lived ticket for enrollment or for the second step of sign-in.</summary>
-public sealed record IssuedTicket(string Token, int ExpiresInSeconds);
+public sealed record IssuedTicket(string Token, int ExpiresInSeconds, Guid Id);
 
-/// <summary>The account a valid MFA ticket names, never a session.</summary>
-public sealed record MfaTicketClaims(Guid UserId, Guid TenantId);
+/// <summary>The account and ticket a valid MFA ticket names, never a session.</summary>
+public sealed record MfaTicketClaims(Guid UserId, Guid TenantId, Guid TicketId);
 
 /// <summary>V2-013. The portal session: a twelve-hour bearer that names a candidate, never an account.</summary>
 public sealed record IssuedPortalSession(string AccessToken, int ExpiresInSeconds);

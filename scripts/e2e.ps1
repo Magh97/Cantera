@@ -26,6 +26,13 @@ $ownerConnection = 'Host=localhost;Port=5432;Database=cantera;Username=cantera;P
 $appConnection = 'Host=localhost;Port=5432;Database=cantera;Username=cantera_app;Password=cantera'
 $compose = Join-Path $root 'docker-compose.yml'
 
+# S-04: Compose requires the three secrets at interpolation time even when only the oidc/keycloak
+# profile is raised. The browser suite never brings up the db/app services, so placeholders are
+# enough to let the keycloak service start; a real deployment sets unique values.
+if (-not $env:CANTERA_DB_PASSWORD) { $env:CANTERA_DB_PASSWORD = 'e2e-owner-not-used' }
+if (-not $env:CANTERA_APP_PASSWORD) { $env:CANTERA_APP_PASSWORD = 'e2e-runtime-not-used' }
+if (-not $env:CANTERA_SIGNING_KEY) { $env:CANTERA_SIGNING_KEY = 'e2e-signing-not-used-0123456789abcdef' }
+
 # Compose writes progress to stderr; with Stop preference PowerShell turns that into a
 # NativeCommandError. The profile is infrastructure, so its exit code is what matters.
 function Invoke-OidcCompose {

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Cantera.Application.Abstractions;
 using Cantera.Application.Candidates;
 using Cantera.Domain.Candidates;
@@ -158,11 +156,9 @@ public sealed class EfCandidatePortalIdentityDirectory(
             return identity.CandidateId;
         }
 
-        var computed = sensitive.Hash((curp ?? string.Empty).Trim().ToUpperInvariant());
+        var normalized = (curp ?? string.Empty).Trim().ToUpperInvariant();
         var matches = identity.CurpHash is not null
-            && CryptographicOperations.FixedTimeEquals(
-                Encoding.UTF8.GetBytes(computed),
-                Encoding.UTF8.GetBytes(identity.CurpHash));
+            && sensitive.VerifyHash(normalized, identity.CurpHash);
 
         if (!matches)
         {
@@ -170,6 +166,19 @@ public sealed class EfCandidatePortalIdentityDirectory(
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             throw new DomainException(ErrorCodes.Unauthorized, "The portal access is not valid.");
+        }
+
+        // S-05. A legacy SHA-256 hash or one written with a previous key is rewritten with the
+        // current key in the same transaction that accepted the CURP, so the next dump is not
+        // brute-forceable without the key ring.
+        if (sensitive.NeedsHashUpgrade(normalized, identity.CurpHash!))
+        {
+            var upgraded = sensitive.Hash(normalized);
+            identity.SetCurpHash(upgraded, now);
+            var profile = await db.CandidateProfiles
+                .SingleOrDefaultAsync(row => row.CandidateId == identity.CandidateId, cancellationToken);
+
+            profile?.SetCurpHash(upgraded, now);
         }
 
         identity.RegisterSuccess(now);

@@ -194,9 +194,14 @@ public sealed class OidcLoginTests : IClassFixture<PostgresFixture>
             Assert.Null(challenged.AccessToken);
             Assert.False(string.IsNullOrWhiteSpace(challenged.MfaChallenge));
 
+            // S-07. Confirmation consumed the current TOTP step; use the next window to sign in.
             var verify = await client.PostAsJsonAsync(
                 "/api/v1/auth/mfa/verify",
-                new { challenge = challenged.MfaChallenge, code = TestTotp.Code(enrollment.Secret, _fixture.Clock.UtcNow) });
+                new
+                {
+                    challenge = challenged.MfaChallenge,
+                    code = TestTotp.Code(enrollment.Secret, _fixture.Clock.UtcNow.AddSeconds(30)),
+                });
 
             Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
             var pair = await verify.Content.ReadFromJsonAsync<TokenBody>();

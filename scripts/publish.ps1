@@ -45,6 +45,14 @@ finally {
 
 foreach ($rid in $Runtime) {
     $output = Join-Path $root "artifacts/$rid"
+
+    # A package never inherits an earlier publish folder: a rehearsal or an installed tree left
+    # under artifacts/<rid> could carry appsettings.Production.json with its signing key and
+    # owner credentials (S-04). Start from an empty directory.
+    if (Test-Path $output) {
+        Remove-Item $output -Recurse -Force
+    }
+
     Write-Host "Publishing $rid to $output..." -ForegroundColor Cyan
 
     dotnet publish (Join-Path $root 'src/Cantera.Api') `
@@ -81,9 +89,19 @@ foreach ($rid in $Runtime) {
     New-Item -ItemType Directory -Force -Path $docsTarget | Out-Null
     Copy-Item (Join-Path $root 'docs/OPERATIONS.md') -Destination $docsTarget -Force
 
-    # A development settings file carries a dev signing key; the package is for a host that sets
-    # its own configuration, so it never travels.
-    Remove-Item (Join-Path $output 'appsettings.Development.json') -Force -ErrorAction SilentlyContinue
+    # The SDK copies appsettings.Development.json with the build output; it carries a development
+    # signing key and is removed. A production settings file cannot come from the source tree: if
+    # one is present the publish folder was not clean, and it must not travel with its keys (S-04).
+    $developmentSettings = Join-Path $output 'appsettings.Development.json'
+    if (Test-Path $developmentSettings) {
+        Remove-Item $developmentSettings -Force
+    }
+
+    $productionSettings = Join-Path $output 'appsettings.Production.json'
+    if (Test-Path $productionSettings) {
+        Remove-Item $productionSettings -Force
+        throw 'The publish output carried appsettings.Production.json; refusing to package a host configuration.'
+    }
 
     $files = Get-ChildItem $output -Recurse -File |
         Where-Object { $_.Name -ne 'manifest.json' } |

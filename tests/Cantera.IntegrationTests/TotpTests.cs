@@ -31,7 +31,9 @@ public sealed class TotpTests
 
         Assert.True(_totp.Verify(RfcSecret, code, DateTimeOffset.FromUnixTimeSeconds(59)));
         Assert.True(_totp.Verify(RfcSecret, code, DateTimeOffset.FromUnixTimeSeconds(89)));
+        Assert.Equal(1, _totp.VerifyStep(RfcSecret, code, DateTimeOffset.FromUnixTimeSeconds(89)));
         Assert.True(_totp.Verify(RfcSecret, code, DateTimeOffset.FromUnixTimeSeconds(29)));
+        Assert.Equal(1, _totp.VerifyStep(RfcSecret, code, DateTimeOffset.FromUnixTimeSeconds(29)));
         Assert.False(_totp.Verify(RfcSecret, code, DateTimeOffset.FromUnixTimeSeconds(95)));
     }
 

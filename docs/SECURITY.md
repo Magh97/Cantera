@@ -68,10 +68,11 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Authentication | Argon2id (64 MiB, 3 iterations), 12 to 128 character passwords, uniform error, lockout with a fixed window | IAM-01, IAM-02 |
 | Session | 8 h access token whose refresh family must still be live on every request (S-06: logout, reset and password change revoke it at once); single-use refresh; family revocation on replay; a temporary password only reaches the profile, sign-out, MFA enrollment and the password change (S-08) | IAM-07 |
 | Portal session | Portal token signed with the access id of its link; reissuing the link, expiring or locking the identity stops the old token at once (S-06) | V2-013 |
+| MFA | TOTP code accepted once per time step (the account remembers the last accepted step); the challenge ticket is single-use by its `jti`; a replayed code or challenge is refused (S-07) | IAM-09 |
 | Authorization | Endpoint metadata resolved against the permission matrix; an inventory test fails on a route without a role | IAM-05 |
 | Tenancy | Session-derived tenant, `set local`, RLS | TEN-04 |
 | Input validation | One validator per request, allow list, length caps | All |
-| Upload | Content sniffing, extension allow list, size cap, quarantine status until accepted | CVS-06 |
+| Upload | Content sniffing, extension allow list, size cap, quarantine status until accepted; the stored MIME is detected from the bytes (PDF/DOCX/ODT) and the client Content-Type is ignored (S-12) | CVS-06 |
 | Output | No raw HTML from user data; the offer letter template escapes every variable | OFF-05 |
 | Audit | Every critical action, immutable at the database | AUD-01, AUD-03 |
 | Errors | No stack trace, no SQL, no internal path in a response | API |
@@ -85,10 +86,10 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Minimisation | The roster holds no salary, no national ID, no home address; the candidate holds only what the process needs |
 | Retention | 24 months default, per-tenant override, sweep with a report |
 | Erasure | Anonymisation that keeps the decision history with an anonymous actor |
-| Candidate identifiers | V2-025. CURP and NSS are stored as AES-256-GCM ciphertext; the CURP also keeps a SHA-256 hash for the portal check. Every response and log uses a mask; only the RH record use case opens the ciphertext, and the portal never receives the stored value |
-| Key rotation | V2-025. `Secrets:Key` protects new values; `Secrets:PreviousKeys` (comma or semicolon separated) opens the rows written with an older key. A rotated deployment keeps the old key in `PreviousKeys` until every row has been written again |
+| Candidate identifiers | V2-025 and S-05. CURP and NSS are stored as AES-256-GCM ciphertext; the deterministic check is HMAC-SHA-256 with a key from the same key ring (`h1:` + base64url), so a dump without the key cannot test a CURP against the hash. A legacy SHA-256 hex row still verifies once and is rewritten on the next successful portal sign-in. Every response and log uses a mask; only the RH record use case opens the ciphertext, and the portal never receives the stored value |
+| Key rotation | V2-025. `Secrets:Key` protects new values; `Secrets:PreviousKeys` (comma or semicolon separated) opens the rows written with an older key, including the HMAC identifier hashes. A rotated deployment keeps the old key in `PreviousKeys` until every row and file has been written again |
 | Backups | Dump plus files; the runbook states what is inside and where it goes |
-| Health logs | V2-040. The health access and procedure logs are append-only: the trigger refuses UPDATE and DELETE for every request. Only a tenant deletion and the browser suite's reset raise the flag `app.allow_health_delete` for the DELETE they perform; a request never sets it |
+| Health and audit logs | V2-040 and S-10. The health access/procedure logs and the audit log are append-only: UPDATE is always refused; DELETE is allowed only to the role that owns the table (the owner connection used by the platform tenant-deletion command and the development reset), never to `cantera_app`. The old session flags `app.allow_health_delete` and `app.allow_audit_delete` no longer bypass the triggers |
 
 **Rotating the data key (V2-025, S-01, S-02).** Generate a new `Secrets:Key`, move the current one to `Secrets:PreviousKeys` and restart the API. Reads continue because the secret protector, the file cipher and the protected health values try the primary key and then the previous ones; every candidate profile, stored file and health value written after the restart uses the new key. Files already on disk stay readable with the old key and are re-encrypted only if they are written again, so keep the previous key until the storage files and rows have been rewritten or until a separate re-encryption job runs, then remove it. A lost key makes its rows and files unreadable: back it up with the same care as the database, and never inside the database dump.
 

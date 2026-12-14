@@ -18,6 +18,8 @@ internal sealed class UserAccountConfiguration : IEntityTypeConfiguration<UserAc
         builder.Property(user => user.PasswordHash).HasColumnName("password_hash");
         builder.Property(user => user.ExternalSubject).HasColumnName("external_subject");
         builder.Property(user => user.MfaSecretEncrypted).HasColumnName("mfa_secret_enc");
+        builder.Property(user => user.LastMfaStep).HasColumnName("mfa_last_step");
+        builder.Property(user => user.MfaChallengeId).HasColumnName("mfa_challenge_id");
         builder.Property(user => user.FailedAttempts).HasColumnName("failed_attempts").HasDefaultValue((short)0);
         builder.Property(user => user.LockedUntil).HasColumnName("locked_until");
         builder.Property(user => user.MustChangePassword).HasColumnName("must_change_password").HasDefaultValue(false);

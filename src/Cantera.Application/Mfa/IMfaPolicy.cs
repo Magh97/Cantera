@@ -15,6 +15,9 @@ public interface ITotp
 
     bool Verify(string secret, string? code, DateTimeOffset now);
 
+    /// <summary>S-07. Returns the time step the code matched (or null), so a code is never accepted twice.</summary>
+    long? VerifyStep(string secret, string? code, DateTimeOffset now);
+
     string OtpauthUri(string issuer, string account, string secret);
 }
 

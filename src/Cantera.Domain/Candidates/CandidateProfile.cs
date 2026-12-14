@@ -94,6 +94,18 @@ public sealed partial class CandidateProfile
         UpdatedAt = now;
     }
 
+    /// <summary>S-05. Rewrites the deterministic hash after a legacy row or key rotation matched.</summary>
+    public void SetCurpHash(string curpHash, DateTimeOffset now)
+    {
+        if (string.IsNullOrWhiteSpace(curpHash))
+        {
+            throw new InvalidOperationException("A profile hash cannot be empty.");
+        }
+
+        CurpHash = curpHash;
+        UpdatedAt = now;
+    }
+
     private void Apply(
         CandidateProfileData data,
         string curpHash,

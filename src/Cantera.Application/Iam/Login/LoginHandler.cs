@@ -92,10 +92,17 @@ public sealed class LoginHandler(
         {
             if (string.IsNullOrWhiteSpace(command.Code))
             {
-                return LoginResult.Challenge(sessions.IssueMfaChallenge(user));
+                // S-07. The challenge is single-use: the account remembers the ticket it issued.
+                var challenge = sessions.IssueMfaChallenge(user);
+                user.BeginMfaChallenge(challenge.Id);
+                await identity.SaveAsync(user, null, cancellationToken);
+
+                return LoginResult.Challenge(challenge);
             }
 
-            if (!totp.Verify(protector.Unprotect(encrypted), command.Code, now))
+            var step = totp.VerifyStep(protector.Unprotect(encrypted), command.Code, now);
+
+            if (step is null || !user.TryAcceptMfaStep(step.Value))
             {
                 user.RegisterFailedAttempt(now);
                 await identity.SaveAsync(user, null, cancellationToken);

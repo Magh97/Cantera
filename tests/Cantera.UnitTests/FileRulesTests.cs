@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 using Cantera.Application.Storage;
 using Cantera.Domain.Common;
@@ -83,5 +84,48 @@ public sealed class FileRulesTests
             FileRules.Validate("notas.txt", Encoding.ASCII.GetBytes("hola")));
 
         Assert.Equal(ErrorCodes.FileRejected, refusal.Code);
+    }
+
+    [Fact]
+    public void The_rules_return_the_mime_detected_from_the_bytes()
+    {
+        Assert.Equal(
+            "application/pdf",
+            FileRules.Validate("cv.pdf", Encoding.ASCII.GetBytes("%PDF-1.7 contenido")));
+
+        Assert.Equal(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            FileRules.Validate("cv.docx", Zip("word/document.xml")));
+
+        Assert.Equal(
+            "application/vnd.oasis.opendocument.text",
+            FileRules.Validate("cv.odt", Zip("mimetype", "content.xml")));
+    }
+
+    [Fact]
+    public void A_word_file_with_open_document_bytes_is_refused()
+    {
+        var refusal = Assert.Throws<DomainException>(() =>
+            FileRules.Validate("cv.docx", Zip("mimetype", "content.xml")));
+
+        Assert.Equal(ErrorCodes.FileRejected, refusal.Code);
+    }
+
+    private static byte[] Zip(params string[] entries)
+    {
+        using var stream = new MemoryStream();
+
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var entry in entries)
+            {
+                var item = archive.CreateEntry(entry);
+
+                using var writer = new StreamWriter(item.Open());
+                writer.Write(entry == "mimetype" ? "application/vnd.oasis.opendocument.text" : "<xml />");
+            }
+        }
+
+        return stream.ToArray();
     }
 }

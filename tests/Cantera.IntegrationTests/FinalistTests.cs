@@ -397,7 +397,7 @@ public sealed class FinalistTests : IClassFixture<PostgresFixture>
 
     private async Task SeedChecklistAsync(CanteraDbContext db, Guid candidateId, Guid applicationId, Guid actorId)
     {
-        var sensitive = new SensitiveData(new AesSecretProtector(PostgresFixture.SigningKey));
+        var sensitive = new SensitiveData(new AesSecretProtector(PostgresFixture.SigningKey), PostgresFixture.SigningKey);
         const string curp = "GALM900515HDFRZSA1";
 
         await db.Database.ExecuteSqlInterpolatedAsync($"""

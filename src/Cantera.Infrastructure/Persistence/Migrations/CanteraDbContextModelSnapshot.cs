@@ -2135,6 +2135,14 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_until");
 
+                    b.Property<Guid?>("MfaChallengeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mfa_challenge_id");
+
+                    b.Property<long?>("MfaLastStep")
+                        .HasColumnType("bigint")
+                        .HasColumnName("mfa_last_step");
+
                     b.Property<byte[]>("MfaSecretEncrypted")
                         .HasColumnType("bytea")
                         .HasColumnName("mfa_secret_enc");

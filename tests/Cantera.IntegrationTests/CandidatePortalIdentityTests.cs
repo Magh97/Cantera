@@ -166,7 +166,7 @@ public sealed class CandidatePortalIdentityTests : IClassFixture<PostgresFixture
     }
 
     private static SensitiveData Sensitive() =>
-        new(new AesSecretProtector(PostgresFixture.SigningKey));
+        new(new AesSecretProtector(PostgresFixture.SigningKey), PostgresFixture.SigningKey);
 
     private static CandidateProfileData ProfileData() => new(
         Curp: Curp,

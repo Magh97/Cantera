@@ -118,7 +118,7 @@ erDiagram
 | Time | `timestamptz`, always UTC. Presentation uses `tenant.timezone`. Business-day arithmetic uses a calendar per tenant |
 | Text | `text` with `check (length(...) <= n)`; no `varchar(n)` |
 | Soft delete | Only `active boolean` on catalogs and users. Business records are never deleted, they change state |
-| Audit | Trigger-based `audit_log` insert from the application layer, not a database trigger on every table: the entry needs the actor and the reason. The append-only triggers refuse update, delete and truncate; deleting a whole tenant is the one exception, scoped to its transaction by `app.allow_audit_delete` |
+| Audit | Trigger-based `audit_log` insert from the application layer, not a database trigger on every table: the entry needs the actor and the reason. The append-only triggers refuse update, delete and truncate for the application role; only the table owner connection used by the platform tenant-deletion command and the development reset can delete (S-10) |
 | Isolation | `alter table ... enable row level security` plus one policy per table: `using (tenant_id = current_setting('app.tenant_id')::uuid)` |
 
 The isolation pattern, applied identically to every tenant table:
@@ -286,6 +286,8 @@ create table user_account (
   password_hash       text,
   external_subject    text,
   mfa_secret_enc      bytea,
+  mfa_last_step       bigint,
+  mfa_challenge_id    uuid,
   failed_attempts     smallint not null default 0,
   locked_until        timestamptz,
   must_change_password boolean not null default false,

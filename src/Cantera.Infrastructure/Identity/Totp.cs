@@ -18,25 +18,40 @@ public sealed class Totp : ITotp
 
     public string CreateSecret() => Base32Encode(RandomNumberGenerator.GetBytes(SecretBytes));
 
-    public bool Verify(string secret, string? code, DateTimeOffset now)
+    public bool Verify(string secret, string? code, DateTimeOffset now) =>
+        VerifyStep(secret, code, now) is not null;
+
+    public long? VerifyStep(string secret, string? code, DateTimeOffset now)
     {
         var trimmed = (code ?? string.Empty).Trim();
 
         if (trimmed.Length != Digits || !trimmed.All(char.IsAsciiDigit))
         {
-            return false;
+            return null;
         }
 
         var key = Base32Decode(secret);
 
         if (key.Length == 0)
         {
-            return false;
+            return null;
         }
 
         var step = now.ToUnixTimeSeconds() / StepSeconds;
 
-        return Enumerable.Range(-1, 3).Any(offset => FixedEquals(Compute(key, step + offset), trimmed));
+        // The current step is tried first; the neighbouring steps forgive a phone clock a few
+        // seconds off. Returning the matched step lets the caller reject a replay.
+        foreach (var offset in new[] { 0, -1, 1 })
+        {
+            var candidate = step + offset;
+
+            if (FixedEquals(Compute(key, candidate), trimmed))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
 
     public string OtpauthUri(string issuer, string account, string secret)
