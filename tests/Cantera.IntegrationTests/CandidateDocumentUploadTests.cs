@@ -69,6 +69,25 @@ public sealed class CandidateDocumentUploadTests : IClassFixture<PostgresFixture
     }
 
     [Fact]
+    public async Task Concurrent_identical_uploads_never_answer_500()
+    {
+        using var factory = new CanteraApiFactory(_fixture);
+        var (candidateId, identification, _, _) = await CandidateAsync();
+        using var client = PortalClient(factory, candidateId);
+        var bytes = Pdf($"concurrente-{Guid.NewGuid():N}");
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ =>
+            UploadAsync(client, "/api/v1/portal/documents", identification, bytes, "identificacion.pdf")));
+
+        Assert.All(
+            responses,
+            response => Assert.True(
+                response.StatusCode is HttpStatusCode.OK or HttpStatusCode.Conflict,
+                $"unexpected {response.StatusCode}"));
+        Assert.Contains(responses, response => response.StatusCode == HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task An_approved_document_needs_a_reason_and_rh_can_upload()
     {
         using var factory = new CanteraApiFactory(_fixture);

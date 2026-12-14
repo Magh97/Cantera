@@ -3,6 +3,8 @@ using Cantera.Api.Security;
 using Cantera.Application.Errors;
 using Cantera.Domain.Common;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Cantera.Api.Middleware;
 
@@ -24,6 +26,12 @@ internal sealed class ApiExceptionHandler(
             DomainException domain => domain,
             BadHttpRequestException => new DomainException(
                 ErrorCodes.ValidationFailed, "The request body is not valid JSON.", field: "body"),
+            // A unique violation the use case did not translate is a concurrent write, not a 500:
+            // the caller can refresh and retry, and the correlation id still names the failure.
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } =>
+                new DomainException(
+                    ErrorCodes.Conflict,
+                    "The record was changed concurrently; refresh and try again."),
             _ => null,
         };
 

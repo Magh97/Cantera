@@ -277,15 +277,16 @@ The first pass found three defects at the seeded volume; all are fixed.
 | `GET /reports/sla` | 92.1 s | 0.82 s p95 | same fix |
 | `GET /requests` | 0.85 s with one user; 10.8 s p95 at 50 VUs | 241 ms p95 | approvals for the page in two queries; positions, units, roster and approvers read once and the chain built in memory |
 
-Two write checks also surfaced concurrency gaps that are still open:
+Two write checks also surfaced concurrency gaps; both are now closed by the API exception handler,
+which maps an unhandled PostgreSQL `23505` to `409 CONFLICT` instead of a 500:
 
 - Two uploads to the same candidate and document type at the same instant can violate
-  `candidate_document_current` and answer 500. The write profile uses a distinct candidate per
-  iteration; the API still needs to map `23505` to 409.
-- Two uploads of identical bytes at the same instant can violate `stored_file_content` and
-  answer 500. The profile sends distinct bytes per iteration; the same mapping is missing.
+  `candidate_document_current`; the losing call now answers `CONFLICT`.
+- Two uploads of identical bytes at the same instant can violate `stored_file_content`; the
+  losing call now answers `CONFLICT` as well.
 
-Neither is a load failure; both are the unhandled unique violation already listed as open debt.
+The `CandidateDocumentUploadTests` case runs four concurrent identical uploads and asserts that
+every answer is `200` or `409`, never `500`.
 
 ## Open items
 
