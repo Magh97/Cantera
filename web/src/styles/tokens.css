@@ -19,8 +19,9 @@
   --folio-deep: #16304f;
   --stamp: #b3261e;
   --approve: #1f6f5c;
-  --warn: #a9601a;
+  --warn: #9a5515;
   --info: #4a5a6a;
+  --velo: rgb(22 32 43 / 0.28);
 
   /* Space: base 4, document margin 32 narrow and 48 wide. */
   --s1: 4px;
@@ -56,4 +57,5 @@
   --rail: 240px;
   --ficha: 320px;
   --sheet-max: 1200px;
+  --tabbar-h: calc(58px + env(safe-area-inset-bottom, 0px) + 1px);
 }

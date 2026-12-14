@@ -225,7 +225,7 @@ public sealed class TerminationTests : IClassFixture<PostgresFixture>
 
     private sealed record IdBody(Guid Id);
 
-    private sealed record TokenBody(string AccessToken, string RefreshToken, int ExpiresIn);
+    private sealed record TokenBody(string AccessToken, int ExpiresIn);
 
     private sealed record EmployeeBody(
         Guid Id,

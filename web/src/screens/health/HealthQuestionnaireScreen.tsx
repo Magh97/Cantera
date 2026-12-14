@@ -25,6 +25,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
+import { Table } from '../../components/Table'
 import { t } from '../../i18n/language'
 
 /**
@@ -294,7 +295,7 @@ export function HealthQuestionnaireScreen() {
         {versions.length === 0 ? (
           <p className="empty">{t('Todavía no hay una versión. Crea la primera.', 'There is no version yet. Create the first one.')}</p>
         ) : (
-          <table className="table">
+          <Table>
             <thead>
               <tr>
                 <th scope="col">{t('Versión', 'Version')}</th>
@@ -317,7 +318,7 @@ export function HealthQuestionnaireScreen() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </section>
 
@@ -653,7 +654,7 @@ export function HealthQuestionnaireScreen() {
             {rules.length === 0 ? (
               <p className="empty">{t('No hay reglas.', 'There are no rules.')}</p>
             ) : (
-              <table className="table">
+              <Table>
                 <thead>
                   <tr>
                     <th scope="col">{t('Regla', 'Rule')}</th>
@@ -694,7 +695,7 @@ export function HealthQuestionnaireScreen() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             )}
 
             {editingRule ? (

@@ -63,9 +63,12 @@ public static class CandidateEndpoints
                 string? email,
                 Guid? stageId,
                 Guid? channelId,
+                int? skip,
+                int? take,
                 CandidateQueries queries,
                 CancellationToken cancellationToken) =>
-                Results.Ok(await queries.SearchAsync(name, email, stageId, channelId, cancellationToken)))
+                Results.Ok(await queries.SearchAsync(
+                    name, email, stageId, channelId, skip ?? 0, take ?? 100, cancellationToken)))
             .WithName("candidates.search")
             .WithSummary("Search candidates by name, email, stage or source channel")
             .RequireSignedIn();

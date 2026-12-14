@@ -14,6 +14,7 @@ import type { PortalChecklist, PortalChecklistItem, PortalRecord } from '../../a
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { dateOnly } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 
@@ -225,7 +226,7 @@ export function CandidateRecordPanel({ candidateId }: { candidateId: string }) {
         </p>
 
         {checklist && checklist.items.length > 0 ? (
-          <table className="table">
+          <Table>
             <thead>
               <tr>
                 <th scope="col">{t('Tipo', 'Type')}</th>
@@ -311,7 +312,7 @@ export function CandidateRecordPanel({ candidateId }: { candidateId: string }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         ) : (
           <p className="empty">{t('El expediente no pide documentos todavía.', 'The file does not request documents yet.')}</p>
         )}

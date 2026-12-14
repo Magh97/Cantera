@@ -83,11 +83,15 @@ public static class RequestEndpoints
         group.MapGet("/", async (
                 string? status,
                 bool? awaitingMe,
+                int? skip,
+                int? take,
+                string? cursor,
                 CurrentSession session,
                 ListRequestsHandler handler,
                 CancellationToken cancellationToken) =>
                 Results.Ok(await handler.HandleAsync(
-                    session.Require(), status, awaitingMe ?? false, cancellationToken)))
+                    session.Require(), status, awaitingMe ?? false, skip ?? 0, take ?? 200,
+                    CursorQuery.Parse(cursor), cancellationToken)))
             .WithName("requests.list")
             .WithSummary("List headcount requests with status filters, or the ones waiting for me")
             .RequireSignedIn();

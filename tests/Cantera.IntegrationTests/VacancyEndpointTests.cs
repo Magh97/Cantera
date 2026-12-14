@@ -749,7 +749,7 @@ public sealed class VacancyEndpointTests : IClassFixture<PostgresFixture>
     private sealed record Seed(
         Guid RequestId, Guid PositionId, TemplateSeed Template, string DocumentName, string Suffix);
 
-    private sealed record TokenBody(string AccessToken, string RefreshToken, int ExpiresIn);
+    private sealed record TokenBody(string AccessToken, int ExpiresIn);
 
     private sealed record SnapshotBody(string Name, string Description, List<string> Documents);
 

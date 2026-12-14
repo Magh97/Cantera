@@ -38,11 +38,18 @@ services:
       Tls__CertificatePath: 'certs/cantera.local.pfx'
       Tls__CertificatePassword: 'cantera-dev'
       Tenant__Slug: 'acme'
+      # IAM-09: an administrator without a second factor is refused by default. `-SkipMfa` on
+      # scripts/docker-up.ps1 turns this off for local exploration, like the e2e and perf harnesses
+      # already do; a client or hosted installation keeps the default.
+      Auth__MfaRequiredForAdministrators: '${CANTERA_MFA_REQUIRED_FOR_ADMINISTRATORS:-true}'
       Database__MigrateOnStart: 'true'
       Storage__Root: '/app/storage'
       # The allowlist is the host's decision, not the image's: a client reached by its LAN
       # address needs that address here, and a hosted tenant behind a proxy needs its name.
       AllowedHosts: '${CANTERA_ALLOWED_HOSTS:-localhost;cantera.local}'
+      # A reverse proxy that is not on loopback must be listed here; empty trusts loopback only.
+      # The public host, scheme and refresh-cookie origin then come from X-Forwarded-*.
+      ForwardedHeaders__KnownProxies__0: '${CANTERA_KNOWN_PROXY:-}'
     volumes:
       - certs:/app/certs:ro
       - storage:/app/storage
@@ -73,6 +80,25 @@ services:
       disable: true
     volumes:
       - storage:/app/storage
+
+  # The marketing site. Static, standalone and outside the product boundary: it talks to no API,
+  # so it depends on nothing and a normal `docker compose up` never starts it.
+  #
+  #   docker compose --profile landing up -d --build landing
+  #   open http://localhost:8080
+  #
+  # VITE_DEMO_ENDPOINT is inlined by Vite at build time, so changing it needs a rebuild.
+  landing:
+    image: cantera-landing:dev
+    build:
+      context: ./landing
+      dockerfile: Dockerfile
+      args:
+        VITE_DEMO_ENDPOINT: '${VITE_DEMO_ENDPOINT:-}'
+    profiles: ['landing']
+    restart: unless-stopped
+    ports:
+      - '${LANDING_PORT:-8080}:8080'
 
   # T-138. A real OpenID provider for the browser suite: a realm, a public client and a user whose
   # email matches a local account. Only the oidc profile starts it; scripts/e2e.ps1 brings it up,

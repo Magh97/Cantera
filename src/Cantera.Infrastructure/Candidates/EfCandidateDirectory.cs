@@ -157,7 +157,8 @@ public sealed class EfCandidateDirectory(
     }
 
     public async Task<IReadOnlyList<CandidateSummary>> SearchAsync(
-        string? name, string? email, Guid? stageId, Guid? channelId, CancellationToken cancellationToken)
+        string? name, string? email, Guid? stageId, Guid? channelId,
+        int skip, int take, CancellationToken cancellationToken)
     {
         var tenantId = currentTenant.TenantId
             ?? throw new InvalidOperationException("A candidate search runs inside a tenant; none is bound.");
@@ -190,7 +191,9 @@ public sealed class EfCandidateDirectory(
 
         var people = await query
             .OrderBy(candidate => candidate.FullName)
-            .Take(100)
+            .ThenBy(candidate => candidate.Id)
+            .Skip(skip)
+            .Take(take)
             .ToListAsync(cancellationToken);
 
         var applications = await ApplicationsAsync(people.Select(person => person.Id).ToList(), cancellationToken);

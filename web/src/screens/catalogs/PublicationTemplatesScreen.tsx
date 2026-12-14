@@ -13,6 +13,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
+import { Table } from '../../components/Table'
 import { t } from '../../i18n/language'
 import { CatalogsNav } from './CatalogsNav'
 
@@ -159,7 +160,7 @@ export function PublicationTemplatesScreen() {
 
       {saved ? <p className="note">{saved}</p> : null}
 
-      <table className="table">
+      <Table>
         <caption className="visually-hidden">{t('Plantillas de publicación', 'Publication templates')}</caption>
         <thead>
           <tr>
@@ -167,7 +168,7 @@ export function PublicationTemplatesScreen() {
             <th scope="col">{t('Canal', 'Channel')}</th>
             <th scope="col" className="table__number">{t('Límite', 'Limit')}</th>
             <th scope="col">{t('Campos', 'Fields')}</th>
-            <th scope="col" />
+            <th scope="col">{t('Acciones', 'Actions')}</th>
           </tr>
         </thead>
         <tbody>
@@ -195,7 +196,7 @@ export function PublicationTemplatesScreen() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
 
       <form className="form" onSubmit={save}>
         <h2>{draft.id ? t('Editar plantilla', 'Edit template') : t('Nueva plantilla', 'New template')}</h2>

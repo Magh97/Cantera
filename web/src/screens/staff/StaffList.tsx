@@ -5,6 +5,7 @@ import { listEmployees, type Employee } from '../../api/employees'
 import { listActivePositions, type PositionOption } from '../../api/catalogs'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { t } from '../../i18n/language'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
 
@@ -109,7 +110,7 @@ export function StaffList() {
       ) : null}
 
       {visible.length > 0 ? (
-        <table className="table">
+        <Table>
           <caption className="visually-hidden">{t('Personal registrado', 'Registered staff')}</caption>
           <thead>
             <tr>
@@ -133,7 +134,7 @@ export function StaffList() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       ) : null}
     </article>
   )

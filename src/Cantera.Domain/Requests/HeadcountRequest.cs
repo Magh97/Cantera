@@ -30,6 +30,13 @@ public sealed partial class HeadcountRequest
 {
     public Guid Id { get; private set; } = Guid.CreateVersion7();
 
+    /// <summary>
+    /// The human folio: the kind prefix, the year and an eight-digit sequence, unique per tenant.
+    /// It is assigned once, when the request is created, and never follows the status: a draft
+    /// replacement is REP-2026-00000007 and stays REP when it is sent.
+    /// </summary>
+    public string Folio { get; set; } = string.Empty;
+
     public Guid TenantId { get; set; }
 
     public RequestKind Kind { get; set; }

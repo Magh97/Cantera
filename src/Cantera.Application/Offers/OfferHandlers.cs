@@ -26,7 +26,8 @@ public sealed record OfferView(
     DateTimeOffset? RespondedAt,
     string? ResponseEvidence,
     decimal BandMin,
-    decimal BandMax);
+    decimal BandMax,
+    string? CandidateName);
 
 public interface IOfferDirectory
 {

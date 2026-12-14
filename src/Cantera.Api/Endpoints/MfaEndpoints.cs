@@ -42,16 +42,17 @@ public static class MfaEndpoints
             .AllowMfaEnrollment();
 
         group.MapPost("/verify", async (
+                HttpContext http,
                 VerifyRequest request,
                 VerifyMfaHandler handler,
                 CancellationToken cancellationToken) =>
             {
                 var pair = await handler.HandleAsync(request.Challenge, request.Code, cancellationToken);
+                RefreshCookie.Write(http, pair.RefreshToken);
 
                 return Results.Ok(new
                 {
                     accessToken = pair.AccessToken,
-                    refreshToken = pair.RefreshToken,
                     expiresIn = pair.ExpiresIn,
                 });
             })

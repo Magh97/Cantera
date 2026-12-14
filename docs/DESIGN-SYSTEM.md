@@ -49,7 +49,7 @@ The material is **paper and ink**. Not glass, not neon, not a dashboard of glowi
 | `--folio-deep` | `#16304F` | Pressed state of the primary action |
 | `--stamp` | `#B3261E` | The stamp: rejection, knockout, tampered contract, destructive |
 | `--approve` | `#1F6F5C` | Approved, hired, verified |
-| `--warn` | `#A9601A` | Overdue, red flag, expiring licence |
+| `--warn` | `#9A5515` | Overdue, red flag, expiring licence |
 | `--info` | `#4A5A6A` | Neutral status, paused, informational |
 
 Rules: the accent is `--folio` and it is used for exactly three things — links, focus and the primary action. `--stamp` is never decorative. There is no gradient token, and the vocabulary is closed: a new colour requires an ADR.
@@ -145,8 +145,9 @@ Only `opacity` and `transform` are animated. Never `transition: all`. Under `pre
 
 - The rail is numbered like a table of contents. The number is the folio prefix of the area.
 - A detail screen is two columns: main content and a 320 px **ficha** (status, folio, owner, dates, next action). The ficha is what a folder tab is in paper.
-- On narrow screens the rail becomes a bottom sheet with the five areas, and the ficha moves below the main content.
+- On narrow screens the rail becomes a fixed bottom tab bar with four daily destinations (Inicio, Solicitudes, Vacantes, Candidatos) and a **Más** sheet. The sheet is the area index and the account menu; the bar keeps the current area visible and the sheet does not cover it. The ficha moves below the main content.
 - Tables are full width inside the sheet, with the first column frozen on horizontal scroll.
+- Under 760 px a table that lists records becomes a card list: the header row disappears and each cell prints its column name in mono uppercase before the value. A table that is a matrix — a comparison read down its columns — keeps the grid and scrolls inside its own viewport, with a printed line saying it moves; the viewport is focusable so the keyboard reaches the overflow.
 
 ## 9 · Base components (componentes)
 
@@ -156,7 +157,9 @@ Only `opacity` and `transform` are animated. Never `transition: all`. Under `pre
 | `StampChip` | pending · approved · rejected · hired · paused · overdue | A 1 px border, 2 px radius, uppercase 11 px mono label. The approved chip is green with a double border, like a stamp pressed twice |
 | `Field` | default · focus · invalid · disabled · read-only | Label above, help below, error replaces help. Never a placeholder as label |
 | `Sheet` | — | `--paper` background, `--surface` inner, 1 px rule |
-| `Table` | default · hover row · selected · empty | Header in mono uppercase 11 px; zebra absent, rules only |
+| `Table` | default · hover row · selected · empty · narrow (cards) · matrix (scroll) | Header in mono uppercase 11 px; zebra absent, rules only |
+| `MobileTabBar` | default · active · more open | Four daily destinations plus Más; 58 px + safe area; active = 3 px ink rule, printed folio and semibold label; 44 px targets |
+| `MoreSheet` | closed · open · current area | Bottom sheet above the bar; groups operation, catalogs, administration and account; the current row says Actual; Escape closes and focus returns to the opener |
 | `StageCard` | default · dragging · overdue · red flag | 1 px border, left edge 3 px in the stage colour, folio in mono |
 | `ScoreDots` | empty · 1–5 · read-only | Five 10 px squares, filled left to right. Keyboard: arrow keys |
 | `Checklist` | pending · present · optional · rejected file | A printed checkbox, not a toggle |
@@ -207,7 +210,7 @@ Explicitly not referenced: SaaS dashboards, crypto products, "AI assistant" chat
   --paper:#F4F1EA; --surface:#FFFDF8; --ink:#16202B; --ink-muted:#5A6673;
   --ink-faint:#8C949E; --rule:#D9D2C3; --rule-strong:#B9AE99;
   --manila:#C9A66B; --manila-soft:#EADFC6; --folio:#24456E; --folio-deep:#16304F;
-  --stamp:#B3261E; --approve:#1F6F5C; --warn:#A9601A; --info:#4A5A6A;
+  --stamp:#B3261E; --approve:#1F6F5C; --warn:#9A5515; --info:#4A5A6A;
   --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px; --s8:32px; --s12:48px; --s16:64px;
   --r-sheet:2px; --r-tab:6px 6px 0 0;
   --m-state:120ms; --m-panel:200ms; --m-stamp:320ms;

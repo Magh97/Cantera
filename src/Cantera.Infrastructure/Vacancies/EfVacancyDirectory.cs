@@ -65,6 +65,7 @@ public sealed class EfVacancyDirectory(
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
+        vacancy.Folio = await NextFolioAsync(cancellationToken);
         db.Vacancies.Add(vacancy);
 
         try
@@ -82,6 +83,24 @@ public sealed class EfVacancyDirectory(
 
         await transaction.CommitAsync(cancellationToken);
         return VacancyView.From(vacancy);
+    }
+
+    /// <summary>The database allocates VAC-YYYY-NNNNNNNN with the same counter as the request folios.</summary>
+    private async Task<string> NextFolioAsync(CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("A vacancy lives inside a tenant; none is bound.");
+
+        var connection = db.Database.GetDbConnection();
+        await db.Database.OpenConnectionAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+        command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
+        command.CommandText = "select next_vacancy_folio(@tenant, @year)";
+        command.Parameters.Add(new NpgsqlParameter("tenant", tenantId));
+        command.Parameters.Add(new NpgsqlParameter("year", DateTimeOffset.UtcNow.Year));
+
+        return (string)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 
     public async Task<VacancyChannelView> AddChannelAsync(
@@ -299,22 +318,58 @@ public sealed class EfVacancyDirectory(
             .Select(row => row.Vacancy)
             .ToListAsync(cancellationToken);
 
+        // One grouped read for the page, not one count per row: the list shows a total and the
+        // stage split, and a page of 200 vacancies must not pay 200 round trips for them.
+        var ids = rows.Select(vacancy => vacancy.Id).ToList();
+        var stageRows = await (
+                from application in db.Applications.AsNoTracking()
+                join stage in db.PipelineStages.AsNoTracking() on application.CurrentStageId equals stage.Id
+                where ids.Contains(application.VacancyId)
+                group application by new { application.VacancyId, stage.Key, stage.Name, stage.Position }
+                into grouped
+                select new
+                {
+                    grouped.Key.VacancyId,
+                    grouped.Key.Key,
+                    grouped.Key.Name,
+                    grouped.Key.Position,
+                    Total = grouped.Count(),
+                })
+            .ToListAsync(cancellationToken);
+
+        var stagesByVacancy = stageRows
+            .GroupBy(row => row.VacancyId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<VacancyStageCount>)group
+                    .OrderBy(row => row.Position)
+                    .Select(row => new VacancyStageCount(row.Key, row.Name, row.Position, row.Total))
+                    .ToList());
+
         var items = rows
-            .Select(vacancy => new VacancyListItem(
-                vacancy.Id,
-                vacancy.RequestId,
-                vacancy.PositionId,
-                vacancy.TemplateSnapshot.PositionTitle,
-                vacancy.TemplateSnapshot.UnitName,
-                VacancyView.StatusWord(vacancy.Status),
-                vacancy.Visibility == VacancyVisibility.Internal ? "internal" : "external",
-                vacancy.Openings,
-                vacancy.FilledCount,
-                vacancy.TargetDate,
-                vacancy.CreatedAt,
-                vacancy.Status is VacancyStatus.Open or VacancyStatus.Paused
-                    ? (int)(now - vacancy.CreatedAt).TotalDays
-                    : null))
+            .Select(vacancy =>
+            {
+                var stages = stagesByVacancy.GetValueOrDefault(vacancy.Id) ?? [];
+
+                return new VacancyListItem(
+                    vacancy.Id,
+                    vacancy.Folio,
+                    vacancy.RequestId,
+                    vacancy.PositionId,
+                    vacancy.TemplateSnapshot.PositionTitle,
+                    vacancy.TemplateSnapshot.UnitName,
+                    VacancyView.StatusWord(vacancy.Status),
+                    vacancy.Visibility == VacancyVisibility.Internal ? "internal" : "external",
+                    vacancy.Openings,
+                    vacancy.FilledCount,
+                    stages.Sum(stage => stage.Count),
+                    stages,
+                    vacancy.TargetDate,
+                    vacancy.CreatedAt,
+                    vacancy.Status is VacancyStatus.Open or VacancyStatus.Paused
+                        ? (int)(now - vacancy.CreatedAt).TotalDays
+                        : null);
+            })
             .ToList();
 
         await transaction.CommitAsync(cancellationToken);

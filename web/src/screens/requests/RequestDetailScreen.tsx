@@ -223,7 +223,7 @@ export function RequestDetailScreen() {
       <header className="page__head">
         <div>
           <h1>
-            {t('Solicitud', 'Request')} <span className="mono">{folio(request.id)}</span>
+            {t('Solicitud', 'Request')} <span className="mono">{request.folio}</span>
           </h1>
           <p className="meta">
             {requestKind(request.kind)} · {t('creada el', 'created on')} {day(request.createdAt)}
@@ -428,7 +428,7 @@ export function RequestDetailScreen() {
           <p>{requestState(request.status)}</p>
 
           <h3 className="ficha__title">{t('Folio', 'Reference')}</h3>
-          <p className="mono">{folio(request.id)}</p>
+          <p className="mono">{request.folio}</p>
 
           <h3 className="ficha__title">{t('Solicitante', 'Requester')}</h3>
           <p>{requesterName ?? '—'}</p>

@@ -30,6 +30,7 @@ public sealed class EfRequestDirectory(
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
+        request.Folio = await NextFolioAsync(request.Kind, cancellationToken);
         db.HeadcountRequests.Add(request);
 
         try
@@ -47,6 +48,29 @@ public sealed class EfRequestDirectory(
 
         await transaction.CommitAsync(cancellationToken);
         return RequestView.From(request);
+    }
+
+    /// <summary>
+    /// The database allocates the folio in one statement: the function upserts the tenant-kind-year
+    /// counter and formats the result. The same function backs the insert trigger, so a request
+    /// written by a seed and one written by this adapter cannot disagree about the format.
+    /// </summary>
+    private async Task<string> NextFolioAsync(RequestKind kind, CancellationToken cancellationToken)
+    {
+        var tenantId = currentTenant.TenantId
+            ?? throw new InvalidOperationException("A request is raised inside a tenant; none is bound.");
+
+        var connection = db.Database.GetDbConnection();
+        await db.Database.OpenConnectionAsync(cancellationToken);
+
+        await using var command = connection.CreateCommand();
+        command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
+        command.CommandText = "select next_request_folio(@tenant, @kind, @year)";
+        command.Parameters.Add(new NpgsqlParameter("tenant", tenantId));
+        command.Parameters.Add(new NpgsqlParameter("kind", kind.ToString().ToLowerInvariant()));
+        command.Parameters.Add(new NpgsqlParameter("year", clock.UtcNow.Year));
+
+        return (string)(await command.ExecuteScalarAsync(cancellationToken))!;
     }
 
     public async Task<HeadcountRequest?> FindAsync(Guid id, CancellationToken cancellationToken)
@@ -226,7 +250,10 @@ public sealed class EfRequestDirectory(
     public async Task<IReadOnlyList<HeadcountRequest>> ListVisibleAsync(
         RequestStatus? status,
         IReadOnlySet<Guid>? organizations,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int skip = 0,
+        int take = 200,
+        Guid? cursor = null)
     {
         await using var transaction = await BeginAsync(cancellationToken);
 
@@ -246,9 +273,25 @@ public sealed class EfRequestDirectory(
                 row.OrganizationId != null && organizations.Contains(row.OrganizationId.Value));
         }
 
+        if (cursor is { } cursorId)
+        {
+            var key = await db.HeadcountRequests.AsNoTracking()
+                .Where(request => request.Id == cursorId)
+                .Select(request => new { request.CreatedAt, request.Id })
+                .SingleOrDefaultAsync(cancellationToken)
+                ?? throw new DomainException(
+                    ErrorCodes.ValidationFailed, "The cursor is not a request of this list.", "cursor");
+
+            query = query.Where(row => EF.Functions.LessThan(
+                new ValueTuple<DateTimeOffset, Guid>(row.Request.CreatedAt, row.Request.Id),
+                new ValueTuple<DateTimeOffset, Guid>(key.CreatedAt, key.Id)));
+        }
+
         var rows = await query
             .OrderByDescending(row => row.Request.CreatedAt)
-            .Take(200)
+            .ThenByDescending(row => row.Request.Id)
+            .Skip(cursor is null ? skip : 0)
+            .Take(take)
             .Select(row => row.Request)
             .ToListAsync(cancellationToken);
 

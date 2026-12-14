@@ -1,5 +1,6 @@
 using Cantera.Api.Endpoints;
 using Cantera.Api.Middleware;
+using Microsoft.AspNetCore.ResponseCompression;
 using Cantera.Api.Security;
 using Cantera.Application.Iam.Login;
 using Cantera.Application.Iam.Logout;
@@ -43,12 +44,14 @@ using Cantera.Infrastructure;
 using Cantera.Infrastructure.Persistence;
 using Cantera.Infrastructure.System;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
 using Microsoft.IdentityModel.Tokens;
 using System.Diagnostics;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -65,6 +68,42 @@ builder.Logging.AddJsonConsole(options =>
 });
 
 builder.Services.AddInfrastructure(builder.Configuration);
+
+// NFR-8.4: behind a reverse proxy the public host and scheme arrive in X-Forwarded-*. Only the
+// proxies named in ForwardedHeaders:KnownProxies are trusted, and the framework already trusts
+// loopback, so a direct client cannot spoof the tenant host with a header. Add the proxy address
+// (for example the container gateway) when the proxy is not on the same host.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor
+        | ForwardedHeaders.XForwardedProto
+        | ForwardedHeaders.XForwardedHost;
+
+    foreach (var value in builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [])
+    {
+        if (IPAddress.TryParse(value, out var proxy))
+        {
+            options.KnownProxies.Add(proxy);
+        }
+    }
+});
+
+// The SPA ships one 700 KB bundle and the API answers JSON: both travel compressed. The app is
+// HTTPS-only in production, so EnableForHttps is required; the BREACH risk is a reflected secret
+// inside a compressed response, which this surface does not do.
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
+    [
+        "text/javascript",
+        "application/javascript",
+        "image/svg+xml",
+        "application/manifest+json",
+    ]);
+});
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
 
@@ -189,6 +228,7 @@ builder.Services.AddScoped<PauseVacancyHandler>();
 builder.Services.AddScoped<CloseVacancyHandler>();
 builder.Services.AddScoped<UpdateVacancyHandler>();
 builder.Services.AddScoped<VacancyQueries>();
+builder.Services.AddScoped<Cantera.Application.Search.SearchQueries>();
 builder.Services.AddScoped<ApprovalChainResolver>();
 builder.Services.AddScoped<UploadIntakeHandler>();
 builder.Services.AddScoped<SyncMailboxHandler>();
@@ -338,6 +378,10 @@ builder.WebHost.ConfigureKestrel(kestrel =>
 
 var app = builder.Build();
 
+// The effective scheme and host are set before anything reads them: the refresh cookie's
+// same-origin check, the Secure flag and tenant resolution all depend on the public values.
+app.UseForwardedHeaders();
+
 await EnsureSchemaIsNotAheadAsync(app);
 
 if (app.Configuration.GetValue("Database:MigrateOnStart", false))
@@ -409,8 +453,25 @@ app.Use(async (context, next) =>
 });
 
 app.UseAuthentication();
+app.UseResponseCompression();
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = context =>
+    {
+        var path = context.Context.Request.Path.Value ?? string.Empty;
+
+        // Vite fingerprints everything under /assets, so a changed file gets a changed name.
+        if (path.StartsWith("/assets/", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        }
+        else if (path.EndsWith("index.html", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Context.Response.Headers.CacheControl = "no-cache";
+        }
+    },
+});
 
 // One group, one guard: every endpoint in it passes through RoleGuardFilter, and the
 // inventory test fails the build when one of them forgot to declare its rule.
@@ -431,6 +492,7 @@ api.MapDocumentEndpoints();
 api.MapSettingsEndpoints();
 api.MapLicenseEndpoints();
 api.MapNotificationEndpoints();
+api.MapSearchEndpoints();
 api.MapReportEndpoints();
 api.MapExportEndpoints();
 api.MapAuditEndpoints();
@@ -459,7 +521,11 @@ portal.MapPortalEndpoints();
 var webRoot = app.Environment.WebRootPath;
 if (webRoot is not null && File.Exists(Path.Combine(webRoot, "index.html")))
 {
-    app.MapFallbackToFile("index.html");
+    app.MapFallbackToFile("index.html", new StaticFileOptions
+{
+    OnPrepareResponse = context =>
+        context.Context.Response.Headers.CacheControl = "no-cache",
+});
 }
 
 await app.RunAsync();

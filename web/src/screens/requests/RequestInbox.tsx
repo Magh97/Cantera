@@ -6,6 +6,7 @@ import { decideRequest, listRequests, type RequestListItem } from '../../api/req
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { dateTime, folio, requestKind, requestState } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 
@@ -27,23 +28,32 @@ export function RequestInbox() {
   const [view, setView] = useState<View>('mine')
   const [reload, setReload] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [hasMore, setHasMore] = useState(false)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
   const [deciding, setDeciding] = useState<RequestListItem | null>(null)
+
+  const PAGE = 50
 
   useEffect(() => {
     let alive = true
 
-    Promise.all([listRequests(currentToken(), view === 'mine'), listActivePositions(currentToken())])
+    Promise.all([
+      listRequests(currentToken(), view === 'mine', 0, PAGE),
+      listActivePositions(currentToken()),
+    ])
       .then(([rows, available]) => {
         if (alive) {
           setItems(rows)
           setPositions(available)
+          setHasMore(rows.length === PAGE)
           setLoading(false)
         }
       })
       .catch((error) => {
         if (alive) {
           setFailure(error instanceof ApiFailure ? error : null)
+          setHasMore(false)
           setLoading(false)
         }
       })
@@ -52,6 +62,26 @@ export function RequestInbox() {
       alive = false
     }
   }, [view, reload])
+
+  async function loadMore() {
+    const last = items[items.length - 1]
+
+    if (!last) {
+      return
+    }
+
+    setLoadingMore(true)
+
+    try {
+      const rows = await listRequests(currentToken(), view === 'mine', 0, PAGE, last.request.id)
+      setItems([...items, ...rows])
+      setHasMore(rows.length === PAGE)
+    } catch (error) {
+      setFailure(error instanceof ApiFailure ? error : null)
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   // A decision lands in another transaction, so the tray is re-read instead of patched in place:
   // a row that stays on screen after somebody else decided it is worse than a second request.
@@ -141,7 +171,7 @@ export function RequestInbox() {
       ) : null}
 
       {!loading && items.length > 0 ? (
-        <table className="table">
+        <Table>
           <caption className="visually-hidden">
             {t('Solicitudes de personal y el nivel que esperan', 'Staff requests and the level they await')}
           </caption>
@@ -161,7 +191,7 @@ export function RequestInbox() {
               <tr key={item.request.id}>
                 <td className="mono">
                   <Link className="link" to={`/solicitudes/${item.request.id}`}>
-                    {folio(item.request.id)}
+                    {item.request.folio}
                   </Link>
                 </td>
                 <td>{requestKind(item.request.kind)}</td>
@@ -201,7 +231,22 @@ export function RequestInbox() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
+      ) : null}
+
+      {!loading && items.length > 0 && hasMore ? (
+        <div className="row-actions">
+          <button
+            type="button"
+            className="button button--quiet"
+            disabled={loadingMore}
+            onClick={() => void loadMore()}
+          >
+            <span className="button__label">
+              {loadingMore ? t('Cargando…', 'Loading…') : t('Ver más', 'Show more')}
+            </span>
+          </button>
+        </div>
       ) : null}
 
       {deciding ? (
@@ -281,7 +326,7 @@ function DecisionDialog({
         {item.waitingFor?.name ?? t('la persona resuelta', 'the resolved approver')}
       </h2>
       <p className="meta">
-        {t('Solicitud', 'Request')} {folio(item.request.id)} · {requestKind(item.request.kind)} ·{' '}
+        {t('Solicitud', 'Request')} {item.request.folio} · {requestKind(item.request.kind)} ·{' '}
         {item.request.headcount} {item.request.headcount === 1 ? t('persona', 'person') : t('personas', 'people')}
       </p>
 

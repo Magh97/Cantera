@@ -18,7 +18,9 @@ COPY web/ ./
 RUN npm run build
 
 # ----------------------------------------------------------------- build
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# Pinned to the SDK the repository asks for in global.json, so a restore here and a restore on a
+# developer machine resolve the same packages.
+FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
 
 WORKDIR /src
 COPY global.json Directory.Build.props .editorconfig ./
@@ -42,7 +44,10 @@ RUN dotnet publish src/Cantera.Api/Cantera.Api.csproj -c Release --no-restore -o
  && dotnet publish src/Cantera.Worker/Cantera.Worker.csproj -c Release --no-restore -o /app/worker
 
 # --------------------------------------------------------------- runtime
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+# 10.0.16, not the floating 10.0 tag: the runtime packages through 10.0.15 carry CVE-2026-128145
+# (a crafted JSON/CBOR payload consumes CPU; high severity). This is the runtime the app actually
+# ships, so the patch belongs in the base image and not only in the package graph.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16 AS runtime
 
 WORKDIR /app
 

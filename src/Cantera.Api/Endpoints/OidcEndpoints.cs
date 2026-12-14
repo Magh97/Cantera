@@ -74,6 +74,7 @@ public static class OidcEndpoints
             .AllowAnonymous();
 
         group.MapPost("/exchange", async (
+                HttpContext http,
                 ExchangeRequest request,
                 AnonymousTenant tenant,
                 ExchangeOidcHandler handler,
@@ -82,10 +83,14 @@ public static class OidcEndpoints
                 await tenant.RequireAsync(cancellationToken);
                 var result = await handler.HandleAsync(request.Ticket, cancellationToken);
 
+                if (result.Session is { } session)
+                {
+                    RefreshCookie.Write(http, session.RefreshToken);
+                }
+
                 return Results.Ok(new
                 {
                     accessToken = result.Session?.AccessToken,
-                    refreshToken = result.Session?.RefreshToken,
                     expiresIn = result.Session?.ExpiresIn,
                     mfaRequired = result.MfaChallenge is not null,
                     mfaChallenge = result.MfaChallenge,

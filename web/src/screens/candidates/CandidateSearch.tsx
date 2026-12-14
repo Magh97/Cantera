@@ -4,6 +4,7 @@ import { searchCandidates, type CandidateSummary } from '../../api/candidates'
 import { ApiFailure } from '../../api/client'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { applicationState, folio } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 import { CandidatesNav } from './CandidatesNav'
@@ -12,11 +13,16 @@ import { CandidatesNav } from './CandidatesNav'
  * UI.md section 7, `Candidate search`. The result is a person with the applications that put them
  * there, never a flat list of names: the recruiter is looking for a candidacy, not an address book.
  */
+const PAGE = 50
+
 export function CandidateSearch() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [items, setItems] = useState<CandidateSummary[] | null>(null)
+  const [filters, setFilters] = useState<{ name?: string; email?: string }>({})
+  const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
 
   async function submit(event: FormEvent) {
@@ -24,19 +30,40 @@ export function CandidateSearch() {
     setLoading(true)
     setFailure(null)
 
+    const used = {
+      name: name.trim() || undefined,
+      email: email.trim() || undefined,
+    }
+
     try {
-      const rows = await searchCandidates(currentToken(), {
-        name: name.trim() || undefined,
-        email: email.trim() || undefined,
-      })
+      const rows = await searchCandidates(currentToken(), used, 0, PAGE)
+      setFilters(used)
       setItems(rows)
+      setHasMore(rows.length === PAGE)
     } catch (error) {
       if (error instanceof ApiFailure) {
         setFailure(error)
       }
       setItems([])
+      setHasMore(false)
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function loadMore() {
+    setLoadingMore(true)
+
+    try {
+      const rows = await searchCandidates(currentToken(), filters, items?.length ?? 0, PAGE)
+      setItems([...(items ?? []), ...rows])
+      setHasMore(rows.length === PAGE)
+    } catch (error) {
+      if (error instanceof ApiFailure) {
+        setFailure(error)
+      }
+    } finally {
+      setLoadingMore(false)
     }
   }
 
@@ -116,7 +143,7 @@ export function CandidateSearch() {
       ) : null}
 
       {items !== null && items.length > 0 ? (
-        <table className="table">
+        <Table>
           <caption className="visually-hidden">{t('Candidatos y sus postulaciones', 'Candidates and their applications')}</caption>
           <thead>
             <tr>
@@ -159,7 +186,22 @@ export function CandidateSearch() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
+      ) : null}
+
+      {items !== null && items.length > 0 && hasMore ? (
+        <div className="row-actions">
+          <button
+            type="button"
+            className="button button--quiet"
+            disabled={loadingMore}
+            onClick={() => void loadMore()}
+          >
+            <span className="button__label">
+              {loadingMore ? t('Cargando…', 'Loading…') : t('Ver más', 'Show more')}
+            </span>
+          </button>
+        </div>
       ) : null}
     </article>
   )

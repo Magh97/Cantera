@@ -5,6 +5,7 @@ import { getEmployee, listEmployees, type Employee } from '../../api/employees'
 import { listActivePositions, type PositionOption } from '../../api/catalogs'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { dateTime } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
@@ -108,7 +109,7 @@ export function EmployeeDetail() {
       {employee.history.length > 0 ? (
         <section className="panel" aria-labelledby="history-title">
           <h2 id="history-title">{t('Historial de puesto y unidad', 'Position and unit history')}</h2>
-          <table className="table">
+          <Table>
             <caption className="visually-hidden">
               {t('Cambios de puesto y unidad del empleado', "The employee's position and unit changes")}
             </caption>
@@ -134,7 +135,7 @@ export function EmployeeDetail() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </section>
       ) : null}
     </article>

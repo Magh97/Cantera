@@ -5,6 +5,7 @@ import { listQuestionnaires, type QuestionnaireListItem } from '../../api/questi
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { t } from '../../i18n/language'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
 
@@ -82,7 +83,7 @@ export function QuestionnaireList() {
       ) : null}
 
       {!loading && items.length > 0 ? (
-        <table className="table">
+        <Table>
           <caption className="visually-hidden">{t('Cuestionarios, versiones y preguntas', 'Questionnaires, versions and questions')}</caption>
           <thead>
             <tr>
@@ -117,7 +118,7 @@ export function QuestionnaireList() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       ) : null}
     </article>
   )

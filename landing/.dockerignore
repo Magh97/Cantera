@@ -1,0 +1,9 @@
+# The build context needs the manifest, the lock file and the source, nothing that npm or
+# Vite can regenerate inside the image.
+node_modules
+dist
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store

@@ -48,7 +48,7 @@ The dashboard empty state is the first thing a new tenant sees. It explains how 
 
 | Screen | Purpose | States | Constraints |
 | :--- | :--- | :--- | :--- |
-| `Vacancy list` | Open, paused, closed | Loading · empty · error | Chips by status; days open; applications count; source breakdown in a sparkline |
+| `Vacancy list` | Open, paused, closed | Loading · empty · error | Status and unit filters in the query string, so a filtered list is a link; chips by status; days open; the prospect total and the split by pipeline stage, so a vacancy says where its people are without opening it. The total and each stage chip open the pipeline, the chip with that stage as the only column |
 | `New vacancy` | From an approved request | Template preview · `VACANCY_TEMPLATE_REQUIRED` | Shows the template snapshot that will be frozen: responsibilities, band, documents |
 | `Vacancy detail` | Publication and control | Loading · no channels · published · paused · closed | Renders the text per channel with a copy button and a character counter. Recording a publication asks for URL and cost |
 | `Questionnaire attach` | General and job questionnaire versions | No questionnaire · attached · version mismatch | Shows which version each application answered when the questionnaire is versioned |
@@ -116,6 +116,8 @@ The pipeline is the screen a recruiter lives in. It loads as a list on narrow sc
 | Rule | Applies to |
 | :--- | :--- |
 | Every list has a defined sort and a stable page size | All lists |
+| Under 760 px a record list is a card list, not a horizontal table; a true matrix keeps its grid and scrolls inside the sheet with a visible hint | All lists |
+| Under 760 px the navigation is a fixed bottom bar of four daily areas plus Más; the sheet is the area index and the account menu, and the bar keeps the current area visible | All screens |
 | Every action that changes state asks for confirmation only when it is irreversible or destructive | Terminations, merges, erasures, contract registration |
 | Every form preserves the draft on navigation away, and says so | Request wizard, template editor, feedback |
 | Every date is shown in the tenant timezone with the timezone name on hover | All screens |

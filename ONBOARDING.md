@@ -42,11 +42,16 @@ python .agents/skills/docs-pipeline/scripts/check-tasks.py .
 
 # Build, test and package (T-001)
 dotnet build -warnaserror
-dotnet test
+dotnet test tests/Cantera.UnitTests/Cantera.UnitTests.csproj
+dotnet test tests/Cantera.ContractTests/Cantera.ContractTests.csproj
+powershell -ExecutionPolicy Bypass -File scripts/test-integration.ps1   # integration, in chunks
 npm --prefix web ci
 npm --prefix web run lint
 npm --prefix web run build
 powershell -ExecutionPolicy Bypass -File scripts/publish.ps1
+
+# On Linux/CI the integration runner has the same twin; build once and skip the rebuild
+bash scripts/test-integration.sh --no-build
 
 # Anti-slop: the prohibitions in DESIGN-SYSTEM.md section 11, machine-checked
 python scripts/check-slop.py .
@@ -63,6 +68,22 @@ powershell -ExecutionPolicy Bypass -File scripts/restore.ps1
 powershell -ExecutionPolicy Bypass -File scripts/docker-up.ps1
 docker compose logs --follow app
 docker compose down
+
+# Local exploration without a second factor: the administrator signs in with the password only
+# (IAM-09 is on by default; the e2e and perf harnesses switch it off the same way)
+powershell -ExecutionPolicy Bypass -File scripts/docker-up.ps1 -SkipMfa
+
+# Development dataset for the tenant: org chart, 20 job templates, 20 document types,
+# 7 channels, 35 publications, 5 questionnaires, 3 contract templates, 55 employees and the
+# approver chain. It clears the tenant's rows first.
+powershell -ExecutionPolicy Bypass -File scripts/dev/seed.ps1
+
+# Hiring flows on top of the seed: requests in every approval state and ninety applications from
+# received to contracted, with screenings, interviews and scorecards, finalists, offers and one
+# registered contract whose hash verifies against the PDF in the storage volume. It also seeds a
+# client with submissions and placements, a published health questionnaire with procedures, and
+# links candidate 9's portal access and personal record through the API.
+powershell -ExecutionPolicy Bypass -File scripts/dev/flows.ps1
 
 # Local infrastructure: Docker runs on the developer machine only (ADR-0001)
 powershell -ExecutionPolicy Bypass -File scripts/dev-db.ps1     # PostgreSQL 18 on 5432

@@ -10,6 +10,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
+import { Table } from '../../components/Table'
 import { contractTypeLabel } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 import { CatalogsNav } from './CatalogsNav'
@@ -106,7 +107,7 @@ export function ContractTemplatesScreen() {
         />
       ) : null}
 
-      <table className="table">
+      <Table>
         <caption className="visually-hidden">{t('Plantillas de contrato del tenant', 'Tenant contract templates')}</caption>
         <thead>
           <tr>
@@ -136,7 +137,7 @@ export function ContractTemplatesScreen() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
 
       <form className="form" onSubmit={save}>
         <h2>

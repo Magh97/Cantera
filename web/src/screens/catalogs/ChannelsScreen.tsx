@@ -5,6 +5,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
+import { Table } from '../../components/Table'
 import { t } from '../../i18n/language'
 import { CatalogsNav } from './CatalogsNav'
 
@@ -74,11 +75,16 @@ export function ChannelsScreen() {
       {failure ? (
         <ErrorNotice
           failure={failure}
-          message={t('No se pudo completar la operación de canales.', 'The channels operation could not be completed.')}
+          message={
+            failure.code === 'NETWORK_UNREACHABLE'
+              ? t('Sin conexión con el servidor.', 'No connection to the server.')
+              : failure.message ||
+                t('No se pudo completar la operación de canales.', 'The channels operation could not be completed.')
+          }
         />
       ) : null}
 
-      <table className="table">
+      <Table>
         <caption className="visually-hidden">{t('Canales de publicación', 'Publication channels')}</caption>
         <thead>
           <tr>
@@ -86,7 +92,7 @@ export function ChannelsScreen() {
             <th scope="col">{t('Nombre', 'Name')}</th>
             <th scope="col">{t('Origen', 'Source')}</th>
             <th scope="col">{t('Estado', 'Status')}</th>
-            <th scope="col" />
+            <th scope="col">{t('Acciones', 'Actions')}</th>
           </tr>
         </thead>
         <tbody>
@@ -104,7 +110,7 @@ export function ChannelsScreen() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
 
       <form className="form" onSubmit={add}>
         <h2>{t('Agregar un canal propio', 'Add a custom channel')}</h2>

@@ -48,6 +48,9 @@ public sealed partial class Vacancy
 {
     public Guid Id { get; private set; } = Guid.CreateVersion7();
 
+    /// <summary>The human folio: VAC, the year and an eight-digit sequence, unique per tenant.</summary>
+    public string Folio { get; set; } = string.Empty;
+
     public Guid TenantId { get; set; }
 
     public Guid RequestId { get; set; }

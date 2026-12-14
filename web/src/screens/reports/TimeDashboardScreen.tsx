@@ -5,6 +5,7 @@ import { listOrganizations, type OrganizationSummary } from '../../api/org'
 import { timeMetrics, type TimeMetricsReport } from '../../api/reports'
 import { currentToken, signedInProfile } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { dateOnly } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 
@@ -177,7 +178,7 @@ export function TimeDashboardScreen() {
 
           <section className="panel" aria-labelledby="aging-title">
             <h2 id="aging-title">{t('Aging por etapa', 'Aging by stage')}</h2>
-            <table className="table">
+            <Table>
               <caption className="visually-hidden">{t('Aging de las postulaciones activas', 'Aging of active applications')}</caption>
               <thead>
                 <tr>
@@ -199,12 +200,12 @@ export function TimeDashboardScreen() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </section>
 
           <section className="panel" aria-labelledby="stage-title">
             <h2 id="stage-title">{t('Duración y SLA por etapa', 'Duration and SLA by stage')}</h2>
-            <table className="table">
+            <Table>
               <caption className="visually-hidden">{t('Duración de cada etapa contra su objetivo', 'Duration of each stage against its target')}</caption>
               <thead>
                 <tr>
@@ -230,12 +231,12 @@ export function TimeDashboardScreen() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </section>
 
           <section className="panel" aria-labelledby="recruiters-title">
             <h2 id="recruiters-title">{t('SLA por reclutador', 'SLA by recruiter')}</h2>
-            <table className="table">
+            <Table>
               <caption className="visually-hidden">{t('Cumplimiento del SLA por reclutador', 'SLA compliance by recruiter')}</caption>
               <thead>
                 <tr>
@@ -255,7 +256,7 @@ export function TimeDashboardScreen() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </section>
 
           <p className="meta">

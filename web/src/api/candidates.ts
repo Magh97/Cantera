@@ -83,7 +83,12 @@ export function createCandidate(
 }
 
 /** CAN-02. What the recruiter typed, sent as the four filters the API declares. */
-export function searchCandidates(token: string, filters: CandidateFilters): Promise<CandidateSummary[]> {
+export function searchCandidates(
+  token: string,
+  filters: CandidateFilters,
+  skip = 0,
+  take = 100,
+): Promise<CandidateSummary[]> {
   const query = new URLSearchParams()
 
   for (const [key, value] of Object.entries(filters)) {
@@ -92,8 +97,10 @@ export function searchCandidates(token: string, filters: CandidateFilters): Prom
     }
   }
 
-  const suffix = query.size > 0 ? `?${query.toString()}` : ''
-  return apiRequest<CandidateSummary[]>(`/candidates${suffix}`, { token })
+  query.set('skip', String(skip))
+  query.set('take', String(take))
+
+  return apiRequest<CandidateSummary[]>(`/candidates?${query.toString()}`, { token })
 }
 
 export function getCandidate(token: string, id: string): Promise<CandidateDetail> {

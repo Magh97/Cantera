@@ -45,7 +45,7 @@ public sealed class CandidateQueryTests : IClassFixture<PostgresFixture>
         var candidateId = await CandidateAsync("Persona Buscada", email, seed.Vacancies[0], seed);
 
         await using var db = _fixture.CreateContext();
-        var results = await Directory(db).SearchAsync(null, email, null, null, CancellationToken.None);
+        var results = await Directory(db).SearchAsync(null, email, null, null, 0, 100, CancellationToken.None);
 
         var hit = Assert.Single(results);
         Assert.Equal(candidateId, hit.Id);

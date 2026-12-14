@@ -243,12 +243,16 @@ function QuestionField({
   onChange: (value: unknown) => void
 }) {
   const options = parseOptions(question.options)
+  const id = `screening-${question.code}`
 
   if (question.kind === 'yes_no') {
     return (
       <div className="field">
-        <label className="field__label">{question.prompt}</label>
+        <label className="field__label" htmlFor={id}>
+          {question.prompt}
+        </label>
         <select
+          id={id}
           className="field__input"
           value={value === true ? 'true' : value === false ? 'false' : ''}
           onChange={(event) => onChange(event.target.value === '' ? undefined : event.target.value === 'true')}
@@ -264,8 +268,11 @@ function QuestionField({
   if (question.kind === 'single_choice') {
     return (
       <div className="field">
-        <label className="field__label">{question.prompt}</label>
+        <label className="field__label" htmlFor={id}>
+          {question.prompt}
+        </label>
         <select
+          id={id}
           className="field__input"
           value={typeof value === 'string' ? value : ''}
           onChange={(event) => onChange(event.target.value || undefined)}
@@ -308,8 +315,11 @@ function QuestionField({
 
   return (
     <div className="field">
-      <label className="field__label">{question.prompt}</label>
+      <label className="field__label" htmlFor={id}>
+        {question.prompt}
+      </label>
       <input
+        id={id}
         className="field__input"
         type={question.kind === 'number' ? 'number' : question.kind === 'date' ? 'date' : 'text'}
         value={value === undefined || value === null ? '' : String(value)}

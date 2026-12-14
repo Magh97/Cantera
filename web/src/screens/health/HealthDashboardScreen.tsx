@@ -11,6 +11,7 @@ import {
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { t } from '../../i18n/language'
 
 /**
@@ -153,7 +154,7 @@ export function HealthDashboardScreen() {
             {dashboard.candidates.length === 0 ? (
               <p className="empty">{t('Ningún candidato ha contestado el cuestionario.', 'No candidate has answered the questionnaire.')}</p>
             ) : (
-              <table className="table">
+              <Table>
                 <thead>
                   <tr>
                     <th scope="col">{t('Candidato', 'Candidate')}</th>
@@ -184,7 +185,7 @@ export function HealthDashboardScreen() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             )}
           </section>
 
@@ -228,7 +229,7 @@ export function HealthDashboardScreen() {
             {dashboard.rules.length === 0 ? (
               <p className="empty">{t('No hay reglas configuradas.', 'No rules are configured.')}</p>
             ) : (
-              <table className="table">
+              <Table>
                 <thead>
                   <tr>
                     <th scope="col">{t('Regla', 'Rule')}</th>
@@ -249,7 +250,7 @@ export function HealthDashboardScreen() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             )}
           </section>
         </>

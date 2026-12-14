@@ -248,6 +248,25 @@ approval trail in two queries and the chain in four, once for the whole page; th
 profile measures the twelve ordinary reads; the pipeline (NFR-1.3) and the org chart (NFR-1.7)
 keep their own profiles and looser targets because they carry a whole board or tree.
 
+## Global search
+
+The topbar search compares unaccented text with `ILIKE '%term%'`. The extension's `unaccent` is
+`STABLE`, so it cannot back an expression index; the `SearchTrigrams` migration adds
+`cantera_unaccent(text)` as `IMMUTABLE PARALLEL SAFE STRICT` and nine GIN `gin_trgm_ops` indexes:
+candidate name and email (living rows), employee name, work email and number (active rows),
+position title, unit name and the request and vacancy folios. `CanteraDbFunctions.Unaccent` maps
+the query to the same function in EF Core.
+
+On a 50,000-row synthetic candidate table with an accented name and a one-row substring match:
+
+| Query | Plan | Execution |
+| :--- | :--- | ---: |
+| `cantera_unaccent(full_name) ILIKE '%garcia 4321%'` before the index | sequential scan, 50000 rows removed | 74.3 ms |
+| the same query after the GIN index | bitmap index scan, 1 row | 0.57 ms |
+
+The demo tenant has 90 candidates, so the planner correctly keeps the sequential scan there; the
+index is for the volume the perf tenant describes, not for making a small table look fast.
+
 ## Defects the dataset found
 
 The first pass found three defects at the seeded volume; all are fixed.

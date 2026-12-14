@@ -204,7 +204,7 @@ public sealed class SingleHeadcountTests : IClassFixture<PostgresFixture>
 
     private sealed record IdBody(Guid Id);
 
-    private sealed record TokenBody(string AccessToken, string RefreshToken, int ExpiresIn);
+    private sealed record TokenBody(string AccessToken, int ExpiresIn);
 
     private sealed record RowBody(int Line, string EmployeeNumber, string Status, string? Code);
 

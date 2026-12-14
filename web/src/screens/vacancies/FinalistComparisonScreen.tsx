@@ -6,6 +6,7 @@ import { getFinalists, type FinalistColumn, type FinalistComparison } from '../.
 import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { ScrollTable } from '../../components/Table'
 import { t } from '../../i18n/language'
 import { finalistState, screeningResult, scoreText } from '../../i18n/labels'
 
@@ -149,8 +150,8 @@ export function FinalistComparisonScreen() {
         setReason('')
       },
       t(
-        `${target.candidateName} quedó rechazado y su postulación regresó a la etapa anterior.`,
-        `${target.candidateName} was rejected and their application returned to the previous stage.`,
+        `${target.candidateName} quedó rechazado y volvió a la etapa anterior.`,
+        `${target.candidateName} was rejected and returned to the previous stage.`,
       ),
     )
   }
@@ -217,15 +218,18 @@ export function FinalistComparisonScreen() {
         <div className="empty">
           <p>
             {t(
-              `Hay ${comparison.finalists.length} finalista${comparison.finalists.length === 1 ? '' : 's'}. Se necesitan al menos dos para comparar; mueve otra postulación a Finalista desde el embudo.`,
-              `There ${comparison.finalists.length === 1 ? 'is' : 'are'} ${comparison.finalists.length} finalist${comparison.finalists.length === 1 ? '' : 's'}. At least two are needed to compare; move another application to Finalist from the pipeline.`,
+              `Hay ${comparison.finalists.length} finalista${comparison.finalists.length === 1 ? '' : 's'}. Se necesitan al menos dos para comparar; mueve otro prospecto a Finalista desde el embudo.`,
+              `There ${comparison.finalists.length === 1 ? 'is' : 'are'} ${comparison.finalists.length} finalist${comparison.finalists.length === 1 ? '' : 's'}. At least two are needed to compare; move another prospect to Finalist from the pipeline.`,
             )}
           </p>
         </div>
       ) : null}
 
       {!loading && comparison && comparison.finalists.length >= 2 ? (
-        <table className="table compare">
+        <ScrollTable
+          className="compare"
+          label={t('Finalistas comparados por atributo', 'Finalists compared by attribute')}
+        >
           <caption className="visually-hidden">
             {t('Finalistas comparados por atributo', 'Finalists compared by attribute')}
           </caption>
@@ -373,7 +377,7 @@ export function FinalistComparisonScreen() {
               </tr>
             ) : null}
           </tbody>
-        </table>
+        </ScrollTable>
       ) : null}
 
       {rejecting ? (
@@ -383,8 +387,8 @@ export function FinalistComparisonScreen() {
           </h2>
           <p className="meta">
             {t(
-              'El rechazo devuelve la postulación a la etapa anterior y deja el motivo en la bitácora.',
-              'Rejection returns the application to the previous stage and logs the reason.',
+              'El rechazo devuelve al prospecto a la etapa anterior y deja el motivo en la bitácora.',
+              'Rejection returns the prospect to the previous stage and logs the reason.',
             )}
           </p>
           <div className="field">

@@ -169,7 +169,6 @@ public sealed class MfaTests : IClassFixture<PostgresFixture>
 
     private sealed record LoginBody(
         string? AccessToken,
-        string? RefreshToken,
         int? ExpiresIn,
         bool MfaRequired,
         bool MfaEnrollmentRequired,

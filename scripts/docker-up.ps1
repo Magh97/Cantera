@@ -12,10 +12,12 @@
 .EXAMPLE
     ./scripts/docker-up.ps1
     ./scripts/docker-up.ps1 -SkipBuild
+    ./scripts/docker-up.ps1 -SkipMfa     # local exploration: the administrator enters without a second factor
 #>
 [CmdletBinding()]
 param(
     [switch] $SkipBuild,
+    [switch] $SkipMfa,
     [string] $Slug = 'acme',
     [string] $Email = 'admin@acme.test',
     [string] $Password = 'Cantera.2026!'
@@ -30,6 +32,13 @@ try {
         Write-Host 'Building cantera:dev...' -ForegroundColor Cyan
         docker build --tag cantera:dev .
         if ($LASTEXITCODE -ne 0) { throw 'docker build failed' }
+    }
+
+    # Cast the switch to a string, so the value the container reads is 'true' or 'false' and not
+    # an empty variable that the policy would treat as its secure default.
+    $env:CANTERA_MFA_REQUIRED_FOR_ADMINISTRATORS = if ($SkipMfa) { 'false' } else { 'true' }
+    if ($SkipMfa) {
+        Write-Host 'Second factor off (IAM-09): administrators sign in with a password only.' -ForegroundColor Yellow
     }
 
     $pfx = Join-Path $root 'certs/cantera.local.pfx'

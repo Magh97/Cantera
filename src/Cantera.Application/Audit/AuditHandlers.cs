@@ -33,7 +33,9 @@ public sealed record AuditFilter(
     Guid? EntityId,
     DateTimeOffset? From,
     DateTimeOffset? To,
-    int Take);
+    int Take,
+    int Skip = 0,
+    Guid? Cursor = null);
 
 public interface IAuditDirectory
 {
@@ -58,6 +60,17 @@ public sealed class AuditHandlers(IAuditDirectory entries)
         if (filter.Take is < 1 or > 500)
         {
             throw new DomainException(ErrorCodes.ValidationFailed, "The page is 1 to 500 entries.", field: "take");
+        }
+
+        if (filter.Skip < 0)
+        {
+            throw new DomainException(ErrorCodes.ValidationFailed, "The offset cannot be negative.", field: "skip");
+        }
+
+        if (filter.Cursor is not null && filter.Skip > 0)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "Use either cursor or skip, not both.", field: "cursor");
         }
 
         return entries.QueryAsync(

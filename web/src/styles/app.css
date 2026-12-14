@@ -317,6 +317,9 @@
 
 .workspace {
   display: grid;
+  /* The workspace column never widens past the screen because one topbar control refuses to wrap:
+     the header wraps instead, and the sheet keeps its document margin. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   min-width: 0;
 }
@@ -328,6 +331,87 @@
   gap: var(--s6);
   padding: var(--s4) var(--s12);
   border-bottom: var(--b-rule);
+  flex-wrap: wrap;
+}
+
+/* The topbar search: one input, a menu under it, five rows per family. The basis is small on
+   purpose: when the row has to break, it breaks because the links no longer fit, not because the
+   search kept a width it could have given back. */
+.search {
+  position: relative;
+  flex: 1 1 160px;
+  min-width: 160px;
+  max-width: 360px;
+}
+
+.search__input {
+  width: 100%;
+}
+
+.search__panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + var(--s1));
+  left: 0;
+  right: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border: var(--b-field);
+  box-shadow: var(--e-lift);
+}
+
+.search__group {
+  padding: var(--s1) 0;
+  border-bottom: var(--b-rule);
+}
+
+.search__group:last-child {
+  border-bottom: 0;
+}
+
+.search__group-title {
+  padding: 0 var(--s3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 18px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+.search__item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: var(--s1) var(--s3);
+  background: none;
+  border: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.search__item:hover,
+.search__item[aria-selected='true'] {
+  background: var(--manila-soft);
+}
+
+.search__item-title {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.search__item-sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-muted);
+}
+
+.search__empty {
+  padding: var(--s2) var(--s3);
+  color: var(--ink-muted);
 }
 
 /* The language selector, in the topbar and on the sign-in sheet. */
@@ -383,6 +467,9 @@
   border: var(--b-rule);
   border-radius: var(--r-sheet);
   box-shadow: var(--e-sheet);
+  /* A table wider than the sheet scrolls inside it at every width: between the rail and the desk
+     margin a six-column grid no longer fits, and the page must not move sideways instead. */
+  overflow-x: auto;
 }
 
 /* ------------------------------------------------------------------ Tabs */
@@ -467,10 +554,27 @@
 
 /* ---------------------------------------------------------------- Modes */
 
+/* The list's filters: two labelled selects and a clear link, on one line when they fit. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  align-items: flex-end;
+}
+
+.filters .field {
+  min-width: 200px;
+}
+
+.filters__clear {
+  padding-bottom: 10px;
+}
+
 .modes {
   display: flex;
   gap: var(--s1);
   align-items: flex-end;
+  flex-wrap: wrap;
 }
 
 .modes__item {
@@ -783,6 +887,7 @@
   display: flex;
   gap: var(--s3);
   align-items: center;
+  flex-wrap: wrap;
 }
 
 /* ---------------------------------------------------------------- Trail */
@@ -862,6 +967,11 @@
   color: var(--warn);
 }
 
+.chip--rejected {
+  border-color: var(--stamp);
+  color: var(--stamp);
+}
+
 .chip--closed_filled {
   border-color: var(--folio);
   color: var(--folio);
@@ -885,6 +995,50 @@
 .chip--routed {
   border-color: var(--approve);
   color: var(--approve);
+}
+
+/* The prospect cell: the total first, the stage split under it, paper chips not pills. */
+.prospects {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  align-items: flex-start;
+}
+
+.prospects__total {
+  color: var(--ink);
+}
+
+.prospects__stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+
+.chip--stage {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 18px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+}
+
+.chip--stage:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* A terminal stage is history, not work in progress: it stays readable but recedes. */
+.chip--stage-muted,
+.chip--stage-muted:hover {
+  border-color: var(--rule);
+  color: var(--ink-muted);
+}
+
+.chip--stage .chip__count {
+  margin-left: 6px;
+  color: var(--ink-muted);
 }
 
 /* Two actions in a cell, not a paragraph with a separator. */
@@ -1102,7 +1256,7 @@
 
 .facts {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--s2) var(--s4);
   margin: 0;
   padding: var(--s4) 0;
@@ -1118,9 +1272,11 @@
 }
 
 .facts dd {
+  min-width: 0;
   margin: 0;
   font-size: 15px;
   line-height: 23px;
+  overflow-wrap: anywhere;
 }
 
 /* Each pair is one row of the grid; the wrapper is only there to keep dt and dd together. */
@@ -1169,6 +1325,9 @@
 
 .page {
   display: grid;
+  /* The implicit column must not take the min-content of the widest table: it would widen the
+     page past the sheet instead of letting the table scroll inside it. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s6);
 }
 
@@ -1246,6 +1405,21 @@
 .table__number {
   text-align: right;
   white-space: nowrap;
+}
+
+/* A matrix keeps its grid instead of turning into cards: it scrolls inside its own viewport so the
+   page never moves sideways. The printed line explains the gesture where no scrollbar is drawn. */
+.table-scroll {
+  display: grid;
+  gap: var(--s2);
+}
+
+.table-scroll__hint {
+  display: none;
+}
+
+.table-scroll__viewport {
+  overflow-x: auto;
 }
 
 /* ------------------------------------------------------------------ Form */
@@ -1400,11 +1574,171 @@
 
   .topbar {
     padding: var(--s4);
+    flex-wrap: wrap;
+  }
+
+  .search {
+    flex: 1 1 100%;
+    max-width: none;
+    order: 2;
   }
 
   .sheet {
-    margin: var(--s4);
+    /* The document margin narrows with the screen; the width has to follow it, or the sheet keeps
+       the 96 px it reserved for a desktop desk and leaves a phone with a 279 px column. */
+    width: calc(100% - var(--s4) * 2);
+    margin: var(--s4) 0;
     padding: var(--s8) var(--s4);
+  }
+
+  .table {
+    min-width: 640px;
+  }
+
+  /* A card list instead of a table: the header is hidden and each cell prints its own label. */
+  .table--cards {
+    min-width: 0;
+  }
+
+  .table--cards thead {
+    display: none;
+  }
+
+  .table--cards,
+  .table--cards tbody,
+  .table--cards tr,
+  .table--cards td {
+    display: block;
+    width: 100%;
+  }
+
+  .table--cards tr {
+    margin-bottom: var(--s3);
+    padding: var(--s3);
+    background: var(--surface);
+    border: var(--b-rule);
+  }
+
+  .table--cards tbody tr:hover {
+    background: var(--surface);
+  }
+
+  .table--cards td {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--s4);
+    height: auto;
+    padding: var(--s1) 0;
+    border: 0;
+    /* A long value (an email, a URL, a snapshot key) wraps instead of widening the card. */
+    overflow-wrap: break-word;
+  }
+
+  /* Only a value that cannot break on a space may split anywhere: a status word keeps its letters. */
+  .table--cards td.mono,
+  .table--cards td a,
+  .table--cards td .mono {
+    overflow-wrap: anywhere;
+  }
+
+  /* A scheduled line takes its own line; an inline role or level stays beside its value. */
+  .table--cards td p.meta {
+    flex-basis: 100%;
+  }
+
+  .table--cards td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 18px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+  }
+
+  /* A cell that spans the row has no column of its own: printing the first header's label would
+     claim the value belongs to a column it does not. */
+  .table--cards td[colspan]::before {
+    content: none;
+  }
+
+  /* A control is not a value to sit beside its label: it takes the next line at full width, which
+     is the only way a select, a file input or three actions fit in a 375 px card. */
+  .table--cards td:has(input, select, textarea, .row-actions) {
+    flex-direction: column;
+    align-items: start;
+    gap: var(--s1);
+  }
+
+  .table--cards td input[type='file'] {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  /* The chain highlight follows the card as a whole, not one band per cell. */
+  .table--cards tr.row--chain {
+    background: var(--manila-soft);
+  }
+
+  .table--cards tr.row--chain > td {
+    background: none;
+  }
+
+  /* The matrix line only appears where a phone draws no scrollbar. */
+  .table-scroll__hint {
+    display: block;
+  }
+
+  /* The unit tree indents by a column of paper; on a phone that column is the row's whole width. */
+  .tree__children {
+    margin-left: var(--s3);
+    padding-left: var(--s2);
+  }
+
+  .tree__row {
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+
+  .tree__code {
+    min-width: 0;
+  }
+
+  .tree__lead {
+    flex: 1 1 100%;
+  }
+
+  .tree__actions {
+    margin-left: 0;
+  }
+
+  .table--cards .prospects {
+    align-items: flex-end;
+  }
+
+  /* The detail sheet reads as one label over its value: the email gets the full width. */
+  .facts {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .facts__row {
+    display: grid;
+    gap: 2px;
+    padding: var(--s2) 0;
+    border-bottom: var(--b-rule);
+  }
+
+  .facts__row:last-child {
+    border-bottom: 0;
+  }
+
+  .facts dd {
+    font-size: 14px;
+    line-height: 20px;
   }
 
   .login__sheet {
@@ -1663,4 +1997,429 @@
 
 .health-option .field__input {
   max-width: 280px;
+}
+
+/* ------------------------------------------------------- Mobile navigation */
+
+/* The desktop rail and topbar stay; the phone uses a compact appbar and a fixed tab bar. */
+.mobilebar,
+.tabbar,
+.more-overlay {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .rail,
+  .topbar {
+    display: none;
+  }
+
+  .shell {
+    display: block;
+    min-height: 100vh;
+    padding-bottom: var(--tabbar-h);
+  }
+
+  .mobilebar {
+    position: sticky;
+    top: 0;
+    z-index: 25;
+    display: block;
+    padding: var(--s2) var(--s4) var(--s3);
+    background: var(--paper);
+    border-bottom: var(--b-rule);
+  }
+
+  .mobilebar__top {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    min-height: 44px;
+  }
+
+  .mobilebar__folio {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    background: var(--manila-soft);
+    border: 1px solid var(--manila);
+    border-radius: 2px;
+    font-size: 12px;
+    line-height: 1;
+    font-weight: 600;
+  }
+
+  .mobilebar__id {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .mobilebar__title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 20px;
+    line-height: 24px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobilebar__sub {
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobilebar__account {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: var(--surface);
+    border: var(--b-field);
+    border-radius: 2px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .mobilebar__initials {
+    font-size: 12px;
+    line-height: 1;
+    font-weight: 600;
+  }
+
+  .mobilebar__badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    display: grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 3px;
+    background: var(--surface);
+    border: 1px solid var(--ink);
+    border-radius: 2px;
+    font-size: 12px;
+    line-height: 1;
+    font-weight: 600;
+  }
+
+  .mobilebar .search {
+    margin-top: var(--s2);
+    max-width: none;
+    flex: none;
+  }
+
+  .mobilebar .search__input {
+    min-height: 44px;
+  }
+
+  .tabbar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: var(--tabbar-h);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--paper);
+    border-top: 1px solid var(--rule-strong);
+  }
+
+  .tabbar__item {
+    position: relative;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 2px;
+    min-height: 58px;
+    padding: 8px 2px 6px;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    color: var(--ink-muted);
+    font-family: var(--font-sans);
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .tabbar__item--active {
+    background: var(--manila-soft);
+    color: var(--ink);
+  }
+
+  .tabbar__item--active::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 3px;
+    background: var(--ink);
+  }
+
+  .tabbar__item:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .tabbar__folio {
+    display: block;
+    height: 16px;
+    color: transparent;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+
+  .tabbar__item--active .tabbar__folio {
+    color: var(--ink);
+  }
+
+  .tabbar__label {
+    display: block;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+
+  .tabbar__item--active .tabbar__label {
+    font-weight: 600;
+  }
+
+  .more-overlay {
+    position: fixed;
+    inset: 0 0 var(--tabbar-h) 0;
+    z-index: 40;
+    display: flex;
+    align-items: flex-end;
+    background: var(--velo);
+  }
+
+  .more {
+    width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    background: var(--surface);
+    border-top: 2px solid var(--ink);
+    scrollbar-width: none;
+  }
+
+  .more::-webkit-scrollbar {
+    display: none;
+  }
+
+  .more__head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    min-height: 44px;
+    padding: 0 var(--s3) 0 var(--s4);
+    background: var(--surface);
+    border-bottom: var(--b-field);
+  }
+
+  .more__eyebrow {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  .more__head h2 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 20px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+
+  .more__close {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 var(--s3);
+    background: var(--surface);
+    border: var(--b-field);
+    border-radius: 0;
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .more__group {
+    padding-top: var(--s1);
+  }
+
+  .more__group-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    height: 18px;
+    margin: 0;
+    padding: 0 var(--s3);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  .more__row {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) 16px;
+    gap: var(--s2);
+    align-items: center;
+    min-height: 44px;
+    padding: var(--s1) var(--s3);
+    border-bottom: var(--b-rule);
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .more__row--current {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    padding-left: 9px;
+    background: var(--manila-soft);
+    border-left: 3px solid var(--manila);
+  }
+
+  .more__folio {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  .more__label {
+    display: block;
+    font-size: 14px;
+    line-height: 18px;
+    font-weight: 500;
+  }
+
+  .more__row--current .more__label {
+    font-weight: 600;
+  }
+
+  .more__flag {
+    justify-self: end;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .more__chev {
+    justify-self: end;
+    width: 7px;
+    height: 7px;
+    border-right: 1.5px solid var(--ink-muted);
+    border-bottom: 1.5px solid var(--ink-muted);
+    transform: rotate(-45deg);
+  }
+
+  .more__who {
+    padding: 0 var(--s3) var(--s1);
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--ink-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .more__account {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    margin: var(--s1) var(--s3) var(--s3);
+    background: var(--rule);
+    border: var(--b-rule);
+  }
+
+  .more__cell {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+    min-height: 48px;
+    padding: 6px 10px;
+    background: var(--surface);
+    border: 0;
+    border-radius: 0;
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 18px;
+    font-weight: 500;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .more__cell:hover {
+    background: var(--manila-soft);
+  }
+
+  .more__cell--lang {
+    padding: 2px var(--s2);
+    cursor: default;
+  }
+
+  .more__cell--lang:hover {
+    background: var(--surface);
+  }
+
+  .more__cell--sign {
+    justify-content: flex-start;
+    color: var(--stamp);
+    font-weight: 600;
+  }
+
+  .more__cell--lang .language-switch {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .more__count {
+    display: grid;
+    place-items: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 3px;
+    border: 1px solid var(--ink);
+    font-size: 12px;
+    line-height: 1;
+    font-weight: 600;
+  }
 }

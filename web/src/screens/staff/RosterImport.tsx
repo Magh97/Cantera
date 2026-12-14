@@ -5,6 +5,7 @@ import { importRoster, type ImportResult } from '../../api/employees'
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { t } from '../../i18n/language'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
 
@@ -159,7 +160,7 @@ export function RosterImport() {
 
 function ResultTable({ result }: { result: ImportResult }) {
   return (
-    <table className="table">
+    <Table>
       <caption className="visually-hidden">{t('Resultado por fila', 'Result by row')}</caption>
       <thead>
         <tr>
@@ -188,7 +189,7 @@ function ResultTable({ result }: { result: ImportResult }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   )
 }
 

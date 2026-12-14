@@ -12,6 +12,7 @@ import { ApiFailure } from '../../api/client'
 import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { dateTime, roleLabel } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 
@@ -49,12 +50,18 @@ export function AuditScreen() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [filtered, setFiltered] = useState(false)
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const lastFilter = useRef({ actorId: '', entity: '', entityId: '', from: '', to: '' })
   // The initial read and a filter can overlap; only the newest answer may replace the table, or
   // the unfiltered rows arrive last and the screen shows what the user just filtered out.
   const sequence = useRef(0)
 
+  const PAGE = 50
+
   function load(filter: { actorId: string; entity: string; entityId: string; from: string; to: string }) {
     const current = ++sequence.current
+    lastFilter.current = filter
     setState({ status: 'loading' })
 
     queryAudit(currentToken(), {
@@ -63,14 +70,51 @@ export function AuditScreen() {
       entityId: filter.entityId.trim() || undefined,
       from: filter.from ? startOfDay(filter.from) : undefined,
       to: filter.to ? endOfDay(filter.to) : undefined,
-      take: 200,
+      take: PAGE,
     })
-      .then((entries) => current === sequence.current && setState({ status: 'ready', entries }))
+      .then((entries) => {
+        if (current === sequence.current) {
+          setState({ status: 'ready', entries })
+          setHasMore(entries.length === PAGE)
+        }
+      })
       .catch(
         (error) =>
           current === sequence.current &&
           setState({ status: 'error', failure: error instanceof ApiFailure ? error : unexpected() }),
       )
+  }
+
+  async function loadMore() {
+    if (state.status !== 'ready') {
+      return
+    }
+
+    const last = state.entries[state.entries.length - 1]
+
+    if (!last) {
+      return
+    }
+
+    setLoadingMore(true)
+
+    try {
+      const entries = await queryAudit(currentToken(), {
+        actorId: lastFilter.current.actorId || undefined,
+        entity: lastFilter.current.entity.trim() || undefined,
+        entityId: lastFilter.current.entityId.trim() || undefined,
+        from: lastFilter.current.from ? startOfDay(lastFilter.current.from) : undefined,
+        to: lastFilter.current.to ? endOfDay(lastFilter.current.to) : undefined,
+        take: PAGE,
+        cursor: last.id,
+      })
+      setState({ status: 'ready', entries: [...state.entries, ...entries] })
+      setHasMore(entries.length === PAGE)
+    } catch (error) {
+      setState({ status: 'error', failure: error instanceof ApiFailure ? error : unexpected() })
+    } finally {
+      setLoadingMore(false)
+    }
   }
 
   useEffect(() => {
@@ -85,8 +129,13 @@ export function AuditScreen() {
       .then((rows) => alive && setAccounts(rows))
       .catch(() => alive && setAccounts([]))
 
-    queryAudit(currentToken(), { take: 200 })
-      .then((entries) => alive && current === sequence.current && setState({ status: 'ready', entries }))
+    queryAudit(currentToken(), { take: PAGE })
+      .then((entries) => {
+        if (alive && current === sequence.current) {
+          setState({ status: 'ready', entries })
+          setHasMore(entries.length === PAGE)
+        }
+      })
       .catch(
         (error) =>
           alive &&
@@ -260,7 +309,7 @@ export function AuditScreen() {
       ) : null}
 
       {state.status === 'ready' && state.entries.length > 0 ? (
-        <table className="table">
+        <Table>
           <thead>
             <tr>
               <th scope="col">{t('Fecha', 'Date')}</th>
@@ -315,7 +364,22 @@ export function AuditScreen() {
               )
             })}
           </tbody>
-        </table>
+        </Table>
+      ) : null}
+
+      {state.status === 'ready' && hasMore ? (
+        <div className="row-actions">
+          <button
+            type="button"
+            className="button button--quiet"
+            disabled={loadingMore}
+            onClick={() => void loadMore()}
+          >
+            <span className="button__label">
+              {loadingMore ? t('Cargando…', 'Loading…') : t('Ver más', 'Show more')}
+            </span>
+          </button>
+        </div>
       ) : null}
     </article>
   )

@@ -3,11 +3,11 @@ import { createRoot } from 'react-dom/client'
 
 // Self-hosted, subset to Latin plus the accents the interface uses (DESIGN-SYSTEM.md 13).
 // No CDN: an on-premise install does not depend on the internet.
-import '@fontsource/ibm-plex-sans/400.css'
-import '@fontsource/ibm-plex-sans/500.css'
-import '@fontsource/ibm-plex-sans/600.css'
-import '@fontsource/ibm-plex-serif/600.css'
-import '@fontsource/ibm-plex-mono/500.css'
+import '@fontsource/ibm-plex-sans/latin-400.css'
+import '@fontsource/ibm-plex-sans/latin-500.css'
+import '@fontsource/ibm-plex-sans/latin-600.css'
+import '@fontsource/ibm-plex-serif/latin-600.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
 
 import './styles/tokens.css'
 import './styles/base.css'

@@ -34,7 +34,8 @@ public interface ICandidateDirectory
         CreateCandidateCommand command, Guid actorId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<CandidateSummary>> SearchAsync(
-        string? name, string? email, Guid? stageId, Guid? channelId, CancellationToken cancellationToken);
+        string? name, string? email, Guid? stageId, Guid? channelId,
+        int skip, int take, CancellationToken cancellationToken);
 
     Task<CandidateDetail?> GetAsync(Guid candidateId, CancellationToken cancellationToken);
 
@@ -102,12 +103,15 @@ public sealed class CreateCandidateHandler(ICandidateDirectory candidates, IAudi
 public sealed class CandidateQueries(ICandidateDirectory candidates)
 {
     public Task<IReadOnlyList<CandidateSummary>> SearchAsync(
-        string? name, string? email, Guid? stageId, Guid? channelId, CancellationToken cancellationToken) =>
+        string? name, string? email, Guid? stageId, Guid? channelId,
+        int skip, int take, CancellationToken cancellationToken) =>
         candidates.SearchAsync(
             string.IsNullOrWhiteSpace(name) ? null : name.Trim(),
             string.IsNullOrWhiteSpace(email) ? null : email.Trim(),
             stageId,
             channelId,
+            Math.Max(0, skip),
+            Math.Clamp(take, 1, 200),
             cancellationToken);
 
     public async Task<CandidateDetail> GetAsync(Guid candidateId, CancellationToken cancellationToken) =>

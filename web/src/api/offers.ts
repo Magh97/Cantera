@@ -18,6 +18,7 @@ export interface OfferView {
   responseEvidence: string | null
   bandMin: string
   bandMax: string
+  candidateName: string | null
 }
 
 export interface CreateOfferBody {

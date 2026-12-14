@@ -12,6 +12,30 @@ npm run build    # type-check and bundle to dist/
 npm run preview  # serve dist/ on http://localhost:4174
 ```
 
+## Containers
+
+The site is static, so the image is a Vite build followed by nginx; nothing else runs in it.
+
+```bash
+# From the repository root, next to the rest of the stack:
+docker compose --profile landing up -d --build landing   # http://localhost:8080
+docker compose --profile landing logs -f landing
+docker compose --profile landing down
+
+# Or the image alone:
+docker build -t cantera-landing ./landing
+docker run --rm -p 8080:8080 cantera-landing
+```
+
+- **The profile keeps `docker compose up` unchanged.** The landing is outside the product
+  boundary (ADR-0001): it depends on no service and no normal `up` starts it.
+- **`VITE_DEMO_ENDPOINT` is a build argument**, because Vite inlines it at build time.
+  `VITE_DEMO_ENDPOINT=https://forms.example/api/demo docker compose --profile landing build landing`
+  produces an image that posts; leaving it empty produces the simulated success with its note.
+- **The port is yours**: `LANDING_PORT=8090 docker compose --profile landing up -d landing`.
+- **nginx runs unprivileged** (uid 101, port 8080) and serves `/healthz` for the healthcheck.
+  Fingerprinted files under `/assets/` are cached for a year; `index.html` is not cached.
+
 ## What is deliberate in this v1
 
 - **Bilingual ES / EN in place**, remembered in `localStorage`, no reload. The document `lang`

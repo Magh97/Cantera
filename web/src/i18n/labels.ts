@@ -149,6 +149,22 @@ export function applicationState(key: string): string {
   return applicationStates[key] ?? key
 }
 
+/** The eight pipeline stages, with the database name as the fallback for a custom key. */
+const stageNames: Record<string, string> = {
+  received: pick('Recepción', 'Received'),
+  screening: pick('Filtro', 'Screening'),
+  interview: pick('Entrevista', 'Interview'),
+  finalist: pick('Finalista', 'Finalist'),
+  offer: pick('Oferta', 'Offer'),
+  hired: pick('Contratado', 'Hired'),
+  rejected: pick('Rechazado', 'Rejected'),
+  withdrawn: pick('Retirado', 'Withdrawn'),
+}
+
+export function stageLabel(key: string, fallback: string): string {
+  return stageNames[key] ?? fallback
+}
+
 const screeningResults: Record<string, string> = {
   passed: pick('Aprobado', 'Passed'),
   failed: pick('Rechazado', 'Failed'),

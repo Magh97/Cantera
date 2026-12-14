@@ -7,6 +7,7 @@ import { currentToken } from '../../api/session'
 import { getVacancy, listVacancies, type VacancyDetail, type VacancyListItem } from '../../api/vacancies'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { dateTime, fileSize, intakeState } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 import { CandidatesNav } from './CandidatesNav'
@@ -153,7 +154,7 @@ export function IntakeQueue() {
       ) : null}
 
       {!loading && items.length > 0 ? (
-        <table className="table">
+        <Table>
           <caption className="visually-hidden">
             {t('Recepciones sin candidato, más antigua primero', 'Unassigned receipts, oldest first')}
           </caption>
@@ -201,7 +202,7 @@ export function IntakeQueue() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       ) : null}
 
       {routing ? (

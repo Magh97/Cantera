@@ -1,51 +1,53 @@
-import { useEffect, useState } from 'react'
+import { lazy, useEffect, useState } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { resume, signOut, type Profile } from './api/session'
 import { Login } from './screens/Login'
 import { AreaPending } from './screens/AreaPending'
-import { TemplateList } from './screens/templates/TemplateList'
-import { TemplateEditor } from './screens/templates/TemplateEditor'
-import { ChannelsScreen } from './screens/catalogs/ChannelsScreen'
-import { PublicationTemplatesScreen } from './screens/catalogs/PublicationTemplatesScreen'
-import { DocumentTypesScreen } from './screens/catalogs/DocumentTypesScreen'
-import { ContractTemplatesScreen } from './screens/catalogs/ContractTemplatesScreen'
-import { NotificationCenterScreen } from './screens/notifications/NotificationCenterScreen'
-import { TimeDashboardScreen } from './screens/reports/TimeDashboardScreen'
-import { ClientInboxScreen } from './screens/clients/ClientInboxScreen'
-import { PlacementScreen } from './screens/clients/PlacementScreen'
-import { QuestionnaireList } from './screens/questionnaires/QuestionnaireList'
-import { QuestionnaireEditor } from './screens/questionnaires/QuestionnaireEditor'
-import { StaffList } from './screens/staff/StaffList'
-import { EmployeeDetail } from './screens/staff/EmployeeDetail'
-import { RosterImport } from './screens/staff/RosterImport'
-import { OrgScreen } from './screens/org/OrgScreen'
-import { ChartScreen } from './screens/org/ChartScreen'
-import { RequestWizard } from './screens/requests/RequestWizard'
-import { RequestInbox } from './screens/requests/RequestInbox'
-import { RequestDetailScreen } from './screens/requests/RequestDetailScreen'
-import { AssignmentScreen } from './screens/assignments/AssignmentScreen'
-import { VacancyList } from './screens/vacancies/VacancyList'
-import { VacancyDetailScreen } from './screens/vacancies/VacancyDetailScreen'
-import { VacancyPipelineScreen } from './screens/vacancies/VacancyPipelineScreen'
-import { VacancyQuestionnaireScreen } from './screens/vacancies/VacancyQuestionnaireScreen'
-import { InterviewAgenda } from './screens/interviews/InterviewAgenda'
-import { FinalistComparisonScreen } from './screens/vacancies/FinalistComparisonScreen'
-import { OfferScreen } from './screens/vacancies/OfferScreen'
-import { ContractScreen } from './screens/vacancies/ContractScreen'
-import { ReportScreen } from './screens/reports/ReportScreen'
-import { SettingsScreen } from './screens/settings/SettingsScreen'
-import { AuditScreen } from './screens/audit/AuditScreen'
-import { AuditDetailScreen } from './screens/audit/AuditDetailScreen'
-import { LicenseScreen } from './screens/license/LicenseScreen'
-import { SecurityScreen } from './screens/security/SecurityScreen'
-import { IntakeQueue } from './screens/candidates/IntakeQueue'
-import { CandidateSearch } from './screens/candidates/CandidateSearch'
-import { CandidateDetailScreen } from './screens/candidates/CandidateDetailScreen'
 import { AppShell } from './shell/AppShell'
-import { HealthQuestionnaireScreen } from './screens/health/HealthQuestionnaireScreen'
-import { HealthDashboardScreen } from './screens/health/HealthDashboardScreen'
-import { RequestApproverScreen } from './screens/requests/RequestApproverScreen'
 import { t } from './i18n/language'
+
+// One chunk per screen: the sign-in sheet and the shell are the only eager code.
+const TemplateList = lazy(() => import('./screens/templates/TemplateList').then((m) => ({ default: m.TemplateList })))
+const TemplateEditor = lazy(() => import('./screens/templates/TemplateEditor').then((m) => ({ default: m.TemplateEditor })))
+const ChannelsScreen = lazy(() => import('./screens/catalogs/ChannelsScreen').then((m) => ({ default: m.ChannelsScreen })))
+const PublicationTemplatesScreen = lazy(() => import('./screens/catalogs/PublicationTemplatesScreen').then((m) => ({ default: m.PublicationTemplatesScreen })))
+const DocumentTypesScreen = lazy(() => import('./screens/catalogs/DocumentTypesScreen').then((m) => ({ default: m.DocumentTypesScreen })))
+const ContractTemplatesScreen = lazy(() => import('./screens/catalogs/ContractTemplatesScreen').then((m) => ({ default: m.ContractTemplatesScreen })))
+const NotificationCenterScreen = lazy(() => import('./screens/notifications/NotificationCenterScreen').then((m) => ({ default: m.NotificationCenterScreen })))
+const TimeDashboardScreen = lazy(() => import('./screens/reports/TimeDashboardScreen').then((m) => ({ default: m.TimeDashboardScreen })))
+const ClientInboxScreen = lazy(() => import('./screens/clients/ClientInboxScreen').then((m) => ({ default: m.ClientInboxScreen })))
+const PlacementScreen = lazy(() => import('./screens/clients/PlacementScreen').then((m) => ({ default: m.PlacementScreen })))
+const QuestionnaireList = lazy(() => import('./screens/questionnaires/QuestionnaireList').then((m) => ({ default: m.QuestionnaireList })))
+const QuestionnaireEditor = lazy(() => import('./screens/questionnaires/QuestionnaireEditor').then((m) => ({ default: m.QuestionnaireEditor })))
+const StaffList = lazy(() => import('./screens/staff/StaffList').then((m) => ({ default: m.StaffList })))
+const EmployeeDetail = lazy(() => import('./screens/staff/EmployeeDetail').then((m) => ({ default: m.EmployeeDetail })))
+const RosterImport = lazy(() => import('./screens/staff/RosterImport').then((m) => ({ default: m.RosterImport })))
+const OrgScreen = lazy(() => import('./screens/org/OrgScreen').then((m) => ({ default: m.OrgScreen })))
+const ChartScreen = lazy(() => import('./screens/org/ChartScreen').then((m) => ({ default: m.ChartScreen })))
+const RequestWizard = lazy(() => import('./screens/requests/RequestWizard').then((m) => ({ default: m.RequestWizard })))
+const RequestInbox = lazy(() => import('./screens/requests/RequestInbox').then((m) => ({ default: m.RequestInbox })))
+const RequestDetailScreen = lazy(() => import('./screens/requests/RequestDetailScreen').then((m) => ({ default: m.RequestDetailScreen })))
+const AssignmentScreen = lazy(() => import('./screens/assignments/AssignmentScreen').then((m) => ({ default: m.AssignmentScreen })))
+const VacancyList = lazy(() => import('./screens/vacancies/VacancyList').then((m) => ({ default: m.VacancyList })))
+const VacancyDetailScreen = lazy(() => import('./screens/vacancies/VacancyDetailScreen').then((m) => ({ default: m.VacancyDetailScreen })))
+const VacancyPipelineScreen = lazy(() => import('./screens/vacancies/VacancyPipelineScreen').then((m) => ({ default: m.VacancyPipelineScreen })))
+const VacancyQuestionnaireScreen = lazy(() => import('./screens/vacancies/VacancyQuestionnaireScreen').then((m) => ({ default: m.VacancyQuestionnaireScreen })))
+const InterviewAgenda = lazy(() => import('./screens/interviews/InterviewAgenda').then((m) => ({ default: m.InterviewAgenda })))
+const FinalistComparisonScreen = lazy(() => import('./screens/vacancies/FinalistComparisonScreen').then((m) => ({ default: m.FinalistComparisonScreen })))
+const OfferScreen = lazy(() => import('./screens/vacancies/OfferScreen').then((m) => ({ default: m.OfferScreen })))
+const ContractScreen = lazy(() => import('./screens/vacancies/ContractScreen').then((m) => ({ default: m.ContractScreen })))
+const ReportScreen = lazy(() => import('./screens/reports/ReportScreen').then((m) => ({ default: m.ReportScreen })))
+const SettingsScreen = lazy(() => import('./screens/settings/SettingsScreen').then((m) => ({ default: m.SettingsScreen })))
+const AuditScreen = lazy(() => import('./screens/audit/AuditScreen').then((m) => ({ default: m.AuditScreen })))
+const AuditDetailScreen = lazy(() => import('./screens/audit/AuditDetailScreen').then((m) => ({ default: m.AuditDetailScreen })))
+const LicenseScreen = lazy(() => import('./screens/license/LicenseScreen').then((m) => ({ default: m.LicenseScreen })))
+const SecurityScreen = lazy(() => import('./screens/security/SecurityScreen').then((m) => ({ default: m.SecurityScreen })))
+const IntakeQueue = lazy(() => import('./screens/candidates/IntakeQueue').then((m) => ({ default: m.IntakeQueue })))
+const CandidateSearch = lazy(() => import('./screens/candidates/CandidateSearch').then((m) => ({ default: m.CandidateSearch })))
+const CandidateDetailScreen = lazy(() => import('./screens/candidates/CandidateDetailScreen').then((m) => ({ default: m.CandidateDetailScreen })))
+const HealthQuestionnaireScreen = lazy(() => import('./screens/health/HealthQuestionnaireScreen').then((m) => ({ default: m.HealthQuestionnaireScreen })))
+const HealthDashboardScreen = lazy(() => import('./screens/health/HealthDashboardScreen').then((m) => ({ default: m.HealthDashboardScreen })))
+const RequestApproverScreen = lazy(() => import('./screens/requests/RequestApproverScreen').then((m) => ({ default: m.RequestApproverScreen })))
 
 /**
  * Three states: resuming a stored session, anonymous, signed in. The resuming state is a

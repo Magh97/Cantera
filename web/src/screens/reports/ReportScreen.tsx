@@ -20,6 +20,7 @@ import {
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { dateOnly, money } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 
@@ -55,7 +56,9 @@ const reports: { key: ReportKey; label: string }[] = [
   { key: 'terminations', label: t('Bajas', 'Terminations') },
 ]
 
-const percent = (value: number) => `${(value * 100).toFixed(1)} %`
+// The API omits a null conversion, so the guard covers null, undefined and a non-finite number.
+const percent = (value: number | null | undefined) =>
+  value === null || value === undefined || !Number.isFinite(value) ? '—' : `${(value * 100).toFixed(1)} %`
 const decimal = (value: number) => value.toFixed(1)
 const count = (value: number) => value.toLocaleString('es-MX')
 
@@ -217,7 +220,7 @@ export function ReportScreen() {
           {view.tables.map((table) => (
             <div key={table.title}>
               <h3>{table.title}</h3>
-              <table className="table">
+              <Table>
                 <thead>
                   <tr>
                     {table.columns.map((column, index) => (
@@ -249,7 +252,7 @@ export function ReportScreen() {
                     ))
                   )}
                 </tbody>
-              </table>
+              </Table>
             </div>
           ))}
         </section>
@@ -294,7 +297,7 @@ function viewFor(entry: ReportData): ReportView {
             rows: entry.data.stages.map((stage) => [
               stage.stageName,
               count(stage.count),
-              stage.conversion === null ? '—' : percent(stage.conversion),
+              percent(stage.conversion),
             ]),
           },
         ],

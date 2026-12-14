@@ -5,6 +5,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
+import { Table } from '../../components/Table'
 import { t } from '../../i18n/language'
 import { CatalogsNav } from './CatalogsNav'
 
@@ -68,7 +69,7 @@ export function DocumentTypesScreen() {
         />
       ) : null}
 
-      <table className="table">
+      <Table>
         <caption className="visually-hidden">{t('Tipos de documento de contratación', 'Hiring document types')}</caption>
         <thead>
           <tr>
@@ -91,7 +92,7 @@ export function DocumentTypesScreen() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
 
       <form className="form" onSubmit={add}>
         <h2>{t('Agregar un tipo propio', 'Add a custom type')}</h2>

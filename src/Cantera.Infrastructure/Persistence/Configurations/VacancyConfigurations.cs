@@ -57,6 +57,8 @@ internal sealed class VacancyConfiguration : IEntityTypeConfiguration<Vacancy>
 
         builder.Property(vacancy => vacancy.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(vacancy => vacancy.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(vacancy => vacancy.Folio).HasColumnName("folio").HasMaxLength(32).IsRequired();
+        builder.HasIndex(vacancy => new { vacancy.TenantId, vacancy.Folio }).IsUnique();
         builder.Property(vacancy => vacancy.RequestId).HasColumnName("request_id").IsRequired();
         builder.Property(vacancy => vacancy.TemplateId).HasColumnName("template_id").IsRequired();
         builder.Property(vacancy => vacancy.TemplateVersion).HasColumnName("template_version").IsRequired();

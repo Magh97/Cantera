@@ -21,8 +21,16 @@ export interface VacancySnapshot {
   unitName: string
 }
 
+export interface VacancyStageCount {
+  key: string
+  name: string
+  position: number
+  count: number
+}
+
 export interface VacancyListItem {
   id: string
+  folio: string
   requestId: string
   positionId: string
   positionTitle: string
@@ -31,6 +39,8 @@ export interface VacancyListItem {
   visibility: 'internal' | 'external'
   openings: number
   filledCount: number
+  applicantCount: number
+  stageCounts: VacancyStageCount[]
   targetDate: string | null
   createdAt: string
   daysOpen: number | null
@@ -68,6 +78,7 @@ export interface VacancyChannelDetail {
 export interface VacancyDetail {
   vacancy: {
     id: string
+    folio: string
     requestId: string
     templateId: string
     templateVersion: number
@@ -86,8 +97,17 @@ export interface VacancyDetail {
   channels: VacancyChannelDetail[]
 }
 
-export function listVacancies(token: string, status?: VacancyStatus): Promise<VacancyListItem[]> {
-  return apiRequest<VacancyListItem[]>(`/vacancies${status ? `?status=${status}` : ''}`, { token })
+export function listVacancies(
+  token: string,
+  status?: VacancyStatus,
+  unitId?: string,
+): Promise<VacancyListItem[]> {
+  const query = new URLSearchParams()
+  if (status) query.set('status', status)
+  if (unitId) query.set('unitId', unitId)
+  const suffix = query.toString()
+
+  return apiRequest<VacancyListItem[]>(`/vacancies${suffix ? `?${suffix}` : ''}`, { token })
 }
 
 export function getVacancy(token: string, id: string): Promise<VacancyDetail> {

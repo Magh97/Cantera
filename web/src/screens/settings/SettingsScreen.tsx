@@ -20,6 +20,7 @@ import {
 import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { t } from '../../i18n/language'
 
 type Tab = 'organization' | 'operation' | 'smtp' | 'oidc' | 'stages' | 'templates' | 'export'
@@ -676,7 +677,7 @@ export function SettingsScreen() {
               <p className="meta">
                 {t('El objetivo es en días hábiles; una postulación que lo pasa aparece vencida en el embudo.', 'The target is in business days; an application that passes it appears overdue in the funnel.')}
               </p>
-              <table className="table">
+              <Table>
                 <thead>
                   <tr>
                     <th scope="col">{t('Etapa', 'Stage')}</th>
@@ -735,7 +736,7 @@ export function SettingsScreen() {
                     )
                   })}
                 </tbody>
-              </table>
+              </Table>
             </section>
           ) : null}
 

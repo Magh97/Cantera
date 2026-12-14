@@ -20,6 +20,7 @@ import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
+import { Table } from '../../components/Table'
 import { t } from '../../i18n/language'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
 
@@ -338,7 +339,7 @@ export function OrgScreen() {
               {importResult.rejected} {t('rechazados', 'rejected')}
             </p>
             {importResult.rows.some((row) => row.status === 'rejected') ? (
-              <table className="table">
+              <Table>
                 <thead>
                   <tr>
                     <th>{t('Hoja', 'Sheet')}</th>
@@ -359,7 +360,7 @@ export function OrgScreen() {
                       </tr>
                     ))}
                 </tbody>
-              </table>
+              </Table>
             ) : null}
           </div>
         ) : null}
@@ -491,7 +492,7 @@ export function OrgScreen() {
           )}
         </p>
 
-        <table className="table">
+        <Table>
           <caption className="visually-hidden">{t('Cargos de la organización', 'Positions in the organization')}</caption>
           <thead>
             <tr>
@@ -513,7 +514,7 @@ export function OrgScreen() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </section>
     </article>
   )

@@ -3881,6 +3881,12 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("extends_request_id");
 
+                    b.Property<string>("Folio")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("folio");
+
                     b.Property<string>("FundingSource")
                         .IsRequired()
                         .HasColumnType("text")
@@ -3982,6 +3988,9 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.HasIndex("TerminatesEmployeeId");
 
                     b.HasIndex("UnitId");
+
+                    b.HasIndex("TenantId", "Folio")
+                        .IsUnique();
 
                     b.HasIndex("TenantId", "UnitId")
                         .HasDatabaseName("headcount_request_unit");
@@ -4572,6 +4581,12 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasDefaultValue((short)0)
                         .HasColumnName("filled_count");
 
+                    b.Property<string>("Folio")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("folio");
+
                     b.Property<short>("Openings")
                         .HasColumnType("smallint")
                         .HasColumnName("openings");
@@ -4633,6 +4648,9 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.HasIndex("TemplateId");
 
                     b.HasIndex("UnitId");
+
+                    b.HasIndex("TenantId", "Folio")
+                        .IsUnique();
 
                     b.HasIndex("TenantId", "Status", "CreatedAt")
                         .HasDatabaseName("vacancy_open");

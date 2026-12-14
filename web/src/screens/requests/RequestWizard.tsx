@@ -8,7 +8,7 @@ import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { Field } from '../../components/Field'
-import { dateTime, folio, money, requestKind } from '../../i18n/labels'
+import { dateTime, money, requestKind, requestState } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 
 type Kind = 'new' | 'replacement' | 'temporary' | 'extension' | 'termination'
@@ -406,11 +406,11 @@ export function RequestWizard() {
           </div>
           <div>
             <dt>{t('Estado', 'Status')}</dt>
-            <dd className="mono">{created.status}</dd>
+            <dd className="mono">{requestState(created.status)}</dd>
           </div>
           <div>
             <dt>{t('Folio', 'Reference')}</dt>
-            <dd className="mono">{folio(created.id)}</dd>
+            <dd className="mono">{created.folio}</dd>
           </div>
         </dl>
 
@@ -718,7 +718,7 @@ export function RequestWizard() {
                     <option value="">{t('Elige la solicitud temporal', 'Choose the temporary request')}</option>
                     {possibleExtensions.map((row) => (
                       <option key={row.request.id} value={row.request.id}>
-                        {folio(row.request.id)} · {t('hasta', 'until')} {dateLabel(row.request.temporaryEndDate)}
+                        {row.request.folio} · {t('hasta', 'until')} {dateLabel(row.request.temporaryEndDate)}
                       </option>
                     ))}
                   </select>
@@ -1061,7 +1061,7 @@ export function RequestWizard() {
                 <div>
                   <dt>{t('Temporal que prolonga', 'Temporary position extended')}</dt>
                   <dd>
-                    {extended ? folio(extended.id) : '—'} · {t('hasta', 'until')}{' '}
+                    {extended ? extended.folio : '-'} · {t('hasta', 'until')}{' '}
                     {draft.temporaryEndDate || '—'}
                   </dd>
                 </div>

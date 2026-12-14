@@ -3,6 +3,7 @@ import { ApiFailure } from '../../api/client'
 import { listUnits, loadChart, type Chart, type ChartPosition, type ChartUnit, type OrgUnit } from '../../api/org'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { t } from '../../i18n/language'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
 
@@ -308,7 +309,7 @@ function TableMode({
   onSelect: (id: string) => void
 }) {
   return (
-    <table className="table">
+    <Table>
       <caption className="visually-hidden">{t('Unidades, cargos y ocupantes', 'Units, positions and holders')}</caption>
       <thead>
         <tr>
@@ -337,7 +338,7 @@ function TableMode({
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   )
 }
 

@@ -98,6 +98,12 @@ Every run rebuilds:
   one pending ($8,640) and one paid ($6,480).
 - Dates are relative to today, so the board never shows a vacancy opened months ago.
 
+The development dataset in `scripts/dev/flows.sql` mirrors that commercial slice for `acme`
+(Norte Sur, its submissions and two placements) and adds a published health questionnaire with
+submitted answers, open and attended procedures; `scripts/dev/flows.ps1` links candidate 9's
+portal access and saves the personal record through the API, so the portal and health screens are
+demo-ready without handcrafting rows.
+
 The seed does not touch users, roles, settings or catalogues beyond the demo tenant's own
 transactional rows and the demo requester.
 

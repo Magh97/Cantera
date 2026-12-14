@@ -76,7 +76,7 @@ paths:
       security: []
       x-status: v0.5
       responses:
-        "200": { description: Access and refresh token }
+        "200": { description: Access token, with the refresh cookie set }
         "401": { description: MFA_CODE_INVALID }
   /auth/oidc/status:
     get:
@@ -116,12 +116,12 @@ paths:
       security: []
       x-status: v1.0
       responses:
-        "200": { description: Access and refresh token, or an MFA challenge when the account has a local factor }
+        "200": { description: Access token with the refresh cookie, or an MFA challenge when the account has a local factor }
         "401": { description: OIDC_TICKET_INVALID }
   /auth/refresh:
     post:
       tags: [Auth]
-      summary: Rotate the refresh token
+      summary: Rotate the refresh cookie and answer a new access token
       security: []
       x-status: v0.1
       responses:
@@ -134,7 +134,7 @@ paths:
       security: []
       x-status: v2.0
       responses:
-        "200": { description: Access and refresh token }
+        "200": { description: Access token, with the refresh cookie set }
         "401": { description: INVITATION_INVALID }
         "422": { description: VALIDATION_FAILED, password shorter than 12 characters }
   /auth/logout:
@@ -297,8 +297,20 @@ paths:
       tags: [Audit]
       summary: Query the audit log
       x-status: v0.4
+      parameters:
+        - in: query
+          name: skip
+          schema: { type: integer, minimum: 0 }
+        - in: query
+          name: take
+          schema: { type: integer, minimum: 1, maximum: 500 }
+        - in: query
+          name: cursor
+          description: Id of the last entry of the previous page; seeks after its (occurredAt, id). Do not combine with skip.
+          schema: { type: string, format: uuid }
       responses:
         "200": { description: Entries, newest first }
+        "422": { description: VALIDATION_FAILED, invalid cursor or cursor combined with skip }
   /audit/{id}:
     get:
       tags: [Audit]
@@ -512,8 +524,20 @@ paths:
       tags: [Requests]
       summary: List headcount requests with status filters
       x-status: v0.2
+      parameters:
+        - in: query
+          name: skip
+          schema: { type: integer, minimum: 0 }
+        - in: query
+          name: take
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - in: query
+          name: cursor
+          description: Id of the last request of the previous page; seeks after its (createdAt, id). Do not combine with skip.
+          schema: { type: string, format: uuid }
       responses:
         "200": { description: Requests }
+        "422": { description: VALIDATION_FAILED, invalid cursor or cursor combined with skip }
     post:
       tags: [Requests]
       summary: Create a new-position or replacement request
@@ -813,6 +837,32 @@ paths:
         "200": { description: Recruiter options }
 
   # ------------------------------------------------------------- Vacancies
+  /search:
+    get:
+      tags: [Search]
+      summary: Requests by folio and candidates, vacancies and employees by name, email, number or position, accent-insensitive
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+          description: At least two characters; a shorter term returns no hits.
+      responses:
+        "200":
+          description: Up to five hits per family
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  hits:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kind: { type: string, enum: [request, candidate, vacancy, employee] }
+                        id: { type: string, format: uuid }
+                        title: { type: string }
+                        subtitle: { type: string }
   /vacancies:
     get:
       tags: [Vacancies]
@@ -956,6 +1006,13 @@ paths:
       tags: [Candidates]
       summary: Search candidates by name, email or stage
       x-status: v0.4
+      parameters:
+        - in: query
+          name: skip
+          schema: { type: integer, minimum: 0 }
+        - in: query
+          name: take
+          schema: { type: integer, minimum: 1, maximum: 200 }
       responses:
         "200": { description: Candidates }
     post:
@@ -2080,11 +2137,22 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
+        folio: { type: string }
         requestId: { type: string, format: uuid }
         templateId: { type: string, format: uuid }
         templateVersion: { type: integer }
         openings: { type: integer }
         filledCount: { type: integer }
+        applicantCount: { type: integer }
+        stageCounts:
+          type: array
+          items:
+            type: object
+            properties:
+              key: { type: string }
+              name: { type: string }
+              position: { type: integer }
+              count: { type: integer }
         visibility: { type: string, enum: [internal, external] }
         status: { type: string, enum: [open, paused, closed_filled, closed_abandoned] }
     Application:

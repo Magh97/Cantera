@@ -237,7 +237,7 @@ function statusLabel(status: ClientSubmission['status']): string {
 function statusChip(status: ClientSubmission['status']): string {
   return status === 'accepted'
     ? 'chip chip--open'
-    : status === 'rejected' || status === 'withdrawn'
-      ? 'chip chip--paused'
+    : status === 'rejected'
+      ? 'chip chip--rejected'
       : 'chip'
 }

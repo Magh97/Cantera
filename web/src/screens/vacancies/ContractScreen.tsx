@@ -22,6 +22,7 @@ import { currentToken, signedInProfile } from '../../api/session'
 import { getVacancy, type VacancyDetail } from '../../api/vacancies'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { t } from '../../i18n/language'
 import {
   contractTypeLabel,
@@ -128,12 +129,15 @@ export function ContractScreen() {
   const typeTemplates = templates.filter((template) => template.contractType === contractType)
   const templateNeeded = typeTemplates.length > 0 && templateId === ''
   const endNeeded = contractType === 'temporary' && endDate === ''
+  // ISO dates compare as strings: YYYY-MM-DD sorts chronologically.
+  const datesValid = signatureDate === '' || startDate === '' || startDate >= signatureDate
   const canRegister =
     canManage &&
     complete &&
     hasSigning &&
     !templateNeeded &&
     !endNeeded &&
+    datesValid &&
     file !== null &&
     signatureDate !== '' &&
     signerName.trim() !== '' &&
@@ -325,12 +329,11 @@ export function ContractScreen() {
               : t('Contrato', 'Contract')}
           </h1>
           <p className="meta">
-            {applicationId
-              ? t(
-                  `Postulación ${folio(applicationId)}. `,
-                  `Application ${folio(applicationId)}. `,
-                )
-              : ''}
+            {contract?.candidateName
+              ? `${contract.candidateName}. `
+              : applicationId
+                ? t(`Prospecto ${folio(applicationId)}. `, `Prospect ${folio(applicationId)}. `)
+                : ''}
             {t(
               'La plantilla de la vacante decide qué documentos se deben; sin ellos el registro no se habilita.',
               'The vacancy template decides which documents are required; without them registration is not enabled.',
@@ -364,8 +367,8 @@ export function ContractScreen() {
                 ? failure.message
                 : failure.code === 'CONFLICT'
                   ? t(
-                      'Esta postulación ya tiene un contrato registrado.',
-                      'This application already has a registered contract.',
+                      'Este prospecto ya tiene un contrato registrado.',
+                      'This prospect already has a registered contract.',
                     )
                   : failure.code === 'VALIDATION_FAILED'
                     ? failure.message
@@ -627,7 +630,7 @@ export function ContractScreen() {
             </p>
           )}
 
-          <table className="table">
+          <Table>
             <caption className="visually-hidden">
               {t('Documentos que la plantilla pide', 'Documents the template requires')}
             </caption>
@@ -680,7 +683,7 @@ export function ContractScreen() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </section>
       ) : null}
 
@@ -817,12 +820,21 @@ export function ContractScreen() {
             />
           </div>
 
-          <p className="meta">
-            {t(
-              'El contrato no puede empezar antes de firmarse.',
-              'The contract cannot start before it is signed.',
-            )}
-          </p>
+          {datesValid ? (
+            <p className="meta">
+              {t(
+                'La fecha de inicio debe ser igual o posterior a la firma.',
+                'The start date must be the same as or later than the signature date.',
+              )}
+            </p>
+          ) : (
+            <p className="field__error" role="alert">
+              {t(
+                'La fecha de inicio no puede ser anterior a la firma.',
+                'The start date cannot be earlier than the signature date.',
+              )}
+            </p>
+          )}
 
           <div className="form__actions">
             <Button loading={registering} disabled={!canRegister} onClick={() => void register()}>

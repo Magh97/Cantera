@@ -10,6 +10,9 @@
     <PackageReference Include="MailKit" Version="4.17.0" />
     <PackageReference Include="QuestPDF" Version="2025.5.0" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <!-- Pinned above the version Microsoft.IdentityModel.Tokens 8.23.0 resolves: 10.0.2 carries
+         CVE-2026-128145 (NU1903), fixed in 10.0.16. Remove when Tokens requires the fix. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.4">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>

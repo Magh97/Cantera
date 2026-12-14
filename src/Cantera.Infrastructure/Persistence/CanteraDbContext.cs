@@ -252,6 +252,12 @@ public sealed class CanteraDbContext(DbContextOptions<CanteraDbContext> options)
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CanteraDbContext).Assembly);
+
+        // The search compares unaccented text through an IMMUTABLE wrapper so its GIN trigram
+        // indexes can be used; the extension's own unaccent is STABLE and cannot be indexed.
+        modelBuilder.HasDbFunction(
+                typeof(CanteraDbFunctions).GetMethod(nameof(CanteraDbFunctions.Unaccent))!)
+            .HasName("cantera_unaccent");
     }
 }
 

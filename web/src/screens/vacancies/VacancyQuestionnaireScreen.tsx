@@ -9,6 +9,7 @@ import {
 } from '../../api/questionnaires'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { t } from '../../i18n/language'
 
 const kindLabels: Record<string, string> = {
@@ -162,7 +163,7 @@ export function VacancyQuestionnaireScreen() {
               <p>{t('La vacante no tiene preguntas. Adjunta un cuestionario general o uno de su plantilla.', 'The vacancy has no questions. Attach a general questionnaire or one from its template.')}</p>
             </div>
           ) : (
-            <table className="table">
+            <Table>
               <caption className="visually-hidden">{t('Preguntas del cuestionario de la vacante', 'Vacancy questionnaire questions')}</caption>
               <thead>
                 <tr>
@@ -194,7 +195,7 @@ export function VacancyQuestionnaireScreen() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           )}
         </>
       ) : null}

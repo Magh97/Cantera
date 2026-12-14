@@ -212,7 +212,7 @@ public sealed class OrganizationEndpointTests : IClassFixture<PostgresFixture>
 
     private sealed record PositionBody(Guid Id, string Code, string Title, Guid UnitId, Guid? ParentPositionId, bool SingleHeadcount, bool Active);
 
-    private sealed record TokenBody(string AccessToken, string RefreshToken, int ExpiresIn);
+    private sealed record TokenBody(string AccessToken, int ExpiresIn);
 
     private sealed record ErrorBody(string Code, string Message, string? Field, string CorrelationId);
 }

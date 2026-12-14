@@ -15,6 +15,7 @@ import {
 import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { dateTime } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 
@@ -185,7 +186,7 @@ export function CandidateHealthPanel({ candidateId }: { candidateId: string }) {
             {t('Una respuesta no ha abierto procedimientos.', 'No answer has opened procedures.')}
           </p>
         ) : (
-          <table className="table">
+          <Table>
             <thead>
               <tr>
                 <th scope="col">{t('Regla', 'Rule')}</th>
@@ -268,7 +269,7 @@ export function CandidateHealthPanel({ candidateId }: { candidateId: string }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </section>
 
@@ -284,7 +285,7 @@ export function CandidateHealthPanel({ candidateId }: { candidateId: string }) {
         {log.length === 0 ? (
           <p className="empty">{t('Todavía no hay lecturas registradas.', 'No reads recorded yet.')}</p>
         ) : (
-          <table className="table">
+          <Table>
             <thead>
               <tr>
                 <th scope="col">{t('Actor', 'Actor')}</th>
@@ -301,7 +302,7 @@ export function CandidateHealthPanel({ candidateId }: { candidateId: string }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </section>
     </>

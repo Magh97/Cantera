@@ -5,6 +5,7 @@ import { listTemplates, type JobTemplate } from '../../api/catalogs'
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { money } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
@@ -86,7 +87,7 @@ export function TemplateList() {
       ) : null}
 
       {state.status === 'ready' && state.templates.length > 0 ? (
-        <table className="table">
+        <Table>
           <caption className="visually-hidden">{t('Plantillas de puesto vigentes', 'Current job templates')}</caption>
           <thead>
             <tr>
@@ -112,7 +113,7 @@ export function TemplateList() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       ) : null}
     </article>
   )

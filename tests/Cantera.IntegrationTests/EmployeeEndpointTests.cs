@@ -329,7 +329,7 @@ public sealed class EmployeeEndpointTests : IClassFixture<PostgresFixture>
         Guid? ToUnitId,
         string? ToUnit);
 
-    private sealed record TokenBody(string AccessToken, string RefreshToken, int ExpiresIn);
+    private sealed record TokenBody(string AccessToken, int ExpiresIn);
 
     private sealed record ErrorBody(string Code, string Message, string? Field, string CorrelationId);
 }

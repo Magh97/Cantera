@@ -49,6 +49,7 @@ export interface ContractView {
   openings: number
   filledCount: number
   requestFilled: boolean
+  candidateName: string | null
 }
 
 /** CTR-05. The hash recomputed from the stored file, compared with the registered one. */

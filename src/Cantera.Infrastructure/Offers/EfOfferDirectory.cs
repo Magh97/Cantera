@@ -119,9 +119,9 @@ public sealed class EfOfferDirectory(
                 cancellationToken);
         }
 
+        var created = await ViewForAsync(offer, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-
-        return View(offer, bandMin, bandMax);
+        return created;
     }
 
     public async Task<OfferView> ReadAsync(Guid applicationId, CancellationToken cancellationToken)
@@ -170,7 +170,12 @@ public sealed class EfOfferDirectory(
             .SingleOrDefaultAsync(candidate => candidate.Id == application.VacancyId, cancellationToken)
             ?? throw new DomainException(ErrorCodes.NotFound, "The vacancy does not exist.");
 
-        return View(offer, vacancy.TemplateSnapshot.SalaryMin, vacancy.TemplateSnapshot.SalaryMax);
+        var candidateName = await db.Candidates.AsNoTracking()
+            .Where(candidate => candidate.Id == application.CandidateId)
+            .Select(candidate => candidate.FullName)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return View(offer, vacancy.TemplateSnapshot.SalaryMin, vacancy.TemplateSnapshot.SalaryMax, candidateName);
     }
 
     public async Task<OfferView> ExtendAsync(
@@ -237,9 +242,9 @@ public sealed class EfOfferDirectory(
                 cancellationToken);
         }
 
+        var extended = await ViewForAsync(offer, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-
-        return View(offer, vacancy.TemplateSnapshot.SalaryMin, vacancy.TemplateSnapshot.SalaryMax);
+        return extended;
     }
 
     public async Task<OfferView> RespondAsync(
@@ -308,9 +313,9 @@ public sealed class EfOfferDirectory(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        var responded = await ViewForAsync(offer, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-
-        return View(offer, bandMin, bandMax);
+        return responded;
     }
 
     public async Task<OfferLetter> LetterAsync(Guid offerId, CancellationToken cancellationToken)
@@ -404,7 +409,7 @@ public sealed class EfOfferDirectory(
         _ => "Otro",
     };
 
-    private static OfferView View(Offer offer, decimal bandMin, decimal bandMax) =>
+    private static OfferView View(Offer offer, decimal bandMin, decimal bandMax, string? candidateName) =>
         new(
             offer.Id,
             offer.ApplicationId,
@@ -418,5 +423,6 @@ public sealed class EfOfferDirectory(
             offer.RespondedAt,
             offer.ResponseEvidence,
             bandMin,
-            bandMax);
+            bandMax,
+            candidateName);
 }

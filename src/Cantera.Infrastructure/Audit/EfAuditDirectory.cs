@@ -47,9 +47,24 @@ public sealed class EfAuditDirectory(
             query = query.Where(entry => entry.OccurredAt <= to);
         }
 
+        if (filter.Cursor is { } cursorId)
+        {
+            var cursor = await db.AuditLog.AsNoTracking()
+                .Where(entry => entry.Id == cursorId)
+                .Select(entry => new { entry.OccurredAt, entry.Id })
+                .SingleOrDefaultAsync(cancellationToken)
+                ?? throw new DomainException(
+                    ErrorCodes.ValidationFailed, "The cursor is not an entry of this log.", "cursor");
+
+            query = query.Where(entry => EF.Functions.LessThan(
+                new ValueTuple<DateTimeOffset, Guid>(entry.OccurredAt, entry.Id),
+                new ValueTuple<DateTimeOffset, Guid>(cursor.OccurredAt, cursor.Id)));
+        }
+
         var rows = await query
             .OrderByDescending(entry => entry.OccurredAt)
             .ThenByDescending(entry => entry.Id)
+            .Skip(filter.Cursor is null ? filter.Skip : 0)
             .Take(filter.Take)
             .ToListAsync(cancellationToken);
 

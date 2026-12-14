@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Cantera.IntegrationTests;
 
@@ -56,7 +57,7 @@ public sealed class LoginEndpointTests : IClassFixture<PostgresFixture>
         var body = await response.Content.ReadFromJsonAsync<TokenBody>(CancellationToken.None);
         Assert.NotNull(body);
         Assert.False(string.IsNullOrWhiteSpace(body.AccessToken));
-        Assert.False(string.IsNullOrWhiteSpace(body.RefreshToken));
+        Assert.False(string.IsNullOrWhiteSpace(RefreshCookie(response)));
         Assert.Equal(480 * 60, body.ExpiresIn);
     }
 
@@ -66,31 +67,40 @@ public sealed class LoginEndpointTests : IClassFixture<PostgresFixture>
         await _fixture.CreateUserAsync("api-refresh@login.test", Password);
 
         using var factory = new CanteraApiFactory(_fixture);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
 
         var login = await client.PostAsJsonAsync(
             "/api/v1/auth/login",
             new { email = "api-refresh@login.test", password = Password },
             CancellationToken.None);
-        var first = await login.Content.ReadFromJsonAsync<TokenBody>(CancellationToken.None);
+        var first = RefreshCookie(login);
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", first);
 
-        var rotated = await client.PostAsJsonAsync(
-            "/api/v1/auth/refresh",
-            new { refreshToken = first!.RefreshToken },
-            CancellationToken.None);
+        var rotated = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { }, CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
-        var second = await rotated.Content.ReadFromJsonAsync<TokenBody>(CancellationToken.None);
-        Assert.NotEqual(first.RefreshToken, second!.RefreshToken);
+        var second = RefreshCookie(rotated);
+        Assert.NotEqual(first, second);
 
-        var reuse = await client.PostAsJsonAsync(
-            "/api/v1/auth/refresh",
-            new { refreshToken = first.RefreshToken },
-            CancellationToken.None);
+        // Replay the old cookie: the single-use rotation must refuse it.
+        client.DefaultRequestHeaders.Remove("Cookie");
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", first);
+
+        var reuse = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { }, CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.Unauthorized, reuse.StatusCode);
         var refusal = await reuse.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
         Assert.Equal("TOKEN_REUSED", refusal!.Code);
+    }
+
+    private static string RefreshCookie(HttpResponseMessage response)
+    {
+        var header = response.Headers.TryGetValues("Set-Cookie", out var values)
+            ? values.FirstOrDefault(value => value.StartsWith("cantera_refresh=", StringComparison.Ordinal))
+            : null;
+
+        Assert.False(string.IsNullOrWhiteSpace(header), "the response did not set the refresh cookie");
+        return header!.Split(';', 2)[0];
     }
 
     [Fact]
@@ -138,5 +148,5 @@ public sealed class LoginEndpointTests : IClassFixture<PostgresFixture>
 
     private sealed record ErrorBody(string Code, string Message, string? Field, string CorrelationId);
 
-    private sealed record TokenBody(string AccessToken, string RefreshToken, int ExpiresIn);
+    private sealed record TokenBody(string AccessToken, int ExpiresIn);
 }

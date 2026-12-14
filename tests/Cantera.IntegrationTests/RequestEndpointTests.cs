@@ -321,7 +321,7 @@ public sealed class RequestEndpointTests : IClassFixture<PostgresFixture>
 
     private sealed record IdBody(Guid Id);
 
-    private sealed record TokenBody(string AccessToken, string RefreshToken, int ExpiresIn);
+    private sealed record TokenBody(string AccessToken, int ExpiresIn);
 
     private sealed record RequestBody(
         Guid Id,

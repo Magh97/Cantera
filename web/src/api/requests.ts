@@ -4,6 +4,7 @@ export type RequestKind = 'new' | 'replacement' | 'temporary' | 'extension' | 't
 
 export interface RequestView {
   id: string
+  folio: string
   kind: RequestKind
   status: string
   unitId: string
@@ -94,8 +95,22 @@ export interface Decision {
   reason?: string
 }
 
-export function listRequests(token: string, awaitingMe: boolean): Promise<RequestListItem[]> {
-  return apiRequest<RequestListItem[]>(`/requests${awaitingMe ? '?awaitingMe=true' : ''}`, { token })
+export function listRequests(
+  token: string,
+  awaitingMe: boolean,
+  skip = 0,
+  take = 200,
+  cursor?: string,
+): Promise<RequestListItem[]> {
+  const query = new URLSearchParams()
+
+  if (awaitingMe) query.set('awaitingMe', 'true')
+  if (cursor) query.set('cursor', cursor)
+  else if (skip > 0) query.set('skip', String(skip))
+  if (take !== 200) query.set('take', String(take))
+
+  const suffix = query.size > 0 ? `?${query.toString()}` : ''
+  return apiRequest<RequestListItem[]>(`/requests${suffix}`, { token })
 }
 
 export function decideRequest(token: string, id: string, body: Decision): Promise<RequestDetail> {

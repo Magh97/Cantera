@@ -1,33 +1,57 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ApiFailure } from '../../api/client'
+import { listUnits, type OrgUnit } from '../../api/org'
 import { listVacancies, type VacancyListItem, type VacancyStatus } from '../../api/vacancies'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
-import { folio, vacancyState } from '../../i18n/labels'
+import { Table } from '../../components/Table'
+import { stageLabel, vacancyState } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 
-type View = 'open' | 'all'
-
-const views: { key: View; label: string }[] = [
+const statusOptions: { key: string; label: string }[] = [
   { key: 'open', label: t('Abiertas', 'Open') },
   { key: 'all', label: t('Todas', 'All') },
+  { key: 'paused', label: t('Pausadas', 'Paused') },
+  { key: 'closed_filled', label: t('Cubiertas', 'Filled') },
+  { key: 'closed_abandoned', label: t('Abandonadas', 'Abandoned') },
 ]
 
 /**
  * UI.md section 5, `Vacancy list`. Days open is the column the recruiter actually reads: a vacancy
  * at forty days is a question about the salary band, not about the posting.
+ *
+ * Both filters live in the query string: a filtered list is a link a recruiter can send, and a
+ * reload keeps the unit and the status instead of resetting to the default.
  */
 export function VacancyList() {
+  const [params, setParams] = useSearchParams()
+  const rawStatus = params.get('estado')
+  // A hand-edited or stale query string falls back to the default instead of asking the API for a
+  // status it does not know.
+  const statusParam =
+    rawStatus && statusOptions.some((option) => option.key === rawStatus) ? rawStatus : 'open'
+  const unitParam = params.get('unidad') ?? ''
   const [items, setItems] = useState<VacancyListItem[]>([])
-  const [view, setView] = useState<View>('open')
+  const [units, setUnits] = useState<OrgUnit[]>([])
   const [loading, setLoading] = useState(true)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
 
   useEffect(() => {
+    listUnits(currentToken())
+      .then(setUnits)
+      .catch(() => setUnits([]))
+  }, [])
+
+  useEffect(() => {
     let alive = true
 
-    listVacancies(currentToken(), view === 'open' ? ('open' as VacancyStatus) : undefined)
+    setLoading(true)
+    setFailure(null)
+
+    const status = statusParam === 'all' ? undefined : (statusParam as VacancyStatus)
+
+    listVacancies(currentToken(), status, unitParam || undefined)
       .then((rows) => {
         if (alive) {
           setItems(rows)
@@ -44,17 +68,22 @@ export function VacancyList() {
     return () => {
       alive = false
     }
-  }, [view])
+  }, [statusParam, unitParam])
 
-  function changeView(next: View) {
-    if (next === view) {
-      return
+  function setFilter(key: 'estado' | 'unidad', value: string) {
+    const next = new URLSearchParams(params)
+    const isDefault = (key === 'estado' && value === 'open') || (key === 'unidad' && value === '')
+
+    if (isDefault) {
+      next.delete(key)
+    } else {
+      next.set(key, value)
     }
 
-    setLoading(true)
-    setFailure(null)
-    setView(next)
+    setParams(next)
   }
+
+  const filtered = statusParam !== 'open' || unitParam !== ''
 
   return (
     <article className="page">
@@ -81,19 +110,52 @@ export function VacancyList() {
         />
       ) : null}
 
-      <div className="modes" role="tablist" aria-label={t('Qué vacantes ver', 'Which vacancies to show')}>
-        {views.map((candidate) => (
-          <button
-            key={candidate.key}
-            type="button"
-            role="tab"
-            aria-selected={view === candidate.key}
-            className={view === candidate.key ? 'modes__item modes__item--active' : 'modes__item'}
-            onClick={() => changeView(candidate.key)}
+      <div className="filters" role="group" aria-label={t('Filtros de vacantes', 'Vacancy filters')}>
+        <div className="field">
+          <label className="field__label" htmlFor="vacancy-status">
+            {t('Estado', 'Status')}
+          </label>
+          <select
+            id="vacancy-status"
+            className="field__input"
+            value={statusParam}
+            onChange={(event) => setFilter('estado', event.target.value)}
           >
-            {candidate.label}
-          </button>
-        ))}
+            {statusOptions.map((option) => (
+              <option key={option.key} value={option.key}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="field">
+          <label className="field__label" htmlFor="vacancy-unit">
+            {t('Unidad', 'Unit')}
+          </label>
+          <select
+            id="vacancy-unit"
+            className="field__input"
+            value={unitParam}
+            onChange={(event) => setFilter('unidad', event.target.value)}
+          >
+            <option value="">{t('Todas las unidades', 'All units')}</option>
+            {units
+              .filter((unit) => unit.active)
+              .sort((left, right) => left.name.localeCompare(right.name))
+              .map((unit) => (
+                <option key={unit.id} value={unit.id}>
+                  {unit.name}
+                </option>
+              ))}
+          </select>
+        </div>
+
+        {filtered ? (
+          <Link className="link filters__clear" to="/vacantes">
+            {t('Limpiar filtros', 'Clear filters')}
+          </Link>
+        ) : null}
       </div>
 
       {loading ? (
@@ -106,17 +168,24 @@ export function VacancyList() {
       {!loading && items.length === 0 ? (
         <div className="empty">
           <p>
-            {t(
-              'No hay vacantes abiertas. Una se crea desde una solicitud aprobada, con el botón «Convertir en vacante» en su detalle.',
-              'There are no open vacancies. One is created from an approved request, with the “Convert to vacancy” button on its detail page.',
-            )}
+            {filtered
+              ? t(
+                  'No hay vacantes que coincidan con estos filtros. Cambia la unidad, el estado o limpia la búsqueda.',
+                  'No vacancies match these filters. Change the unit, the status, or clear them.',
+                )
+              : t(
+                  'No hay vacantes abiertas. Una se crea desde una solicitud aprobada, con el botón «Convertir en vacante» en su detalle.',
+                  'There are no open vacancies. One is created from an approved request, with the “Convert to vacancy” button on its detail page.',
+                )}
           </p>
         </div>
       ) : null}
 
       {!loading && items.length > 0 ? (
-        <table className="table">
-          <caption className="visually-hidden">{t('Vacantes y días abiertos', 'Vacancies and days open')}</caption>
+        <Table>
+          <caption className="visually-hidden">
+            {t('Vacantes, prospectos por etapa y días abiertos', 'Vacancies, prospects by stage and days open')}
+          </caption>
           <thead>
             <tr>
               <th scope="col">{t('Folio', 'Folio')}</th>
@@ -124,30 +193,91 @@ export function VacancyList() {
               <th scope="col">{t('Unidad', 'Unit')}</th>
               <th scope="col">{t('Estado', 'Status')}</th>
               <th scope="col">{t('Plazas', 'Openings')}</th>
-              <th scope="col">{t('Días abierta', 'Days open')}</th>
+              <th scope="col">{t('Prospectos', 'Prospects')}</th>
+              <th scope="col">{t('Días abiertos', 'Days open')}</th>
             </tr>
           </thead>
           <tbody>
-            {items.map((item) => (
-              <tr key={item.id}>
-                <td className="mono">
-                  <Link className="link" to={`/vacantes/${item.id}`}>
-                    {folio(item.id)}
-                  </Link>
-                </td>
-                <td>{item.positionTitle}</td>
-                <td>{item.unitName}</td>
-                <td>
-                  <span className={`chip chip--${item.status}`}>{vacancyState(item.status)}</span>
-                </td>
-                <td className="mono">
-                  {item.filledCount} {t('de', 'of')} {item.openings + item.filledCount}
-                </td>
-                <td className="mono">{item.daysOpen ?? '—'}</td>
-              </tr>
-            ))}
+            {items.map((item) => {
+              // Four chips fit one scan line; the rest are named in the +N chip's title.
+              const visibleStages = item.stageCounts.slice(0, 4)
+              const hiddenStages = item.stageCounts.slice(4)
+              const hiddenSummary = hiddenStages
+                .map((stage) => `${stageLabel(stage.key, stage.name)} ${stage.count}`)
+                .join(' · ')
+
+              return (
+                <tr key={item.id}>
+                  <td className="mono">
+                    <Link className="link" to={`/vacantes/${item.id}`}>
+                      {item.folio}
+                    </Link>
+                  </td>
+                  <td>{item.positionTitle}</td>
+                  <td>{item.unitName}</td>
+                  <td>
+                    <span className={`chip chip--${item.status}`}>{vacancyState(item.status)}</span>
+                  </td>
+                  <td className="mono">
+                    {item.filledCount} {t('de', 'of')} {item.openings + item.filledCount}
+                  </td>
+                  <td>
+                    <div className="prospects">
+                      <Link
+                        className="link prospects__total mono"
+                        to={`/vacantes/${item.id}/embudo`}
+                        title={t('Ver el embudo completo', 'View the whole pipeline')}
+                        aria-label={t(
+                          `Ver ${item.applicantCount} prospectos en el embudo de ${item.positionTitle}`,
+                          `View ${item.applicantCount} prospects in the ${item.positionTitle} pipeline`,
+                        )}
+                      >
+                        {item.applicantCount}
+                      </Link>
+                      {visibleStages.length > 0 ? (
+                        <span className="prospects__stages">
+                          {visibleStages.map((stage) => {
+                            const label = stageLabel(stage.key, stage.name)
+                            const terminal = stage.key === 'rejected' || stage.key === 'withdrawn'
+
+                            return (
+                              <Link
+                                className={terminal ? 'chip chip--stage chip--stage-muted' : 'chip chip--stage'}
+                                key={stage.key}
+                                to={`/vacantes/${item.id}/embudo?etapa=${stage.key}`}
+                                aria-label={t(
+                                  `Ver ${label} ${stage.count} en el embudo de ${item.positionTitle}`,
+                                  `View ${label} ${stage.count} in the ${item.positionTitle} pipeline`,
+                                )}
+                              >
+                                {label}
+                                {' '}
+                                <span className="chip__count mono">{stage.count}</span>
+                              </Link>
+                            )
+                          })}
+                          {hiddenStages.length > 0 ? (
+                            <span
+                              className="chip chip--stage chip--stage-muted"
+                              title={hiddenSummary}
+                              aria-label={t(
+                                `Más etapas: +${hiddenStages.length} — ${hiddenSummary}`,
+                                `More stages: +${hiddenStages.length} — ${hiddenSummary}`,
+                              )}
+                            >
+                              +{hiddenStages.length}
+                            </span>
+                          ) : null}
+                        </span>
+                      ) : null}
+                    </div>
+                  </td>
+                  <td className="mono">{item.daysOpen ?? '—'}</td>
+                </tr>
+              )
+            })}
           </tbody>
-        </table>
+        </Table>
       ) : null}
     </article>
   )

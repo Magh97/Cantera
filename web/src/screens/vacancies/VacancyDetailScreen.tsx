@@ -6,7 +6,8 @@ import { getVacancyQuestionnaires, type VacancyQuestionnaires } from '../../api/
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
-import { folio, money, vacancyState } from '../../i18n/labels'
+import { Table } from '../../components/Table'
+import { money, vacancyState } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 
 function instant(value: string): string {
@@ -211,7 +212,7 @@ export function VacancyDetailScreen() {
             {detail.positionTitle} <span className="meta">· {detail.unitName}</span>
           </h1>
           <p className="meta">
-            {t('Vacante', 'Vacancy')} <span className="mono">{folio(vacancy.id)}</span>{' '}
+            {t('Vacante', 'Vacancy')} <span className="mono">{vacancy.folio}</span>{' '}
             {t('· plantilla versión', '· template version')} {vacancy.templateVersion} ·{' '}
             {vacancy.visibility === 'internal'
               ? t('interna', 'internal')
@@ -298,8 +299,8 @@ export function VacancyDetailScreen() {
         </dl>
         <p className="meta">
           {t(
-            'El embudo agrupa las postulaciones por etapa. El cuestionario se responde desde la ficha del candidato.',
-            'The pipeline groups applications by stage. The questionnaire is answered from the candidate’s record.',
+            'El embudo agrupa los prospectos por etapa. El cuestionario se responde desde la ficha del candidato.',
+            'The pipeline groups prospects by stage. The questionnaire is answered from the candidate’s record.',
           )}
         </p>
       </section>
@@ -399,7 +400,7 @@ export function VacancyDetailScreen() {
           )}
         </p>
       ) : (
-        <table className="table">
+        <Table>
           <caption className="visually-hidden">{t('Canales de la vacante y sus publicaciones', 'Vacancy channels and their publications')}</caption>
           <thead>
             <tr>
@@ -443,7 +444,7 @@ export function VacancyDetailScreen() {
                   )),
             )}
           </tbody>
-        </table>
+        </Table>
       )}
 
       {vacancy.snapshot.documents.length > 0 ? (

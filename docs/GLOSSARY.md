@@ -25,6 +25,7 @@ The domain vocabulary, the Spanish term the interface uses, and the terms delibe
 | **Intake** | Recepción | One CV arriving, by mailbox or upload, before it is attached to a candidate. The queue unit |
 | **Candidate** | Candidato | A person who applied. Exists outside authentication |
 | **Application** | Postulación | The link between one candidate and one vacancy. It carries the stage, the source and the outcome |
+| **Prospect** | Prospecto | A person in a vacancy's pipeline, from reception to hire: they aspire to a place on the team. In the schema it is a candidate plus an application; the vacancy list counts prospects, the candidate list counts records |
 | **Screening** | Filtro | The first evaluation: questionnaire answers, knockout result, summary |
 | **Intake questionnaire** | Cuestionario de ingreso | General questions plus job-specific ones, with dependent questions. Versioned and attached to a vacancy |
 | **Knockout question** | Pregunta eliminatoria | A question whose failing answer sets the screening result to failed |
@@ -57,7 +58,7 @@ The domain vocabulary, the Spanish term the interface uses, and the terms delibe
 
 | Avoided | Use instead | Why |
 | :--- | :--- | :--- |
-| Postulante / aplicante | Candidato | One word for one concept; the schema has one table |
+| Postulante / aplicante | Prospecto, in a vacancy; Candidato, for the record | The person in a pipeline is a prospect because they aspire to a place; the record that survives vacancies is a candidate |
 | Plaza / puesto / vacante used interchangeably | Solicitud de plaza, cargo, vacante | Three different objects: the request, the position, the opening |
 | Recurso humano | Personal / empleado | It names a department, not the people |
 | Selección | Filtro / entrevista | "Selección" covers five stages and hides which one failed |

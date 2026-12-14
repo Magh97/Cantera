@@ -6,8 +6,12 @@ using Cantera.Domain.Vacancies;
 
 namespace Cantera.Application.Vacancies;
 
+/// <summary>How many of a vacancy's applications sit in one stage, so the list can say where they are.</summary>
+public sealed record VacancyStageCount(string Key, string Name, short Position, int Count);
+
 public sealed record VacancyListItem(
     Guid Id,
+    string Folio,
     Guid RequestId,
     Guid PositionId,
     string PositionTitle,
@@ -16,6 +20,10 @@ public sealed record VacancyListItem(
     string Visibility,
     short Openings,
     short FilledCount,
+    /// <summary>Every application the vacancy received, whatever its stage: the number the list shows.</summary>
+    int ApplicantCount,
+    /// <summary>The same applications split by stage, oldest stage first; stages with nobody are absent.</summary>
+    IReadOnlyList<VacancyStageCount> StageCounts,
     DateOnly? TargetDate,
     DateTimeOffset CreatedAt,
     /// <summary>

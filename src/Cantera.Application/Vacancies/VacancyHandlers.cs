@@ -11,6 +11,7 @@ using Cantera.Domain.Vacancies;
 namespace Cantera.Application.Vacancies;
 public sealed record VacancyView(
     Guid Id,
+    string Folio,
     Guid RequestId,
     Guid TemplateId,
     int TemplateVersion,
@@ -26,6 +27,7 @@ public sealed record VacancyView(
 {
     public static VacancyView From(Vacancy vacancy) => new(
         vacancy.Id,
+        vacancy.Folio,
         vacancy.RequestId,
         vacancy.TemplateId,
         vacancy.TemplateVersion,

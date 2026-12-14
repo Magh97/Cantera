@@ -13,6 +13,8 @@ internal sealed class HeadcountRequestConfiguration : IEntityTypeConfiguration<H
 
         builder.Property(request => request.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(request => request.TenantId).HasColumnName("tenant_id").IsRequired();
+        builder.Property(request => request.Folio).HasColumnName("folio").HasMaxLength(32).IsRequired();
+        builder.HasIndex(request => new { request.TenantId, request.Folio }).IsUnique();
         builder.Property(request => request.Kind)
             .HasColumnName("kind")
             .HasConversion(

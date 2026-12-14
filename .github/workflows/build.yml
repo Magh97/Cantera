@@ -27,8 +27,13 @@ jobs:
       - name: Build
         run: dotnet build --no-restore -warnaserror
 
-      - name: Test
-        run: dotnet test --no-build --verbosity normal
+      - name: Unit and contract tests
+        run: |
+          dotnet test tests/Cantera.UnitTests/Cantera.UnitTests.csproj --no-build --verbosity normal
+          dotnet test tests/Cantera.ContractTests/Cantera.ContractTests.csproj --no-build --verbosity normal
+
+      - name: Integration tests (chunked)
+        run: bash scripts/test-integration.sh --no-build
 
       - name: Web
         working-directory: web

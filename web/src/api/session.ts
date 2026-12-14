@@ -10,13 +10,11 @@ export interface Profile {
 
 interface TokenPair {
   accessToken: string
-  refreshToken: string
   expiresIn: number
 }
 
 interface LoginResponse {
   accessToken: string | null
-  refreshToken: string | null
   expiresIn: number | null
   mfaRequired: boolean
   mfaEnrollmentRequired: boolean
@@ -32,13 +30,10 @@ export type SignInResult =
   | { kind: 'enrollment'; ticket: string }
 
 /**
- * The access token lives in memory, so a script that reads storage gets nothing. The
- * refresh token survives a reload because a recruiter refreshing the tab should not sign
- * in again; it is the one value the browser keeps, and it is single-use by design, so a
- * stolen copy is detected the moment both sides try to rotate it.
+ * The access token lives in memory. The refresh token lives in an HttpOnly, SameSite=Strict
+ * cookie scoped to /api/v1/auth, so a script cannot read it and no storage holds it. A reload
+ * asks /auth/refresh, which rotates the cookie and answers a new access token.
  */
-const REFRESH_KEY = 'cantera.refresh'
-
 let accessToken: string | null = null
 
 /**
@@ -51,17 +46,8 @@ export function signedInProfile(): Profile | null {
   return signedIn
 }
 
-function storeRefreshToken(token: string | null) {
-  if (token === null) {
-    localStorage.removeItem(REFRESH_KEY)
-    return
-  }
-  localStorage.setItem(REFRESH_KEY, token)
-}
-
-function remember(pair: TokenPair) {
+function remember(pair: { accessToken: string; expiresIn: number }) {
   accessToken = pair.accessToken
-  storeRefreshToken(pair.refreshToken)
 }
 
 export function currentToken(): string {
@@ -75,7 +61,14 @@ export function currentToken(): string {
 export function forget() {
   accessToken = null
   signedIn = null
-  storeRefreshToken(null)
+
+  // A browser that signed in before the cookie change may still hold the legacy copy.
+  try {
+    localStorage.removeItem('cantera.refresh')
+    document.cookie = 'cantera_auth=; Max-Age=0; path=/'
+  } catch {
+    // Storage unavailable: there is nothing to clean.
+  }
 }
 
 export async function signIn(email: string, password: string, code?: string): Promise<SignInResult> {
@@ -84,12 +77,8 @@ export async function signIn(email: string, password: string, code?: string): Pr
     body: { email, password, code },
   })
 
-  if (body.accessToken && body.refreshToken) {
-    remember({
-      accessToken: body.accessToken,
-      refreshToken: body.refreshToken,
-      expiresIn: body.expiresIn ?? 0,
-    })
+  if (body.accessToken) {
+    remember({ accessToken: body.accessToken, expiresIn: body.expiresIn ?? 0 })
 
     return { kind: 'session', profile: await loadProfile() }
   }
@@ -142,12 +131,8 @@ export async function exchangeOidc(ticket: string): Promise<OidcExchangeResult> 
     body: { ticket },
   })
 
-  if (body.accessToken && body.refreshToken) {
-    remember({
-      accessToken: body.accessToken,
-      refreshToken: body.refreshToken,
-      expiresIn: body.expiresIn ?? 0,
-    })
+  if (body.accessToken) {
+    remember({ accessToken: body.accessToken, expiresIn: body.expiresIn ?? 0 })
 
     return { kind: 'session', profile: await loadProfile() }
   }
@@ -167,15 +152,16 @@ export function oidcEnabled(): Promise<boolean> {
   return apiRequest<{ enabled: boolean }>('/auth/oidc/status').then((status) => status.enabled)
 }
 
-/** Returns the profile when a stored refresh token still rotates, null when it does not. */
+/** Returns the profile when the refresh cookie still rotates, null when it does not. */
 export async function resume(): Promise<Profile | null> {
-  const stored = localStorage.getItem(REFRESH_KEY)
-  if (!stored) {
+  // The marker is readable; the refresh cookie is HttpOnly. Without it, this is an anonymous visit
+  // and asking /auth/refresh would only log a 401 in the console.
+  if (!document.cookie.split('; ').some((entry) => entry.startsWith('cantera_auth='))) {
     return null
   }
 
   try {
-    const pair = await apiRequest<TokenPair>('/auth/refresh', { method: 'POST', body: { refreshToken: stored } })
+    const pair = await apiRequest<TokenPair>('/auth/refresh', { method: 'POST' })
     remember(pair)
     return await loadProfile()
   } catch {

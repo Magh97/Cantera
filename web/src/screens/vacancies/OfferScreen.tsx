@@ -255,12 +255,11 @@ export function OfferScreen() {
               : t('Oferta', 'Offer')}
           </h1>
           <p className="meta">
-            {applicationId
-              ? t(
-                  `Postulación ${folio(applicationId)}. `,
-                  `Application ${folio(applicationId)}. `,
-                )
-              : ''}
+            {offer?.candidateName
+              ? `${offer.candidateName}. `
+              : applicationId
+                ? t(`Prospecto ${folio(applicationId)}. `, `Prospect ${folio(applicationId)}. `)
+                : ''}
             {t(
               'La banda de la vacante acompaña al salario; un valor fuera de ella necesita al aprobador.',
               'The vacancy band accompanies the salary; a value outside it needs the approver.',

@@ -6,7 +6,7 @@ import {
   respondInterviewProposal,
   type InterviewProposal,
 } from '../../api/interviews'
-import { currentToken } from '../../api/session'
+import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
 import { t } from '../../i18n/language'
@@ -52,6 +52,8 @@ export function InterviewProposalPanel({
   }, [open, refresh])
 
   const pending = proposals.find((proposal) => proposal.status === 'pending')
+  // The proposer cannot answer their own offer; the button would only earn a 403.
+  const mine = pending !== undefined && pending.proposedBy === signedInProfile()?.id
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true)
@@ -135,7 +137,14 @@ export function InterviewProposalPanel({
               </p>
               {pending.reason ? <p className="meta">{pending.reason}</p> : null}
 
-              {rejecting ? (
+              {mine ? (
+                <p className="meta">
+                  {t(
+                    'Esperando la respuesta del otro lado.',
+                    'Waiting for the other side to answer.',
+                  )}
+                </p>
+              ) : rejecting ? (
                 <div className="field">
                   <label className="field__label" htmlFor={`proposal-reason-${interviewId}`}>
                     {t('Motivo del rechazo', 'Rejection reason')}

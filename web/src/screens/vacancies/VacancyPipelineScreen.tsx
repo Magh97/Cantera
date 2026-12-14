@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiFailure } from '../../api/client'
 import {
   getVacancyPipeline,
@@ -17,6 +17,7 @@ import {
   allowedStagesFrom,
   rejectionReasons,
   screeningResult as screeningLabel,
+  stageLabel,
 } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 import { ScreeningDialog } from '../candidates/ScreeningDialog'
@@ -28,6 +29,7 @@ import { ScreeningDialog } from '../candidates/ScreeningDialog'
  */
 export function VacancyPipelineScreen() {
   const { id } = useParams()
+  const [params] = useSearchParams()
   const [pipeline, setPipeline] = useState<VacancyPipeline | null>(null)
   const [loading, setLoading] = useState(true)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
@@ -97,7 +99,7 @@ export function VacancyPipelineScreen() {
       setFailure(
         new ApiFailure({
           code: 'REJECTION_REASON_REQUIRED',
-          message: t('Elige un motivo y al menos una postulación.', 'Choose a reason and at least one application.'),
+          message: t('Elige un motivo y al menos un prospecto.', 'Choose a reason and at least one prospect.'),
           field: 'reasonCode',
           correlationId: '',
         }),
@@ -136,6 +138,12 @@ export function VacancyPipelineScreen() {
 
   const columns = pipeline?.stages ?? []
 
+  // The vacancy list links a stage chip to this board with ?etapa=<key>: one stage, one column.
+  // An unknown key is ignored rather than showing an empty board.
+  const focused = columns.find((column) => column.key === params.get('etapa')) ?? null
+  const focusedLabel = focused ? stageLabel(focused.key, focused.name) : null
+  const visibleColumns = focused ? [focused] : columns
+
   return (
     <article className="page">
       <header className="page__head">
@@ -144,10 +152,10 @@ export function VacancyPipelineScreen() {
           <p className="meta">
             {pipeline
               ? t(
-                  `${pipeline.activeCount} postulaciones activas${
-                    pipeline.overdueCount > 0 ? ` · ${pipeline.overdueCount} vencidas` : ''
+                  `${pipeline.activeCount} prospectos activos${
+                    pipeline.overdueCount > 0 ? ` · ${pipeline.overdueCount} vencidos` : ''
                   }`,
-                  `${pipeline.activeCount} active applications${
+                  `${pipeline.activeCount} active prospects${
                     pipeline.overdueCount > 0 ? ` · ${pipeline.overdueCount} overdue` : ''
                   }`,
                 )
@@ -242,9 +250,18 @@ export function VacancyPipelineScreen() {
         </section>
       ) : null}
 
+      {!loading && pipeline && focused && id ? (
+        <p className="meta">
+          {t(`Mostrando solo la etapa ${focusedLabel}.`, `Showing only the ${focusedLabel} stage.`)}{' '}
+          <Link className="link" to={`/vacantes/${id}/embudo`}>
+            {t('Ver todo el embudo', 'View the whole pipeline')}
+          </Link>
+        </p>
+      ) : null}
+
       {!loading && pipeline ? (
         <div className="board" aria-label={t('Embudo por etapa', 'Pipeline by stage')}>
-          {columns.map((column) => (
+          {visibleColumns.map((column) => (
             <PipelineColumnView
               key={column.stageId}
               column={column}
@@ -321,7 +338,7 @@ function PipelineColumnView({
   return (
     <section
       className={canDrop ? 'board__column board__column--target' : 'board__column'}
-      aria-label={column.name}
+      aria-label={stageLabel(column.key, column.name)}
       onDragOver={(event) => {
         if (canDrop) {
           event.preventDefault()
@@ -335,7 +352,7 @@ function PipelineColumnView({
       }}
     >
       <header className="board__head">
-        <h2>{column.name}</h2>
+        <h2>{stageLabel(column.key, column.name)}</h2>
         <span className="mono">{column.cards.length}</span>
       </header>
 

@@ -13,6 +13,7 @@ import { listOrganizations, listUnits, type OrganizationSummary, type OrgUnit } 
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { CatalogsNav } from '../catalogs/CatalogsNav'
 import { t } from '../../i18n/language'
 
@@ -270,7 +271,7 @@ export function RequestApproverScreen() {
             )}
           </p>
         ) : (
-          <table className="table">
+          <Table>
             <thead>
               <tr>
                 <th scope="col">{t('Ámbito', 'Scope')}</th>
@@ -311,7 +312,7 @@ export function RequestApproverScreen() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </section>
     </article>

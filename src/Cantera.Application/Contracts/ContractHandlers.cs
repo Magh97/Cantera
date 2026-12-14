@@ -23,7 +23,8 @@ public sealed record ContractView(
     string VacancyStatus,
     short Openings,
     short FilledCount,
-    bool RequestFilled);
+    bool RequestFilled,
+    string? CandidateName);
 
 public sealed record ContractVerification(
     Guid ContractId,

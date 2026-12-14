@@ -4,6 +4,7 @@ import { readAudit, type AuditDetail } from '../../api/audit'
 import { ApiFailure } from '../../api/client'
 import { currentToken, signedInProfile } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { dateTime, roleLabel } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 
@@ -158,7 +159,7 @@ function Entry({ entry }: { entry: AuditDetail }) {
         {fields.length === 0 ? (
           <p>{t('Esta entrada no guarda snapshots: es una acción que se registra sin cambiar valores.', 'This entry stores no snapshots: it is an action recorded without changing values.')}</p>
         ) : (
-          <table className="table">
+          <Table>
             <thead>
               <tr>
                 <th scope="col">{t('Campo', 'Field')}</th>
@@ -175,7 +176,7 @@ function Entry({ entry }: { entry: AuditDetail }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </section>
     </>

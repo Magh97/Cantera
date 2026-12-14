@@ -11,6 +11,7 @@ import { ApiFailure } from '../../api/client'
 import { currentToken } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import {
   applicationState,
   candidateEventLabel,
@@ -211,7 +212,7 @@ export function CandidateDetailScreen() {
             {candidate.applications.length === 0 ? (
               <p className="meta">{t('Todavía no tiene una postulación.', 'No applications yet.')}</p>
             ) : (
-              <table className="table">
+              <Table>
                 <caption className="visually-hidden">
                   {t(
                     'Postulaciones del candidato y días en la etapa',
@@ -293,7 +294,7 @@ export function CandidateDetailScreen() {
                     )
                   })}
                 </tbody>
-              </table>
+              </Table>
             )}
           </section>
 

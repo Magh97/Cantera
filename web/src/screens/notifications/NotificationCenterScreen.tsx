@@ -13,6 +13,7 @@ import {
 import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { dateTime } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 
@@ -184,7 +185,7 @@ export function NotificationCenterScreen() {
       {!loading && canManage ? (
         <section className="panel" aria-labelledby="events-title">
           <h2 id="events-title">{t('Catálogo de eventos', 'Event catalogue')}</h2>
-          <table className="table">
+          <Table>
             <caption className="visually-hidden">{t('Eventos y sus canales', 'Events and their channels')}</caption>
             <thead>
               <tr>
@@ -227,7 +228,7 @@ export function NotificationCenterScreen() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </section>
       ) : null}
     </article>

@@ -27,6 +27,9 @@ export interface AuditFilter {
   from?: string
   to?: string
   take?: number
+  skip?: number
+  /** The id of the last entry of the previous page; the API seeks after its (occurredAt, id). */
+  cursor?: string
 }
 
 export interface AccountOption {
@@ -49,6 +52,8 @@ export function queryAudit(token: string, filter: AuditFilter): Promise<AuditEnt
   if (filter.from) query.set('from', filter.from)
   if (filter.to) query.set('to', filter.to)
   if (filter.take) query.set('take', String(filter.take))
+  if (filter.skip) query.set('skip', String(filter.skip))
+  if (filter.cursor) query.set('cursor', filter.cursor)
 
   const suffix = query.size > 0 ? `?${query.toString()}` : ''
   return apiRequest<AuditEntry[]>(`/audit${suffix}`, { token })

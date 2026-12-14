@@ -16,10 +16,14 @@ public static class AuditEndpoints
                 DateTimeOffset? from,
                 DateTimeOffset? to,
                 int? take,
+                int? skip,
+                string? cursor,
                 AuditHandlers handler,
                 CancellationToken cancellationToken) =>
                 Results.Ok(await handler.QueryAsync(
-                    new AuditFilter(actorId, entity, entityId, from, to, take ?? 200), cancellationToken)))
+                    new AuditFilter(
+                        actorId, entity, entityId, from, to, take ?? 200, skip ?? 0, CursorQuery.Parse(cursor)),
+                    cancellationToken)))
             .WithName("audit.query")
             .WithSummary("Query the audit log with its filters")
             .RequireRoles(RoleKeys.Administrator);

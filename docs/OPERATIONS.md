@@ -132,6 +132,8 @@ The installer ran with `-NoServices` because the rehearsal shell was not elevate
 
 Set `Hosts:BaseDomain` (`cantera.example`) and the host decides the tenant: `acme.cantera.example` resolves the tenant with slug `acme`, and a row in `tenant_host` resolves a custom hostname. On every authenticated request the resolved tenant is compared with the token's tenant; a session from another tenant is refused. Without a base domain the on-premise `Tenant:Slug` answers, so an existing install needs no change. An unknown host answers `TENANT_NOT_FOUND` (404), and `/health/version` reports the slug the host resolved to. Provisioning writes the `tenant_host` row, the catalogues, the administrator and the `tenants/<id>/` storage prefix; uploads from that tenant land under it. The isolation is exercised with two tenants on one deployment, the same email in both and alternating requests on the same client and connection pool.
 
+When a reverse proxy terminates TLS or rewrites the host, it must send `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`. The API trusts them only from the addresses in `ForwardedHeaders:KnownProxies`; loopback is trusted by default, so a proxy on the same host needs no configuration, and a container gateway or remote proxy must be listed. A direct client cannot spoof the tenant host with a header, and the proxy must set, not append, the client address so a caller cannot choose its own rate-limit bucket. `AllowedHosts` still has to admit the host that reaches Kestrel, which standard proxies preserve.
+
 ### 2.6 Export and delete a tenant
 
 ```

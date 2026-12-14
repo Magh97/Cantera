@@ -15,6 +15,7 @@ import {
 import { currentToken, signedInProfile } from '../../api/session'
 import { Button } from '../../components/Button'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { money } from '../../i18n/labels'
 import { t } from '../../i18n/language'
 
@@ -238,7 +239,7 @@ export function PlacementScreen() {
       ) : null}
 
       {!loading && placements.length > 0 ? (
-        <table className="table">
+        <Table>
           <caption className="visually-hidden">{t('Colocaciones y honorarios', 'Placements and fees')}</caption>
           <thead>
             <tr>
@@ -281,13 +282,13 @@ export function PlacementScreen() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       ) : null}
 
       {isTeam && report.length > 0 ? (
         <section className="panel" aria-labelledby="client-report-title">
           <h2 id="client-report-title">{t('Reporte por cliente', 'Report by client')}</h2>
-          <table className="table">
+          <Table>
             <caption className="visually-hidden">{t('Envíos, colocaciones y honorarios por cliente', 'Submissions, placements and fees by client')}</caption>
             <thead>
               <tr>
@@ -313,7 +314,7 @@ export function PlacementScreen() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </section>
       ) : null}
 

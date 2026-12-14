@@ -14,6 +14,7 @@ namespace Cantera.Application.Requests;
 
 public sealed record RequestView(
     Guid Id,
+    string Folio,
     RequestKind Kind,
     string Status,
     Guid UnitId,
@@ -39,6 +40,7 @@ public sealed record RequestView(
 {
     public static RequestView From(HeadcountRequest request) => new(
         request.Id,
+        request.Folio,
         request.Kind,
         HeadcountRequest.WordOf(request.Status),
         request.UnitId,
@@ -141,7 +143,10 @@ public interface IRequestDirectory
     Task<IReadOnlyList<HeadcountRequest>> ListVisibleAsync(
         RequestStatus? status,
         IReadOnlySet<Guid>? organizations,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        int skip = 0,
+        int take = 200,
+        Guid? cursor = null);
 
     Task<IReadOnlyList<ApprovalView>> ApprovalsAsync(Guid requestId, CancellationToken cancellationToken);
 
@@ -895,10 +900,18 @@ public sealed class ListRequestsHandler(
     OrganizationScopeContext visible)
 {
     public async Task<IReadOnlyList<RequestListItem>> HandleAsync(
-        SessionUser actor, string? status, bool awaitingMe, CancellationToken cancellationToken)
+        SessionUser actor, string? status, bool awaitingMe, int skip, int take, Guid? cursor,
+        CancellationToken cancellationToken)
     {
+        if (cursor is not null && skip > 0)
+        {
+            throw new DomainException(
+                ErrorCodes.ValidationFailed, "Use either cursor or skip, not both.", "cursor");
+        }
+
         var allowed = await visible.AllowedAsync(cancellationToken);
-        var all = await requests.ListVisibleAsync(ParseStatus(status), allowed, cancellationToken);
+        var all = await requests.ListVisibleAsync(
+            ParseStatus(status), allowed, cancellationToken, Math.Max(0, skip), Math.Clamp(take, 1, 200), cursor);
         var items = new List<RequestListItem>(all.Count);
         var pending = all
             .Where(request => request.Status == RequestStatus.PendingApproval)

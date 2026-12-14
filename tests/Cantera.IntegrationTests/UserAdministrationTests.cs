@@ -2,6 +2,7 @@ using Cantera.Domain.Iam;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Cantera.IntegrationTests;
 
@@ -91,18 +92,18 @@ public sealed class UserAdministrationTests : IClassFixture<PostgresFixture>
         var email = $"reset-{Guid.NewGuid():N}"[..14] + "@login.test";
         var created = await CreateUserAsync(admin, email, []);
 
-        using var member = factory.CreateClient();
-        var session = await SignInAsync(member, email, created.TemporaryPassword!);
-        member.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+        using var member = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var (access, cookie) = await LoginAsync(member, email, created.TemporaryPassword!);
+        member.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", access);
         Assert.Equal(HttpStatusCode.OK, (await member.GetAsync("/api/v1/auth/me", CancellationToken.None)).StatusCode);
 
         var reset = await admin.PostAsync($"/api/v1/users/{created.Id}/reset-password", content: null, CancellationToken.None);
         Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
         var temporary = (await reset.Content.ReadFromJsonAsync<TemporaryBody>(CancellationToken.None))!.TemporaryPassword;
 
-        // The refresh token is dead: the families were revoked, so the session cannot be renewed.
-        var renew = await member.PostAsJsonAsync(
-            "/api/v1/auth/refresh", new { refreshToken = session.RefreshToken }, CancellationToken.None);
+        // The refresh cookie is dead: the families were revoked, so the session cannot be renewed.
+        member.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", cookie);
+        var renew = await member.PostAsJsonAsync("/api/v1/auth/refresh", new { }, CancellationToken.None);
         Assert.Equal(HttpStatusCode.Unauthorized, renew.StatusCode);
 
         // The access token that was already issued still works until it expires. That is the
@@ -111,7 +112,7 @@ public sealed class UserAdministrationTests : IClassFixture<PostgresFixture>
         Assert.Equal(HttpStatusCode.OK, (await member.GetAsync("/api/v1/auth/me", CancellationToken.None)).StatusCode);
 
         using var fresh = factory.CreateClient();
-        var renewed = await SignInAsync(fresh, email, temporary);
+        var renewed = await LoginAsync(fresh, email, temporary);
         Assert.False(string.IsNullOrWhiteSpace(renewed.AccessToken));
     }
 
@@ -174,16 +175,21 @@ public sealed class UserAdministrationTests : IClassFixture<PostgresFixture>
     }
 
     private static async Task<string> TokenAsync(HttpClient client, string email, string password) =>
-        (await SignInAsync(client, email, password)).AccessToken;
+        (await LoginAsync(client, email, password)).AccessToken;
 
-    private static async Task<TokenPair> SignInAsync(HttpClient client, string email, string password)
+    private static async Task<(string AccessToken, string Cookie)> LoginAsync(
+        HttpClient client, string email, string password)
     {
         var response = await client.PostAsJsonAsync(
             "/api/v1/auth/login", new { email, password }, CancellationToken.None);
 
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadFromJsonAsync<TokenBody>(CancellationToken.None);
-        return new TokenPair(body!.AccessToken, body.RefreshToken);
+        var header = response.Headers.TryGetValues("Set-Cookie", out var values)
+            ? values.First(value => value.StartsWith("cantera_refresh=", StringComparison.Ordinal))
+            : throw new InvalidOperationException("the login did not set the refresh cookie");
+
+        return (body!.AccessToken, header.Split(';', 2)[0]);
     }
 
     private static async Task<CreatedUser> CreateUserAsync(HttpClient admin, string email, string[] roles)
@@ -206,9 +212,7 @@ public sealed class UserAdministrationTests : IClassFixture<PostgresFixture>
 
     private sealed record TemporaryBody(string TemporaryPassword);
 
-    private sealed record TokenBody(string AccessToken, string RefreshToken);
-
-    private sealed record TokenPair(string AccessToken, string RefreshToken);
+    private sealed record TokenBody(string AccessToken);
 
     private sealed record ErrorBody(string Code, string Message, string? Field, string CorrelationId);
 }

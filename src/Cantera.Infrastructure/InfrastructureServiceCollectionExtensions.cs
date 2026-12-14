@@ -113,6 +113,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ILicenseStatusReader>(provider => provider.GetRequiredService<FileLicenseStatusReader>());
         services.AddScoped<ILicenseActivationStore, EfLicenseActivationStore>();
         services.AddScoped<IRequestDirectory, EfRequestDirectory>();
+        services.AddScoped<Cantera.Application.Search.ISearchDirectory, Cantera.Infrastructure.Search.EfSearchDirectory>();
         services.AddScoped<IRequestApproverDirectory, EfRequestApproverDirectory>();
         services.AddScoped<IRequestApproverAdminDirectory, EfRequestApproverDirectory>();
         services.AddScoped<RequestSendService>();

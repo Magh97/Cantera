@@ -87,6 +87,11 @@ public sealed class EfContractDirectory(
         var request = await db.HeadcountRequests.AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.Id == vacancy.RequestId, cancellationToken);
 
+        var candidateName = await db.Candidates.AsNoTracking()
+            .Where(candidate => candidate.Id == application.CandidateId)
+            .Select(candidate => candidate.FullName)
+            .SingleOrDefaultAsync(cancellationToken);
+
         await transaction.CommitAsync(cancellationToken);
 
         return new ContractView(
@@ -104,7 +109,8 @@ public sealed class EfContractDirectory(
             VacancyWord.Of(vacancy.Status),
             vacancy.Openings,
             vacancy.FilledCount,
-            request?.Status == RequestStatus.Filled);
+            request?.Status == RequestStatus.Filled,
+            candidateName);
     }
 
     public async Task<ContractView> RegisterAsync(
@@ -366,20 +372,27 @@ public sealed class EfContractDirectory(
 
         if (processEvents is not null)
         {
-            await processEvents.WriteAsync(
-                entity: "application",
-                entityId: applicationId,
-                action: "contract.registered",
-                organizationId: null,
-                data: new
-                {
-                    contractId = contract.Id,
-                    contractType,
-                    startDate,
-                    endDate,
-                    vacancyId = vacancy.Id,
-                },
-                cancellationToken);
+            try
+            {
+                await processEvents.WriteAsync(
+                    entity: "application",
+                    entityId: applicationId,
+                    action: "contract.registered",
+                    organizationId: null,
+                    data: new
+                    {
+                        contractId = contract.Id,
+                        contractType,
+                        startDate,
+                        endDate,
+                        vacancyId = vacancy.Id,
+                    },
+                    cancellationToken);
+            }
+            catch (DbUpdateException failure) when (IsOccupiedChair(failure))
+            {
+                throw OccupiedChair();
+            }
         }
 
         try
@@ -389,6 +402,10 @@ public sealed class EfContractDirectory(
         catch (DbUpdateException failure) when (failure.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             throw new DomainException(ErrorCodes.Conflict, "The application already has a contract.");
+        }
+        catch (DbUpdateException failure) when (IsOccupiedChair(failure))
+        {
+            throw OccupiedChair();
         }
 
         var candidate = await db.Candidates.AsNoTracking()
@@ -418,6 +435,17 @@ public sealed class EfContractDirectory(
             VacancyWord.Of(vacancy.Status),
             vacancy.Openings,
             vacancy.FilledCount,
-            requestFilled);
+            requestFilled,
+            candidate?.FullName);
     }
+
+    /// <summary>The single-headcount guard raises a check violation; the screen needs a code, not a 500.</summary>
+    private static bool IsOccupiedChair(DbUpdateException failure) =>
+        failure.InnerException is PostgresException { ConstraintName: "employee_single_headcount" };
+
+    private static DomainException OccupiedChair() =>
+        new(
+            ErrorCodes.PositionOccupied,
+            "The position already has an active holder; a single-headcount chair cannot receive a second hire.",
+            field: "positionId");
 }

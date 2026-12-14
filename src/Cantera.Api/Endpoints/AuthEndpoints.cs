@@ -24,7 +24,6 @@ public static class AuthEndpoints
 
     private sealed record LoginResponse(
         string? AccessToken,
-        string? RefreshToken,
         int? ExpiresIn,
         bool MfaRequired,
         bool MfaEnrollmentRequired,
@@ -36,10 +35,15 @@ public static class AuthEndpoints
     {
         var group = endpoints.MapGroup("/auth").WithTags("Auth");
 
-        group.MapPost("/login", async (LoginRequest request, LoginHandler handler, CancellationToken cancellationToken) =>
+        group.MapPost("/login", async (HttpContext http, LoginRequest request, LoginHandler handler, CancellationToken cancellationToken) =>
             {
                 var result = await handler.HandleAsync(
                     new LoginCommand(request.Email, request.Password, request.Code), cancellationToken);
+
+                if (result.Session is { } session)
+                {
+                    RefreshCookie.Write(http, session.RefreshToken);
+                }
 
                 return Results.Ok(Body(result));
             })
@@ -48,9 +52,25 @@ public static class AuthEndpoints
             .RequireRateLimiting("auth")
             .AllowAnonymous();
 
-        group.MapPost("/refresh", async (RefreshRequest request, RefreshSessionHandler handler, CancellationToken cancellationToken) =>
+        group.MapPost("/refresh", async (HttpContext http, RefreshRequest? request, RefreshSessionHandler handler, CancellationToken cancellationToken) =>
             {
-                var pair = await handler.HandleAsync(new RefreshSessionCommand(request.RefreshToken), cancellationToken);
+                var cookie = RefreshCookie.Read(http);
+                var token = cookie ?? request?.RefreshToken;
+
+                if (string.IsNullOrWhiteSpace(token))
+                {
+                    return Results.Unauthorized();
+                }
+
+                // A cookie that arrives from another origin is not a session; a body token cannot be
+                // sent cross-site without a CORS preflight, so only the cookie path needs the check.
+                if (cookie is not null && !RefreshCookie.SameOrigin(http))
+                {
+                    return Results.Forbid();
+                }
+
+                var pair = await handler.HandleAsync(new RefreshSessionCommand(token), cancellationToken);
+                RefreshCookie.Write(http, pair.RefreshToken);
 
                 return Results.Ok(Pair(pair));
             })
@@ -60,6 +80,7 @@ public static class AuthEndpoints
             .AllowAnonymous();
 
         group.MapPost("/invitations/accept", async (
+                HttpContext http,
                 AcceptInvitationRequest request,
                 AnonymousTenant tenant,
                 AcceptInvitationHandler handler,
@@ -67,11 +88,11 @@ public static class AuthEndpoints
             {
                 await tenant.RequireAsync(cancellationToken);
                 var pair = await handler.HandleAsync(request.Token, request.Password, cancellationToken);
+                RefreshCookie.Write(http, pair.RefreshToken);
 
                 return Results.Ok(new
                 {
                     accessToken = pair.AccessToken,
-                    refreshToken = pair.RefreshToken,
                     expiresIn = pair.ExpiresIn,
                 });
             })
@@ -104,6 +125,8 @@ public static class AuthEndpoints
                     await handler.HandleAsync(familyId, cancellationToken);
                 }
 
+                RefreshCookie.Clear(http);
+
                 return Results.NoContent();
             })
             .WithName("auth.logout")
@@ -115,7 +138,6 @@ public static class AuthEndpoints
 
     private static LoginResponse Body(LoginResult result) => new(
         result.Session?.AccessToken,
-        result.Session?.RefreshToken,
         result.Session?.ExpiresIn,
         result.MfaChallenge is not null,
         result.MfaEnrollmentToken is not null,
@@ -126,7 +148,6 @@ public static class AuthEndpoints
     private static object Pair(SessionPair pair) => new
     {
         accessToken = pair.AccessToken,
-        refreshToken = pair.RefreshToken,
         expiresIn = pair.ExpiresIn,
     };
 }

@@ -2,6 +2,7 @@ using Cantera.Domain.Iam;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Cantera.IntegrationTests;
 
@@ -124,18 +125,25 @@ public sealed class AuthorizationTests : IClassFixture<PostgresFixture>
         await _fixture.CreateUserAsync("signing-out@login.test", Password);
 
         using var factory = new CanteraApiFactory(_fixture);
-        using var client = factory.CreateClient();
-        var session = await SignInAsync(client, "signing-out@login.test", returnPair: true);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
+
+        var login = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new { email = "signing-out@login.test", password = Password },
+            CancellationToken.None);
+        var cookie = RefreshCookie(login);
+        var session = await login.Content.ReadFromJsonAsync<SessionBody>(CancellationToken.None);
+        Assert.NotNull(session);
 
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
 
         var logout = await client.PostAsync("/api/v1/auth/logout", content: null, CancellationToken.None);
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
 
-        var refresh = await client.PostAsJsonAsync(
-            "/api/v1/auth/refresh",
-            new { refreshToken = session.RefreshToken },
-            CancellationToken.None);
+        // The cookie the browser held is revoked with the family, even if the browser still sends it.
+        client.DefaultRequestHeaders.TryAddWithoutValidation("Cookie", cookie);
+
+        var refresh = await client.PostAsJsonAsync("/api/v1/auth/refresh", new { }, CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
         var body = await refresh.Content.ReadFromJsonAsync<ErrorBody>(CancellationToken.None);
@@ -144,14 +152,6 @@ public sealed class AuthorizationTests : IClassFixture<PostgresFixture>
 
     private static async Task<string> SignInAsync(HttpClient client, string email)
     {
-        var pair = await SignInAsync(client, email, returnPair: true);
-        return pair.AccessToken;
-    }
-
-    private static async Task<SessionBody> SignInAsync(HttpClient client, string email, bool returnPair)
-    {
-        Assert.True(returnPair);
-
         var response = await client.PostAsJsonAsync(
             "/api/v1/auth/login",
             new { email, password = Password },
@@ -159,10 +159,20 @@ public sealed class AuthorizationTests : IClassFixture<PostgresFixture>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<SessionBody>(CancellationToken.None);
-        return body!;
+        return body!.AccessToken;
     }
 
-    private sealed record SessionBody(string AccessToken, string RefreshToken, int ExpiresIn);
+    private static string RefreshCookie(HttpResponseMessage response)
+    {
+        var header = response.Headers.TryGetValues("Set-Cookie", out var values)
+            ? values.FirstOrDefault(value => value.StartsWith("cantera_refresh=", StringComparison.Ordinal))
+            : null;
+
+        Assert.False(string.IsNullOrWhiteSpace(header), "the response did not set the refresh cookie");
+        return header!.Split(';', 2)[0];
+    }
+
+    private sealed record SessionBody(string AccessToken, int ExpiresIn);
 
     private sealed record ProfileBody(Guid Id, string Email, string FullName, List<string> Roles);
 

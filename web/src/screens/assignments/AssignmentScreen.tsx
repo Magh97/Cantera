@@ -11,6 +11,7 @@ import {
 import { ApiFailure } from '../../api/client'
 import { currentToken } from '../../api/session'
 import { ErrorNotice } from '../../components/ErrorNotice'
+import { Table } from '../../components/Table'
 import { t } from '../../i18n/language'
 
 /**
@@ -88,7 +89,7 @@ export function AssignmentScreen() {
             {t('No hay solicitudes aprobadas esperando reclutador.', 'There are no approved requests awaiting a recruiter.')}
           </p>
         ) : (
-          <table className="table">
+          <Table>
             <thead>
               <tr>
                 <th>{t('Unidad', 'Unit')}</th>
@@ -130,7 +131,7 @@ export function AssignmentScreen() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </section>
 
@@ -140,7 +141,7 @@ export function AssignmentScreen() {
         {load.length === 0 ? (
           <p className="empty">{t('Todavía no hay solicitudes asignadas.', 'There are no assigned requests yet.')}</p>
         ) : (
-          <table className="table">
+          <Table>
             <thead>
               <tr>
                 <th>{t('Reclutador', 'Recruiter')}</th>
@@ -162,7 +163,7 @@ export function AssignmentScreen() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </section>
     </article>
