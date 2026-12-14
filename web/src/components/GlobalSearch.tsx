@@ -149,7 +149,12 @@ export function GlobalSearch({
         >
           {loading ? <p className="search__empty">{t('Buscando…', 'Searching…')}</p> : null}
           {!loading && hits.length === 0 ? (
-            <p className="search__empty">{t('Sin resultados.', 'No results.')}</p>
+            <p className="search__empty">
+              {t(
+                'Ningún registro coincide. Prueba con un folio, un nombre o un puesto.',
+                'No record matches. Try a folio, a name or a title.',
+              )}
+            </p>
           ) : null}
 
           {!loading
