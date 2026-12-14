@@ -22,6 +22,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
+using Npgsql;
 
 // The worker is the same binary started with --worker (ARCHITECTURE.md section 2). Until
 // T-010 schedules a job, the only thing it runs is the provisioning seed, which T-005
@@ -46,6 +47,12 @@ if (options.BackfillEvents)
     return;
 }
 
+if (options.EnsureRuntimeRole)
+{
+    await EnsureRuntimeRoleAsync();
+    return;
+}
+
 if (options.Worker)
 {
     await RunWorkerAsync(options.Slug);
@@ -63,6 +70,7 @@ Console.WriteLine("Provision a tenant with: --provision --slug <slug> --email <e
 Console.WriteLine("Export a tenant with: --export-tenant <slug> [--output <zip>]");
 Console.WriteLine("Delete a tenant with: --delete-tenant <slug> --confirm <slug>");
 Console.WriteLine("Repair the catalogues of an existing tenant with: --seed-catalogues --slug <slug>");
+Console.WriteLine("Create or refresh the runtime role with: --ensure-runtime-role (password in CANTERA_RUNTIME_PASSWORD)");
 
 /// <summary>
 /// T-106 and NOT-02. The outbox dispatcher: one scope per pass so the tenant binding and the
@@ -317,6 +325,80 @@ static async Task BackfillEventsAsync(string slug)
     Console.WriteLine($"Tenant '{slug}': {added} process event(s) added.");
 }
 
+/// <summary>
+/// G10. The installers call this before the service starts: it creates or refreshes
+/// <c>cantera_app</c> with the runtime password and writes the connection string the API and the
+/// worker use. The owner connection comes from <c>ConnectionStrings:Owner</c> (or <c>Default</c>)
+/// in the environment, so only the installer and the administrative commands see it.
+/// </summary>
+static async Task EnsureRuntimeRoleAsync()
+{
+    var password = Environment.GetEnvironmentVariable("CANTERA_RUNTIME_PASSWORD");
+
+    if (string.IsNullOrWhiteSpace(password))
+    {
+        throw new InvalidOperationException(
+            "The runtime password is empty; set CANTERA_RUNTIME_PASSWORD before --ensure-runtime-role.");
+    }
+
+    var configuration = BuildAdminConfiguration("acme");
+    var connection = configuration.GetConnectionString("Default");
+
+    if (string.IsNullOrWhiteSpace(connection))
+    {
+        throw new InvalidOperationException(
+            "ConnectionStrings__Default is not set. Export the owner connection before --ensure-runtime-role.");
+    }
+
+    var services = new ServiceCollection();
+    services.AddInfrastructure(configuration);
+    await using var provider = services.BuildServiceProvider();
+
+    await using var scope = provider.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<CanteraDbContext>();
+
+    await using var transaction = await db.Database.BeginTransactionAsync();
+
+    // The password never travels in the statement: the parameter sets a transaction-local value
+    // and the DO block reads it through current_setting, so utility statements can quote it.
+    await db.Database.ExecuteSqlInterpolatedAsync(
+        $"select set_config('app.runtime_password', {password}, true)");
+
+    await db.Database.ExecuteSqlRawAsync(
+        """
+        do $$
+        begin
+          if not exists (select 1 from pg_roles where rolname = 'cantera_app') then
+            execute format(
+              'create role cantera_app login password %L nosuperuser nobypassrls nocreatedb nocreaterole',
+              current_setting('app.runtime_password'));
+          else
+            execute format(
+              'alter role cantera_app with login password %L nosuperuser nobypassrls nocreatedb nocreaterole',
+              current_setting('app.runtime_password'));
+          end if;
+
+          execute format('grant connect on database %I to cantera_app', current_database());
+          execute 'grant usage on schema public to cantera_app';
+          execute 'grant select, insert, update, delete on all tables in schema public to cantera_app';
+          execute 'grant usage, select on all sequences in schema public to cantera_app';
+          execute 'alter default privileges in schema public grant select, insert, update, delete on tables to cantera_app';
+          execute 'alter default privileges in schema public grant usage, select on sequences to cantera_app';
+        end
+        $$;
+        """);
+
+    await transaction.CommitAsync();
+
+    var runtime = new NpgsqlConnectionStringBuilder(connection)
+    {
+        Username = "cantera_app",
+        Password = password,
+    };
+
+    Console.WriteLine(runtime.ConnectionString);
+}
+
 static async Task ProvisionAsync(ProvisionOptions provision)
 {
     var baseConfiguration = BuildConfiguration(provision.Slug);
@@ -479,6 +561,11 @@ static WorkerOptions Parse(string[] arguments)
         return new WorkerOptions(null, null, false, slug ?? "acme", BackfillEvents: true);
     }
 
+    if (arguments.Contains("--ensure-runtime-role"))
+    {
+        return new WorkerOptions(null, null, false, slug ?? "acme", EnsureRuntimeRole: true);
+    }
+
     if (arguments.Contains("--worker"))
     {
         return new WorkerOptions(null, null, true, slug ?? "acme");
@@ -509,7 +596,8 @@ internal sealed record WorkerOptions(
     bool Worker,
     string Slug,
     PlatformOptions? Platform = null,
-    bool BackfillEvents = false);
+    bool BackfillEvents = false,
+    bool EnsureRuntimeRole = false);
 
 internal sealed record PlatformOptions(string Action, string Slug, string? Confirm, string? Output);
 

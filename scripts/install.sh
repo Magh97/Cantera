@@ -6,7 +6,8 @@
 #
 # Environment overrides:
 #     CANTERA_CERTIFICATE, CANTERA_CERTIFICATE_PASSWORD, CANTERA_TENANT_SLUG,
-#     CANTERA_STORAGE, CANTERA_SIGNING_KEY, CANTERA_INSTALL_CHECK=1 (validate only)
+#     CANTERA_STORAGE, CANTERA_SIGNING_KEY, CANTERA_RUNTIME_PASSWORD,
+#     CANTERA_INSTALL_CHECK=1 (validate only)
 set -euo pipefail
 
 INSTALL_PATH="${1:-/opt/cantera}"
@@ -18,6 +19,7 @@ WORKER_NAME="cantera-worker"
 SERVICE_USER="cantera"
 TENANT_SLUG="${CANTERA_TENANT_SLUG:-acme}"
 TLS_PORT="${CANTERA_TLS_PORT:-443}"
+RUNTIME_PASSWORD="${CANTERA_RUNTIME_PASSWORD:-}"
 API="$INSTALL_PATH/Cantera.Api"
 WORKER="$INSTALL_PATH/worker/Cantera.Worker"
 MANIFEST="$INSTALL_PATH/manifest.json"
@@ -41,6 +43,7 @@ echo "Package: version ${VERSION:-unknown}, schema ${SCHEMA:-unknown}."
 
 if [[ "$CHECK_ONLY" == "1" ]]; then
     echo "Validation only. The install would:"
+    echo "  create or refresh the runtime role cantera_app (NOSUPERUSER NOBYPASSRLS)"
     echo "  write  $INSTALL_PATH/appsettings.Production.json"
     echo "  create $STORAGE, $BACKUPS and $(dirname "$LICENSE")"
     echo "  register $SERVICE_NAME and $WORKER_NAME for tenant $TENANT_SLUG"
@@ -68,10 +71,30 @@ if [[ -z "${CANTERA_SIGNING_KEY:-}" ]]; then
     CANTERA_SIGNING_KEY="$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
 fi
 
+if [[ -z "$RUNTIME_PASSWORD" ]]; then
+    RUNTIME_PASSWORD="$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
+fi
+
+# Create or refresh cantera_app before the service starts. The owner connection travels only in
+# the worker's environment; the installer never writes it to its own process or the unit files for
+# the application. The last line is the runtime connection string the API uses.
+RUNTIME_CONNECTION="$(ConnectionStrings__Default="$CONNECTION" CANTERA_RUNTIME_PASSWORD="$RUNTIME_PASSWORD" \
+    "$WORKER" --ensure-runtime-role | tail -n1)"
+
+if [[ "$RUNTIME_CONNECTION" != Host=* ]]; then
+    echo "The worker did not return the runtime connection string." >&2
+    exit 1
+fi
+
+echo "Runtime role cantera_app ready (NOSUPERUSER NOBYPASSRLS)."
+
 cat > "$INSTALL_PATH/appsettings.Production.json" <<JSON
 {
   "AllowedHosts": "cantera.local;localhost",
-  "ConnectionStrings": { "Default": "$CONNECTION" },
+  "ConnectionStrings": {
+    "Default": "$RUNTIME_CONNECTION",
+    "Owner": "$CONNECTION"
+  },
   "Tls": {
     "Host": "cantera.local",
     "Port": $TLS_PORT,

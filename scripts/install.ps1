@@ -4,10 +4,12 @@
 
 .DESCRIPTION
     SYS-06. The package carries the API, the worker, wwwroot, manifest.json and the operational
-    scripts. This script reads the manifest, writes appsettings.Production.json next to the binaries
-    (one place for the connection string, the certificate, the storage root, the tenant and the
-    signing key), registers Cantera and Cantera.Worker, a daily backup task, starts the API and waits
-    for /health/version before starting the worker.
+    scripts. This script reads the manifest, creates or refreshes cantera_app (the NOSUPERUSER
+    NOBYPASSRLS runtime role) with a generated password, writes appsettings.Production.json next to
+    the binaries (the runtime connection, the owner connection for migrations and administrative
+    commands, the certificate, the storage root, the tenant and the signing key), registers Cantera
+    and Cantera.Worker, a daily backup task, starts the API and waits for /health/version before
+    starting the worker.
 
     Run as an administrator. The certificate must be in certs/ and PostgreSQL must be reachable.
     -ValidateOnly checks the package and prints the plan without touching the service table.
@@ -16,6 +18,7 @@
     ./scripts/install.ps1 -PublishPath C:\Cantera -CertificatePassword cantera-dev `
         -ConnectionString "Host=localhost;Port=5432;Database=cantera;Username=cantera;Password=cantera"
     ./scripts/install.ps1 -PublishPath C:\Cantera -ValidateOnly
+    # -RuntimePassword overrides the generated password for cantera_app.
 #>
 [CmdletBinding()]
 param(
@@ -31,6 +34,7 @@ param(
     [string] $StoragePath = 'data/storage',
     [string] $LicensePath = 'license/license.json',
     [string] $SigningKey,
+    [string] $RuntimePassword,
     [int] $TlsPort = 443,
     [switch] $SkipBackupTask,
     [switch] $NoServices,
@@ -72,10 +76,18 @@ if (-not $SigningKey) {
     }
 }
 
+if (-not $RuntimePassword) {
+    $bytes = New-Object byte[] 32
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+    $RuntimePassword = [Convert]::ToBase64String($bytes)
+}
+
 Write-Host "Package: version $($manifest.version), schema $($manifest.schema), runtime $($manifest.runtime)" -ForegroundColor Cyan
 
 if ($ValidateOnly) {
     Write-Host 'Validation only. The install would:'
+    Write-Host "  create or refresh the runtime role cantera_app (NOSUPERUSER NOBYPASSRLS)"
     Write-Host "  write  $publish\appsettings.Production.json"
     Write-Host "  create $storage, $backups and $(Split-Path $license -Parent)"
     Write-Host "  register $ServiceName (API) and $WorkerServiceName (worker) for tenant $TenantSlug"
@@ -84,13 +96,41 @@ if ($ValidateOnly) {
     return
 }
 
+# Create or refresh cantera_app before the service starts. The worker prints the runtime
+# connection string; the owner connection is passed only through its environment and is removed
+# before the API starts, so no child process inherits it.
+$previousConnection = $env:ConnectionStrings__Default
+$previousRuntimePassword = $env:CANTERA_RUNTIME_PASSWORD
+$runtimeConnection = $null
+
+try {
+    $env:ConnectionStrings__Default = $ConnectionString
+    $env:CANTERA_RUNTIME_PASSWORD = $RuntimePassword
+    $output = & $worker '--ensure-runtime-role'
+    if ($LASTEXITCODE -ne 0) { throw 'The worker could not create the runtime role cantera_app.' }
+    $runtimeConnection = ($output | Select-Object -Last 1).Trim()
+}
+finally {
+    $env:ConnectionStrings__Default = $previousConnection
+    $env:CANTERA_RUNTIME_PASSWORD = $previousRuntimePassword
+}
+
+if (-not $runtimeConnection -or -not $runtimeConnection.StartsWith('Host=')) {
+    throw 'The worker did not return the runtime connection string.'
+}
+
+Write-Host 'Runtime role cantera_app ready (NOSUPERUSER NOBYPASSRLS).' -ForegroundColor Green
+
 foreach ($directory in @($storage, $backups, (Split-Path $license -Parent), (Join-Path $publish 'certs'))) {
     New-Item -ItemType Directory -Force -Path $directory | Out-Null
 }
 
 $configuration = [ordered]@{
     AllowedHosts      = 'cantera.local;localhost'
-    ConnectionStrings = [ordered]@{ Default = $ConnectionString }
+    ConnectionStrings = [ordered]@{
+        Default = $runtimeConnection
+        Owner   = $ConnectionString
+    }
     Tls               = [ordered]@{
         Host                = 'cantera.local'
         Port                = $TlsPort

@@ -58,6 +58,7 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Service account | The service runs as a dedicated least-privilege account, not LocalSystem or root |
 | File permissions | Storage root writable only by the service account; not under the web root |
 | Database | Not exposed beyond localhost unless the client's DBA requires it, with its own credentials |
+| Database role | The API and the worker connect as `cantera_app`, `NOSUPERUSER NOBYPASSRLS`, so RLS is enforced on request traffic; the owner connection is read only by migrations and the administrative commands, and the installer creates the runtime role with a generated password |
 | Updates | The OS and PostgreSQL patch cadence is in the runbook; the application update is a versioned package (SYS-04) |
 
 ### 3.3 Application
@@ -114,7 +115,6 @@ Open on purpose, each with the date and the trigger that closes it.
 | G7 | No field-level encryption for candidate phone | A database read exposes phones | v1.1 if a client requires it |
 | G8 | No WAF or bot protection | The single-tenant install has no public surface; the hosted mode relies on the proxy | Hosted mode only, with the provider's WAF |
 | G9 | SMTP and IMAP secrets share the host with the application key | Root on the host reads both | Accepted for on-premise; hosted mode uses a managed secret store |
-| G10 | Installed hosts run the service as the database owner | The owner bypasses RLS even with FORCE, so an installed host loses the second isolation layer; the tenant predicate in the code still applies to almost every query, but it is not a boundary | `install.ps1` creates `cantera_app`, writes `ConnectionStrings:Owner` for migrations and runs the service as the runtime role, as the development stack and the e2e suite already do |
 
 ## 5. What this design does not protect against
 
