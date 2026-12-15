@@ -95,14 +95,14 @@ No se identificaron hallazgos críticos.
 | S-11 | 🟠 Medio | Disponibilidad | Saturación de CPU a 100 VUs; sin límites en endpoints autenticados; pool de conexiones al límite | P1 — corregido (límites+pool; búsqueda/WAF hosted en PERF/G8) |
 | S-12 | 🟠 Medio | Archivos | MIME de documentos confiado al cliente al guardar/descargar | P1 — corregido |
 | S-13 | 🟢 Bajo | Web | CSP permite `style-src 'unsafe-inline'` | P2 — corregido |
-| S-14 | 🟢 Bajo | Web | Ticket OIDC y enlace de portal viajan en query string | Aceptado/P2 |
+| S-14 | 🟢 Bajo | Web | Ticket OIDC y enlace de portal viajan en query string | P2 — corregido |
 | S-15 | 🟢 Bajo | Operación | Advertencia de DataProtection sin cifrado (no se encontró uso directo) | P2 — corregido |
 | S-16 | 🟢 Bajo | Cadena de suministro | Falta vigilancia automatizada periódica de vulnerabilidades en CI | P2 — corregido |
 | S-17 | 🟢 Bajo | Documentación | NFR-4.2 (Argon2 19 MiB/2) no coincide con implementación (64 MiB/3) | P2 — corregido |
 
 ### Estado de remediación (2026-12-15)
 
-Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la primera ola; S-17 se alineó al fijar los parámetros reales. La segunda ola cerró S-05, S-07, S-10 y S-12; la tercera cerró S-09 y S-11; la cuarta cerró los P2 abiertos (S-13, S-15 y S-16); la quinta cerró el residual G7 (teléfono y domicilio/contacto de emergencia cifrados); la sexta cerró G1 (escáner ClamAV opcional fail-closed) y G4 (digest diario firmado y encadenado fuera de la BD) y documentó la guía de proxy/WAF para hosted (G8, que sigue siendo requisito operativo del modo hospedado). S-14 queda aceptado por diseño y G5 se evaluó y se mantiene como requisito de volumen/destino cifrado. Cada fila tiene prueba o control automatizado.
+Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la primera ola; S-17 se alineó al fijar los parámetros reales. La segunda ola cerró S-05, S-07, S-10 y S-12; la tercera cerró S-09 y S-11; la cuarta cerró los P2 abiertos (S-13, S-15 y S-16); la quinta cerró el residual G7 (teléfono y domicilio/contacto de emergencia cifrados); la sexta cerró G1 (escáner ClamAV opcional fail-closed) y G4 (digest diario firmado y encadenado fuera de la BD) y documentó la guía de proxy/WAF para hosted (G8, que sigue siendo requisito operativo del modo hospedado). S-14 se cerró en la séptima ola (ticket OIDC y acceso del portal en el fragmento, borrados de la barra, con compatibilidad para enlaces legacy) y G5 se evaluó y se mantiene como requisito de volumen/destino cifrado. Cada fila tiene prueba o control automatizado.
 
 | ID | Cambio aplicado | Evidencia |
 | :--- | :--- | :--- |
@@ -125,6 +125,7 @@ Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la 
 | G7 | `candidate.phone` y los campos de domicilio/contacto de emergencia de `candidate_profile` se cifran con AES-GCM (`enc:v1:`) en las rutas de escritura; las vistas y la exportación descifran; las filas legacy en claro siguen leyéndose y se reescriben al siguiente guardado; `postal_code` pasa a `text` para el ciphertext; la auditoría ya no copia domicilio/ciudad/estado | `CandidatePiiAtRestTests`, `CandidateProfileTests`, `PortalRecordTests`, `ExportTests` |
 | G1 | `IUploadScanner` opcional: `ClamAvUploadScanner` habla `zINSTREAM` por TCP antes de escribir archivos y fotos; `FOUND`, timeout, conexión caída o error de protocolo rechazan con `FILE_REJECTED` sin escribir nada; se activa con `Antivirus:Enabled`, `Antivirus:Host`, `Antivirus:Port` (3310) y `Antivirus:TimeoutSeconds` (10) | `MalwareScanTests` (5), `StorageTests` |
 | G4 | `EfAuditDigestJob` escribe un JSON por tenant y día UTC cerrado en `<Storage:Root>/.audit-digests`, encadenado al digest anterior y firmado con HMAC-SHA-256 (`cantera-audit-digest-v1:`); recupera días perdidos en orden, es idempotente y no reescribe archivos; el worker lo ejecuta en cada pasada | `AuditDigestTests` (2), `AuditTests`, `AuditQueryTests` |
+| S-14 | El callback OIDC redirige con `#oidc_ticket`/`#oidc_error` y el enlace del portal usa `/portal#acceso=`; la SPA lee el fragmento y lo borra de la barra con `replaceState`; el enlace antiguo `?acceso=` sigue funcionando y también se borra | `OidcLoginTests`, `PortalAccessTests`, e2e `portal.spec.ts` (legacy) y `oidc.spec.ts` |
 
 **Residual de S-02:** G7 quedó cerrado; los dumps `pg_dump` siguen sin cifrado de producto (G5, evaluado y dejado al volumen/destino cifrado del cliente). El cifrado de archivos, salud y PII depende de respaldar la clave fuera del host.
 
@@ -329,7 +330,7 @@ Mitigaciones actuales: `X-Content-Type-Options: nosniff`, `Content-Disposition` 
 
 ### S-14 · Bajo · Ticket OIDC y enlace de portal en query string
 
-El callback OIDC redirige a `/?oidc_ticket=...` (ticket de un solo uso, 2 min) y el enlace de portal usa `?acceso=<GUID>` (segundo factor CURP, bloqueo, 30 días). `Referrer-Policy: no-referrer` y el logging JSON ayudan, pero pueden quedar en el historial del navegador o en logs de proxy. Aceptado por diseño (el comentario de `OidcEndpoints` dice que no viaja un token de sesión; el ticket no es sesión). Opcional P2: ticket en fragmento/POST; no registrar query strings completos en proxies.
+Antes, el callback OIDC redirigía a `/?oidc_ticket=...` (ticket de un solo uso, 2 min) y el enlace de portal usaba `?acceso=<GUID>` (segundo factor CURP, bloqueo, 30 días): viajaban en la query string y podían quedar en el historial del navegador o en logs de proxy. **Corregido (2026-12-15):** el callback redirige con `/#oidc_ticket=...` (y `/#oidc_error=...`) y el enlace del portal usa `/portal#acceso=...`; el fragmento no se envía al servidor, la SPA lo lee y lo borra de la barra con `replaceState`, y los enlaces legacy `?acceso=` siguen abriendo la pantalla (y también se borran). No viaja un token de sesión; el proxy no debe registrar query strings completos.
 
 ### S-15 · Bajo · DataProtection sin cifrado
 
@@ -385,7 +386,7 @@ Tomados de `docs/RIESGOS.md` y re-evaluados con el estado actual:
 
 ## 7. Respuestas concretas
 
-> Nota de estado: las respuestas de esta sección reflejan la foto del análisis al 2026-12-14 antes de la remediación. Para S-01–S-13, S-15–S-17, ver **Estado de remediación** en la sección 4.
+> Nota de estado: las respuestas de esta sección reflejan la foto del análisis al 2026-12-14 antes de la remediación. Para S-01–S-17, ver **Estado de remediación** en la sección 4.
 
 **¿Está listo para producción?**  
 Para una instalación **on-premise en LAN controlada**, la base es sólida y los NFR están medidos; yo exigiría antes de datos reales los P0: S-01 (cifrado de archivos o corrección/aceptación formal), S-02 (salud/PII en reposo), S-03 (owner fuera de la configuración del servicio) y S-04 (prohibir secretos por defecto en Producción), más S-06/S-08 para ciclo de sesión/contraseña. Para **hosted multi-tenant en Internet**, no lo recomendaría aún: faltan S-03/S-04, WAF/proxy (G8), rate limiting en endpoints autenticados y revisión de S-09.
@@ -445,7 +446,7 @@ T-145 (alta de servicios Windows en sesión elevada); certificado de performance
 ### P2 — endurecimiento
 
 - CSP sin `unsafe-inline` en estilos (S-13).
-- Ticket OIDC/portal fuera de query string si se puede (S-14).
+- Ticket OIDC/portal fuera de query string (S-14, corregido: fragmento y borrado de la barra con compatibilidad legacy).
 - Doble control admin (G3) y WAF/bot en hosted (G8); G1 (antivirus opcional) y G4 (digest diario firmado) cerrados.
 - Validar `DataProtection` en producción (S-15).
 - Certificado físico 4/8 y alta de servicios Windows elevada (T-145).

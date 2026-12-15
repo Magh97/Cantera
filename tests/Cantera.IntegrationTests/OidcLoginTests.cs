@@ -80,8 +80,9 @@ public sealed class OidcLoginTests : IClassFixture<PostgresFixture>
         Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
 
         var callbackLocation = callback.Headers.Location!.ToString();
-        Assert.StartsWith("/?oidc_ticket=", callbackLocation, StringComparison.Ordinal);
-        var ticket = Uri.UnescapeDataString(callbackLocation["/?oidc_ticket=".Length..]);
+        Assert.StartsWith("/#oidc_ticket=", callbackLocation, StringComparison.Ordinal);
+        Assert.DoesNotContain("?", callbackLocation, StringComparison.Ordinal);
+        var ticket = Uri.UnescapeDataString(callbackLocation["/#oidc_ticket=".Length..]);
 
         var exchange = await client.PostAsJsonAsync("/api/v1/auth/oidc/exchange", new { ticket });
         Assert.Equal(HttpStatusCode.OK, exchange.StatusCode);
@@ -103,7 +104,7 @@ public sealed class OidcLoginTests : IClassFixture<PostgresFixture>
         var stateReplay = await client.GetAsync(
             $"/api/v1/auth/oidc/callback?code=the-code&state={Uri.EscapeDataString(state)}");
         Assert.Equal(HttpStatusCode.Redirect, stateReplay.StatusCode);
-        Assert.Contains("oidc_error=OIDC_STATE_INVALID", stateReplay.Headers.Location!.ToString(), StringComparison.Ordinal);
+        Assert.Contains("#oidc_error=OIDC_STATE_INVALID", stateReplay.Headers.Location!.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -137,7 +138,7 @@ public sealed class OidcLoginTests : IClassFixture<PostgresFixture>
             $"/api/v1/auth/oidc/callback?code=the-code&state={Uri.EscapeDataString(state)}");
 
         Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
-        Assert.Contains("oidc_error=OIDC_ACCOUNT_NOT_FOUND", callback.Headers.Location!.ToString(), StringComparison.Ordinal);
+        Assert.Contains("#oidc_error=OIDC_ACCOUNT_NOT_FOUND", callback.Headers.Location!.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -184,7 +185,7 @@ public sealed class OidcLoginTests : IClassFixture<PostgresFixture>
             var callback = await client.GetAsync(
                 $"/api/v1/auth/oidc/callback?code=the-code&state={Uri.EscapeDataString(state)}");
             var ticket = Uri.UnescapeDataString(
-                callback.Headers.Location!.ToString()["/?oidc_ticket=".Length..]);
+                callback.Headers.Location!.ToString()["/#oidc_ticket=".Length..]);
 
             var exchange = await client.PostAsJsonAsync("/api/v1/auth/oidc/exchange", new { ticket });
             Assert.Equal(HttpStatusCode.OK, exchange.StatusCode);

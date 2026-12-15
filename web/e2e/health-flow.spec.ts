@@ -85,7 +85,7 @@ test('the candidate answers, the rule opens a procedure and RH attends it from t
 
   await prepareQuestionnaire(request, authorization, suffix)
 
-  await page.goto(`/portal?acceso=${setup.accessId}`)
+  await page.goto(`/portal#acceso=${setup.accessId}`)
   await page.getByLabel('CURP').fill(curp)
   await page.getByRole('button', { name: 'Entrar al portal' }).click()
 

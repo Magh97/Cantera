@@ -93,6 +93,18 @@ function describe(failure: ApiFailure): string {
 
 type Phase = 'credentials' | 'code' | 'enroll' | 'invitation'
 
+// S-14. The directory callback leaves the one-time ticket (or an error code) in the fragment so
+// it never reaches the server; the query fallback keeps an older callback working.
+function urlSecret(name: string): string | null {
+  const fromHash = new URLSearchParams(window.location.hash.replace(/^#/, '')).get(name)
+
+  if (fromHash !== null) {
+    return fromHash
+  }
+
+  return new URLSearchParams(window.location.search).get(name)
+}
+
 export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -104,11 +116,9 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
   const [ticket, setTicket] = useState('')
   const [enrollment, setEnrollment] = useState<MfaEnrollment | null>(null)
   const [code, setCode] = useState('')
-  const [submitting, setSubmitting] = useState(
-    () => new URLSearchParams(window.location.search).has('oidc_ticket'),
-  )
+  const [submitting, setSubmitting] = useState(() => urlSecret('oidc_ticket') !== null)
   const [failure, setFailure] = useState<ApiFailure | null>(() => {
-    const error = new URLSearchParams(window.location.search).get('oidc_error')
+    const error = urlSecret('oidc_error')
 
     return error
       ? new ApiFailure({ code: error, message: '', correlationId: '' })
@@ -134,12 +144,11 @@ export function Login({ onSignedIn }: { onSignedIn: (profile: Profile) => void }
     }
   }, [])
 
-  // The directory returns with a one-time ticket (or an error code) in the URL. The ticket is
+  // The directory returns with a one-time ticket (or an error code) in the fragment. The ticket is
   // exchanged here and removed from the address bar before anything else can read it.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const ticket = params.get('oidc_ticket')
-    const error = params.get('oidc_error')
+    const ticket = urlSecret('oidc_ticket')
+    const error = urlSecret('oidc_error')
 
     if (!ticket && !error) {
       return

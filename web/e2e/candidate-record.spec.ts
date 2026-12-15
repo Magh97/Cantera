@@ -116,7 +116,7 @@ test('the expediente tab shows the masked profile, reviews a document and resend
       json: {
         candidateId,
         accessId: '66666666-6666-6666-6666-666666666666',
-        link: 'https://localhost/portal?acceso=66666666-6666-6666-6666-666666666666',
+        link: 'https://localhost/portal#acceso=66666666-6666-6666-6666-666666666666',
         expiresAt: '2027-01-01T00:00:00Z',
         emailSent: false,
         recipient: 'lucia@example.test',
@@ -139,5 +139,5 @@ test('the expediente tab shows the masked profile, reviews a document and resend
   await expect.poll(() => reviewed).toBe(true)
 
   await page.getByRole('button', { name: 'Reenviar acceso' }).click()
-  await expect(page.getByText(/portal\?acceso=/)).toBeVisible()
+  await expect(page.getByText(/portal#acceso=/)).toBeVisible()
 })

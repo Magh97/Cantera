@@ -42,7 +42,8 @@ public sealed class PortalAccessTests : IClassFixture<PostgresFixture>
         Assert.Equal(HttpStatusCode.OK, issued.StatusCode);
 
         var first = await issued.Content.ReadFromJsonAsync<AccessBody>(CancellationToken.None);
-        Assert.Contains("/portal?acceso=", first!.Link);
+        Assert.Contains("/portal#acceso=", first!.Link);
+        Assert.DoesNotContain("?", first.Link, StringComparison.Ordinal);
         Assert.Contains(first.AccessId.ToString("D"), first.Link);
         Assert.False(first.EmailSent);
         Assert.EndsWith("@example.test", first.Recipient, StringComparison.Ordinal);

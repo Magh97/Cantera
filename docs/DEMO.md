@@ -112,8 +112,8 @@ The demo portal links are stable across refreshes:
 
 | Candidate | Access | CURP for the first access | Birth date |
 | :--- | :--- | :--- | :--- |
-| Lucía Mena | `http://demo.localhost:5173/portal?acceso=d2000000-0000-4000-8000-000000000001` | `MEML900515MDFNNN09` | 1990-05-15 |
-| Diego Castro | `http://demo.localhost:5173/portal?acceso=d2000000-0000-4000-8000-000000000002` | `CADI920810HDFSTR07` | 1992-08-10 |
+| Lucía Mena | `http://demo.localhost:5173/portal#acceso=d2000000-0000-4000-8000-000000000001` | `MEML900515MDFNNN09` | 1990-05-15 |
+| Diego Castro | `http://demo.localhost:5173/portal#acceso=d2000000-0000-4000-8000-000000000002` | `CADI920810HDFSTR07` | 1992-08-10 |
 
 Use the same host the demo is opened on (`demo.localhost:5173` or `127.0.0.1:5173`). The seed does
 not store encrypted profile data; the first access enrols the CURP and the candidate saves the

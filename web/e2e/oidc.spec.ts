@@ -140,6 +140,7 @@ test('the directory is configured in settings and signs in through the stub issu
     await page.getByRole('button', { name: 'Acceso con el directorio' }).click()
     await expect(page.getByRole('navigation', { name: 'Áreas' })).toBeVisible()
     await expect(page.getByText(email)).toBeVisible()
+    await expect(page).not.toHaveURL(/oidc_ticket=/)
   } finally {
     // The configuration points at a stub that dies with this spec; clearing it in a finally keeps
     // the other specs' login form unambiguous even when this flow fails.

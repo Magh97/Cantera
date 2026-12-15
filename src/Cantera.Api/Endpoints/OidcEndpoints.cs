@@ -59,13 +59,16 @@ public static class OidcEndpoints
                 try
                 {
                     var ticket = await handler.HandleAsync(code, state, cancellationToken);
-                    return Results.Redirect($"/?oidc_ticket={Uri.EscapeDataString(ticket)}");
+
+                    // S-14. The ticket travels in the fragment: the browser never sends it to the
+                    // server or proxy request logs, and the login screen strips it from the bar.
+                    return Results.Redirect($"/#oidc_ticket={Uri.EscapeDataString(ticket)}");
                 }
                 catch (DomainException failure)
                 {
                     // The browser is the client: an error code in the URL is what the login screen
                     // can show, and no provider detail travels in it.
-                    return Results.Redirect($"/?oidc_error={Uri.EscapeDataString(failure.Code)}");
+                    return Results.Redirect($"/#oidc_error={Uri.EscapeDataString(failure.Code)}");
                 }
             })
             .WithName("auth.oidc.callback")

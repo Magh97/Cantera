@@ -68,6 +68,7 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Authentication | Argon2id (64 MiB, 3 iterations), 12 to 128 character passwords, uniform error, lockout with a fixed window | IAM-01, IAM-02 |
 | Session | 8 h access token whose refresh family must still be live on every request (S-06: logout, reset and password change revoke it at once); single-use refresh; family revocation on replay; a temporary password only reaches the profile, sign-out, MFA enrollment and the password change (S-08) | IAM-07 |
 | Portal session | Portal token signed with the access id of its link; reissuing the link, expiring or locking the identity stops the old token at once (S-06) | V2-013 |
+| URL secrets | S-14. The OIDC callback ticket/error and the portal access id travel in the URL fragment (`#`), which the browser never sends to the server or reverse-proxy request logs; the SPA reads them and strips them from the address bar. Legacy `?acceso=` links remain accepted and stripped the same way | IAM-08, V2-021 |
 | MFA | TOTP code accepted once per time step (the account remembers the last accepted step); the challenge ticket is single-use by its `jti`; a replayed code or challenge is refused (S-07) | IAM-09 |
 | Authorization | Endpoint metadata resolved against the permission matrix; an inventory test fails on a route without a role | IAM-05 |
 | Tenancy | Session-derived tenant, `set local`, RLS | TEN-04 |

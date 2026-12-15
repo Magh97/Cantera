@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useNavigate, useSearchParams } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router'
 import { ApiFailure } from '../../api/client'
 import {
   clearPortalSession,
@@ -93,13 +93,33 @@ function describe(failure: ApiFailure): string {
   }
 }
 
+// S-14. New links carry the access id in the fragment, so it never reaches server or proxy logs;
+// the query fallback keeps a link issued before the change working.
+function accessFromUrl(): string {
+  const fromHash = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('acceso')
+
+  if (fromHash !== null) {
+    return fromHash
+  }
+
+  return new URLSearchParams(window.location.search).get('acceso') ?? ''
+}
+
 function PortalAccess() {
   const navigate = useNavigate()
-  const [params] = useSearchParams()
-  const [accessId, setAccessId] = useState(() => params.get('acceso') ?? '')
+  const [accessId, setAccessId] = useState(() => accessFromUrl())
   const [curp, setCurp] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [failure, setFailure] = useState<ApiFailure | null>(null)
+
+  useEffect(() => {
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const query = new URLSearchParams(window.location.search)
+
+    if (hash.has('acceso') || query.has('acceso')) {
+      window.history.replaceState(window.history.state, '', window.location.pathname)
+    }
+  }, [])
 
   useEffect(() => {
     if (portalToken()) {

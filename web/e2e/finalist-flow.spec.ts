@@ -122,7 +122,7 @@ async function publishHealthQuestionnaire(
 
 /** The record half the checklist asks for: profile, document and health. */
 async function completePortalRecord(page: Page, accessId: string, documentTypeName: string) {
-  await page.goto(`/portal?acceso=${accessId}`)
+  await page.goto(`/portal#acceso=${accessId}`)
   await page.getByLabel('CURP').fill(curp)
   await page.getByRole('button', { name: 'Entrar al portal' }).click()
   await expect(page.getByRole('heading', { name: /Hola, Persona Portal/ })).toBeVisible()

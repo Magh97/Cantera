@@ -59,7 +59,7 @@ flowchart LR
 | API contract | 236 operations, specified before implementation |
 | Decision records | 9 |
 | Backend suite | 527 cases: 441 integration, 84 unit, 2 contract |
-| Browser suite | 55 cases in Chromium, Chrome, Firefox and WebKit |
+| Browser suite | 56 cases in Chromium, Chrome, Firefox and WebKit |
 | Marketing site | `landing/`, React 19 + TypeScript + Vite, bilingual, no CMS |
 | Demo | dedicated `demo` tenant, curated seed, daily container refresh |
 | `0.0.1`–`1.2.0` baseline | 145 tasks · 836 h |
@@ -135,7 +135,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\test-integration.ps1
 # The same run with the coverage ratchet (Application 81.0 %, Domain 80.0 %)
 powershell -ExecutionPolicy Bypass -File .\scripts\test-integration.ps1 -Coverage
 
-# Browser: 55 cases in each engine
+# Browser: 56 cases in each engine
 powershell -ExecutionPolicy Bypass -File .\scripts\e2e.ps1
 powershell -ExecutionPolicy Bypass -File .\scripts\e2e.ps1 -Project chrome
 powershell -ExecutionPolicy Bypass -File .\scripts\e2e.ps1 -Project firefox

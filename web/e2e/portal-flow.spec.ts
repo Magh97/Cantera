@@ -20,7 +20,7 @@ const onePixelPng = Buffer.from(
   'base64',
 )
 async function signInPortal(page: Page, accessId: string) {
-  await page.goto(`/portal?acceso=${accessId}`)
+  await page.goto(`/portal#acceso=${accessId}`)
   await expect(page.getByRole('heading', { name: 'Acceso al portal' })).toBeVisible()
   await page.getByLabel('CURP').fill(curp)
   await page.getByRole('button', { name: 'Entrar al portal' }).click()

@@ -1,11 +1,11 @@
 using System.Globalization;
 using Cantera.Application.Abstractions;
+using Cantera.Application.Candidates;
 using Cantera.Application.Notifications;
 using Cantera.Domain.Notifications;
 using Cantera.Domain.Requests;
 using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 
 namespace Cantera.Infrastructure.Notifications;
 
@@ -17,7 +17,7 @@ namespace Cantera.Infrastructure.Notifications;
 public sealed class EfNotificationValues(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
-    IConfiguration configuration) : INotificationValues
+    IPortalAccessLink portalLinks) : INotificationValues
 {
     public async Task<IReadOnlyDictionary<string, string>> ResolveAsync(
         NotificationLog row, CancellationToken cancellationToken)
@@ -397,9 +397,7 @@ public sealed class EfNotificationValues(
 
         if (identity is not null)
         {
-            var root = configuration["App:PublicUrl"];
-            var baseUrl = string.IsNullOrWhiteSpace(root) ? "https://localhost" : root.TrimEnd('/');
-            values["enlace"] = $"{baseUrl}/portal?acceso={identity.AccessId:D}";
+            values["enlace"] = portalLinks.ForAccess(identity.AccessId);
         }
     }
 

@@ -8,10 +8,11 @@ import { expect, test } from '@playwright/test'
 test('the portal asks for the access and the CURP and refuses an invalid pair uniformly', async ({ page }) => {
   const accessId = '00000000-0000-0000-0000-000000000000'
 
-  await page.goto(`/portal?acceso=${accessId}`)
+  await page.goto(`/portal#acceso=${accessId}`)
 
   await expect(page.getByRole('heading', { name: 'Acceso al portal' })).toBeVisible()
   await expect(page.getByLabel('Identificador de acceso')).toHaveValue(accessId)
+  await expect(page).not.toHaveURL(/acceso=/)
   await expect(page.getByRole('navigation', { name: 'Áreas' })).toHaveCount(0)
 
   await page.getByLabel('CURP').fill('GALM900515HDFRZSA1')
@@ -27,4 +28,14 @@ test('the expedition without a token returns to the access sheet', async ({ page
 
   await expect(page.getByRole('heading', { name: 'Acceso al portal' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Áreas' })).toHaveCount(0)
+})
+
+test('a legacy query link still prefills the access sheet and is stripped from the bar', async ({ page }) => {
+  const accessId = '11111111-1111-1111-1111-111111111111'
+
+  await page.goto(`/portal?acceso=${accessId}`)
+
+  await expect(page.getByRole('heading', { name: 'Acceso al portal' })).toBeVisible()
+  await expect(page.getByLabel('Identificador de acceso')).toHaveValue(accessId)
+  await expect(page).not.toHaveURL(/acceso=/)
 })
