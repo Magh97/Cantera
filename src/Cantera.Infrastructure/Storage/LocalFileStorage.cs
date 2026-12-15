@@ -18,16 +18,19 @@ public sealed class LocalFileStorage : IStorage
     private readonly ICurrentTenant? _tenant;
     private readonly IStorageQuota? _quota;
     private readonly IFileCipher? _cipher;
+    private readonly IUploadScanner _scanner;
 
     public LocalFileStorage(
         string? root,
         ICurrentTenant? tenant = null,
         IStorageQuota? quota = null,
-        IFileCipher? cipher = null)
+        IFileCipher? cipher = null,
+        IUploadScanner? scanner = null)
     {
         _tenant = tenant;
         _quota = quota;
         _cipher = cipher;
+        _scanner = scanner ?? new NoOpUploadScanner();
         _root = Path.GetFullPath(
             string.IsNullOrWhiteSpace(root)
                 ? Path.Combine(AppContext.BaseDirectory, "storage")
@@ -49,6 +52,9 @@ public sealed class LocalFileStorage : IStorage
         var detectedMime = FileRules.Validate(originalName, bytes);
         _ = mime;
 
+        // G1. A configured scanner runs before any byte reaches the disk.
+        await _scanner.ScanAsync(bytes, originalName, cancellationToken);
+
         return await WriteAsync(bytes, originalName, detectedMime, cancellationToken);
     }
 
@@ -59,6 +65,8 @@ public sealed class LocalFileStorage : IStorage
     {
         var bytes = await ReadWithinLimitAsync(content, PhotoRules.MaxBytes, cancellationToken);
         var mime = PhotoRules.Validate(bytes);
+
+        await _scanner.ScanAsync(bytes, originalName, cancellationToken);
 
         return await WriteAsync(bytes, originalName, mime, cancellationToken);
     }

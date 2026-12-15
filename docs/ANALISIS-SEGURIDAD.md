@@ -22,7 +22,7 @@ Los riesgos más importantes no son de autenticación básica, sino de **protecc
 | 🟡 | Portal del candidato | Separación de tokens correcta; hash de CURP sin pepper y tokens sin revocación al reemitir/enlazar |
 | 🟡 | MFA | TOTP correcto, pero sin protección contra reuso de código/challenge |
 | 🟡 | Disponibilidad | 100 VUs saturan 4 vCPU; sin rate limit en endpoints autenticados; pool de conexiones al límite bajo estrés |
-| 🟢 | Integridad de decisiones | Auditoría append-only y contratos con hash; sin encadenamiento (G4 aceptado) |
+| 🟢 | Integridad de decisiones | Auditoría append-only y contratos con hash; digest diario firmado y encadenado fuera de BD (G4 cerrado) |
 | 🟢 | Cadena de suministro | Sin vulnerabilidades conocidas; lockfiles; falta vigilancia automatizada periódica en CI |
 
 **Veredicto rápido:** apto para una instalación on-premise en LAN controlada con los hallazgos P0/P1 corregidos; **no recomendaría exponerlo a Internet en modo hospedado** sin cerrar primero los altos, añadir WAF/proxy y revisar el cumplimiento legal de datos de salud.
@@ -59,8 +59,8 @@ Los riesgos más importantes no son de autenticación básica, sino de **protecc
 - **Autorización:** cada endpoint declara guard; el test de inventario falla si una ruta no tiene regla; los roles se leen de BD en cada petición (un rol retirado surte efecto inmediato); `Active` se comprueba en cada petición; tickets de MFA con `scope` separado del token de sesión; tokens de portal con audiencia propia que no sirven como token interno y viceversa.
 - **Cabeceras y navegador:** CSP, HSTS (fuera de desarrollo y sobre HTTPS), `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, Permissions-Policy; sin `innerHTML`/`dangerouslySetInnerHTML` en la SPA; sin CORS abierto; compresión con nota de BREACH razonada.
 - **Cifrado de secretos e identificadores:** `AesSecretProtector` con AES-256-GCM, nonce aleatorio, tag y rotación dual (`Secrets:Key` + `Secrets:PreviousKeys`); CURP y NSS cifrados en `candidate_profile`; secretos SMTP/IMAP/OIDC y secreto TOTP cifrados; máscaras en respuestas y pruebas de no filtrar CURP a logs.
-- **Archivos:** límite 15 MB (5 MB foto), extensión permitida + validación de bytes mágicos, rechazo de ejecutables, archivos cifrados de contraseña, detección de MIME por cabecera en fotos, cuota por tenant, deduplicación por hash, almacenamiento fuera del web root, resolución de rutas con guarda contra path traversal, `Content-Disposition` de descarga.
-- **Auditoría y salud:** `audit_log` con triggers que rechazan UPDATE/DELETE/TRUNCATE; logs de salud con triggers append-only; exportación y acceso a salud restringidos a Gerente de RH/Administrador con bitácora de accesos.
+- **Archivos:** límite 15 MB (5 MB foto), extensión permitida + validación de bytes mágicos, rechazo de ejecutables, archivos cifrados de contraseña, detección de MIME por cabecera en fotos, cuota por tenant, deduplicación por hash, almacenamiento fuera del web root, resolución de rutas con guarda contra path traversal, `Content-Disposition` de descarga, escáner ClamAV opcional fail-closed (G1).
+- **Auditoría y salud:** `audit_log` con triggers que rechazan UPDATE/DELETE/TRUNCATE; logs de salud con triggers append-only; exportación y acceso a salud restringidos a Gerente de RH/Administrador con bitácora de accesos; el worker escribe un digest diario firmado y encadenado fuera de la BD (G4).
 - **Portal:** acceso por GUID + CURP, comparación en tiempo constante, formato CURP validado, bloqueo tras 5 intentos, error uniforme, sin CURP en respuestas ni en enlaces de correo, token de portal de 12 h sin acceso a la API interna.
 - **Operación:** TLS 1.2/1.3 forzado en Kestrel (sin fallback HTTP en Producción), `SCHEMA_AHEAD`, backups con `pg_dump` sin exponer la contraseña en argumentos, rollback probado contra 1.1.0, health probes, logs JSON con correlation ID y sin stack traces en respuestas.
 - **Pruebas de seguridad existentes:** `TenantIsolationTests`, `TenantDeploymentIsolationTests`, `PortalSecurityTests`, `PortalSessionTests`, `RequestSecurityTests`, `HealthSecurityTests`, `SecurityHeadersTests`, `SensitiveDataTests`, `MfaTests`, `OidcLoginTests`, `CandidatePortalIdentityTests`, `RlsCoverageTests`, más e2e de login, MFA, OIDC real, portal, axe.
@@ -100,9 +100,9 @@ No se identificaron hallazgos críticos.
 | S-16 | 🟢 Bajo | Cadena de suministro | Falta vigilancia automatizada periódica de vulnerabilidades en CI | P2 — corregido |
 | S-17 | 🟢 Bajo | Documentación | NFR-4.2 (Argon2 19 MiB/2) no coincide con implementación (64 MiB/3) | P2 — corregido |
 
-### Estado de remediación (2026-12-14)
+### Estado de remediación (2026-12-15)
 
-Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la primera ola; S-17 se alineó al fijar los parámetros reales. La segunda ola cerró S-05, S-07, S-10 y S-12; la tercera cerró S-09 y S-11; la cuarta cerró los P2 abiertos (S-13, S-15 y S-16); la quinta cerró el residual G7 (teléfono y domicilio/contacto de emergencia cifrados). S-14 queda aceptado por diseño y G5 se evaluó y se mantiene como requisito de volumen/destino cifrado. Cada fila tiene prueba o control automatizado.
+Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la primera ola; S-17 se alineó al fijar los parámetros reales. La segunda ola cerró S-05, S-07, S-10 y S-12; la tercera cerró S-09 y S-11; la cuarta cerró los P2 abiertos (S-13, S-15 y S-16); la quinta cerró el residual G7 (teléfono y domicilio/contacto de emergencia cifrados); la sexta cerró G1 (escáner ClamAV opcional fail-closed) y G4 (digest diario firmado y encadenado fuera de la BD) y documentó la guía de proxy/WAF para hosted (G8, que sigue siendo requisito operativo del modo hospedado). S-14 queda aceptado por diseño y G5 se evaluó y se mantiene como requisito de volumen/destino cifrado. Cada fila tiene prueba o control automatizado.
 
 | ID | Cambio aplicado | Evidencia |
 | :--- | :--- | :--- |
@@ -123,6 +123,8 @@ Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la 
 | S-15 | Claves de DataProtection persistentes en `<Storage:Root>/.dataprotection` y envueltas con el certificado TLS RSA (`ProtectKeysWithCertificate`); sin warnings de claves efímeras/sin cifrar en el arranque | e2e con certificado (log de API sin advertencias) |
 | S-16 | `.github/dependabot.yml` semanal para NuGet, npm (`web`, `landing`) y GitHub Actions; auditoría bloqueante en `build.yml` (`dotnet list --vulnerable --include-transitive`, `npm audit --omit=dev --audit-level=high`) y workflow semanal `dependency-audit.yml` | CI + auditoría local 0 vulnerabilidades |
 | G7 | `candidate.phone` y los campos de domicilio/contacto de emergencia de `candidate_profile` se cifran con AES-GCM (`enc:v1:`) en las rutas de escritura; las vistas y la exportación descifran; las filas legacy en claro siguen leyéndose y se reescriben al siguiente guardado; `postal_code` pasa a `text` para el ciphertext; la auditoría ya no copia domicilio/ciudad/estado | `CandidatePiiAtRestTests`, `CandidateProfileTests`, `PortalRecordTests`, `ExportTests` |
+| G1 | `IUploadScanner` opcional: `ClamAvUploadScanner` habla `zINSTREAM` por TCP antes de escribir archivos y fotos; `FOUND`, timeout, conexión caída o error de protocolo rechazan con `FILE_REJECTED` sin escribir nada; se activa con `Antivirus:Enabled`, `Antivirus:Host`, `Antivirus:Port` (3310) y `Antivirus:TimeoutSeconds` (10) | `MalwareScanTests` (5), `StorageTests` |
+| G4 | `EfAuditDigestJob` escribe un JSON por tenant y día UTC cerrado en `<Storage:Root>/.audit-digests`, encadenado al digest anterior y firmado con HMAC-SHA-256 (`cantera-audit-digest-v1:`); recupera días perdidos en orden, es idempotente y no reescribe archivos; el worker lo ejecuta en cada pasada | `AuditDigestTests` (2), `AuditTests`, `AuditQueryTests` |
 
 **Residual de S-02:** G7 quedó cerrado; los dumps `pg_dump` siguen sin cifrado de producto (G5, evaluado y dejado al volumen/destino cifrado del cliente). El cifrado de archivos, salud y PII depende de respaldar la clave fuera del host.
 
@@ -317,7 +319,7 @@ Mitigaciones actuales: `X-Content-Type-Options: nosniff`, `Content-Disposition` 
 **Solución recomendada (P1).**
 - Hacer que `FileRules.Validate` devuelva el MIME detectado (`application/pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document`, `application/vnd.oasis.opendocument.text`) y guardar ese valor; ignorar el `Content-Type` del cliente.
 - Forzar `Content-Disposition: attachment` para documentos y mantener `nosniff`; prueba de que un PDF subido como `text/html` se sirve como PDF.
-- G1 (malware) sigue abierto: valorar antivirus/ClamAV opcional para clientes que lo exijan.
+- G1 cerrado (2026-12-15): el producto incluye escáner ClamAV opcional por INSTREAM, fail-closed, activable con `Antivirus:Enabled`; ver `MalwareScanTests`.
 
 ---
 
@@ -347,14 +349,14 @@ Al corte: 0 vulnerabilidades en NuGet (8 proyectos) y npm (web + landing). Exist
 
 | ID | Gap | Estado | Comentario del análisis |
 | :--- | :--- | :--- | :--- |
-| G1 | Sin antivirus en archivos | Abierto | Aceptable para LAN; para hosted o clientes con requisito, implementar ClamAV opcional. Combinar con S-12. |
+| G1 | Sin antivirus en archivos | **Cerrado (2026-12-15)** | Escáner ClamAV opcional por INSTREAM antes de escribir (`Antivirus:Enabled`), fail-closed ante infección, timeout o error; pruebas en `MalwareScanTests`. |
 | G2 | Sin token binding/DPoP | Aceptado | S-06 cerrado: el access token muere al revocar su familia; sigue sin atarse a IP/cliente. |
 | G3 | Sin doble control administrativo | Abierto | Un admin puede desactivar/borrar; añadir aprobación de segundo admin para acciones destructivas si >50 usuarios. |
-| G4 | Auditoría append-only sin hash-chain | Abierto | Un DBA puede borrar la tabla completa; añadir digest diario firmado fuera de BD. |
-| G5 | Cifrado de backups depende del cliente | Abierto | Los archivos viajan cifrados (S-01), pero el `pg_dump` lleva salud y PII legibles y la clave vive en el host; el disco/backup cifrado sigue siendo requisito contractual. |
+| G4 | Auditoría append-only sin hash-chain | **Cerrado (2026-12-15)** | El worker escribe un digest diario firmado (HMAC con el key ring) y encadenado bajo `<Storage:Root>/.audit-digests`, con recuperación de días perdidos; `AuditDigestTests`. |
+| G5 | Cifrado de backups depende del cliente | Evaluado / requisito del cliente | Cifrar el dump en producto se evaluó y se dejó fuera para no romper `pg_restore` ni duplicar la gestión de claves; el `pg_dump` aún lleva nombres, correos, datos de negocio y PII legacy sin reescribir, así que el destino/volumen cifrado sigue siendo requisito contractual. |
 | G6 | Licencia offline burlable | Aceptado | Control comercial, no de seguridad (ADR-0005). La clave privada del vendor no está en el repo. |
 | G7 | Sin cifrado de campo para teléfono | **Cerrado (2026-12-15)** | S-02 cifra salud; la ola 5 cifra `candidate.phone` y domicilio/contacto de emergencia con lectura legacy y reescritura al guardar. |
-| G8 | Sin WAF/bot protection | Abierto (hosted) | Necesario en modo hospedado; el on-premise LAN no tiene superficie pública. |
+| G8 | Sin WAF/bot protection | Abierto (hosted) | Necesario en modo hospedado; guía de reverse proxy/WAF y cabeceras en `OPERATIONS.md` §2.5; el on-premise LAN no tiene superficie pública. |
 | G9 | Secretos SMTP/IMAP comparten host con la clave de aplicación | Aceptado | S-03 sacó la credencial de owner de la configuración del servicio; el owner sigue en el host para mantenimiento y el backup en archivo 600. |
 | — | G10 (servicio como owner) | **Cerrado** | `cantera_app` en dev/e2e/Compose/instaladores; verificado en WSL y paquete win-x64. |
 
@@ -372,7 +374,7 @@ Tomados de `docs/RIESGOS.md` y re-evaluados con el estado actual:
 | R-09 Privacidad/retención mal implementados | B×A | Consentimiento, barrido y borrado existen y están probados; los huecos de cifrado en reposo (S-01/S-02) y de backups (G5) elevan el riesgo legal. Revisión legal externa antes de la primera venta. |
 | R-13 Soporte on-premise consume tiempo | A×M | Instaladores, probes, exportación de diagnóstico, rollback ensayado (8.3 s) y cobertura/ratchet ayudan. Falta el alta de servicios Windows elevada (T-145). |
 | R-07 Instalación falla | A×M | Instalador verificado con `-NoServices`; falta ensayo elevado de servicios Windows; documentar `KnownProxies`/TLS/centro de datos. |
-| R-05 Formatos de CV rompen ingesta | A×M | Validación por contenido y cola visible; sin antivirus (G1); monitorear `unrouted`. |
+| R-05 Formatos de CV rompen ingesta | A×M | Validación por contenido y cola visible; antivirus opcional fail-closed (G1); monitorear `unrouted`. |
 | R-04 Firma electrónica legal | M×A | Puerto `IContractSignatureProvider` listo; integración es proyecto aparte. |
 | R-03 Buzón exige OAuth | A×M | IMAP con contraseña de aplicación; documentar variante OAuth si el cliente la exige. |
 | R-10 Documentación incompleta | M×A | Docs gates en CI; este informe añade el análisis de seguridad. |
@@ -444,7 +446,7 @@ T-145 (alta de servicios Windows en sesión elevada); certificado de performance
 
 - CSP sin `unsafe-inline` en estilos (S-13).
 - Ticket OIDC/portal fuera de query string si se puede (S-14).
-- Auditoría hash-chained/digest externo (G4), doble control admin (G3), antivirus opcional (G1), WAF/bot (G8 para hosted).
+- Doble control admin (G3) y WAF/bot en hosted (G8); G1 (antivirus opcional) y G4 (digest diario firmado) cerrados.
 - Validar `DataProtection` en producción (S-15).
 - Certificado físico 4/8 y alta de servicios Windows elevada (T-145).
 

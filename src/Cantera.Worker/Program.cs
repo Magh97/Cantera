@@ -147,6 +147,8 @@ static async Task RunWorkerAsync(string slug)
                 .RunAsync(stopping.Token);
             var aged = await scope.ServiceProvider.GetRequiredService<Cantera.Application.Reports.IAgingAlertsJob>()
                 .RunAsync(stopping.Token);
+            var digest = await scope.ServiceProvider.GetRequiredService<Cantera.Application.Audit.IAuditDigestJob>()
+                .RunAsync(stopping.Token);
             var processed = await outbox.DispatchAsync(stopping.Token);
 
             if (expired > 0 && logger.IsEnabled(LogLevel.Information))
@@ -182,6 +184,14 @@ static async Task RunWorkerAsync(string slug)
             if (aged > 0 && logger.IsEnabled(LogLevel.Information))
             {
                 logger.LogInformation("Alerted {Count} overdue application(s).", aged);
+            }
+
+            if (digest.Created && logger.IsEnabled(LogLevel.Information))
+            {
+                logger.LogInformation(
+                    "Wrote signed audit digest for {Date} with {Count} entry(ies).",
+                    digest.Date,
+                    digest.EntryCount);
             }
         }
         catch (OperationCanceledException)

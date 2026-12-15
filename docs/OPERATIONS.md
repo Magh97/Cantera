@@ -74,6 +74,8 @@ The connection string above is the owner and is only passed through the worker e
 
 **Encryption keys.** File bytes (S-01), health text/numbers/notes (S-02) and candidate phone/address/emergency contact (G7) are encrypted with the key ring from `Secrets:Key` or `Auth:SigningKey` plus `Secrets:PreviousKeys`. Back that key up outside the host database/backup media: losing it makes stored files and protected rows unreadable. Rows written before each encryption change stay readable and are rewritten on the next write; rotating the key is described in [`SECURITY.md`](SECURITY.md) §3.4.
 
+**Antivirus scan (G1, optional).** Uploads are scanned by ClamAV before any byte reaches the storage root when `Antivirus:Enabled=true`; set `Antivirus:Host` (mandatory in that mode), `Antivirus:Port` (default 3310) and `Antivirus:TimeoutSeconds` (default 10). The scanner speaks the clamd `zINSTREAM` protocol over TCP. An infected file (`FOUND`), an unreachable or timed-out daemon, or any answer that is not `OK` refuses the upload with `FILE_REJECTED` and writes nothing (fail-closed), so monitor clamd availability before enabling it. It is off by default; enable it for hosted deployments or clients whose security policy requires antivirus.
+
 The Linux API unit grants `CAP_NET_BIND_SERVICE` (the only capability it needs) because the service account is unprivileged and the product answers on 443. The rehearsal ran on a clean Ubuntu 22.04 sandbox as root, with PostgreSQL reachable and the package extracted: the installer took **5.1 s** from the extracted package to both units active on an empty database, applying the 49 migrations on the way. The worker unit stayed `activating` while the API was stopped and became `active` ten seconds after the API was started, the backup timer appeared in `systemctl list-timers`, and provisioning the tenant with the packaged worker left `/health/version` answering the manifest version. That is the elevated install T-139 asked for; the 60-minute target still includes the PostgreSQL install and the certificate issuance, which the rehearsal took as given.
 
 Then provision the tenant with the packaged worker (step 6), sign in and activate the licence from Administración. The ten steps fit the 60-minute target excluding the PostgreSQL install and the certificate issuance.
@@ -142,6 +144,8 @@ Set `Hosts:BaseDomain` (`cantera.example`) and the host decides the tenant: `acm
 
 When a reverse proxy terminates TLS or rewrites the host, it must send `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`. The API trusts them only from the addresses in `ForwardedHeaders:KnownProxies`; loopback is trusted by default, so a proxy on the same host needs no configuration, and a container gateway or remote proxy must be listed. A direct client cannot spoof the tenant host with a header, and the proxy must set, not append, the client address so a caller cannot choose its own rate-limit bucket. `AllowedHosts` still has to admit the host that reaches Kestrel, which standard proxies preserve.
 
+**Reverse proxy and WAF (G8).** Hosted mode is exposed to the Internet and the product does not include a WAF or bot protection; the provider must put a reverse proxy with WAF in front and never publish Kestrel directly. Terminate TLS at the proxy or keep Kestrel TLS behind it, forward only to the app's port on the private network, and preserve `Host`. Set `ForwardedHeaders:KnownProxies` to the proxy addresses and configure the proxy to overwrite (not append) `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`, so a caller cannot choose its own address or host; keep `AllowedHosts` limited to the public tenant hostnames. Put the WAF in blocking mode for the OWASP core rules, request-body limits (the app also caps multipart at 20 MB), method allowlists on `/api/v1/*`, bot/credential-stuffing throttling on `/api/v1/auth/*` and `/api/v1/portal/auth`, and per-IP rate limits at the proxy as an outer layer (the app's own limits stay active as defence in depth). Do not cache authenticated responses or cookies; strip client-supplied `X-Forwarded-*` headers before setting your own; allow the health probes without WAF authentication and alert on blocked-request spikes. The single-tenant on-premise install still has no public surface and does not need it.
+
 ### 2.6 Export and delete a tenant
 
 ```
@@ -170,6 +174,25 @@ docker compose --profile oidc down
 
 The realm is disposable: it lives inside the container, and a recreated container imports it again with the same user id. The callback URL is the origin the browser is on (the SPA sends it and only the same host is accepted) or `Auth:Oidc:RedirectBase` when a proxy hides the public address; the start stores it, so the exchange uses exactly the same value.
 
+### 2.8 Audit digest (G4)
+
+The worker writes one signed digest per tenant and closed UTC day under `<Storage:Root>/.audit-digests/<tenantId>/<yyyy-MM-dd>.json`. The first pass after 00:00 UTC closes the previous day; if the worker was down, it writes every missing closed day in order up to yesterday and never rewrites an existing file. The directory lives inside the storage root, so it travels with the storage backup and is never part of a tenant export.
+
+Each file carries `version`, `tenantId`, `date`, `from`, `to`, `entryCount`, `previousChainHash`, `chainHash` and `signature`. The chain hash is SHA-256 over `cantera-audit-digest-v1`, the tenant, day bounds, previous chain hash and each audit row in `(occurred_at, id)` order (id, tenant, actor, role, entity, entity id, action, before, after, reason, IP, correlation id and instant, each length-prefixed). The signature is lowercase hex HMAC-SHA-256 with key `SHA-256(UTF-8(Secrets:Key))` over the UTF-8 canonical payload:
+
+```
+version=1
+tenantId=<GUID>
+date=<yyyy-MM-dd>
+from=<yyyy-MM-ddTHH:mm:ss.fffffffZ>
+to=<yyyy-MM-ddTHH:mm:ss.fffffffZ>
+entryCount=<n>
+previousChainHash=<hex or "-">
+chainHash=<hex>
+```
+
+Verify a digest by recomputing the HMAC with the key ring (`HmacAuditDigestSigner`; `Secrets:PreviousKeys` verifies digests signed before a rotation), checking that `previousChainHash` equals the earlier day's `chainHash` and listing the directory for missing dates. Copy the digest directory off-host with the backup: an attacker who controls the database, the digest directory and the key ring can rebuild the chain.
+
 ## 4. Backup and restore
 
 ### 4.1 What is backed up
@@ -177,7 +200,7 @@ The realm is disposable: it lives inside the container, and a recreated containe
 | Item | Method | Frequency |
 | :--- | :--- | :--- |
 | Database | `pg_dump -Fc` | Daily at the configured hour |
-| Storage (CVs, contracts, documents) | File copy or bucket sync | Daily, after the dump |
+| Storage (CVs, contracts, documents; includes `.dataprotection` and `.audit-digests`) | File copy or bucket sync | Daily, after the dump |
 | Configuration and licence | Copied with the release manifest | On change |
 
 A dump without the storage directory restores a database whose files are missing. Both, or neither.
@@ -224,6 +247,8 @@ The product has no monitoring server. It exposes three probes and writes structu
 | Mailbox poll | No successful poll in 30 minutes | Check IMAP credentials and the network |
 | Backup | No dump file for 26 hours | Run it manually and find out why |
 | Certificate expiry | 30 days | Renew |
+| Audit digest | No digest file for yesterday by 01:00 UTC | Check the worker log and the storage root; the next pass catches up missed days |
+| Antivirus scan | Uploads refused with `FILE_REJECTED` because clamd is unreachable | Restore clamd; disable `Antivirus:Enabled` only with a documented exception |
 
 Logs are JSON with `correlationId`, `tenant`, `path`, `status` and `elapsedMs`. A user report with a correlation ID becomes one query, not a session.
 
@@ -287,6 +312,7 @@ The application is stateless apart from the storage root; scaling is a bigger ho
 | Offer expiry | Hourly | Worker | One notification per expired offer |
 | Scheduled request send | Every worker pass | Worker | A request past its instant without sending is a log line |
 | Retention sweep | Daily 03:00 | Worker | Report of processed records in the log |
+| Audit digest | Daily after 00:00 UTC (catch-up for missed days) | Worker | Missing digest for yesterday |
 | Backup | Daily, configured hour | Host scheduler | Missing file for 26 hours |
 
 All jobs take a PostgreSQL advisory lock, so a second instance skips rather than duplicates.

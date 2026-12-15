@@ -25,10 +25,10 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | # | Threat | Actor | L | I | Control | Residual |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | T1 | A query returns another tenant's candidate | Bug or curious user | M | H | `tenant_id` on every table, RLS policy, isolation test with two tenants | L |
-| T2 | A malicious file uploaded as a CV executes | External sender | M | H | Content sniffing, allow list, 15 MB cap, storage outside the web root, never opened by the server | L |
+| T2 | A malicious file uploaded as a CV executes | External sender | M | H | Content sniffing, allow list, 15 MB cap, storage outside the web root, never opened by the server, optional ClamAV scan over INSTREAM before writing (G1, fail-closed) | L |
 | T3 | Stolen access token used from another machine | Attacker with a token | M | H | 8 h lifetime, refresh rotation with family revocation, IP logged, no token in URL | M — an XSS would defeat it |
 | T4 | Credential stuffing on the login | External | H | M | Argon2id, lockout after 5 attempts, 15-minute window, uniform error | M |
-| T5 | An administrator edits a decision silently | Insider | L | H | Append-only audit log enforced by the database; role changes audited | M — no dual control |
+| T5 | An administrator edits a decision silently | Insider | L | H | Append-only audit log enforced by the database; role changes audited; daily signed digest chained outside the database (G4) | M — no dual control |
 | T6 | A signed contract is replaced after registration | Insider with DB access | L | H | Content hash stored and recomputed on read | M — an actor with DB and storage access can re-hash |
 | T7 | PII leaks through logs | Developer mistake | M | M | Structured logging whitelist, test that scans logs for email and phone patterns (NFR-5.5) | L |
 | T8 | Backup leaves the client's premises | Insider or theft | L | H | Backup destination is the client's; the runbook recommends an encrypted volume | M — outside our control |
@@ -72,11 +72,11 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Authorization | Endpoint metadata resolved against the permission matrix; an inventory test fails on a route without a role | IAM-05 |
 | Tenancy | Session-derived tenant, `set local`, RLS | TEN-04 |
 | Input validation | One validator per request, allow list, length caps | All |
-| Upload | Content sniffing, extension allow list, size cap, quarantine status until accepted; the stored MIME is detected from the bytes (PDF/DOCX/ODT) and the client Content-Type is ignored (S-12); request bodies are capped at 20 MB before multipart parsing (S-11) | CVS-06 |
+| Upload | Content sniffing, extension allow list, size cap, quarantine status until accepted; the stored MIME is detected from the bytes (PDF/DOCX/ODT) and the client Content-Type is ignored (S-12); request bodies are capped at 20 MB before multipart parsing (S-11); optional ClamAV malware scan over INSTREAM before any byte reaches storage (`Antivirus:Enabled=true`, `Antivirus:Host`, `Antivirus:Port` default 3310, `Antivirus:TimeoutSeconds` default 10): an infected file, timeout, connection or protocol failure refuses with `FILE_REJECTED` (G1) | CVS-06 |
 | Directory (OIDC) | Issuer, discovery, token and JWKS URLs must be https (http loopback only with the development switch) and resolve to public addresses unless the operator allowlists the host in `Auth:Oidc:AllowedPrivateHosts`; metadata/private/link-local/loopback addresses are refused, redirects are disabled, responses are capped at 1 MB and the discovery `issuer` must match the configured issuer (S-09) | IAM-08 |
 | Availability | Per-user fixed windows for search (120/min), reports (60/min), exports (30/min) and uploads (30/min), configurable under `RateLimit:*`; the Npgsql pool is capped below `max_connections` (40 by default, `Database:MaxPoolSize`); connection saturation and transient database failures answer 503 `DATABASE_UNAVAILABLE` with a Retry-After (S-11) | NFR-1, NFR-4 |
 | Output | No raw HTML from user data; the offer letter template escapes every variable | OFF-05 |
-| Audit | Every critical action, immutable at the database | AUD-01, AUD-03 |
+| Audit | Every critical action, immutable at the database; a signed daily digest per tenant and closed UTC day is written outside the database (G4) | AUD-01, AUD-03 |
 | Supply chain | Locked NuGet and npm lockfiles; weekly Dependabot updates; NuGet vulnerable-package audit and `npm audit --audit-level=high` blocking the build plus a weekly scheduled audit workflow (S-16) | NFR-8 |
 | Errors | No stack trace, no SQL, no internal path in a response | API |
 
@@ -94,9 +94,11 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Backups | Dump plus files; the runbook states what is inside and where it goes |
 | Health and audit logs | V2-040 and S-10. The health access/procedure logs and the audit log are append-only: UPDATE is always refused; DELETE is allowed only to the role that owns the table (the owner connection used by the platform tenant-deletion command and the development reset), never to `cantera_app`. The old session flags `app.allow_health_delete` and `app.allow_audit_delete` no longer bypass the triggers |
 
+**Audit digest (G4).** The worker writes one JSON digest per tenant and closed UTC day under `<Storage:Root>/.audit-digests/<tenantId>/<yyyy-MM-dd>.json`, chained to the most recent earlier digest and signed with a keyed HMAC-SHA-256 from the key ring (domain `cantera-audit-digest-v1:`, signature in lowercase hex; `Secrets:PreviousKeys` keeps old digests verifiable after a rotation). The chain hash covers the tenant, day bounds, previous digest and every row in `(occurred_at, id)` order, so deleting or editing rows after the digest no longer reproduces it, removing a digest leaves a gap in the chain and editing a digest breaks its signature. The job catches up missed days in order and never rewrites an existing file. It detects tampering that does not control both the database and the digest directory plus the key; an attacker with all three can rebuild the chain, which is why the storage backup and the key ring are kept off-host. The digest directory travels inside the storage backup and is excluded from tenant exports; verification steps are in [`OPERATIONS.md`](OPERATIONS.md) §2.8.
+
 **Framework DataProtection keys (S-15).** When the TLS certificate is installed, the API persists the ASP.NET Core DataProtection key ring under `<Storage:Root>/.dataprotection` and wraps it with the RSA certificate (`ProtectKeysWithCertificate`), so the keys are neither ephemeral nor stored in clear. The application does not keep its own secrets there; the keys only cover framework facilities that might use them. Losing the certificate makes that ring unreadable, which is acceptable because no business data depends on it.
 
-**Rotating the data key (V2-025, S-01, S-02).** Generate a new `Secrets:Key`, move the current one to `Secrets:PreviousKeys` and restart the API. Reads continue because the secret protector, the file cipher and the protected health values try the primary key and then the previous ones; every candidate profile, stored file and health value written after the restart uses the new key. Files already on disk stay readable with the old key and are re-encrypted only if they are written again, so keep the previous key until the storage files and rows have been rewritten or until a separate re-encryption job runs, then remove it. A lost key makes its rows and files unreadable: back it up with the same care as the database, and never inside the database dump.
+**Rotating the data key (V2-025, S-01, S-02).** Generate a new `Secrets:Key`, move the current one to `Secrets:PreviousKeys` and restart the API. Reads continue because the secret protector, the file cipher and the protected health values try the primary key and then the previous ones; every candidate profile, stored file and health value written after the restart uses the new key. Files already on disk stay readable with the old key and are re-encrypted only if they are written again, so keep the previous key until the storage files and rows have been rewritten or until a separate re-encryption job runs, then remove it. A lost key makes its rows and files unreadable: back it up with the same care as the database, and never inside the database dump. The audit digest signature uses the same key ring; keep the old key in `PreviousKeys` while older digest files still need verification.
 
 ### 3.5 Human
 
@@ -113,13 +115,11 @@ Open on purpose, each with the date and the trigger that closes it.
 
 | # | Gap | Risk accepted | Close when |
 | :--- | :--- | :--- | :--- |
-| G1 | No malware scan of uploaded files | Content sniffing blocks executables, not a weaponised PDF | v1.0 adds an optional ClamAV adapter for clients that require it |
 | G2 | No token binding or DPoP | A stolen bearer token works from any IP | Not planned; revisit if a hosted tenant requires it |
 | G3 | No dual control on destructive administrator actions | One administrator can deactivate users and erase candidates | v1.1, on the first client with more than 50 users |
-| G4 | Audit log is append-only but not hash-chained | A DBA can delete the whole table, not edit one row unnoticed | v1.1 adds a daily digest signed and stored outside the database |
 | G5 | Backup encryption depends on the client's disk | Storage files and sensitive database columns travel encrypted, but the `pg_dump` carries candidate names, emails, business data and any legacy plaintext PII; the key ring lives on the host. Application-level dump encryption was evaluated and deliberately left to the encrypted destination: native `pg_restore` stays compatible and the client owns the backup medium | The runbook requires an encrypted volume; the product does not encrypt the dump or enforce it |
 | G6 | Licence validation is offline and bypassable | A determined customer can patch the binary | Never closed; it is a commercial control, not a security boundary (ADR-0005) |
-| G8 | No WAF or bot protection | The single-tenant install has no public surface; the hosted mode relies on the proxy | Hosted mode only, with the provider's WAF |
+| G8 | No WAF or bot protection | The single-tenant install has no public surface; the hosted mode relies on the proxy | Hosted mode only, with the provider's WAF; proxy/WAF guidance in [`OPERATIONS.md`](OPERATIONS.md) §2.5 |
 | G9 | SMTP and IMAP secrets share the host with the application key | Root on the host reads both | Accepted for on-premise; hosted mode uses a managed secret store |
 
 ## 5. What this design does not protect against

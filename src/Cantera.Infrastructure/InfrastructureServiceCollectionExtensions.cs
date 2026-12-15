@@ -113,6 +113,23 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IProcessEventWriter, EfProcessEventWriter>();
         services.AddScoped<IProcessEventDirectory, EfProcessEventDirectory>();
         services.AddScoped<IAuditDirectory, EfAuditDirectory>();
+        services.AddSingleton<IAuditDigestSigner>(_ =>
+        {
+            var key = configuration["Secrets:Key"]
+                ?? configuration["Auth:SigningKey"]
+                ?? throw new InvalidOperationException("Secrets:Key or Auth:SigningKey is required.");
+
+            var previous = (configuration["Secrets:PreviousKeys"] ?? string.Empty)
+                .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            return new HmacAuditDigestSigner(key, previous);
+        });
+        services.AddScoped<IAuditDigestJob>(provider => new EfAuditDigestJob(
+            provider.GetRequiredService<CanteraDbContext>(),
+            provider.GetRequiredService<ICurrentTenant>(),
+            provider.GetRequiredService<IClock>(),
+            provider.GetRequiredService<IAuditDigestSigner>(),
+            configuration["Storage:Root"]));
         services.AddScoped<ITemplateDirectory, EfTemplateDirectory>();
         services.AddScoped<IPublicationDirectory, EfPublicationDirectory>();
         services.AddScoped<IDocumentDirectory, EfDocumentDirectory>();
@@ -157,6 +174,25 @@ public static class InfrastructureServiceCollectionExtensions
                 .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
             return new AesFileCipher(key, previous);
+        });
+        // G1. Optional malware scan for uploads. Disabled by default (no extra service); when
+        // enabled, ClamAV answers over INSTREAM and an unreachable scanner fails the upload closed.
+        services.AddSingleton<IUploadScanner>(_ =>
+        {
+            if (!bool.TryParse(configuration["Antivirus:Enabled"], out var enabled) || !enabled)
+            {
+                return new NoOpUploadScanner();
+            }
+
+            var host = configuration["Antivirus:Host"];
+            var port = int.TryParse(configuration["Antivirus:Port"], out var configuredPort)
+                ? configuredPort
+                : 3310;
+            var timeout = int.TryParse(configuration["Antivirus:TimeoutSeconds"], out var seconds) && seconds > 0
+                ? TimeSpan.FromSeconds(seconds)
+                : TimeSpan.FromSeconds(10);
+
+            return new Cantera.Infrastructure.Storage.ClamAvUploadScanner(host, port, timeout);
         });
         services.AddSingleton<ISensitiveData>(provider =>
         {
@@ -237,7 +273,8 @@ public static class InfrastructureServiceCollectionExtensions
         configuration["Storage:Root"],
         provider.GetRequiredService<ICurrentTenant>(),
         provider.GetRequiredService<IStorageQuota>(),
-        provider.GetRequiredService<IFileCipher>()));
+        provider.GetRequiredService<IFileCipher>(),
+        provider.GetRequiredService<IUploadScanner>()));
         services.AddScoped<SystemProbe>();
 
         return services;
