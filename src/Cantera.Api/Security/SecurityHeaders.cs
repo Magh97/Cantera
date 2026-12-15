@@ -15,8 +15,10 @@ public static class SecurityHeaders
         headers["Referrer-Policy"] = "no-referrer";
         headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
         headers["X-Correlation-ID"] = context.TraceIdentifier;
+        // S-13. Styles come only from the bundled stylesheet; the SPA has no inline style attributes
+        // (the progress bars are native <progress> elements styled in CSS).
         headers["Content-Security-Policy"] =
-            "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+            "default-src 'self'; img-src 'self' data:; style-src 'self'; "
             + "font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
             + "form-action 'self'";
 

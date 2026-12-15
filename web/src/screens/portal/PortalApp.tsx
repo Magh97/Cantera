@@ -474,16 +474,12 @@ function PortalHome() {
         {record ? (
           <>
             <div className="portal__progress">
-              <div
+              <progress
                 className="portal__bar"
-                role="progressbar"
-                aria-valuenow={record.progress.percent}
-                aria-valuemin={0}
-                aria-valuemax={100}
+                max={100}
+                value={record.progress.percent}
                 aria-label={t('Avance del expediente', 'Record progress')}
-              >
-                <span style={{ width: `${record.progress.percent}%` }} />
-              </div>
+              />
               <p className="meta">
                 {t(
                   `${record.progress.percent}% completado. Siguiente paso: ${record.nextStep}.`,

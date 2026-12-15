@@ -94,15 +94,15 @@ No se identificaron hallazgos críticos.
 | S-10 | 🟠 Medio | Salud | Trigger append-only de salud se bypassa con el GUC `app.allow_health_delete` | P1 — corregido |
 | S-11 | 🟠 Medio | Disponibilidad | Saturación de CPU a 100 VUs; sin límites en endpoints autenticados; pool de conexiones al límite | P1 — corregido (límites+pool; búsqueda/WAF hosted en PERF/G8) |
 | S-12 | 🟠 Medio | Archivos | MIME de documentos confiado al cliente al guardar/descargar | P1 — corregido |
-| S-13 | 🟢 Bajo | Web | CSP permite `style-src 'unsafe-inline'` | P2 |
+| S-13 | 🟢 Bajo | Web | CSP permite `style-src 'unsafe-inline'` | P2 — corregido |
 | S-14 | 🟢 Bajo | Web | Ticket OIDC y enlace de portal viajan en query string | Aceptado/P2 |
-| S-15 | 🟢 Bajo | Operación | Advertencia de DataProtection sin cifrado (no se encontró uso directo) | P2 |
-| S-16 | 🟢 Bajo | Cadena de suministro | Falta vigilancia automatizada periódica de vulnerabilidades en CI | P2 |
+| S-15 | 🟢 Bajo | Operación | Advertencia de DataProtection sin cifrado (no se encontró uso directo) | P2 — corregido |
+| S-16 | 🟢 Bajo | Cadena de suministro | Falta vigilancia automatizada periódica de vulnerabilidades en CI | P2 — corregido |
 | S-17 | 🟢 Bajo | Documentación | NFR-4.2 (Argon2 19 MiB/2) no coincide con implementación (64 MiB/3) | P2 — corregido |
 
 ### Estado de remediación (2026-12-14)
 
-Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la primera ola; S-17 se alineó al fijar los parámetros reales. La segunda ola cerró S-05, S-07, S-10 y S-12; la tercera cerró S-09 y S-11. Cada fila tiene prueba automatizada.
+Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la primera ola; S-17 se alineó al fijar los parámetros reales. La segunda ola cerró S-05, S-07, S-10 y S-12; la tercera cerró S-09 y S-11; la cuarta cerró los P2 abiertos (S-13, S-15 y S-16); S-14 queda aceptado por diseño. Cada fila tiene prueba o control automatizado.
 
 | ID | Cambio aplicado | Evidencia |
 | :--- | :--- | :--- |
@@ -119,6 +119,9 @@ Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la 
 | S-12 | `FileRules.Validate` devuelve el MIME detectado por bytes (PDF/DOCX/ODT distinguiendo el ZIP); `LocalFileStorage` ignora el `Content-Type` del cliente y guarda el detectado | `FileRulesTests`, `IntakeEndpointTests` (PDF enviado como `text/html`) |
 | S-09 | `OidcEndpointPolicy` valida issuer, discovery, token y JWKS: https obligatorio (http loopback solo con `Auth:Oidc:AllowInsecureLoopback`, para desarrollo), bloqueo de IPs privadas/loopback/link-local/metadata resolviendo DNS, `AllowedPrivateHosts` para IdP internos, sin redirects, respuesta limitada a 1 MB y `issuer` del discovery igual al configurado | `OidcEndpointPolicyTests` (19 casos), `OidcLoginTests` |
 | S-11 | Pool Npgsql con tope 40 por defecto (`Database:MaxPoolSize`), `53300`/transitorios responden `DATABASE_UNAVAILABLE` (503 + Retry-After 5 s), límites de cuerpo (20 MB), rate limits por usuario para búsqueda (120/min), reportes (60/min), exportaciones (30/min) y subidas (30/min) configurables en `RateLimit:*`. El plan de proyección de búsqueda a 100 VUs y el WAF del modo hospedado siguen en `PERF.md` y G8 | `AuthenticatedRateLimitTests`, `DatabasePoolTests`, `ErrorCatalogTests`, e2e/performance overrides |
+| S-13 | `Content-Security-Policy` queda en `style-src 'self'` sin `'unsafe-inline'`; las dos barras de progreso pasan de `style={{ width }}` a `<progress>` nativo estilado en CSS | `SecurityHeadersTests` (CSP), e2e 55/55 |
+| S-15 | Claves de DataProtection persistentes en `<Storage:Root>/.dataprotection` y envueltas con el certificado TLS RSA (`ProtectKeysWithCertificate`); sin warnings de claves efímeras/sin cifrar en el arranque | e2e con certificado (log de API sin advertencias) |
+| S-16 | `.github/dependabot.yml` semanal para NuGet, npm (`web`, `landing`) y GitHub Actions; auditoría bloqueante en `build.yml` (`dotnet list --vulnerable --include-transitive`, `npm audit --omit=dev --audit-level=high`) y workflow semanal `dependency-audit.yml` | CI + auditoría local 0 vulnerabilidades |
 
 **Residual de S-02:** teléfono del candidato y domicilio/contacto de emergencia del perfil siguen en claro en la base (G7); los dumps `pg_dump` no se cifran por el producto (G5). El cifrado de archivos y salud depende de respaldar la clave fuera del host.
 
@@ -379,7 +382,7 @@ Tomados de `docs/RIESGOS.md` y re-evaluados con el estado actual:
 
 ## 7. Respuestas concretas
 
-> Nota de estado: las respuestas de esta sección reflejan la foto del análisis al 2026-12-14 antes de la remediación. Para S-01–S-12 y S-17, ver **Estado de remediación** en la sección 4.
+> Nota de estado: las respuestas de esta sección reflejan la foto del análisis al 2026-12-14 antes de la remediación. Para S-01–S-13, S-15–S-17, ver **Estado de remediación** en la sección 4.
 
 **¿Está listo para producción?**  
 Para una instalación **on-premise en LAN controlada**, la base es sólida y los NFR están medidos; yo exigiría antes de datos reales los P0: S-01 (cifrado de archivos o corrección/aceptación formal), S-02 (salud/PII en reposo), S-03 (owner fuera de la configuración del servicio) y S-04 (prohibir secretos por defecto en Producción), más S-06/S-08 para ciclo de sesión/contraseña. Para **hosted multi-tenant en Internet**, no lo recomendaría aún: faltan S-03/S-04, WAF/proxy (G8), rate limiting en endpoints autenticados y revisión de S-09.

@@ -1808,14 +1808,22 @@
 }
 
 .portal__bar {
+  width: 100%;
   height: 10px;
+  appearance: none;
   background: var(--paper);
   border: var(--b-rule);
 }
 
-.portal__bar span {
-  display: block;
-  height: 100%;
+.portal__bar::-webkit-progress-bar {
+  background: var(--paper);
+}
+
+.portal__bar::-webkit-progress-value {
+  background: var(--folio);
+}
+
+.portal__bar::-moz-progress-bar {
   background: var(--folio);
 }
 
@@ -1952,14 +1960,22 @@
 }
 
 .health-bar__track {
+  width: 100%;
   height: 8px;
+  appearance: none;
   background: var(--paper);
   border: var(--b-rule);
 }
 
-.health-bar__track span {
-  display: block;
-  height: 100%;
+.health-bar__track::-webkit-progress-bar {
+  background: var(--paper);
+}
+
+.health-bar__track::-webkit-progress-value {
+  background: var(--folio);
+}
+
+.health-bar__track::-moz-progress-bar {
   background: var(--folio);
 }
 

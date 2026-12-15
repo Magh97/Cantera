@@ -24,6 +24,15 @@ jobs:
       - name: Restore
         run: dotnet restore --locked-mode
 
+      - name: NuGet audit
+        run: |
+          report="$(dotnet list Cantera.sln package --vulnerable --include-transitive)"
+          echo "$report"
+          if echo "$report" | grep -q "has the following vulnerable packages"; then
+            echo "Vulnerable NuGet packages found" >&2
+            exit 1
+          fi
+
       - name: Build
         run: dotnet build --no-restore -warnaserror
 
@@ -39,8 +48,13 @@ jobs:
         working-directory: web
         run: |
           npm ci
+          npm audit --omit=dev --audit-level=high
           npm run lint
           npm run build
+
+      - name: Landing audit
+        working-directory: landing
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Anti-slop
         run: python scripts/check-slop.py .

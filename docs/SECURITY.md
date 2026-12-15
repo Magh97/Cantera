@@ -46,7 +46,7 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Control | Implementation |
 | :--- | :--- |
 | TLS | Terminated by Kestrel in the binary, TLS 1.2 and 1.3 only, HSTS on HTTPS outside development |
-| Headers and limits | CSP, HSTS, `nosniff`, `frame-ancestors`, `referrer-policy`; rate limit per address on anonymous auth (120/min by default, `Auth:RateLimit:PermitLimit`); account lockout per account |
+| Headers and limits | CSP with `style-src 'self'` (no inline styles, S-13), HSTS, `nosniff`, `frame-ancestors`, `referrer-policy`; rate limit per address on anonymous auth (120/min by default, `Auth:RateLimit:PermitLimit`), per-user windows on search/reports/exports/uploads and body cap of 20 MB (S-11); account lockout per account |
 | Exposure | Single-tenant install listens on the LAN only; no port forward is documented and none is supported |
 | Hosted mode | Reverse proxy with per-tenant host, no shared cookie domain, rate limit per IP at the proxy; the application also limits anonymous auth |
 | Outbound | The application needs no outbound connection; SMTP and IMAP are explicit exceptions configured by the client |
@@ -77,6 +77,7 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Availability | Per-user fixed windows for search (120/min), reports (60/min), exports (30/min) and uploads (30/min), configurable under `RateLimit:*`; the Npgsql pool is capped below `max_connections` (40 by default, `Database:MaxPoolSize`); connection saturation and transient database failures answer 503 `DATABASE_UNAVAILABLE` with a Retry-After (S-11) | NFR-1, NFR-4 |
 | Output | No raw HTML from user data; the offer letter template escapes every variable | OFF-05 |
 | Audit | Every critical action, immutable at the database | AUD-01, AUD-03 |
+| Supply chain | Locked NuGet and npm lockfiles; weekly Dependabot updates; NuGet vulnerable-package audit and `npm audit --audit-level=high` blocking the build plus a weekly scheduled audit workflow (S-16) | NFR-8 |
 | Errors | No stack trace, no SQL, no internal path in a response | API |
 
 ### 3.4 Data
@@ -92,6 +93,8 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Key rotation | V2-025. `Secrets:Key` protects new values; `Secrets:PreviousKeys` (comma or semicolon separated) opens the rows written with an older key, including the HMAC identifier hashes. A rotated deployment keeps the old key in `PreviousKeys` until every row and file has been written again |
 | Backups | Dump plus files; the runbook states what is inside and where it goes |
 | Health and audit logs | V2-040 and S-10. The health access/procedure logs and the audit log are append-only: UPDATE is always refused; DELETE is allowed only to the role that owns the table (the owner connection used by the platform tenant-deletion command and the development reset), never to `cantera_app`. The old session flags `app.allow_health_delete` and `app.allow_audit_delete` no longer bypass the triggers |
+
+**Framework DataProtection keys (S-15).** When the TLS certificate is installed, the API persists the ASP.NET Core DataProtection key ring under `<Storage:Root>/.dataprotection` and wraps it with the RSA certificate (`ProtectKeysWithCertificate`), so the keys are neither ephemeral nor stored in clear. The application does not keep its own secrets there; the keys only cover framework facilities that might use them. Losing the certificate makes that ring unreadable, which is acceptable because no business data depends on it.
 
 **Rotating the data key (V2-025, S-01, S-02).** Generate a new `Secrets:Key`, move the current one to `Secrets:PreviousKeys` and restart the API. Reads continue because the secret protector, the file cipher and the protected health values try the primary key and then the previous ones; every candidate profile, stored file and health value written after the restart uses the new key. Files already on disk stay readable with the old key and are re-encrypted only if they are written again, so keep the previous key until the storage files and rows have been rewritten or until a separate re-encryption job runs, then remove it. A lost key makes its rows and files unreadable: back it up with the same care as the database, and never inside the database dump.
 

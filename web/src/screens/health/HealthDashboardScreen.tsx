@@ -210,9 +210,12 @@ export function HealthDashboardScreen() {
                       return (
                         <div className="health-bar" key={option.optionId}>
                           <span className="health-bar__label">{option.label}</span>
-                          <span className="health-bar__track">
-                            <span style={{ width: `${percent}%` }} />
-                          </span>
+                          <progress
+                            className="health-bar__track"
+                            max={100}
+                            value={percent}
+                            aria-label={option.label}
+                          />
                           <span className="mono">{option.count}</span>
                         </div>
                       )

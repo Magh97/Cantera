@@ -30,6 +30,8 @@ public sealed class SecurityHeadersTests : IClassFixture<PostgresFixture>
 
         var policy = response.Headers.GetValues("Content-Security-Policy").Single();
         Assert.Contains("default-src 'self'", policy, StringComparison.Ordinal);
+        Assert.Contains("style-src 'self';", policy, StringComparison.Ordinal);
+        Assert.DoesNotContain("'unsafe-inline'", policy, StringComparison.Ordinal);
         Assert.Contains("frame-ancestors 'none'", policy, StringComparison.Ordinal);
         Assert.False(string.IsNullOrWhiteSpace(
             response.Headers.GetValues("X-Correlation-ID").Single()));

@@ -45,6 +45,7 @@ using Cantera.Infrastructure;
 using Cantera.Infrastructure.Persistence;
 using Cantera.Infrastructure.System;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
@@ -55,6 +56,8 @@ using Microsoft.IdentityModel.Tokens;
 using System.Diagnostics;
 using System.Net;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -421,6 +424,40 @@ builder.WebHost.ConfigureKestrel(kestrel =>
 
     kestrel.ListenLocalhost(5080);
 });
+
+// S-15. Persist the DataProtection ring inside the storage root and wrap it with the host TLS
+// certificate, so the framework warning about ephemeral/unencrypted keys does not apply. When no
+// certificate is installed (plain-HTTP development) the default provider stays in place.
+var dataProtectionStorage = builder.Configuration["Storage:Root"];
+var storageBase = string.IsNullOrWhiteSpace(dataProtectionStorage)
+    ? Path.Combine(AppContext.BaseDirectory, "storage")
+    : Path.GetFullPath(dataProtectionStorage);
+var dataProtectionKeys = Path.Combine(storageBase, ".dataprotection");
+
+if (certificatePath is not null && File.Exists(certificatePath))
+{
+    Directory.CreateDirectory(dataProtectionKeys);
+    var dataProtection = builder.Services
+        .AddDataProtection()
+        .SetApplicationName("cantera")
+        .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeys));
+
+    try
+    {
+        var protectionCertificate = X509CertificateLoader.LoadPkcs12FromFile(
+            certificatePath, tls["CertificatePassword"] ?? string.Empty);
+
+        if (protectionCertificate.HasPrivateKey && protectionCertificate.GetRSAPrivateKey() is not null)
+        {
+            dataProtection.ProtectKeysWithCertificate(protectionCertificate);
+        }
+    }
+    catch (Exception exception) when (exception is CryptographicException or IOException or InvalidOperationException)
+    {
+        // Keep the persistent ring when the certificate is PEM or not RSA; it is still protected
+        // by the storage permissions and the application never stores its own secrets there.
+    }
+}
 
 var app = builder.Build();
 
