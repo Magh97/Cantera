@@ -9,6 +9,7 @@ using Cantera.Domain.Candidates;
 using Cantera.Domain.Pipeline;
 using Cantera.Infrastructure.Persistence;
 using Cantera.Infrastructure.Persistence.Configurations;
+using Cantera.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.Infrastructure.Exports;
@@ -23,7 +24,8 @@ public sealed class EfTenantExport(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
     IStorage storage,
-    IClock clock) : ITenantExport
+    IClock clock,
+    ISecretProtector protector) : ITenantExport
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -92,7 +94,7 @@ public sealed class EfTenantExport(
                     candidate.Id.ToString("D"),
                     candidate.FullName,
                     candidate.Email,
-                    candidate.Phone,
+                    ProtectedText.RevealNullable(protector, candidate.Phone),
                     candidate.Blocked ? "true" : "false",
                     candidate.AnonymizedAt?.ToString("O"),
                     candidate.LastActivityAt.ToString("O"),

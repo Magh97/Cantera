@@ -11,6 +11,7 @@ using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Audit;
 using Cantera.Infrastructure.Candidates;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Security;
 using Cantera.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -93,7 +94,7 @@ public sealed class CandidateErasureTests : IClassFixture<PostgresFixture>, IDis
         tenant.Bind(_fixture.Acme.Id);
 
         await using var db = _fixture.CreateContext();
-        var directory = new EfCandidateDirectory(db, tenant, _fixture.Clock);
+        var directory = new EfCandidateDirectory(db, tenant, _fixture.Clock, new AesSecretProtector(PostgresFixture.SigningKey));
 
         var refusal = await Assert.ThrowsAsync<DomainException>(() =>
             directory.CreateAsync(

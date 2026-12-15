@@ -140,7 +140,7 @@ internal sealed class CandidateProfileConfiguration : IEntityTypeConfiguration<C
         builder.Property(profile => profile.Neighborhood).HasColumnName("neighborhood").IsRequired();
         builder.Property(profile => profile.City).HasColumnName("city").IsRequired();
         builder.Property(profile => profile.State).HasColumnName("state").IsRequired();
-        builder.Property(profile => profile.PostalCode).HasColumnName("postal_code").HasMaxLength(5).IsRequired();
+        builder.Property(profile => profile.PostalCode).HasColumnName("postal_code").IsRequired();
         builder.Property(profile => profile.EmergencyName).HasColumnName("emergency_name").IsRequired();
         builder.Property(profile => profile.EmergencyRelationship).HasColumnName("emergency_relationship").IsRequired();
         builder.Property(profile => profile.EmergencyPhone).HasColumnName("emergency_phone").IsRequired();

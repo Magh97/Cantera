@@ -85,7 +85,7 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Control | Implementation |
 | :--- | :--- |
 | Encryption in transit | TLS for HTTP, IMAP and SMTP where the server supports it |
-| Encryption at rest | Secrets encrypted per tenant with AES-256-GCM; file bytes encrypted with AES-256-GCM and a per-tenant key derived from the same key ring (`Secrets:Key` / `Auth:SigningKey` and `Secrets:PreviousKeys`), with the storage key and tenant as associated data; health free text, numeric answers and procedure notes/logs encrypted per row (`enc:v1:` / `num:v1:`); rows written before encryption stay readable. The database volume, candidate phone and profile address/emergency contact rely on the client's disk encryption (G5, G7) |
+| Encryption at rest | Secrets encrypted per tenant with AES-256-GCM; file bytes encrypted with AES-256-GCM and a per-tenant key derived from the same key ring (`Secrets:Key` / `Auth:SigningKey` and `Secrets:PreviousKeys`), with the storage key and tenant as associated data; health free text, numeric answers and procedure notes/logs encrypted per row (`enc:v1:` / `num:v1:`); candidate phone and profile address/emergency contact encrypted per row (`enc:v1:`, G7); rows written before encryption stay readable and are rewritten on the next write. The database volume and dumps rely on the client's disk encryption (G5) |
 | Minimisation | The roster holds no salary, no national ID, no home address; the candidate holds only what the process needs |
 | Retention | 24 months default, per-tenant override, sweep with a report |
 | Erasure | Anonymisation that keeps the decision history with an anonymous actor |
@@ -117,9 +117,8 @@ Open on purpose, each with the date and the trigger that closes it.
 | G2 | No token binding or DPoP | A stolen bearer token works from any IP | Not planned; revisit if a hosted tenant requires it |
 | G3 | No dual control on destructive administrator actions | One administrator can deactivate users and erase candidates | v1.1, on the first client with more than 50 users |
 | G4 | Audit log is append-only but not hash-chained | A DBA can delete the whole table, not edit one row unnoticed | v1.1 adds a daily digest signed and stored outside the database |
-| G5 | Backup encryption depends on the client's disk | Storage files travel encrypted (S-01), but the `pg_dump` carries health values and PII fields readable and the key ring lives on the host | The runbook requires an encrypted volume; the product does not encrypt the dump or enforce it |
+| G5 | Backup encryption depends on the client's disk | Storage files and sensitive database columns travel encrypted, but the `pg_dump` carries candidate names, emails, business data and any legacy plaintext PII; the key ring lives on the host. Application-level dump encryption was evaluated and deliberately left to the encrypted destination: native `pg_restore` stays compatible and the client owns the backup medium | The runbook requires an encrypted volume; the product does not encrypt the dump or enforce it |
 | G6 | Licence validation is offline and bypassable | A determined customer can patch the binary | Never closed; it is a commercial control, not a security boundary (ADR-0005) |
-| G7 | No field-level encryption for candidate phone and profile address/emergency contact | A database read exposes those fields; health answers, notes and logs are encrypted (S-02) | v1.1 if a client requires it |
 | G8 | No WAF or bot protection | The single-tenant install has no public surface; the hosted mode relies on the proxy | Hosted mode only, with the provider's WAF |
 | G9 | SMTP and IMAP secrets share the host with the application key | Root on the host reads both | Accepted for on-premise; hosted mode uses a managed secret store |
 

@@ -83,7 +83,7 @@ No se identificaron hallazgos críticos.
 | ID | Sev. | Área | Hallazgo | Acción |
 | :--- | :--- | :--- | :--- | :--- |
 | S-01 | 🔴 Alto | Datos en reposo | Archivos sensibles sin cifrado; contradice `SECURITY.md` | P0 — corregido |
-| S-02 | 🔴 Alto | Datos en reposo | Salud y PII no identificatoria en claro en BD/backups | P0 — corregido (PII residual G7) |
+| S-02 | 🔴 Alto | Datos en reposo | Salud y PII no identificatoria en claro en BD/backups | P0 — corregido (G7 cerrado en ola 5) |
 | S-03 | 🔴 Alto | Secretos / RLS | Credencial de owner en `appsettings.Production.json` legible por el servicio | P0 — corregido |
 | S-04 | 🔴 Alto | Secretos / Auth | Claves y credenciales de desarrollo/Compose aceptadas en Producción | P0 — corregido |
 | S-05 | 🟠 Medio | Portal | Hash de CURP = SHA-256 sin pepper | P1 — corregido |
@@ -102,7 +102,7 @@ No se identificaron hallazgos críticos.
 
 ### Estado de remediación (2026-12-14)
 
-Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la primera ola; S-17 se alineó al fijar los parámetros reales. La segunda ola cerró S-05, S-07, S-10 y S-12; la tercera cerró S-09 y S-11; la cuarta cerró los P2 abiertos (S-13, S-15 y S-16); S-14 queda aceptado por diseño. Cada fila tiene prueba o control automatizado.
+Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la primera ola; S-17 se alineó al fijar los parámetros reales. La segunda ola cerró S-05, S-07, S-10 y S-12; la tercera cerró S-09 y S-11; la cuarta cerró los P2 abiertos (S-13, S-15 y S-16); la quinta cerró el residual G7 (teléfono y domicilio/contacto de emergencia cifrados). S-14 queda aceptado por diseño y G5 se evaluó y se mantiene como requisito de volumen/destino cifrado. Cada fila tiene prueba o control automatizado.
 
 | ID | Cambio aplicado | Evidencia |
 | :--- | :--- | :--- |
@@ -122,8 +122,9 @@ Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la 
 | S-13 | `Content-Security-Policy` queda en `style-src 'self'` sin `'unsafe-inline'`; las dos barras de progreso pasan de `style={{ width }}` a `<progress>` nativo estilado en CSS | `SecurityHeadersTests` (CSP), e2e 55/55 |
 | S-15 | Claves de DataProtection persistentes en `<Storage:Root>/.dataprotection` y envueltas con el certificado TLS RSA (`ProtectKeysWithCertificate`); sin warnings de claves efímeras/sin cifrar en el arranque | e2e con certificado (log de API sin advertencias) |
 | S-16 | `.github/dependabot.yml` semanal para NuGet, npm (`web`, `landing`) y GitHub Actions; auditoría bloqueante en `build.yml` (`dotnet list --vulnerable --include-transitive`, `npm audit --omit=dev --audit-level=high`) y workflow semanal `dependency-audit.yml` | CI + auditoría local 0 vulnerabilidades |
+| G7 | `candidate.phone` y los campos de domicilio/contacto de emergencia de `candidate_profile` se cifran con AES-GCM (`enc:v1:`) en las rutas de escritura; las vistas y la exportación descifran; las filas legacy en claro siguen leyéndose y se reescriben al siguiente guardado; `postal_code` pasa a `text` para el ciphertext; la auditoría ya no copia domicilio/ciudad/estado | `CandidatePiiAtRestTests`, `CandidateProfileTests`, `PortalRecordTests`, `ExportTests` |
 
-**Residual de S-02:** teléfono del candidato y domicilio/contacto de emergencia del perfil siguen en claro en la base (G7); los dumps `pg_dump` no se cifran por el producto (G5). El cifrado de archivos y salud depende de respaldar la clave fuera del host.
+**Residual de S-02:** G7 quedó cerrado; los dumps `pg_dump` siguen sin cifrado de producto (G5, evaluado y dejado al volumen/destino cifrado del cliente). El cifrado de archivos, salud y PII depende de respaldar la clave fuera del host.
 
 ---
 
@@ -352,7 +353,7 @@ Al corte: 0 vulnerabilidades en NuGet (8 proyectos) y npm (web + landing). Exist
 | G4 | Auditoría append-only sin hash-chain | Abierto | Un DBA puede borrar la tabla completa; añadir digest diario firmado fuera de BD. |
 | G5 | Cifrado de backups depende del cliente | Abierto | Los archivos viajan cifrados (S-01), pero el `pg_dump` lleva salud y PII legibles y la clave vive en el host; el disco/backup cifrado sigue siendo requisito contractual. |
 | G6 | Licencia offline burlable | Aceptado | Control comercial, no de seguridad (ADR-0005). La clave privada del vendor no está en el repo. |
-| G7 | Sin cifrado de campo para teléfono | Abierto (salud ya cifrada) | S-02 cifra respuestas, notas y logs de salud; quedan teléfono y domicilio/contacto de emergencia. |
+| G7 | Sin cifrado de campo para teléfono | **Cerrado (2026-12-15)** | S-02 cifra salud; la ola 5 cifra `candidate.phone` y domicilio/contacto de emergencia con lectura legacy y reescritura al guardar. |
 | G8 | Sin WAF/bot protection | Abierto (hosted) | Necesario en modo hospedado; el on-premise LAN no tiene superficie pública. |
 | G9 | Secretos SMTP/IMAP comparten host con la clave de aplicación | Aceptado | S-03 sacó la credencial de owner de la configuración del servicio; el owner sigue en el host para mantenimiento y el backup en archivo 600. |
 | — | G10 (servicio como owner) | **Cerrado** | `cantera_app` en dev/e2e/Compose/instaladores; verificado en WSL y paquete win-x64. |
@@ -391,7 +392,7 @@ Para una instalación **on-premise en LAN controlada**, la base es sólida y los
 Con el rol de runtime `cantera_app` y RLS forzado, no: todas las tablas tienen política, la resolución de host/slug se compara con el token y hay pruebas de aislamiento y de cobertura de RLS. Los riesgos residuales son: (1) que la API use credenciales de owner (S-03), (2) una fuga de la clave de firma JWT (S-04) que permita forjar un token de otro tenant, (3) errores de configuración de proxy/host en hospedado. El bug histórico de superusuario en desarrollo está corregido y cubierto por prueba.
 
 **¿Qué pasa si roban un backup?**  
-Hoy: CURP/NSS están cifrados y las contraseñas son Argon2id, los refresh tokens son hashes SHA-256 de valores aleatorios, pero **CVs, fotos, contratos, respuestas de salud, teléfonos y domicilios quedarían legibles** (S-01/S-02) y los backups no se cifran por el producto (G5). Es el escenario de mayor impacto del análisis. Mitigación inmediata: cifrado de disco/backup obligatorio en el contrato e instalación, y cifrado de archivos/campos (P0).
+Tras S-01, S-02 y G7: CURP/NSS, teléfono, domicilio/contacto de emergencia, respuestas y notas de salud y el contenido de CVs/fotos/contratos viajan cifrados; las contraseñas son Argon2id y los refresh tokens son hashes SHA-256. Aún quedan legibles en el `pg_dump` nombres, correos, datos de negocio y cualquier fila legacy de PII sin reescribir, y los backups no se cifran por el producto (G5). Mitigación: volumen/destino de backup cifrado exigido en contrato e instalación y respaldo de la clave fuera del host.
 
 **¿Qué pasa si roban un access token o un refresh token?**  
 Access token: válido hasta 8 h aunque se haga logout o se resetee la contraseña; el reset y el logout revocan las sesiones de refresh, pero no invalidan el access token ya emitido hasta su expiración (S-06). Refresh token: es de un solo uso, está en cookie HttpOnly/SameSite Strict, y si se reutiliza se revoca toda la familia. Portal: el token dura 12 h y no se invalida al reemitir el enlace o bloquear la identidad (S-06).

@@ -3,6 +3,7 @@ using Cantera.Application.Candidates;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.Infrastructure.Candidates;
@@ -17,7 +18,8 @@ public sealed class EfCandidateProfileDirectory(
     ICurrentTenant currentTenant,
     ISensitiveData sensitive,
     IAuditWriter audit,
-    IClock clock) : ICandidateProfileDirectory
+    IClock clock,
+    ISecretProtector protector) : ICandidateProfileDirectory
 {
     public async Task<CandidateProfileView?> GetAsync(Guid candidateId, CancellationToken cancellationToken)
     {
@@ -84,6 +86,8 @@ public sealed class EfCandidateProfileDirectory(
             profile.Update(data, curpHash, curpCiphertext, nssCiphertext, now);
         }
 
+        ProtectProfile(profile);
+
         // V2-012. The portal compares the same hash the profile just wrote. If the candidate was
         // created before this release, the identity is born here instead of being left behind.
         var identity = await db.CandidatePortalIdentities
@@ -113,9 +117,7 @@ public sealed class EfCandidateProfileDirectory(
                 birthDate = profile.BirthDate,
                 curpHash = profile.CurpHash,
                 curpMasked = sensitive.Mask(curp),
-                street = profile.Street,
-                city = profile.City,
-                state = profile.State,
+                addressProtected = true,
             },
             reason: null,
             cancellationToken);
@@ -136,17 +138,31 @@ public sealed class EfCandidateProfileDirectory(
             sensitive.Mask(curp),
             nss,
             profile.BirthDate,
-            profile.Street,
-            profile.ExteriorNumber,
-            profile.InteriorNumber,
-            profile.Neighborhood,
-            profile.City,
-            profile.State,
-            profile.PostalCode,
-            profile.EmergencyName,
-            profile.EmergencyRelationship,
-            profile.EmergencyPhone,
+            ProtectedText.Reveal(protector, profile.Street),
+            ProtectedText.Reveal(protector, profile.ExteriorNumber),
+            ProtectedText.RevealNullable(protector, profile.InteriorNumber),
+            ProtectedText.Reveal(protector, profile.Neighborhood),
+            ProtectedText.Reveal(protector, profile.City),
+            ProtectedText.Reveal(protector, profile.State),
+            ProtectedText.Reveal(protector, profile.PostalCode),
+            ProtectedText.Reveal(protector, profile.EmergencyName),
+            ProtectedText.Reveal(protector, profile.EmergencyRelationship),
+            ProtectedText.Reveal(protector, profile.EmergencyPhone),
             profile.UpdatedAt);
+    }
+
+    private void ProtectProfile(CandidateProfile profile)
+    {
+        profile.Street = ProtectedText.Protect(protector, profile.Street);
+        profile.ExteriorNumber = ProtectedText.Protect(protector, profile.ExteriorNumber);
+        profile.InteriorNumber = ProtectedText.ProtectNullable(protector, profile.InteriorNumber);
+        profile.Neighborhood = ProtectedText.Protect(protector, profile.Neighborhood);
+        profile.City = ProtectedText.Protect(protector, profile.City);
+        profile.State = ProtectedText.Protect(protector, profile.State);
+        profile.PostalCode = ProtectedText.Protect(protector, profile.PostalCode);
+        profile.EmergencyName = ProtectedText.Protect(protector, profile.EmergencyName);
+        profile.EmergencyRelationship = ProtectedText.Protect(protector, profile.EmergencyRelationship);
+        profile.EmergencyPhone = ProtectedText.Protect(protector, profile.EmergencyPhone);
     }
 
     private Guid TenantId() =>

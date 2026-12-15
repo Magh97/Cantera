@@ -133,7 +133,8 @@ public sealed class CandidateProfileTests : IClassFixture<PostgresFixture>
             tenant,
             Sensitive(),
             new EfAuditWriter(db, new Actor(Guid.NewGuid()), tenant),
-            _fixture.Clock);
+            _fixture.Clock,
+            new AesSecretProtector(PostgresFixture.SigningKey));
     }
 
     private static SensitiveData Sensitive() =>

@@ -183,7 +183,8 @@ public sealed class PortalAuthTests : IClassFixture<PostgresFixture>
             tenant,
             Sensitive(),
             new EfAuditWriter(profileDb, new Actor(Guid.NewGuid()), tenant),
-            _fixture.Clock);
+            _fixture.Clock,
+            new AesSecretProtector(PostgresFixture.SigningKey));
 
         await profiles.SaveAsync(candidate.Id, ProfileData(), CancellationToken.None);
 

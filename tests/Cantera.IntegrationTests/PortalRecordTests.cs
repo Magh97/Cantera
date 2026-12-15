@@ -84,7 +84,10 @@ public sealed class PortalRecordTests : IClassFixture<PostgresFixture>
         var profile = await db.CandidateProfiles.AsNoTracking()
             .SingleAsync(row => row.CandidateId == candidateId);
         Assert.Equal(Sensitive().Hash(Curp), profile.CurpHash);
-        Assert.Equal("Guadalajara", profile.City);
+        Assert.StartsWith("enc:v1:", profile.City, StringComparison.Ordinal);
+        Assert.Equal(
+            "Guadalajara",
+            ProtectedText.Reveal(new AesSecretProtector(PostgresFixture.SigningKey), profile.City));
 
         Assert.True(await db.CandidateEvents.AsNoTracking()
             .AnyAsync(row => row.CandidateId == candidateId && row.Kind == "record.updated"));
@@ -313,7 +316,8 @@ public sealed class PortalRecordTests : IClassFixture<PostgresFixture>
                     tenant,
                     Sensitive(),
                     new EfAuditWriter(db, new Actor(Guid.NewGuid()), tenant),
-                    _fixture.Clock);
+                    _fixture.Clock,
+                    new AesSecretProtector(PostgresFixture.SigningKey));
 
                 await profiles.SaveAsync(candidate.Id, ProfileData(), CancellationToken.None);
             }

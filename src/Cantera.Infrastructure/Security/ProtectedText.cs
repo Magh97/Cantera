@@ -16,6 +16,9 @@ public static class ProtectedText
     public static string Protect(ISecretProtector protector, string value) =>
         TextPrefix + Convert.ToBase64String(protector.Protect(value));
 
+    public static string? ProtectNullable(ISecretProtector protector, string? value) =>
+        value is null ? null : Protect(protector, value);
+
     public static string ProtectNumber(ISecretProtector protector, decimal value) =>
         NumberPrefix + Convert.ToBase64String(
             protector.Protect(value.ToString(CultureInfo.InvariantCulture)));

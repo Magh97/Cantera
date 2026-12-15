@@ -5,6 +5,7 @@ using Cantera.Application.Health;
 using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.Infrastructure.Candidates;
@@ -23,7 +24,8 @@ public sealed class EfPortalRecordDirectory(
     IProcessEventWriter events,
     ICandidateDocumentDirectory documentChecklist,
     IHealthRecordDirectory healthRecords,
-    IClock clock) : IPortalRecordDirectory
+    IClock clock,
+    ISecretProtector protector) : IPortalRecordDirectory
 {
     public Task<PortalRecordView> ReadAsync(Guid candidateId, CancellationToken cancellationToken) =>
         ReadCoreAsync(candidateId, allowBlocked: false, cancellationToken);
@@ -140,6 +142,8 @@ public sealed class EfPortalRecordDirectory(
             profile.Update(data, curpHash, curpCiphertext, nssCiphertext, now);
         }
 
+        ProtectProfile(profile);
+
         // V2-015. Correcting the CURP in the portal has to move the hash the sign-in compares.
         var identity = await db.CandidatePortalIdentities
             .SingleOrDefaultAsync(row => row.CandidateId == candidateId, cancellationToken);
@@ -168,8 +172,7 @@ public sealed class EfPortalRecordDirectory(
                 birthDate = profile.BirthDate,
                 curpHash = profile.CurpHash,
                 curpMasked = sensitive.Mask(curp),
-                city = profile.City,
-                state = profile.State,
+                addressProtected = true,
             },
             reason: null,
             cancellationToken);
@@ -305,6 +308,20 @@ public sealed class EfPortalRecordDirectory(
             row.UpdatedAt);
     }
 
+    private void ProtectProfile(CandidateProfile profile)
+    {
+        profile.Street = ProtectedText.Protect(protector, profile.Street);
+        profile.ExteriorNumber = ProtectedText.Protect(protector, profile.ExteriorNumber);
+        profile.InteriorNumber = ProtectedText.ProtectNullable(protector, profile.InteriorNumber);
+        profile.Neighborhood = ProtectedText.Protect(protector, profile.Neighborhood);
+        profile.City = ProtectedText.Protect(protector, profile.City);
+        profile.State = ProtectedText.Protect(protector, profile.State);
+        profile.PostalCode = ProtectedText.Protect(protector, profile.PostalCode);
+        profile.EmergencyName = ProtectedText.Protect(protector, profile.EmergencyName);
+        profile.EmergencyRelationship = ProtectedText.Protect(protector, profile.EmergencyRelationship);
+        profile.EmergencyPhone = ProtectedText.Protect(protector, profile.EmergencyPhone);
+    }
+
     private PortalRecordView ToView(
         Candidate candidate,
         CandidateProfile? profile,
@@ -324,16 +341,16 @@ public sealed class EfPortalRecordDirectory(
                 sensitive.Mask(sensitive.Reveal(profile.NssCiphertext)),
                 true,
                 profile.BirthDate,
-                profile.Street,
-                profile.ExteriorNumber,
-                profile.InteriorNumber,
-                profile.Neighborhood,
-                profile.City,
-                profile.State,
-                profile.PostalCode,
-                profile.EmergencyName,
-                profile.EmergencyRelationship,
-                profile.EmergencyPhone);
+                ProtectedText.Reveal(protector, profile.Street),
+                ProtectedText.Reveal(protector, profile.ExteriorNumber),
+                ProtectedText.RevealNullable(protector, profile.InteriorNumber),
+                ProtectedText.Reveal(protector, profile.Neighborhood),
+                ProtectedText.Reveal(protector, profile.City),
+                ProtectedText.Reveal(protector, profile.State),
+                ProtectedText.Reveal(protector, profile.PostalCode),
+                ProtectedText.Reveal(protector, profile.EmergencyName),
+                ProtectedText.Reveal(protector, profile.EmergencyRelationship),
+                ProtectedText.Reveal(protector, profile.EmergencyPhone));
 
         var personalComplete = profile is not null;
         var photoComplete = photo is not null;
@@ -342,7 +359,7 @@ public sealed class EfPortalRecordDirectory(
             candidate.Id,
             candidate.FullName,
             candidate.Email,
-            candidate.Phone,
+            ProtectedText.RevealNullable(protector, candidate.Phone),
             personal,
             PortalProgress.Compute(
                 personalComplete,

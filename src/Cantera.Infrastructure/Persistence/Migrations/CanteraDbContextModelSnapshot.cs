@@ -501,8 +501,7 @@ namespace Cantera.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("PostalCode")
                         .IsRequired()
-                        .HasMaxLength(5)
-                        .HasColumnType("character varying(5)")
+                        .HasColumnType("text")
                         .HasColumnName("postal_code");
 
                     b.Property<string>("State")

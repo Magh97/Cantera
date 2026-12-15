@@ -5,6 +5,7 @@ using Cantera.Domain.Candidates;
 using Cantera.Domain.Common;
 using Cantera.Domain.Pipeline;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -19,7 +20,8 @@ namespace Cantera.Infrastructure.Candidates;
 public sealed class EfCandidateDirectory(
     CanteraDbContext db,
     ICurrentTenant currentTenant,
-    IClock clock) : ICandidateDirectory
+    IClock clock,
+    ISecretProtector protector) : ICandidateDirectory
 {
     public async Task<CandidateView> CreateAsync(
         CreateCandidateCommand command, Guid actorId, CancellationToken cancellationToken)
@@ -77,6 +79,8 @@ public sealed class EfCandidateDirectory(
         };
 
         candidate.Register(command.FullName ?? string.Empty, command.Email ?? intake.FromAddress, command.Phone);
+        // G7. The phone is personal contact data: the row keeps AES-GCM ciphertext only.
+        candidate.Phone = ProtectedText.ProtectNullable(protector, candidate.Phone);
 
         var acceptedAt = clock.UtcNow;
 
@@ -148,7 +152,7 @@ public sealed class EfCandidateDirectory(
             candidate.Id,
             candidate.FullName,
             candidate.Email,
-            candidate.Phone,
+            ProtectedText.RevealNullable(protector, candidate.Phone),
             candidate.SourceChannelId,
             application.Id,
             vacancyId,
@@ -227,7 +231,7 @@ public sealed class EfCandidateDirectory(
                 person.Id,
                 person.FullName,
                 person.Email,
-                person.Phone,
+                ProtectedText.RevealNullable(protector, person.Phone),
                 person.Blocked,
                 person.SourceChannelId,
                 person.SourceChannelId is { } source ? channelNames.GetValueOrDefault(source) : null,
@@ -279,6 +283,7 @@ public sealed class EfCandidateDirectory(
             ?? throw new DomainException(ErrorCodes.NotFound, "The candidate does not exist.");
 
         candidate.Register(fullName, email, phone);
+        candidate.Phone = ProtectedText.ProtectNullable(protector, candidate.Phone);
 
         if (blocked is { } value)
         {
@@ -440,7 +445,7 @@ public sealed class EfCandidateDirectory(
             candidate.Id,
             candidate.FullName,
             candidate.Email,
-            candidate.Phone,
+            ProtectedText.RevealNullable(protector, candidate.Phone),
             candidate.Blocked,
             candidate.SourceChannelId,
             sourceName,

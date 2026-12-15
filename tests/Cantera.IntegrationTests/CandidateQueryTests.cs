@@ -9,6 +9,7 @@ using Cantera.Domain.Requests;
 using Cantera.Domain.Vacancies;
 using Cantera.Infrastructure.Candidates;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.IntegrationTests;
@@ -144,7 +145,7 @@ public sealed class CandidateQueryTests : IClassFixture<PostgresFixture>
     {
         var tenant = new CurrentTenant();
         tenant.Bind(_fixture.Acme.Id);
-        return new EfCandidateDirectory(db, tenant, _fixture.Clock);
+        return new EfCandidateDirectory(db, tenant, _fixture.Clock, new AesSecretProtector(PostgresFixture.SigningKey));
     }
 
     private async Task<Guid> CandidateAsync(string name, string email, Guid vacancyId, Seed seed)

@@ -13,6 +13,7 @@ using Cantera.Infrastructure.Candidates;
 using Cantera.Infrastructure.Intakes;
 using Cantera.Infrastructure.Persistence;
 using Cantera.Infrastructure.Notifications;
+using Cantera.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cantera.IntegrationTests;
@@ -120,7 +121,7 @@ public sealed class CandidateCreationTests : IClassFixture<PostgresFixture>
         tenant.Bind(_fixture.Acme.Id);
 
         return new CreateCandidateHandler(
-            new EfCandidateDirectory(db, tenant, _fixture.Clock),
+            new EfCandidateDirectory(db, tenant, _fixture.Clock, new AesSecretProtector(PostgresFixture.SigningKey)),
             new Actor(actorId));
     }
 

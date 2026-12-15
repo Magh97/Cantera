@@ -3,6 +3,7 @@ using System.Text.Json;
 using Cantera.Domain.Candidates;
 using Cantera.Infrastructure.Exports;
 using Cantera.Infrastructure.Persistence;
+using Cantera.Infrastructure.Security;
 using Cantera.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -52,7 +53,8 @@ public sealed class ExportTests : IClassFixture<PostgresFixture>, IDisposable
         tenant.Bind(_fixture.Reports.Id);
 
         await using var context = _fixture.CreateContext();
-        var export = await new EfTenantExport(context, tenant, storage, _fixture.Clock)
+        var export = await new EfTenantExport(
+                context, tenant, storage, _fixture.Clock, new AesSecretProtector(PostgresFixture.SigningKey))
             .CreateAsync(CancellationToken.None);
 
         using var archive = new ZipArchive(new MemoryStream(export.Content), ZipArchiveMode.Read);

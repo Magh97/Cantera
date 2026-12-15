@@ -800,13 +800,16 @@ create table candidate_profile (
   neighborhood           text not null,
   city                   text not null,
   state                  text not null,
-  postal_code            varchar(5) not null,
+  postal_code            text not null,
   emergency_name         text not null,
   emergency_relationship text not null,
   emergency_phone        text not null,
   created_at             timestamptz not null,
   updated_at             timestamptz not null
 );
+
+-- G7. candidate.phone and the address/emergency columns above hold enc:v1: AES-GCM ciphertext
+-- for rows written after 1.2.0; legacy plaintext rows remain readable and are rewritten on write.
 
 create index candidate_profile_curp_ix
 on candidate_profile (tenant_id, curp_hash);
@@ -1423,7 +1426,6 @@ Partial indexes are used where the query only reads a subset: `where anonymized_
 | Monthly partitioning of `notification_log` | 500,000 rows | Same pattern |
 | Candidate `tsvector` column with a GIN index | Name search over 50,000 rows exceeds NFR-1.1 | Add a generated column; no application change |
 | Read replica for reports | A report exceeds NFR-1.4 on the production dataset | Reports move to a connection string that points at the replica |
-| Encrypted column for candidate phone | A client requires field-level encryption beyond the volume | Application-level envelope encryption with a per-tenant key |
 
 ---
 
