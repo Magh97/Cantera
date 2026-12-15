@@ -104,6 +104,7 @@ public static class PlacementEndpoints
                 Results.Ok(await handlers.ReadAsync(from, to, cancellationToken)))
             .WithName("reports.clients")
             .WithSummary("Submissions, placements and fees per client")
+            .RequireRateLimiting("reports")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Direction, RoleKeys.Administrator);
 
         endpoints.MapGet("/reports/clients/export", async (
@@ -117,6 +118,7 @@ public static class PlacementEndpoints
             })
             .WithName("reports.clients.export")
             .WithSummary("The client report as an XLSX")
+            .RequireRateLimiting("exports")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Direction, RoleKeys.Administrator);
 
         endpoints.MapPost("/organizations/{id:guid}/client-users", async (

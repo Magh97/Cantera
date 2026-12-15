@@ -283,7 +283,8 @@ Permanent. A code is never reused for a different condition, and an HTTP status 
 | Upload | 422 | `FILE_REJECTED`, `STORAGE_QUOTA_EXCEEDED` |
 | Consent and blocking | 422 | `CONSENT_REQUIRED`, `CANDIDATE_BLOCKED` |
 | Licensing | 400 | `LICENSE_INVALID` |
-| Operation | 503 | `SCHEMA_AHEAD` |
+| Operation | 503 | `SCHEMA_AHEAD`, `DATABASE_UNAVAILABLE` |
+| Rate limiting | 429 | `RATE_LIMITED` (the `Retry-After` header carries the retry delay in seconds) |
 
 `VALIDATION_FAILED` carries a `field` and never a stack trace. Every response carries `correlationId`; the same value appears in the log line, which is how a user report becomes a log search (NFR-6.3).
 

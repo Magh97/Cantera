@@ -73,6 +73,7 @@ public static class CandidateEndpoints
                     CursorQuery.Parse(cursor))))
             .WithName("candidates.search")
             .WithSummary("Search candidates by name, email, stage or source channel")
+            .RequireRateLimiting("search")
             .RequireSignedIn();
 
         group.MapGet("/{id:guid}", async (
@@ -113,6 +114,7 @@ public static class CandidateEndpoints
             .WithName("candidates.documents.upload")
             .WithSummary("Upload a pending version of a candidate document")
             .DisableAntiforgery()
+            .RequireRateLimiting("uploads")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Administrator);
 
         group.MapGet("/{id:guid}/record", async (
@@ -207,6 +209,7 @@ public static class CandidateEndpoints
             .WithName("candidates.photo.save")
             .WithSummary("Upload or replace the candidate photo")
             .DisableAntiforgery()
+            .RequireRateLimiting("uploads")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.RhManager, RoleKeys.Administrator);
 
         group.MapGet("/{id:guid}/photo", async (

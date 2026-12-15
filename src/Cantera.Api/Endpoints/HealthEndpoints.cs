@@ -285,7 +285,8 @@ public static class HealthEndpoints
                 return Results.File(file.Content, file.ContentType, file.FileName);
             })
             .WithName("health.export")
-            .WithSummary("Excel of the answers and procedures with the dashboard filters");
+            .WithSummary("Excel of the answers and procedures with the dashboard filters")
+            .RequireRateLimiting("exports");
 
         return endpoints;
     }

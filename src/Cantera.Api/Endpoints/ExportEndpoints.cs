@@ -18,6 +18,7 @@ public static class ExportEndpoints
             })
             .WithName("exports.create")
             .WithSummary("Export the tenant's candidates, applications, contracts and stored files")
+            .RequireRateLimiting("exports")
             .RequireRoles(RoleKeys.Administrator);
 
         return endpoints;

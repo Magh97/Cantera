@@ -90,9 +90,9 @@ No se identificaron hallazgos críticos.
 | S-06 | 🟠 Medio | Sesión | Access token/portal token sin revocación inmediata; logout/reset revocan refresh pero no el access vigente | P1 — corregido |
 | S-07 | 🟠 Medio | MFA | TOTP y challenge reutilizables dentro de su ventana | P1 — corregido |
 | S-08 | 🟠 Medio | Cuentas | `MustChangePassword` no se aplica; no hay cambio de contraseña propio; reset revoca refresh pero no access vigente | P1 — corregido |
-| S-09 | 🟠 Medio | OIDC | Descubrimiento/JWKS fetch desde issuer configurable sin restricción de red (SSRF del tenant admin) | P1 |
+| S-09 | 🟠 Medio | OIDC | Descubrimiento/JWKS fetch desde issuer configurable sin restricción de red (SSRF del tenant admin) | P1 — corregido |
 | S-10 | 🟠 Medio | Salud | Trigger append-only de salud se bypassa con el GUC `app.allow_health_delete` | P1 — corregido |
-| S-11 | 🟠 Medio | Disponibilidad | Saturación de CPU a 100 VUs; sin límites en endpoints autenticados; pool de conexiones al límite | P1 |
+| S-11 | 🟠 Medio | Disponibilidad | Saturación de CPU a 100 VUs; sin límites en endpoints autenticados; pool de conexiones al límite | P1 — corregido (límites+pool; búsqueda/WAF hosted en PERF/G8) |
 | S-12 | 🟠 Medio | Archivos | MIME de documentos confiado al cliente al guardar/descargar | P1 — corregido |
 | S-13 | 🟢 Bajo | Web | CSP permite `style-src 'unsafe-inline'` | P2 |
 | S-14 | 🟢 Bajo | Web | Ticket OIDC y enlace de portal viajan en query string | Aceptado/P2 |
@@ -102,7 +102,7 @@ No se identificaron hallazgos críticos.
 
 ### Estado de remediación (2026-12-14)
 
-Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la primera ola; S-17 se alineó al fijar los parámetros reales. La segunda ola cerró S-05, S-07, S-10 y S-12. Cada fila tiene prueba automatizada.
+Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la primera ola; S-17 se alineó al fijar los parámetros reales. La segunda ola cerró S-05, S-07, S-10 y S-12; la tercera cerró S-09 y S-11. Cada fila tiene prueba automatizada.
 
 | ID | Cambio aplicado | Evidencia |
 | :--- | :--- | :--- |
@@ -117,6 +117,8 @@ Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la 
 | S-07 | `user_account` guarda `mfa_last_step` y `mfa_challenge_id`; `Totp.VerifyStep` devuelve el paso; confirmar, login con código y verificar challenge rechazan un paso ya aceptado; el challenge es de un solo uso por `jti` | `MfaTests` (código/challenge reutilizados), `OidcLoginTests`, `TotpTests` |
 | S-10 | El trigger append-only de salud y el de auditoría ya no consultan GUCs; solo permiten DELETE al dueño de la tabla (conexión de owner del borrado de tenant/reset), nunca a `cantera_app`; el borrado de tenant usa la conexión de owner | `HealthLogImmutabilityTests`, `TenantLifecycleTests` |
 | S-12 | `FileRules.Validate` devuelve el MIME detectado por bytes (PDF/DOCX/ODT distinguiendo el ZIP); `LocalFileStorage` ignora el `Content-Type` del cliente y guarda el detectado | `FileRulesTests`, `IntakeEndpointTests` (PDF enviado como `text/html`) |
+| S-09 | `OidcEndpointPolicy` valida issuer, discovery, token y JWKS: https obligatorio (http loopback solo con `Auth:Oidc:AllowInsecureLoopback`, para desarrollo), bloqueo de IPs privadas/loopback/link-local/metadata resolviendo DNS, `AllowedPrivateHosts` para IdP internos, sin redirects, respuesta limitada a 1 MB y `issuer` del discovery igual al configurado | `OidcEndpointPolicyTests` (19 casos), `OidcLoginTests` |
+| S-11 | Pool Npgsql con tope 40 por defecto (`Database:MaxPoolSize`), `53300`/transitorios responden `DATABASE_UNAVAILABLE` (503 + Retry-After 5 s), límites de cuerpo (20 MB), rate limits por usuario para búsqueda (120/min), reportes (60/min), exportaciones (30/min) y subidas (30/min) configurables en `RateLimit:*`. El plan de proyección de búsqueda a 100 VUs y el WAF del modo hospedado siguen en `PERF.md` y G8 | `AuthenticatedRateLimitTests`, `DatabasePoolTests`, `ErrorCatalogTests`, e2e/performance overrides |
 
 **Residual de S-02:** teléfono del candidato y domicilio/contacto de emergencia del perfil siguen en claro en la base (G7); los dumps `pg_dump` no se cifran por el producto (G5). El cifrado de archivos y salud depende de respaldar la clave fuera del host.
 
@@ -377,7 +379,7 @@ Tomados de `docs/RIESGOS.md` y re-evaluados con el estado actual:
 
 ## 7. Respuestas concretas
 
-> Nota de estado: las respuestas de esta sección reflejan la foto del análisis al 2026-12-14 antes de la remediación. Para S-01–S-08, S-10, S-12 y S-17, ver **Estado de remediación** en la sección 4.
+> Nota de estado: las respuestas de esta sección reflejan la foto del análisis al 2026-12-14 antes de la remediación. Para S-01–S-12 y S-17, ver **Estado de remediación** en la sección 4.
 
 **¿Está listo para producción?**  
 Para una instalación **on-premise en LAN controlada**, la base es sólida y los NFR están medidos; yo exigiría antes de datos reales los P0: S-01 (cifrado de archivos o corrección/aceptación formal), S-02 (salud/PII en reposo), S-03 (owner fuera de la configuración del servicio) y S-04 (prohibir secretos por defecto en Producción), más S-06/S-08 para ciclo de sesión/contraseña. Para **hosted multi-tenant en Internet**, no lo recomendaría aún: faltan S-03/S-04, WAF/proxy (G8), rate limiting en endpoints autenticados y revisión de S-09.

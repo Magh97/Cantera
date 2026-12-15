@@ -88,6 +88,7 @@ public static class PortalEndpoints
             .WithSummary("Upload a pending version of a candidate document")
             .WithTags("Portal")
             .DisableAntiforgery()
+            .RequireRateLimiting("uploads")
             .RequirePortalSession();
 
         endpoints.MapGet("/progress", async (
@@ -198,6 +199,7 @@ public static class PortalEndpoints
             .WithSummary("Upload or replace the candidate photo")
             .WithTags("Portal")
             .DisableAntiforgery()
+            .RequireRateLimiting("uploads")
             .RequirePortalSession();
 
         endpoints.MapGet("/photo", async (

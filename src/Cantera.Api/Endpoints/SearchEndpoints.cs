@@ -19,6 +19,7 @@ public static class SearchEndpoints
             .WithTags("Search")
             .WithName("search.global")
             .WithSummary("Candidates, vacancies and employees by name, email, number or position")
+            .RequireRateLimiting("search")
             .RequireSignedIn();
 
         return endpoints;

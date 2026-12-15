@@ -47,6 +47,7 @@ public static class IntakeEndpoints
             .WithName("intakes.upload")
             .WithSummary("Upload a CV manually")
             .DisableAntiforgery()
+            .RequireRateLimiting("uploads")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         group.MapPost("/{id:guid}/route", async (

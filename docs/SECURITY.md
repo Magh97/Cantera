@@ -72,7 +72,9 @@ Likelihood and impact are H, M or L. Residual risk is what remains after the con
 | Authorization | Endpoint metadata resolved against the permission matrix; an inventory test fails on a route without a role | IAM-05 |
 | Tenancy | Session-derived tenant, `set local`, RLS | TEN-04 |
 | Input validation | One validator per request, allow list, length caps | All |
-| Upload | Content sniffing, extension allow list, size cap, quarantine status until accepted; the stored MIME is detected from the bytes (PDF/DOCX/ODT) and the client Content-Type is ignored (S-12) | CVS-06 |
+| Upload | Content sniffing, extension allow list, size cap, quarantine status until accepted; the stored MIME is detected from the bytes (PDF/DOCX/ODT) and the client Content-Type is ignored (S-12); request bodies are capped at 20 MB before multipart parsing (S-11) | CVS-06 |
+| Directory (OIDC) | Issuer, discovery, token and JWKS URLs must be https (http loopback only with the development switch) and resolve to public addresses unless the operator allowlists the host in `Auth:Oidc:AllowedPrivateHosts`; metadata/private/link-local/loopback addresses are refused, redirects are disabled, responses are capped at 1 MB and the discovery `issuer` must match the configured issuer (S-09) | IAM-08 |
+| Availability | Per-user fixed windows for search (120/min), reports (60/min), exports (30/min) and uploads (30/min), configurable under `RateLimit:*`; the Npgsql pool is capped below `max_connections` (40 by default, `Database:MaxPoolSize`); connection saturation and transient database failures answer 503 `DATABASE_UNAVAILABLE` with a Retry-After (S-11) | NFR-1, NFR-4 |
 | Output | No raw HTML from user data; the offer letter template escapes every variable | OFF-05 |
 | Audit | Every critical action, immutable at the database | AUD-01, AUD-03 |
 | Errors | No stack trace, no SQL, no internal path in a response | API |

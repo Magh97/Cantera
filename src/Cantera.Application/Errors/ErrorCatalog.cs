@@ -101,6 +101,7 @@ public static class ErrorCatalog
             ErrorCodes.OidcProviderError => 502,
             ErrorCodes.LicenseInvalid => 400,
             ErrorCodes.SchemaAhead => 503,
+            ErrorCodes.DatabaseUnavailable => 503,
             _ => 500,
         };
     }

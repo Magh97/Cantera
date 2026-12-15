@@ -132,6 +132,7 @@ public static class ApplicationEndpoints
             .WithName("applications.uploadDocument")
             .WithSummary("Upload a hiring document for a required or optional type")
             .DisableAntiforgery()
+            .RequireRateLimiting("uploads")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         group.MapPost("/{id:guid}/contract", async (
@@ -194,6 +195,7 @@ public static class ApplicationEndpoints
             .WithName("applications.contract")
             .WithSummary("Register the signed contract and close the vacancy when full")
             .DisableAntiforgery()
+            .RequireRateLimiting("uploads")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         group.MapGet("/{id:guid}/offer", async (

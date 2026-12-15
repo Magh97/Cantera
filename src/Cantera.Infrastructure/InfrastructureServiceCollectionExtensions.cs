@@ -1,4 +1,5 @@
 using Cantera.Application.Abstractions;
+using Npgsql;
 using Cantera.Application.Health;
 using Cantera.Application.Org;
 using Cantera.Application.Iam.Users;
@@ -72,8 +73,17 @@ public static class InfrastructureServiceCollectionExtensions
         var connectionString = configuration.GetConnectionString("Default")
             ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
 
+        // S-11. Keep the pool below PostgreSQL max_connections (100 by default) with room for the
+        // worker, backups and maintenance sessions. Database:MaxPoolSize overrides the ceiling.
+        var poolSize = int.TryParse(configuration["Database:MaxPoolSize"], out var configuredPool)
+            && configuredPool > 0
+                ? configuredPool
+                : 40;
+        var connectionBuilder = new NpgsqlConnectionStringBuilder(connectionString);
+        connectionBuilder.MaxPoolSize = poolSize;
+
         services.AddSingleton(configuration);
-        services.AddDbContext<CanteraDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<CanteraDbContext>(options => options.UseNpgsql(connectionBuilder.ConnectionString));
         services.AddScoped<CurrentTenant>();
         services.AddScoped<ICurrentTenant>(provider => provider.GetRequiredService<CurrentTenant>());
         services.AddScoped<ITenantBinder>(provider => provider.GetRequiredService<CurrentTenant>());
@@ -81,7 +91,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
         services.AddSingleton<ISessionTokens, JwtSessionTokens>();
-        services.AddSingleton<IOidcProvider, OidcProvider>();
+        services.AddSingleton<OidcEndpointPolicy>();
+        services.AddSingleton<IOidcProvider>(provider => new OidcProvider(
+            provider.GetRequiredService<OidcEndpointPolicy>()));
         services.AddScoped<IOidcLoginStore, EfOidcLoginStore>();
         services.AddSingleton<IMfaPolicy, ConfigurationMfaPolicy>();
         services.AddSingleton<ITotp, Totp>();

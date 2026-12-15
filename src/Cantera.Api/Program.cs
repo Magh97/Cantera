@@ -45,6 +45,7 @@ using Cantera.Infrastructure;
 using Cantera.Infrastructure.Persistence;
 using Cantera.Infrastructure.System;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -53,6 +54,7 @@ using Microsoft.Extensions.Logging.Console;
 using Microsoft.IdentityModel.Tokens;
 using System.Diagnostics;
 using System.Net;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -108,15 +110,26 @@ builder.Services.AddResponseCompression(options =>
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
 
+// S-11. Body ceiling for the multipart upload endpoints: the file rules cap documents at 15 MB
+// and photos at 5 MB; this leaves room for the multipart envelope without letting an anonymous
+// client stream an unbounded body to the process.
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 20 * 1024 * 1024;
+    options.ValueLengthLimit = 1_000_000;
+});
+
 // NFR-4.1 and the login surface: one window per address for the anonymous auth endpoints.
 // The account lockout still protects one account; this protects the endpoint from a script
 // trying many accounts from one place. The limit is generous because a browser retries a
-// failed session and the suite signs in often.
+// failed session and the suite signs in often. S-11 adds per-user windows for the expensive
+// authenticated families (search, reports, exports and uploads).
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     var permitLimit = builder.Configuration.GetValue("Auth:RateLimit:PermitLimit", 120);
     var window = TimeSpan.FromSeconds(builder.Configuration.GetValue("Auth:RateLimit:WindowSeconds", 60));
+    var authenticatedWindow = TimeSpan.FromSeconds(builder.Configuration.GetValue("RateLimit:WindowSeconds", 60));
 
     options.AddPolicy("auth", context =>
     {
@@ -147,6 +160,34 @@ builder.Services.AddRateLimiter(options =>
             AutoReplenishment = true,
         });
     });
+
+    void AddUserPolicy(string name, string setting, int fallback)
+    {
+        var limit = builder.Configuration.GetValue(setting, fallback);
+
+        options.AddPolicy(name, context =>
+        {
+            // The limiter runs after authentication, so an internal bearer is partitioned by its
+            // account; a portal bearer without an account falls back to the client address.
+            var key = context.User.FindFirst("sub")?.Value
+                ?? context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown";
+
+            return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = limit,
+                Window = authenticatedWindow,
+                QueueLimit = 0,
+                AutoReplenishment = true,
+            });
+        });
+    }
+
+    AddUserPolicy("search", "RateLimit:Search:PermitLimit", 120);
+    AddUserPolicy("reports", "RateLimit:Reports:PermitLimit", 60);
+    AddUserPolicy("exports", "RateLimit:Exports:PermitLimit", 30);
+    AddUserPolicy("uploads", "RateLimit:Uploads:PermitLimit", 30);
+
     options.OnRejected = async (context, cancellationToken) =>
     {
         context.HttpContext.Response.Headers.RetryAfter = "60";
@@ -154,7 +195,7 @@ builder.Services.AddRateLimiter(options =>
             new
             {
                 code = "RATE_LIMITED",
-                message = "Too many attempts. Try again in a minute.",
+                message = "Too many requests. Try again shortly.",
                 correlationId = context.HttpContext.TraceIdentifier,
             },
             cancellationToken);
@@ -354,6 +395,9 @@ var certificatePath = string.IsNullOrWhiteSpace(configuredCertificate)
 
 builder.WebHost.ConfigureKestrel(kestrel =>
 {
+    // S-11. Bounds the request body before the multipart parser reads it.
+    kestrel.Limits.MaxRequestBodySize = 20 * 1024 * 1024;
+
     if (certificatePath is not null && File.Exists(certificatePath))
     {
         kestrel.ListenAnyIP(tls.GetValue("Port", 443), listen =>
@@ -437,8 +481,6 @@ app.Use(async (context, next) =>
 // error without nosniff is the same policy gap as a page without it.
 app.UseExceptionHandler();
 
-app.UseRateLimiter();
-
 // NFR-6.3 and NFR-5.5: every request logs method, path and duration with the correlation id
 // in a scope. The query string is deliberately absent: the directory callback carries a code
 // and a state, and a token in a log is a token leaked.
@@ -480,6 +522,11 @@ app.Use(async (context, next) =>
 });
 
 app.UseAuthentication();
+
+// S-11. The per-user policies partition by the `sub` claim, so the limiter runs after the bearer
+// has been validated instead of before it.
+app.UseRateLimiter();
+
 app.UseResponseCompression();
 app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions

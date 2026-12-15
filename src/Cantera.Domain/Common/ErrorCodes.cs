@@ -71,6 +71,7 @@ public static class ErrorCodes
     // Licensing and operation
     public const string LicenseInvalid = "LICENSE_INVALID";
     public const string SchemaAhead = "SCHEMA_AHEAD";
+    public const string DatabaseUnavailable = "DATABASE_UNAVAILABLE";
 
     // Second factor
     public const string MfaCodeInvalid = "MFA_CODE_INVALID";

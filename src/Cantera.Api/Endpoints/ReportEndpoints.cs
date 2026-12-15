@@ -12,6 +12,7 @@ public static class ReportEndpoints
     public static IEndpointRouteBuilder MapReportEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var group = endpoints.MapGroup("/reports").WithTags("Reports");
+        group.RequireRateLimiting("reports");
 
         group.MapGet("/funnel", async (
                 DateOnly? from,
@@ -126,6 +127,7 @@ public static class ReportEndpoints
             })
             .WithName("reports.timeMetrics.export")
             .WithSummary("The time dashboard as an XLSX")
+            .RequireRateLimiting("exports")
             .RequireSignedIn();
 
         group.MapGet("/rejections", async (

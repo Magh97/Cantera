@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
-using System.Globalization;
-using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Cantera.Application.Iam.Oidc;
 using Cantera.Application.Tenancy;
@@ -11,16 +10,33 @@ using Microsoft.IdentityModel.Tokens;
 namespace Cantera.Infrastructure.Identity;
 
 /// <summary>
-/// IAM-08. The real directory: discovery, the authorization URL with PKCE, the code exchange and the
-/// identity-token validation against the provider's keys. Discovery and keys are cached for ten
-/// minutes; a provider that does not answer is a 502 with a code, never a stack trace at the login.
+/// IAM-08 and S-09. The real directory: discovery, the authorization URL with PKCE, the code exchange
+/// and the identity-token validation against the provider's keys. Every fetched URL goes through
+/// <see cref="OidcEndpointPolicy"/> first (https, no private/metadata addresses, no redirects), the
+/// response is size-capped and the discovery issuer has to match the configured issuer. Discovery
+/// and keys are cached for ten minutes; a provider that does not answer is a 502 with a code, never
+/// a stack trace at the login.
 /// </summary>
 public sealed class OidcProvider : IOidcProvider
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
-    private static readonly ConcurrentDictionary<string, (OidcMetadata Metadata, DateTimeOffset Expires)> MetadataCache = new();
-    private static readonly ConcurrentDictionary<string, (IReadOnlyList<SecurityKey> Keys, DateTimeOffset Expires)> KeyCache = new();
+    private const int MaxJsonBytes = 1_048_576;
+
+    private readonly OidcEndpointPolicy _policy;
+    private readonly HttpClient _http;
+    private readonly ConcurrentDictionary<string, (OidcMetadata Metadata, DateTimeOffset Expires)> _metadataCache = new();
+    private readonly ConcurrentDictionary<string, (IReadOnlyList<SecurityKey> Keys, DateTimeOffset Expires)> _keyCache = new();
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
+
+    public OidcProvider(OidcEndpointPolicy policy)
+        : this(policy, CreateHttpClient())
+    {
+    }
+
+    public OidcProvider(OidcEndpointPolicy policy, HttpClient http)
+    {
+        _policy = policy;
+        _http = http;
+    }
 
     public async Task<string> BuildAuthorizeUrlAsync(
         OidcConfiguration configuration,
@@ -80,8 +96,9 @@ public sealed class OidcProvider : IOidcProvider
 
         try
         {
-            using var response = await Http.PostAsync(
-                metadata.TokenEndpoint,
+            var tokenUri = await _policy.ValidateAsync(metadata.TokenEndpoint, cancellationToken);
+            using var response = await _http.PostAsync(
+                tokenUri,
                 new FormUrlEncodedContent(form),
                 cancellationToken);
 
@@ -92,7 +109,8 @@ public sealed class OidcProvider : IOidcProvider
                     $"The directory refused the code exchange ({(int)response.StatusCode}).");
             }
 
-            using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            var body = await ReadLimitedAsync(response.Content, cancellationToken);
+            using var payload = JsonDocument.Parse(body);
             idToken = payload.RootElement.TryGetProperty("id_token", out var token) ? token.GetString() ?? string.Empty : string.Empty;
         }
         catch (OperationCanceledException)
@@ -148,32 +166,45 @@ public sealed class OidcProvider : IOidcProvider
         return new OidcIdentity(subject, email ?? string.Empty, verified);
     }
 
-    private static async Task<OidcMetadata> MetadataAsync(string issuer, CancellationToken cancellationToken)
+    private async Task<OidcMetadata> MetadataAsync(string issuer, CancellationToken cancellationToken)
     {
-        var key = issuer.TrimEnd('/');
+        var key = issuer.Trim().TrimEnd('/');
 
-        if (MetadataCache.TryGetValue(key, out var cached) && cached.Expires > DateTimeOffset.UtcNow)
+        if (_metadataCache.TryGetValue(key, out var cached) && cached.Expires > DateTimeOffset.UtcNow)
         {
             return cached.Metadata;
         }
 
         try
         {
-            var document = await Http.GetFromJsonAsync<JsonElement>(
-                key + "/.well-known/openid-configuration", cancellationToken);
+            var discovery = await _policy.ValidateAsync(key + "/.well-known/openid-configuration", cancellationToken);
+            using var document = await GetJsonAsync(discovery, cancellationToken);
 
             string Required(string name) =>
-                document.TryGetProperty(name, out var value) && value.GetString() is { Length: > 0 } text
+                document.RootElement.TryGetProperty(name, out var value) && value.GetString() is { Length: > 0 } text
                     ? text
                     : throw new DomainException(ErrorCodes.OidcProviderError, $"The directory discovery has no {name}.");
 
-            var metadata = new OidcMetadata(
-                document.TryGetProperty("issuer", out var declared) ? declared.GetString() ?? key : key,
-                Required("authorization_endpoint"),
-                Required("token_endpoint"),
-                Required("jwks_uri"));
+            var declaredIssuer = Required("issuer");
 
-            MetadataCache[key] = (metadata, DateTimeOffset.UtcNow.Add(Lifetime));
+            if (!string.Equals(declaredIssuer.Trim().TrimEnd('/'), key, StringComparison.Ordinal))
+            {
+                throw new DomainException(
+                    ErrorCodes.OidcProviderError,
+                    "The directory discovery issuer does not match the configured issuer.");
+            }
+
+            var authorization = await _policy.ValidateAsync(Required("authorization_endpoint"), cancellationToken);
+            var token = await _policy.ValidateAsync(Required("token_endpoint"), cancellationToken);
+            var jwks = await _policy.ValidateAsync(Required("jwks_uri"), cancellationToken);
+
+            var metadata = new OidcMetadata(
+                declaredIssuer.Trim().TrimEnd('/'),
+                authorization.ToString(),
+                token.ToString(),
+                jwks.ToString());
+
+            _metadataCache[key] = (metadata, DateTimeOffset.UtcNow.Add(Lifetime));
             return metadata;
         }
         catch (OperationCanceledException)
@@ -190,24 +221,35 @@ public sealed class OidcProvider : IOidcProvider
         }
     }
 
-    private static async Task<IReadOnlyList<SecurityKey>> KeysAsync(string jwksUri, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<SecurityKey>> KeysAsync(string jwksUri, CancellationToken cancellationToken)
     {
-        if (KeyCache.TryGetValue(jwksUri, out var cached) && cached.Expires > DateTimeOffset.UtcNow)
+        if (_keyCache.TryGetValue(jwksUri, out var cached) && cached.Expires > DateTimeOffset.UtcNow)
         {
             return cached.Keys;
         }
 
         try
         {
-            using var response = await Http.GetAsync(jwksUri, cancellationToken);
-            response.EnsureSuccessStatusCode();
+            var uri = await _policy.ValidateAsync(jwksUri, cancellationToken);
+            using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
-            var json = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new DomainException(
+                    ErrorCodes.OidcProviderError,
+                    $"The directory keys answered {(int)response.StatusCode}.");
+            }
+
+            var json = await ReadLimitedAsync(response.Content, cancellationToken);
             var keys = new JsonWebKeySet(json).GetSigningKeys().ToList();
-            KeyCache[jwksUri] = (keys, DateTimeOffset.UtcNow.Add(Lifetime));
+            _keyCache[jwksUri] = (keys, DateTimeOffset.UtcNow.Add(Lifetime));
             return keys;
         }
         catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (DomainException)
         {
             throw;
         }
@@ -215,6 +257,71 @@ public sealed class OidcProvider : IOidcProvider
         {
             throw new DomainException(ErrorCodes.OidcProviderError, "The directory keys could not be read.");
         }
+    }
+
+    private async Task<JsonDocument> GetJsonAsync(Uri uri, CancellationToken cancellationToken)
+    {
+        using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new DomainException(
+                ErrorCodes.OidcProviderError,
+                $"The directory discovery answered {(int)response.StatusCode}.");
+        }
+
+        var body = await ReadLimitedAsync(response.Content, cancellationToken);
+
+        try
+        {
+            return JsonDocument.Parse(body);
+        }
+        catch (JsonException)
+        {
+            throw new DomainException(ErrorCodes.OidcProviderError, "The directory discovery is not valid JSON.");
+        }
+    }
+
+    private static async Task<string> ReadLimitedAsync(HttpContent content, CancellationToken cancellationToken)
+    {
+        if (content.Headers.ContentLength is { } declared && declared > MaxJsonBytes)
+        {
+            throw new DomainException(ErrorCodes.OidcProviderError, "The directory response is too large.");
+        }
+
+        await using var stream = await content.ReadAsStreamAsync(cancellationToken);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[8192];
+        int read;
+
+        while ((read = await stream.ReadAsync(chunk, cancellationToken)) > 0)
+        {
+            if (buffer.Length + read > MaxJsonBytes)
+            {
+                throw new DomainException(ErrorCodes.OidcProviderError, "The directory response is too large.");
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        return Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
+    private static HttpClient CreateHttpClient()
+    {
+        var handler = new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            ConnectTimeout = TimeSpan.FromSeconds(5),
+            MaxConnectionsPerServer = 4,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        };
+
+        return new HttpClient(handler, disposeHandler: true)
+        {
+            Timeout = TimeSpan.FromSeconds(10),
+        };
     }
 
     private sealed record OidcMetadata(

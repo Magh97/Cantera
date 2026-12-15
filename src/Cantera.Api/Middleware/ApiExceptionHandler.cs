@@ -32,6 +32,11 @@ internal sealed class ApiExceptionHandler(
                 new DomainException(
                     ErrorCodes.Conflict,
                     "The record was changed concurrently; refresh and try again."),
+            // S-11. A saturated pool or a transient database failure is a temporary refusal the
+            // caller can retry, not a 500 with a stack trace in the log.
+            PostgresException { SqlState: "53300" } => DatabaseUnavailable(),
+            DbUpdateException { InnerException: PostgresException { SqlState: "53300" } } => DatabaseUnavailable(),
+            NpgsqlException { IsTransient: true } => DatabaseUnavailable(),
             _ => null,
         };
 
@@ -63,4 +68,10 @@ internal sealed class ApiExceptionHandler(
 
         return true;
     }
+
+    private static DomainException DatabaseUnavailable() =>
+        new(
+            ErrorCodes.DatabaseUnavailable,
+            "The database is temporarily unavailable; retry shortly.",
+            retryAfterSeconds: 5);
 }

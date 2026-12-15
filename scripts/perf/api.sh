@@ -34,6 +34,12 @@ export ConnectionStrings__Default="${ConnectionStrings__Default:-Host=localhost;
 export Database__MigrateOnStart='false'
 export AllowedHosts='localhost;perf.localhost'
 export Auth__RateLimit__PermitLimit='2000'
+# S-11. The load profiles reuse a small pool of seeded users on purpose; the production per-user
+# ceilings stay in place and the measurement harness raises them like the login ceiling.
+export RateLimit__Search__PermitLimit='100000'
+export RateLimit__Reports__PermitLimit='100000'
+export RateLimit__Exports__PermitLimit='100000'
+export RateLimit__Uploads__PermitLimit='100000'
 export Auth__MfaRequiredForAdministrators='false'
 export Tls__Port='7080'
 export Tls__CertificatePath="$certificate"

@@ -114,6 +114,15 @@ export Auth__MfaRequiredForAdministrators=false
 # The browser suite signs in from one address hundreds of times in a minute; the production
 # default stays at 120/min and the suite raises it so a test is not a rate-limit test.
 export Auth__RateLimit__PermitLimit=2000
+# S-11. The browser suite is not a rate-limit test either: raise the per-user search, report,
+# export and upload ceilings the same way the login ceiling is raised.
+export RateLimit__Search__PermitLimit=2000
+export RateLimit__Reports__PermitLimit=2000
+export RateLimit__Exports__PermitLimit=2000
+export RateLimit__Uploads__PermitLimit=2000
+# S-09. The browser suite runs a local Keycloak over http://localhost:8082; production keeps the
+# loopback escape hatch off and requires https for every directory URL.
+export Auth__Oidc__AllowInsecureLoopback=true
 # The callback returns to the preview the browser is on, not to the API port the proxy
 # targets; the start and the exchange use the same stored value.
 export Auth__Oidc__RedirectBase="http://localhost:4173"
