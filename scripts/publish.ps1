@@ -81,7 +81,7 @@ foreach ($rid in $Runtime) {
     # runbook travel with the package, so a client does not need the source tree.
     $scriptsTarget = Join-Path $output 'scripts'
     New-Item -ItemType Directory -Force -Path $scriptsTarget | Out-Null
-    foreach ($script in @('backup.ps1', 'backup.sh', 'restore.ps1', 'restore.sh', 'rollback.ps1', 'install.ps1', 'install.sh')) {
+    foreach ($script in @('backup.ps1', 'backup.sh', 'restore.ps1', 'restore.sh', 'rollback.ps1', 'install.ps1', 'install.sh', 'rehearse-windows-services.ps1')) {
         Copy-Item (Join-Path $root "scripts/$script") -Destination $scriptsTarget -Force
     }
 

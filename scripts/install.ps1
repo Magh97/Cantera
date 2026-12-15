@@ -36,6 +36,7 @@ param(
     [string] $SigningKey,
     [string] $RuntimePassword,
     [int] $TlsPort = 443,
+    [string] $BackupTaskName = 'Cantera backup',
     [switch] $SkipBackupTask,
     [switch] $NoServices,
     [switch] $ValidateOnly
@@ -102,7 +103,7 @@ if ($ValidateOnly) {
     Write-Host "  write  $publish\appsettings.Production.json (runtime connection only)"
     Write-Host "  create $storage, $backups and $(Split-Path $license -Parent)"
     Write-Host "  register $ServiceName (API) and $WorkerServiceName (worker) for tenant $TenantSlug"
-    if (-not $SkipBackupTask) { Write-Host '  register the Cantera backup task (daily at 02:00)' }
+    if (-not $SkipBackupTask) { Write-Host "  register the backup task '$BackupTaskName' (daily at 02:00)" }
     Write-Host "  start the API and wait for https://localhost:$TlsPort/api/v1/health/version"
     return
 }
@@ -249,9 +250,9 @@ if (-not $SkipBackupTask) {
     $taskAction = New-ScheduledTaskAction -Execute 'powershell.exe' `
         -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$backupScript`" -Destination `"$backups`" -ConnectionString `"$ConnectionString`""
     $taskTrigger = New-ScheduledTaskTrigger -Daily -At 2am
-    Register-ScheduledTask -TaskName 'Cantera backup' -Action $taskAction -Trigger $taskTrigger `
+    Register-ScheduledTask -TaskName $BackupTaskName -Action $taskAction -Trigger $taskTrigger `
         -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
-    Write-Host "Registered scheduled task 'Cantera backup' (daily at 02:00)." -ForegroundColor Green
+    Write-Host "Registered scheduled task '$BackupTaskName' (daily at 02:00)." -ForegroundColor Green
 }
 
 Start-Service -Name $ServiceName
@@ -260,7 +261,7 @@ $deadline = (Get-Date).AddSeconds(120)
 $healthy = $false
 
 while ((Get-Date) -lt $deadline) {
-    $body = & curl.exe --insecure --silent 'https://localhost/api/v1/health/version' 2>$null
+    $body = & curl.exe --insecure --silent "https://localhost:$TlsPort/api/v1/health/version" 2>$null
 
     if ($LASTEXITCODE -eq 0 -and $body) {
         $healthy = $true
