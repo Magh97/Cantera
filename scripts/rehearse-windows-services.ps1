@@ -90,7 +90,10 @@ try {
     New-Item -ItemType Directory -Force -Path (Join-Path $work 'certs') | Out-Null
     Copy-Item $CertificatePath -Destination (Join-Path $work 'certs/cantera.local.pfx') -Force
 
-    $runtimePassword = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    $runtimeBytes = New-Object byte[] 32
+    $runtimeRandom = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $runtimeRandom.GetBytes($runtimeBytes) } finally { $runtimeRandom.Dispose() }
+    $runtimePassword = [Convert]::ToBase64String($runtimeBytes)
     $adminPassword = 'Rehearsal.' + [Guid]::NewGuid().ToString('N') + '!1'
 
     Write-Host "Installing version $($manifest.version) (schema $($manifest.schema)) with services $ServiceName and $WorkerServiceName..." -ForegroundColor Cyan
@@ -124,14 +127,9 @@ try {
         throw "The worker service does not depend on $ServiceName."
     }
 
-    $healthRaw = & curl.exe --insecure --silent "https://localhost:$TlsPort/api/v1/health/version"
-    if ($LASTEXITCODE -ne 0 -or -not $healthRaw) {
-        throw "The API did not answer https://localhost:$TlsPort/api/v1/health/version."
-    }
-
-    $health = $healthRaw | ConvertFrom-Json
-    if ($health.version -ne $manifest.version -or $health.migration -ne $manifest.schema) {
-        throw "Unexpected health payload: $healthRaw"
+    $readyRaw = & curl.exe --fail --insecure --silent "https://localhost:$TlsPort/api/v1/health/ready"
+    if ($LASTEXITCODE -ne 0 -or -not $readyRaw) {
+        throw "The API did not answer https://localhost:$TlsPort/api/v1/health/ready."
     }
 
     if (-not $SkipBackupTask) {
@@ -160,6 +158,16 @@ try {
     }
     $tenantId = $Matches[1]
     $provisioned = $true
+
+    $healthRaw = & curl.exe --fail --insecure --silent "https://localhost:$TlsPort/api/v1/health/version"
+    if ($LASTEXITCODE -ne 0 -or -not $healthRaw) {
+        throw "The API did not answer https://localhost:$TlsPort/api/v1/health/version after provisioning."
+    }
+
+    $health = $healthRaw | ConvertFrom-Json
+    if ($health.version -ne $manifest.version -or $health.migration -ne $manifest.schema) {
+        throw "Unexpected health payload: $healthRaw"
+    }
 
     Restart-Service -Name $WorkerServiceName -Force
     $digestDirectory = Join-Path $work ("data/storage/.audit-digests/" + $tenantId.Replace('-', ''))

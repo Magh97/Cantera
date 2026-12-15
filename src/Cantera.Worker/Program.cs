@@ -20,6 +20,7 @@ using Cantera.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
 using Npgsql;
@@ -88,133 +89,25 @@ static async Task RunWorkerAsync(string slug)
 {
     var configuration = BuildConfiguration(slug);
 
-    var services = new ServiceCollection();
-    services.AddInfrastructure(configuration);
+    var builder = Host.CreateApplicationBuilder();
     // NFR-6.3: the same JSON console as the API, with the tenant in the scope.
-    services.AddLogging(logging => logging.AddJsonConsole(options =>
+    builder.Logging.ClearProviders();
+    builder.Logging.AddJsonConsole(options =>
     {
         options.IncludeScopes = true;
         options.UseUtcTimestamp = true;
         options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
-    }));
-    await using var provider = services.BuildServiceProvider();
+    });
+    builder.Services.AddInfrastructure(configuration);
+    builder.Services.AddSingleton(new WorkerLoopSettings(slug));
+    builder.Services.AddHostedService<WorkerLoopService>();
 
-    using var stopping = new CancellationTokenSource();
-    Console.CancelKeyPress += (_, eventArgs) =>
-    {
-        eventArgs.Cancel = true;
-        stopping.Cancel();
-    };
+    // T-145. The SCM controls start and stop when the worker is registered as a Windows service;
+    // running from the console keeps the Ctrl+C lifetime.
+    builder.Services.AddWindowsService(options => options.ServiceName = "Cantera.Worker");
 
-    var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("Cantera.Worker");
-    using var tenantScope = logger.BeginScope(new Dictionary<string, object?> { ["tenant"] = slug });
-
-    if (logger.IsEnabled(LogLevel.Information))
-    {
-        logger.LogInformation("Dispatching notifications for tenant {Tenant}.", slug);
-    }
-
-    while (!stopping.IsCancellationRequested)
-    {
-        try
-        {
-            await using var scope = provider.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<CanteraDbContext>();
-
-            // Resolving the tenant needs a transaction because the policy that allows the slug
-            // lookup is bound to one. It closes before the passes open their own, since the
-            // outbox sends each row in a separate transaction.
-            Guid tenantId;
-
-            await using (var binding = await db.Database.BeginTransactionAsync(stopping.Token))
-            {
-                tenantId = await db.BindTenantBySlugAsync(slug, stopping.Token);
-                await binding.CommitAsync(stopping.Token);
-            }
-
-            scope.ServiceProvider.GetRequiredService<ITenantBinder>().Bind(tenantId);
-
-            var outbox = scope.ServiceProvider.GetRequiredService<INotificationOutbox>();
-            var expired = await scope.ServiceProvider.GetRequiredService<IExpireOffersJob>()
-                .RunAsync(stopping.Token);
-            var swept = await scope.ServiceProvider.GetRequiredService<IRetentionSweepJob>()
-                .RunAsync(stopping.Token);
-            var scheduled = await scope.ServiceProvider.GetRequiredService<ISendScheduledRequestsJob>()
-                .RunAsync(stopping.Token);
-            var closed = await scope.ServiceProvider.GetRequiredService<ICloseScheduledEmployeesJob>()
-                .RunAsync(stopping.Token);
-            var purged = await scope.ServiceProvider.GetRequiredService<IPurgeNotificationsJob>()
-                .RunAsync(stopping.Token);
-            var aged = await scope.ServiceProvider.GetRequiredService<Cantera.Application.Reports.IAgingAlertsJob>()
-                .RunAsync(stopping.Token);
-            var digest = await scope.ServiceProvider.GetRequiredService<Cantera.Application.Audit.IAuditDigestJob>()
-                .RunAsync(stopping.Token);
-            var processed = await outbox.DispatchAsync(stopping.Token);
-
-            if (expired > 0 && logger.IsEnabled(LogLevel.Information))
-            {
-                logger.LogInformation("Expired {Count} offer(s).", expired);
-            }
-
-            if (swept > 0 && logger.IsEnabled(LogLevel.Information))
-            {
-                logger.LogInformation("Anonymized {Count} candidate(s) past retention.", swept);
-            }
-
-            if (scheduled > 0 && logger.IsEnabled(LogLevel.Information))
-            {
-                logger.LogInformation("Sent {Count} scheduled request(s).", scheduled);
-            }
-
-            if (closed > 0 && logger.IsEnabled(LogLevel.Information))
-            {
-                logger.LogInformation("Closed {Count} scheduled departure(s).", closed);
-            }
-
-            if (processed > 0 && logger.IsEnabled(LogLevel.Information))
-            {
-                logger.LogInformation("Dispatched {Count} notification(s).", processed);
-            }
-
-            if (purged > 0 && logger.IsEnabled(LogLevel.Information))
-            {
-                logger.LogInformation("Purged {Count} old notification(s).", purged);
-            }
-
-            if (aged > 0 && logger.IsEnabled(LogLevel.Information))
-            {
-                logger.LogInformation("Alerted {Count} overdue application(s).", aged);
-            }
-
-            if (digest.Created && logger.IsEnabled(LogLevel.Information))
-            {
-                logger.LogInformation(
-                    "Wrote signed audit digest for {Date} with {Count} entry(ies).",
-                    digest.Date,
-                    digest.EntryCount);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            break;
-        }
-        catch (Exception failure)
-        {
-            if (logger.IsEnabled(LogLevel.Error))
-            {
-                logger.LogError(failure, "Worker pass failed.");
-            }
-        }
-
-        try
-        {
-            await Task.Delay(TimeSpan.FromSeconds(30), stopping.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            break;
-        }
-    }
+    using var host = builder.Build();
+    await host.RunAsync();
 }
 
 /// <summary>
@@ -384,14 +277,25 @@ static async Task EnsureRuntimeRoleAsync()
     await db.Database.ExecuteSqlRawAsync(
         """
         do $$
+        declare
+          existing record;
         begin
           if not exists (select 1 from pg_roles where rolname = 'cantera_app') then
             execute format(
               'create role cantera_app login password %L nosuperuser nobypassrls nocreatedb nocreaterole',
               current_setting('app.runtime_password'));
           else
+            select rolsuper, rolbypassrls, rolcreaterole, rolcreatedb
+              into existing
+              from pg_roles
+             where rolname = 'cantera_app';
+
+            if existing.rolsuper or existing.rolbypassrls or existing.rolcreaterole or existing.rolcreatedb then
+              raise exception 'cantera_app has elevated attributes; reconnect as a superuser to reset it';
+            end if;
+
             execute format(
-              'alter role cantera_app with login password %L nosuperuser nobypassrls nocreatedb nocreaterole',
+              'alter role cantera_app with login password %L',
               current_setting('app.runtime_password'));
           end if;
 

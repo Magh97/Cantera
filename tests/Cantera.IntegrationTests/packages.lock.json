@@ -434,6 +434,16 @@
           "Microsoft.Extensions.Logging.Abstractions": "10.0.4"
         }
       },
+      "Microsoft.Extensions.Hosting.WindowsServices": {
+        "type": "Transitive",
+        "resolved": "10.0.4",
+        "contentHash": "7OLaQP58G+6lkbuwccdeQnWYny+wrXkjvmEWhvhtMvwQMv9DbbfElKzTDEq/QXJhC7hzNhvDFDN3MEdprb7Nqw==",
+        "dependencies": {
+          "Microsoft.Extensions.Hosting": "10.0.4",
+          "Microsoft.Extensions.Logging.EventLog": "10.0.4",
+          "System.ServiceProcess.ServiceController": "10.0.4"
+        }
+      },
       "Microsoft.Extensions.Logging": {
         "type": "Transitive",
         "resolved": "10.0.15",
@@ -686,6 +696,14 @@
         "resolved": "10.0.15",
         "contentHash": "4jEv/lXDuQkh60lPU3hlwASErXdv1ZMKmsxVuBfZWiVKT5Q2QGo58kTa6rN519+PU+m4Hsj1m3yT8fN+Xw0XZw=="
       },
+      "System.ServiceProcess.ServiceController": {
+        "type": "Transitive",
+        "resolved": "10.0.4",
+        "contentHash": "F3dpNO6p9DA4sk2V7RWEcm/WaYJ5O2Lkv/VLAKzMTWHri2zrxPTUbBZ9KUBSbS7ICBFbIyKFnFQLsGaDXbkqaw==",
+        "dependencies": {
+          "System.Diagnostics.EventLog": "10.0.4"
+        }
+      },
       "Testcontainers": {
         "type": "Transitive",
         "resolved": "4.17.0",
@@ -744,7 +762,8 @@
           "Cantera.Application": "[1.2.0, )",
           "Cantera.Domain": "[1.2.0, )",
           "Cantera.Infrastructure": "[1.2.0, )",
-          "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.4, )"
+          "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.4, )",
+          "Microsoft.Extensions.Hosting.WindowsServices": "[10.0.4, )"
         }
       },
       "cantera.application": {

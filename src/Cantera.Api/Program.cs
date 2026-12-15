@@ -66,6 +66,10 @@ using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// T-145. When the Service Control Manager starts the binary, answer its start/stop protocol;
+// running from the console or the test host is unchanged.
+builder.Host.UseWindowsService(options => options.ServiceName = "Cantera");
+
 // NFR-6.3: one JSON object per line, with the scope that carries the correlation id.
 builder.Logging.AddJsonConsole(options =>
 {

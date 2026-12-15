@@ -96,7 +96,19 @@ public sealed class EfTenantResolver(CanteraDbContext db, IConfiguration configu
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var id = await db.BindTenantBySlugAsync(slug, cancellationToken);
+        Guid id;
+
+        try
+        {
+            id = await db.BindTenantBySlugAsync(slug, cancellationToken);
+        }
+        catch (InvalidOperationException)
+        {
+            // A fresh install answers probes before provisioning creates the configured tenant.
+            await transaction.CommitAsync(cancellationToken);
+            return null;
+        }
+
         var identity = await ReadTenantAsync(id, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 

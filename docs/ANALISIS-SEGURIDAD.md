@@ -374,8 +374,8 @@ Tomados de `docs/RIESGOS.md` y re-evaluados con el estado actual:
 | R-02 El cliente impone alcance (nómina/onboarding) | A×A | Frontera escrita en REQUIREMENTS; sostenerla en contrato. |
 | R-06 Migración a multi-tenant se vuelve reescritura | M×A | Mitigado por RLS-forzado, prueba de cobertura de tablas, rol `cantera_app` y pruebas de aislamiento en CI. Resolver S-03/S-04 para que la capa RLS no sea anulable por configuración. |
 | R-09 Privacidad/retención mal implementados | B×A | Consentimiento, barrido y borrado existen y están probados; los huecos de cifrado en reposo (S-01/S-02) y de backups (G5) elevan el riesgo legal. Revisión legal externa antes de la primera venta. |
-| R-13 Soporte on-premise consume tiempo | A×M | Instaladores, probes, exportación de diagnóstico, rollback ensayado (8.3 s) y cobertura/ratchet ayudan. Falta el alta de servicios Windows elevada (T-145). |
-| R-07 Instalación falla | A×M | Instalador verificado con `-NoServices`; falta ensayo elevado de servicios Windows; documentar `KnownProxies`/TLS/centro de datos. |
+| R-13 Soporte on-premise consume tiempo | A×M | Instaladores, probes, exportación de diagnóstico, rollback ensayado (8.3 s) y cobertura/ratchet ayudan. Alta elevada de servicios Windows cerrada el 2026-12-15 (17.9 s, dos servicios y tarea de respaldo). |
+| R-07 Instalación falla | A×M | Instalador verificado con `-NoServices` y ensayo elevado de servicios Windows el 2026-12-15; documentar `KnownProxies`/TLS/centro de datos. |
 | R-05 Formatos de CV rompen ingesta | A×M | Validación por contenido y cola visible; antivirus opcional fail-closed (G1); monitorear `unrouted`. |
 | R-04 Firma electrónica legal | M×A | Puerto `IContractSignatureProvider` listo; integración es proyecto aparte. |
 | R-03 Buzón exige OAuth | A×M | IMAP con contraseña de aplicación; documentar variante OAuth si el cliente la exige. |
@@ -414,7 +414,7 @@ Al 2026-12-14: **0** en NuGet y **0** en npm (`web` y `landing`). El paquete 1.1
 447 integración, 84 unitarias, 2 contrato, 55 e2e Chromium; suites específicas de aislamiento, RLS, portal, salud, cabeceras, datos sensibles, MFA, OIDC, login y sesión; cobertura 81.5 %/80.4 % con ratchet en CI; e2e con axe y flujos de portal/MFA/OIDC real. No hay pentest externo.
 
 **¿Qué queda pendiente del roadmap?**  
-T-145 (alta de servicios Windows en sesión elevada); certificado de performance en un host físico 4/8 si un cliente lo exige; y las correcciones de este informe según prioridad. El resto de la ola y V2 está cerrado.
+Certificado de performance en un host físico 4/8 si un cliente lo exige; el alta elevada de servicios Windows quedó cerrada el 2026-12-15 (T-145, 17.9 s). El resto de la ola y V2 está cerrado.
 
 ---
 
@@ -450,7 +450,7 @@ T-145 (alta de servicios Windows en sesión elevada); certificado de performance
 - Ticket OIDC/portal fuera de query string (S-14, corregido: fragmento y borrado de la barra con compatibilidad legacy).
 - WAF/bot en hosted (G8); G1 (antivirus opcional), G3 (doble control) y G4 (digest diario firmado) cerrados.
 - Validar `DataProtection` en producción (S-15).
-- Certificado físico 4/8 y alta de servicios Windows elevada (T-145).
+- Certificado físico 4/8; alta de servicios Windows cerrada (T-145, ensayo elevado del 2026-12-15 en 17.9 s).
 
 ---
 

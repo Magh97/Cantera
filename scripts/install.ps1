@@ -184,7 +184,7 @@ if ($NoServices) {
     $healthy = $false
 
     while ((Get-Date) -lt $deadline) {
-        $body = & curl.exe --insecure --silent "$healthBase/version" 2>$null
+        $body = & curl.exe --fail --insecure --silent "$healthBase/ready" 2>$null
 
         if ($LASTEXITCODE -eq 0 -and $body) {
             $healthy = $true
@@ -261,7 +261,7 @@ $deadline = (Get-Date).AddSeconds(120)
 $healthy = $false
 
 while ((Get-Date) -lt $deadline) {
-    $body = & curl.exe --insecure --silent "https://localhost:$TlsPort/api/v1/health/version" 2>$null
+    $body = & curl.exe --fail --insecure --silent "https://localhost:$TlsPort/api/v1/health/ready" 2>$null
 
     if ($LASTEXITCODE -eq 0 -and $body) {
         $healthy = $true
@@ -272,7 +272,7 @@ while ((Get-Date) -lt $deadline) {
 }
 
 if (-not $healthy) {
-    throw 'The API did not answer /health/version within 120 seconds. Check the service log and the certificate.'
+    throw 'The API did not answer /health/ready within 120 seconds. Check the service log and the certificate.'
 }
 
 Start-Service -Name $WorkerServiceName
