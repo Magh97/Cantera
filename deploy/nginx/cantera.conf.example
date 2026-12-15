@@ -1,0 +1,127 @@
+# G8. Starting reverse proxy for hosted Cantera.
+#
+# Copy this file to /etc/nginx/conf.d/cantera.conf, replace the certificate and upstream
+# addresses, and set ForwardedHeaders:KnownProxies on the app to the proxy address.
+#
+# The hosted provider still owns the WAF/bot layer: run ModSecurity with the OWASP Core Rule
+# Set (or the cloud provider's WAF) in blocking mode in front of this proxy. The directives
+# below are commented because stock nginx does not ship the ModSecurity module; enable them
+# when the image carries it (ModSecurity v3 / libmodsecurity and the CRS files):
+#
+#   modsecurity on;
+#   modsecurity_rules_file /etc/nginx/modsecurity/cantera-rules.conf;
+#
+# Keep Kestrel on the private network and never publish its port directly.
+
+limit_req_zone $binary_remote_addr zone=cantera_auth:10m rate=10r/m;
+limit_req_zone $binary_remote_addr zone=cantera_api:10m rate=20r/s;
+limit_conn_zone $binary_remote_addr zone=cantera_conn:10m;
+
+map $request_method $cantera_method_allowed {
+    default 0;
+    GET 1;
+    HEAD 1;
+    POST 1;
+    PUT 1;
+    PATCH 1;
+    DELETE 1;
+    OPTIONS 1;
+}
+
+# Do not log the query string: OIDC tickets and portal access ids never travel there, but a
+# legacy or mistaken URL still should not be copied into the proxy log.
+log_format cantera '$remote_addr - $remote_user [$time_local] '
+                   '"$request_method $uri $server_protocol" $status $body_bytes_sent '
+                   '"$http_user_agent" rt=$request_time uct=$upstream_connect_time urt=$upstream_response_time';
+
+upstream cantera_backend {
+    # Replace with the app service on the private network (for the compose stack: app:8443).
+    server 127.0.0.1:8443;
+    keepalive 32;
+}
+
+server {
+    listen 80;
+    server_name cantera.example *.cantera.example;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name cantera.example *.cantera.example;
+    server_tokens off;
+
+    ssl_certificate /etc/nginx/certs/fullchain.pem;
+    ssl_certificate_key /etc/nginx/certs/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+
+    access_log /var/log/nginx/cantera.access.log cantera;
+    error_log /var/log/nginx/cantera.error.log warn;
+
+    # The app caps multipart bodies at 20 MB before parsing; leave a small margin so the app
+    # answers the refusal instead of nginx cutting the connection.
+    client_max_body_size 21m;
+    client_body_timeout 20s;
+    client_header_timeout 15s;
+
+    limit_req_status 429;
+    limit_conn_status 429;
+
+    if ($cantera_method_allowed = 0) {
+        return 405;
+    }
+
+    # Overwrite, never append, the forwarding headers: a direct client cannot choose its own
+    # address or host. Keep these values in sync with ForwardedHeaders:KnownProxies/AllowedHosts.
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header Connection "";
+    proxy_connect_timeout 5s;
+    proxy_send_timeout 60s;
+    proxy_read_timeout 60s;
+
+    # Verify Kestrel's certificate on the private network; mount the CA that signed it when it
+    # is not a public certificate, or set proxy_ssl_trusted_certificate to that CA file.
+    proxy_ssl_server_name on;
+    proxy_ssl_name $host;
+    proxy_ssl_verify on;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+
+    # Health probes stay reachable without WAF/bot challenges.
+    location /api/v1/health/ {
+        limit_req zone=cantera_api burst=20 nodelay;
+        proxy_pass https://cantera_backend;
+        access_log off;
+    }
+
+    # Authentication and portal sign-in have the tightest outer window; the app applies its
+    # own per-IP and per-user limits as defence in depth.
+    location /api/v1/auth/ {
+        limit_req zone=cantera_auth burst=10 nodelay;
+        limit_conn cantera_conn 10;
+        proxy_pass https://cantera_backend;
+    }
+
+    location = /api/v1/portal/auth {
+        limit_req zone=cantera_auth burst=10 nodelay;
+        limit_conn cantera_conn 10;
+        proxy_pass https://cantera_backend;
+    }
+
+    location /api/v1/ {
+        limit_req zone=cantera_api burst=40 nodelay;
+        limit_conn cantera_conn 20;
+        proxy_pass https://cantera_backend;
+    }
+
+    location / {
+        limit_req zone=cantera_api burst=60 nodelay;
+        limit_conn cantera_conn 20;
+        proxy_pass https://cantera_backend;
+    }
+}

@@ -358,7 +358,7 @@ Al corte: 0 vulnerabilidades en NuGet (8 proyectos) y npm (web + landing). Exist
 | G5 | Cifrado de backups depende del cliente | Evaluado / requisito del cliente | Cifrar el dump en producto se evaluó y se dejó fuera para no romper `pg_restore` ni duplicar la gestión de claves; el `pg_dump` aún lleva nombres, correos, datos de negocio y PII legacy sin reescribir, así que el destino/volumen cifrado sigue siendo requisito contractual. |
 | G6 | Licencia offline burlable | Aceptado | Control comercial, no de seguridad (ADR-0005). La clave privada del vendor no está en el repo. |
 | G7 | Sin cifrado de campo para teléfono | **Cerrado (2026-12-15)** | S-02 cifra salud; la ola 5 cifra `candidate.phone` y domicilio/contacto de emergencia con lectura legacy y reescritura al guardar. |
-| G8 | Sin WAF/bot protection | Abierto (hosted) | Necesario en modo hospedado; guía de reverse proxy/WAF y cabeceras en `OPERATIONS.md` §2.5; el on-premise LAN no tiene superficie pública. |
+| G8 | Sin WAF/bot protection | Abierto (hosted) | Necesario en modo hospedado; guía de reverse proxy/WAF y cabeceras en `OPERATIONS.md` §2.5 y configuración base en `deploy/nginx/cantera.conf.example` (el proveedor aporta el WAF/bot en bloqueo); el on-premise LAN no tiene superficie pública. |
 | G9 | Secretos SMTP/IMAP comparten host con la clave de aplicación | Aceptado | S-03 sacó la credencial de owner de la configuración del servicio; el owner sigue en el host para mantenimiento y el backup en archivo 600. |
 | — | G10 (servicio como owner) | **Cerrado** | `cantera_app` en dev/e2e/Compose/instaladores; verificado en WSL y paquete win-x64. |
 

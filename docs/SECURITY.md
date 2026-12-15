@@ -120,7 +120,7 @@ Open on purpose, each with the date and the trigger that closes it.
 | G2 | No token binding or DPoP | A stolen bearer token works from any IP | Not planned; revisit if a hosted tenant requires it |
 | G5 | Backup encryption depends on the client's disk | Storage files and sensitive database columns travel encrypted, but the `pg_dump` carries candidate names, emails, business data and any legacy plaintext PII; the key ring lives on the host. Application-level dump encryption was evaluated and deliberately left to the encrypted destination: native `pg_restore` stays compatible and the client owns the backup medium | The runbook requires an encrypted volume; the product does not encrypt the dump or enforce it |
 | G6 | Licence validation is offline and bypassable | A determined customer can patch the binary | Never closed; it is a commercial control, not a security boundary (ADR-0005) |
-| G8 | No WAF or bot protection | The single-tenant install has no public surface; the hosted mode relies on the proxy | Hosted mode only, with the provider's WAF; proxy/WAF guidance in [`OPERATIONS.md`](OPERATIONS.md) §2.5 |
+| G8 | No WAF or bot protection | The single-tenant install has no public surface; the hosted mode relies on the proxy | Hosted mode only, with the provider's WAF; proxy/WAF guidance in [`OPERATIONS.md`](OPERATIONS.md) §2.5 and starting configuration in [`deploy/nginx/cantera.conf.example`](../deploy/nginx/cantera.conf.example) |
 | G9 | SMTP and IMAP secrets share the host with the application key | Root on the host reads both | Accepted for on-premise; hosted mode uses a managed secret store |
 
 ## 5. What this design does not protect against
