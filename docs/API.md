@@ -1,6 +1,6 @@
 # API
 
-One contract, one version prefix, one error envelope. 185 operations, all declared in [`api/openapi.yaml`](api/openapi.yaml) before implementation.
+One contract, one version prefix, one error envelope. 240 operations, all declared in [`api/openapi.yaml`](api/openapi.yaml) before implementation.
 
 **Related:** [`REQUIREMENTS.md`](REQUIREMENTS.md) · [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`SCHEMA.md`](SCHEMA.md) · [`SECURITY.md`](SECURITY.md) · [`SPEC.md`](SPEC.md)
 
@@ -46,9 +46,12 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `GET /users` | 0.1.1 | List accounts |
 | `POST /users` | 0.1.1 | Create an account |
 | `GET /users/{id}` | 0.1.1 | Read one account |
-| `PATCH /users/{id}` | 0.1.1 | Update or deactivate |
+| `PATCH /users/{id}` | 0.1.1 | Update, or request deactivation for a second administrator |
 | `POST /users/{id}/reset-password` | 0.1.1 | Issue a temporary credential |
 | `PUT /users/{id}/roles` | 0.1.1 | Replace the role set |
+| `GET /admin-approvals` | 1.1.0 | Pending or decided destructive-action requests |
+| `POST /admin-approvals/{id}/approve` | 1.1.0 | Approve and execute a destructive action as a second administrator |
+| `POST /admin-approvals/{id}/reject` | 1.1.0 | Reject a destructive action with its reason |
 | `GET /roles` | 0.1.1 | The five seeded roles |
 | `GET /organizations` | 2.0.1 | Organizations the signed-in account can see |
 | `POST /organizations/{id}/import` | 2.0.1 | Import units, positions and employees of one organization |
@@ -192,7 +195,7 @@ One contract, one version prefix, one error envelope. 185 operations, all declar
 | `GET /candidates/{id}` | 0.2.1 | Candidate with applications and timeline |
 | `PATCH /candidates/{id}` | 0.2.1 | Update or block |
 | `POST /candidates/{id}/merge` | 0.2.1 | Merge a duplicate |
-| `POST /candidates/{id}/erase` | 0.4.1 | Anonymize and delete files |
+| `POST /candidates/{id}/erase` | 0.4.1 | Request anonymization for a second administrator to approve |
 | `GET /questionnaires` | 0.2.2 | Questionnaire list |
 | `POST /questionnaires` | 0.2.2 | Create general or job questionnaire |
 | `GET /questionnaires/{id}` | 0.2.2 | Questionnaire with questions and conditions |

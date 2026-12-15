@@ -55,10 +55,10 @@ flowchart LR
 | Functional requirements | 148 across 18 modules |
 | Non-functional targets | 42 in 8 groups |
 | Releases | `0.0.1` through `2.2.0`; the V2 parity cycle adds 136 tasks |
-| Data model | 79 tables, every one with a row-level security policy |
-| API contract | 236 operations, specified before implementation |
+| Data model | 80 tables, every one with a row-level security policy |
+| API contract | 240 operations, specified before implementation |
 | Decision records | 9 |
-| Backend suite | 527 cases: 441 integration, 84 unit, 2 contract |
+| Backend suite | 594 cases: 505 integration, 87 unit, 2 contract |
 | Browser suite | 56 cases in Chromium, Chrome, Firefox and WebKit |
 | Marketing site | `landing/`, React 19 + TypeScript + Vite, bilingual, no CMS |
 | Demo | dedicated `demo` tenant, curated seed, daily container refresh |

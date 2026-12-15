@@ -17,6 +17,7 @@ public static class ErrorCodes
     public const string Forbidden = "FORBIDDEN";
     public const string NotInReportingChain = "NOT_IN_REPORTING_CHAIN";
     public const string PasswordChangeRequired = "PASSWORD_CHANGE_REQUIRED";
+    public const string SecondAdministratorRequired = "SECOND_ADMINISTRATOR_REQUIRED";
 
     // Validation
     public const string ValidationFailed = "VALIDATION_FAILED";

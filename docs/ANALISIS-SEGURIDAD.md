@@ -102,7 +102,7 @@ No se identificaron hallazgos críticos.
 
 ### Estado de remediación (2026-12-15)
 
-Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la primera ola; S-17 se alineó al fijar los parámetros reales. La segunda ola cerró S-05, S-07, S-10 y S-12; la tercera cerró S-09 y S-11; la cuarta cerró los P2 abiertos (S-13, S-15 y S-16); la quinta cerró el residual G7 (teléfono y domicilio/contacto de emergencia cifrados); la sexta cerró G1 (escáner ClamAV opcional fail-closed) y G4 (digest diario firmado y encadenado fuera de la BD) y documentó la guía de proxy/WAF para hosted (G8, que sigue siendo requisito operativo del modo hospedado). S-14 se cerró en la séptima ola (ticket OIDC y acceso del portal en el fragmento, borrados de la barra, con compatibilidad para enlaces legacy) y G5 se evaluó y se mantiene como requisito de volumen/destino cifrado. Cada fila tiene prueba o control automatizado.
+Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la primera ola; S-17 se alineó al fijar los parámetros reales. La segunda ola cerró S-05, S-07, S-10 y S-12; la tercera cerró S-09 y S-11; la cuarta cerró los P2 abiertos (S-13, S-15 y S-16); la quinta cerró el residual G7 (teléfono y domicilio/contacto de emergencia cifrados); la sexta cerró G1 (escáner ClamAV opcional fail-closed) y G4 (digest diario firmado y encadenado fuera de la BD) y documentó la guía de proxy/WAF para hosted (G8, que sigue siendo requisito operativo del modo hospedado). S-14 se cerró en la séptima ola (ticket OIDC y acceso del portal en el fragmento, borrados de la barra, con compatibilidad para enlaces legacy); la octava cerró G3 (doble control para desactivar usuarios y borrar candidatos). G5 se evaluó y se mantiene como requisito de volumen/destino cifrado. Cada fila tiene prueba o control automatizado.
 
 | ID | Cambio aplicado | Evidencia |
 | :--- | :--- | :--- |
@@ -126,6 +126,7 @@ Los P0 y los hallazgos de sesión/contraseña (S-06, S-08) se corrigieron en la 
 | G1 | `IUploadScanner` opcional: `ClamAvUploadScanner` habla `zINSTREAM` por TCP antes de escribir archivos y fotos; `FOUND`, timeout, conexión caída o error de protocolo rechazan con `FILE_REJECTED` sin escribir nada; se activa con `Antivirus:Enabled`, `Antivirus:Host`, `Antivirus:Port` (3310) y `Antivirus:TimeoutSeconds` (10) | `MalwareScanTests` (5), `StorageTests` |
 | G4 | `EfAuditDigestJob` escribe un JSON por tenant y día UTC cerrado en `<Storage:Root>/.audit-digests`, encadenado al digest anterior y firmado con HMAC-SHA-256 (`cantera-audit-digest-v1:`); recupera días perdidos en orden, es idempotente y no reescribe archivos; el worker lo ejecuta en cada pasada | `AuditDigestTests` (2), `AuditTests`, `AuditQueryTests` |
 | S-14 | El callback OIDC redirige con `#oidc_ticket`/`#oidc_error` y el enlace del portal usa `/portal#acceso=`; la SPA lee el fragmento y lo borra de la barra con `replaceState`; el enlace antiguo `?acceso=` sigue funcionando y también se borra | `OidcLoginTests`, `PortalAccessTests`, e2e `portal.spec.ts` (legacy) y `oidc.spec.ts` |
+| G3 | `admin_approval` (RLS, índice único parcial por acción/objetivo pendiente): `PATCH /users/{id}` con `active=false` y `POST /candidates/{id}/erase` crean una solicitud; `POST /admin-approvals/{id}/approve` solo la ejecuta un administrador distinto y `reject` la cierra con motivo; solicitud y decisión quedan auditadas; pantalla `Aprobaciones` para el segundo administrador | `AdminApprovalTests` (3), `UserAdministrationTests`, `RlsCoverageTests`, `ContractInventoryTests` |
 
 **Residual de S-02:** G7 quedó cerrado; los dumps `pg_dump` siguen sin cifrado de producto (G5, evaluado y dejado al volumen/destino cifrado del cliente). El cifrado de archivos, salud y PII depende de respaldar la clave fuera del host.
 
@@ -352,7 +353,7 @@ Al corte: 0 vulnerabilidades en NuGet (8 proyectos) y npm (web + landing). Exist
 | :--- | :--- | :--- | :--- |
 | G1 | Sin antivirus en archivos | **Cerrado (2026-12-15)** | Escáner ClamAV opcional por INSTREAM antes de escribir (`Antivirus:Enabled`), fail-closed ante infección, timeout o error; pruebas en `MalwareScanTests`. |
 | G2 | Sin token binding/DPoP | Aceptado | S-06 cerrado: el access token muere al revocar su familia; sigue sin atarse a IP/cliente. |
-| G3 | Sin doble control administrativo | Abierto | Un admin puede desactivar/borrar; añadir aprobación de segundo admin para acciones destructivas si >50 usuarios. |
+| G3 | Sin doble control administrativo | **Cerrado (2026-12-15)** | Desactivar una cuenta o borrar un candidato crea una solicitud `admin_approval`; otro administrador debe aprobarla y la aprobación ejecuta la acción. El solicitante no puede aprobar, el rechazo deja intacto al objetivo y solicitud/decisión quedan auditadas. |
 | G4 | Auditoría append-only sin hash-chain | **Cerrado (2026-12-15)** | El worker escribe un digest diario firmado (HMAC con el key ring) y encadenado bajo `<Storage:Root>/.audit-digests`, con recuperación de días perdidos; `AuditDigestTests`. |
 | G5 | Cifrado de backups depende del cliente | Evaluado / requisito del cliente | Cifrar el dump en producto se evaluó y se dejó fuera para no romper `pg_restore` ni duplicar la gestión de claves; el `pg_dump` aún lleva nombres, correos, datos de negocio y PII legacy sin reescribir, así que el destino/volumen cifrado sigue siendo requisito contractual. |
 | G6 | Licencia offline burlable | Aceptado | Control comercial, no de seguridad (ADR-0005). La clave privada del vendor no está en el repo. |
@@ -447,7 +448,7 @@ T-145 (alta de servicios Windows en sesión elevada); certificado de performance
 
 - CSP sin `unsafe-inline` en estilos (S-13).
 - Ticket OIDC/portal fuera de query string (S-14, corregido: fragmento y borrado de la barra con compatibilidad legacy).
-- Doble control admin (G3) y WAF/bot en hosted (G8); G1 (antivirus opcional) y G4 (digest diario firmado) cerrados.
+- WAF/bot en hosted (G8); G1 (antivirus opcional), G3 (doble control) y G4 (digest diario firmado) cerrados.
 - Validar `DataProtection` en producción (S-15).
 - Certificado físico 4/8 y alta de servicios Windows elevada (T-145).
 

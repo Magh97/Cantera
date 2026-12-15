@@ -185,10 +185,44 @@ paths:
         "200": { description: User }
     patch:
       tags: [Users]
-      summary: Update name, active flag or password reset requirement
+      summary: Update the profile, or request a deactivation for a second administrator
       x-status: v0.1
       responses:
         "200": { description: Updated }
+        "202": { description: Deactivation requested; pending second administrator }
+        "409": { description: CONFLICT or SECOND_ADMINISTRATOR_REQUIRED }
+        "422": { description: VALIDATION_FAILED }
+  /admin-approvals:
+    get:
+      tags: [Administration]
+      summary: Pending or decided destructive-action requests
+      x-status: v1.1
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [pending, approved, rejected] }
+      responses:
+        "200": { description: Approval requests }
+  /admin-approvals/{id}/approve:
+    post:
+      tags: [Administration]
+      summary: Approve and execute a destructive action as a second administrator
+      x-status: v1.1
+      responses:
+        "200": { description: Approved and executed }
+        "404": { description: NOT_FOUND }
+        "409": { description: CONFLICT or SECOND_ADMINISTRATOR_REQUIRED }
+  /admin-approvals/{id}/reject:
+    post:
+      tags: [Administration]
+      summary: Reject a destructive action with its reason
+      x-status: v1.1
+      responses:
+        "200": { description: Rejected }
+        "404": { description: NOT_FOUND }
+        "409": { description: CONFLICT or SECOND_ADMINISTRATOR_REQUIRED }
+        "422": { description: VALIDATION_FAILED }
   /users/{id}/reset-password:
     post:
       tags: [Users]
@@ -1079,11 +1113,17 @@ paths:
   /candidates/{id}/erase:
     post:
       tags: [Candidates]
-      summary: Anonymize the candidate and delete their files
+      summary: Request anonymization for a second administrator to approve
       x-status: v0.4
+      parameters:
+        - name: reason
+          in: query
+          required: false
+          schema: { type: string }
       responses:
-        "200": { description: Erased }
-        "409": { description: CANDIDATE_HAS_ACTIVE_APPLICATION }
+        "202": { description: Erasure requested; pending second administrator }
+        "404": { description: NOT_FOUND }
+        "409": { description: CONFLICT }
 
   # ---------------------------------------------------------- Questionnaires
   /questionnaires:
@@ -2110,6 +2150,22 @@ components:
         total: { type: integer }
         page: { type: integer }
         size: { type: integer }
+    AdminApproval:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string, enum: [user.deactivate, candidate.erase] }
+        targetId: { type: string, format: uuid }
+        targetLabel: { type: string }
+        reason: { type: string, nullable: true }
+        requestedBy: { type: string, format: uuid }
+        requestedByEmail: { type: string, nullable: true }
+        requestedAt: { type: string, format: date-time }
+        status: { type: string, enum: [pending, approved, rejected] }
+        decidedBy: { type: string, format: uuid, nullable: true }
+        decidedByEmail: { type: string, nullable: true }
+        decidedAt: { type: string, format: date-time, nullable: true }
+        decisionReason: { type: string, nullable: true }
     HeadcountRequest:
       type: object
       required: [id, kind, unitId, templateId, headcount, status]

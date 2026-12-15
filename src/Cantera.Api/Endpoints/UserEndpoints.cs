@@ -1,6 +1,8 @@
 using Cantera.Api.Security;
+using Cantera.Application.Iam;
 using Cantera.Application.Iam.Users;
 using Cantera.Application.Primitives;
+using Cantera.Domain.Common;
 using Cantera.Domain.Iam;
 
 namespace Cantera.Api.Endpoints;
@@ -13,7 +15,8 @@ public static class UserEndpoints
 {
     private sealed record CreateUserRequest(string? Email, string? FullName, string? Password, IReadOnlyCollection<string>? Roles);
 
-    private sealed record UpdateUserRequest(Patch<string> FullName, Patch<string> Email, Patch<bool> Active);
+    private sealed record UpdateUserRequest(
+        Patch<string> FullName, Patch<string> Email, Patch<bool> Active, string? Reason);
 
     private sealed record SetRolesRequest(IReadOnlyCollection<string>? Roles);
 
@@ -50,8 +53,25 @@ public static class UserEndpoints
                 UpdateUserRequest request,
                 CurrentSession session,
                 UserAdministrationHandlers handler,
+                AdminApprovalHandlers approvals,
                 CancellationToken cancellationToken) =>
             {
+                if (request.Active.IsSet && !request.Active.Value)
+                {
+                    if (request.FullName.IsSet || request.Email.IsSet)
+                    {
+                        throw new DomainException(
+                            ErrorCodes.ValidationFailed,
+                            "A deactivation is requested on its own; edit the profile first.",
+                            field: "active");
+                    }
+
+                    var approval = await approvals.RequestUserDeactivationAsync(
+                        id, request.Reason, session.Require().Id, cancellationToken);
+
+                    return Results.Json(approval, statusCode: StatusCodes.Status202Accepted);
+                }
+
                 var updated = await handler.UpdateAsync(
                     id, session.Require().Id, request.FullName, request.Email, request.Active, cancellationToken);
 

@@ -2005,6 +2005,69 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.ToTable("health_rule", (string)null);
                 });
 
+            modelBuilder.Entity("Cantera.Domain.Iam.AdminActionApproval", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("action");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecisionReason")
+                        .HasColumnType("text")
+                        .HasColumnName("decision_reason");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("target_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedBy");
+
+                    b.HasIndex("RequestedBy");
+
+                    b.HasIndex("TenantId", "Status", "RequestedAt");
+
+                    b.HasIndex("TenantId", "Action", "TargetId", "Status");
+
+                    b.ToTable("admin_approval", (string)null);
+                });
+
             modelBuilder.Entity("Cantera.Domain.Iam.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2130,6 +2193,10 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("full_name");
 
+                    b.Property<long?>("LastMfaStep")
+                        .HasColumnType("bigint")
+                        .HasColumnName("mfa_last_step");
+
                     b.Property<DateTimeOffset?>("LockedUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_until");
@@ -2137,10 +2204,6 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("MfaChallengeId")
                         .HasColumnType("uuid")
                         .HasColumnName("mfa_challenge_id");
-
-                    b.Property<long?>("MfaLastStep")
-                        .HasColumnType("bigint")
-                        .HasColumnName("mfa_last_step");
 
                     b.Property<byte[]>("MfaSecretEncrypted")
                         .HasColumnType("bytea")
@@ -5275,6 +5338,26 @@ namespace Cantera.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("QuestionId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cantera.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cantera.Domain.Iam.AdminActionApproval", b =>
+                {
+                    b.HasOne("Cantera.Domain.Iam.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Cantera.Domain.Iam.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("Cantera.Domain.Tenancy.Tenant", null)

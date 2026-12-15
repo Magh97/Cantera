@@ -63,6 +63,7 @@ public static class ErrorCatalog
         ErrorCodes.EmailAlreadyExists,
         ErrorCodes.EmployeeNumberTaken,
         ErrorCodes.MfaAlreadyEnabled,
+        ErrorCodes.SecondAdministratorRequired,
     };
 
     public static int StatusFor(string code)

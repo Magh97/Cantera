@@ -1,6 +1,7 @@
 using Cantera.Api.Security;
 using Cantera.Application.Candidates;
 using Cantera.Application.Health;
+using Cantera.Application.Iam;
 using Cantera.Application.Primitives;
 using Cantera.Domain.Common;
 using Cantera.Domain.Iam;
@@ -251,11 +252,18 @@ public static class CandidateEndpoints
 
         group.MapPost("/{id:guid}/erase", async (
                 Guid id,
-                EraseCandidateHandler handler,
+                string? reason,
+                CurrentSession session,
+                AdminApprovalHandlers approvals,
                 CancellationToken cancellationToken) =>
-                Results.Ok(await handler.HandleAsync(id, cancellationToken)))
+            {
+                var approval = await approvals.RequestCandidateEraseAsync(
+                    id, reason, session.Require().Id, cancellationToken);
+
+                return Results.Json(approval, statusCode: StatusCodes.Status202Accepted);
+            })
             .WithName("candidates.erase")
-            .WithSummary("Anonymize the candidate and delete the stored files")
+            .WithSummary("Request anonymization for a second administrator to approve")
             .RequireRoles(RoleKeys.Recruiter, RoleKeys.Administrator);
 
         return endpoints;

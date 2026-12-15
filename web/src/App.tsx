@@ -39,6 +39,7 @@ const OfferScreen = lazy(() => import('./screens/vacancies/OfferScreen').then((m
 const ContractScreen = lazy(() => import('./screens/vacancies/ContractScreen').then((m) => ({ default: m.ContractScreen })))
 const ReportScreen = lazy(() => import('./screens/reports/ReportScreen').then((m) => ({ default: m.ReportScreen })))
 const SettingsScreen = lazy(() => import('./screens/settings/SettingsScreen').then((m) => ({ default: m.SettingsScreen })))
+const AdminApprovalsScreen = lazy(() => import('./screens/settings/AdminApprovalsScreen').then((m) => ({ default: m.AdminApprovalsScreen })))
 const AuditScreen = lazy(() => import('./screens/audit/AuditScreen').then((m) => ({ default: m.AuditScreen })))
 const AuditDetailScreen = lazy(() => import('./screens/audit/AuditDetailScreen').then((m) => ({ default: m.AuditDetailScreen })))
 const LicenseScreen = lazy(() => import('./screens/license/LicenseScreen').then((m) => ({ default: m.LicenseScreen })))
@@ -164,6 +165,7 @@ export default function App() {
           {profile.roles.includes('administrator') ? (
             <>
               <Route path="administracion" element={<SettingsScreen />} />
+              <Route path="administracion/aprobaciones" element={<AdminApprovalsScreen />} />
               <Route path="administracion/licencia" element={<LicenseScreen />} />
               <Route path="administracion/auditoria" element={<AuditScreen />} />
               <Route path="administracion/auditoria/:id" element={<AuditDetailScreen />} />

@@ -143,17 +143,27 @@ public sealed class UserAdministrationTests : IClassFixture<PostgresFixture>
     }
 
     [Fact]
-    public async Task A_deactivated_account_cannot_sign_in()
+    public async Task A_deactivated_account_cannot_sign_in_after_a_second_administrator_approves()
     {
         using var factory = new CanteraApiFactory(_fixture);
         using var admin = await AdminClientAsync(factory);
+        var approverEmail = $"approver-{Guid.NewGuid():N}"[..18] + "@login.test";
+        await _fixture.CreateUserAsync(approverEmail, PostgresFixture.LoginPassword, RoleKeys.Administrator);
+        using var approver = factory.CreateClient();
+        approver.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", await TokenAsync(approver, approverEmail, PostgresFixture.LoginPassword));
 
         var email = $"gone-{Guid.NewGuid():N}"[..14] + "@login.test";
         var created = await CreateUserAsync(admin, email, []);
 
-        var deactivated = await admin.PatchAsJsonAsync(
+        var requested = await admin.PatchAsJsonAsync(
             $"/api/v1/users/{created.Id}", new { active = false }, CancellationToken.None);
-        Assert.Equal(HttpStatusCode.OK, deactivated.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, requested.StatusCode);
+        var approval = await requested.Content.ReadFromJsonAsync<ApprovalBody>(CancellationToken.None);
+
+        var approved = await approver.PostAsJsonAsync(
+            $"/api/v1/admin-approvals/{approval!.Id}/approve", new { }, CancellationToken.None);
+        Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
 
         using var client = factory.CreateClient();
         var attempt = await client.PostAsJsonAsync(
@@ -238,6 +248,8 @@ public sealed class UserAdministrationTests : IClassFixture<PostgresFixture>
     private sealed record ProfileBody(Guid Id, string Email, bool MustChangePassword, List<string> Roles);
 
     private sealed record TemporaryBody(string TemporaryPassword);
+
+    private sealed record ApprovalBody(Guid Id);
 
     private sealed record TokenBody(string AccessToken);
 

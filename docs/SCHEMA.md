@@ -324,6 +324,29 @@ create table refresh_token (
   revoked_at    timestamptz
 );
 
+-- G3. A destructive administrator action waits for a second administrator. One pending request
+-- per action and target; the request and the decision are audited.
+create table admin_approval (
+  id              uuid primary key,
+  tenant_id       uuid not null references tenant(id),
+  action          varchar(40) not null,
+  target_id       uuid not null,
+  reason          text,
+  requested_by    uuid not null references user_account(id),
+  requested_at    timestamptz not null,
+  status          varchar(20) not null default 'pending',
+  decided_by      uuid references user_account(id),
+  decided_at      timestamptz,
+  decision_reason text,
+  check (action in ('user.deactivate', 'candidate.erase')),
+  check (status in ('pending', 'approved', 'rejected'))
+);
+create index admin_approval_pending_ix
+  on admin_approval (tenant_id, status, requested_at);
+create unique index admin_approval_pending_uq
+  on admin_approval (tenant_id, action, target_id)
+  where status = 'pending';
+
 create table audit_log (
   id            uuid primary key,
   tenant_id     uuid not null references tenant(id),

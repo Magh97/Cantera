@@ -45,6 +45,8 @@ using Cantera.Infrastructure.Catalogs;
 using Cantera.Infrastructure.Tenancy;
 using Cantera.Application.Mfa;
 using Cantera.Application.Iam.Oidc;
+using Cantera.Application.Iam;
+using Cantera.Infrastructure.Iam;
 using Cantera.Infrastructure.Identity;
 using Cantera.Application.Notifications;
 using Cantera.Application.Exports;
@@ -113,6 +115,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IProcessEventWriter, EfProcessEventWriter>();
         services.AddScoped<IProcessEventDirectory, EfProcessEventDirectory>();
         services.AddScoped<IAuditDirectory, EfAuditDirectory>();
+        services.AddScoped<IAdminApprovalDirectory, EfAdminApprovalDirectory>();
         services.AddSingleton<IAuditDigestSigner>(_ =>
         {
             var key = configuration["Secrets:Key"]
