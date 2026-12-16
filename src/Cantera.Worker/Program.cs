@@ -317,7 +317,23 @@ static async Task EnsureRuntimeRoleAsync()
         Password = password,
     };
 
-    Console.WriteLine(runtime.ConnectionString);
+    var outputFile = Environment.GetEnvironmentVariable("CANTERA_RUNTIME_CONNECTION_FILE");
+    if (!string.IsNullOrWhiteSpace(outputFile))
+    {
+        var path = Path.GetFullPath(outputFile);
+        File.WriteAllText(path, runtime.ConnectionString);
+
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+
+        Console.WriteLine("Runtime role ready; connection string written to the file named by CANTERA_RUNTIME_CONNECTION_FILE.");
+    }
+    else
+    {
+        Console.WriteLine("Runtime role ready. Set CANTERA_RUNTIME_CONNECTION_FILE to receive the runtime connection string.");
+    }
 }
 
 /// <summary>

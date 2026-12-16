@@ -37,7 +37,11 @@ public interface IAdminApprovalDirectory
 
     Task<IReadOnlyList<AdminApprovalView>> ListAsync(string? status, CancellationToken cancellationToken);
 
-    Task<AdminApprovalView> ApproveAsync(Guid id, Guid actorId, CancellationToken cancellationToken);
+    /// <summary>Atomically moves a pending request to approved for a different administrator.</summary>
+    Task<AdminApprovalView> ClaimAsync(Guid id, Guid actorId, CancellationToken cancellationToken);
+
+    /// <summary>Returns an approved claim to pending when the action it authorised failed.</summary>
+    Task ReleaseAsync(Guid id, Guid actorId, CancellationToken cancellationToken);
 
     Task<AdminApprovalView> RejectAsync(Guid id, Guid actorId, string reason, CancellationToken cancellationToken);
 }
@@ -122,22 +126,6 @@ public sealed class AdminApprovalHandlers(
     public async Task<AdminApprovalView> DecideAsync(
         Guid id, Guid actorId, bool approve, string? reason, CancellationToken cancellationToken)
     {
-        var approval = await approvals.FindAsync(id, cancellationToken)
-            ?? throw new DomainException(ErrorCodes.NotFound, "The approval request does not exist.");
-
-        if (approval.Status != AdminApprovalStatus.Pending)
-        {
-            throw new DomainException(ErrorCodes.Conflict, "This approval has already been decided.");
-        }
-
-        if (approval.RequestedBy == actorId)
-        {
-            throw new DomainException(
-                ErrorCodes.SecondAdministratorRequired,
-                "A second administrator has to decide this request.",
-                field: "approver");
-        }
-
         if (!approve)
         {
             if (string.IsNullOrWhiteSpace(reason))
@@ -151,29 +139,41 @@ public sealed class AdminApprovalHandlers(
             return await approvals.RejectAsync(id, actorId, CleanReason(reason)!, cancellationToken);
         }
 
-        switch (approval.Action)
+        // The claim is a conditional UPDATE: only one concurrent decision can move the row out of
+        // pending, and the requester can never be the one who claims it.
+        var approval = await approvals.ClaimAsync(id, actorId, cancellationToken);
+
+        try
         {
-            case AdminActions.UserDeactivate:
-                await users.UpdateAsync(
-                    approval.TargetId,
-                    actorId,
-                    new Patch<string>(default!, isSet: false),
-                    new Patch<string>(default!, isSet: false),
-                    new Patch<bool>(false, isSet: true),
-                    cancellationToken);
-                break;
+            switch (approval.Action)
+            {
+                case AdminActions.UserDeactivate:
+                    await users.UpdateAsync(
+                        approval.TargetId,
+                        actorId,
+                        new Patch<string>(default!, isSet: false),
+                        new Patch<string>(default!, isSet: false),
+                        new Patch<bool>(false, isSet: true),
+                        cancellationToken);
+                    break;
 
-            case AdminActions.CandidateErase:
-                await erasures.HandleAsync(approval.TargetId, cancellationToken);
-                break;
+                case AdminActions.CandidateErase:
+                    await erasures.HandleAsync(approval.TargetId, cancellationToken);
+                    break;
 
-            default:
-                throw new DomainException(
-                    ErrorCodes.Conflict,
-                    "The approval names an action this installation cannot execute.");
+                default:
+                    throw new DomainException(
+                        ErrorCodes.Conflict,
+                        "The approval names an action this installation cannot execute.");
+            }
+        }
+        catch
+        {
+            await approvals.ReleaseAsync(id, actorId, CancellationToken.None);
+            throw;
         }
 
-        return await approvals.ApproveAsync(id, actorId, cancellationToken);
+        return approval;
     }
 
     private static string? CleanReason(string? reason)

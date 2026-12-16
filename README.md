@@ -58,7 +58,7 @@ flowchart LR
 | Data model | 80 tables, every one with a row-level security policy |
 | API contract | 240 operations, specified before implementation |
 | Decision records | 9 |
-| Backend suite | 594 cases: 505 integration, 87 unit, 2 contract |
+| Backend suite | 596 cases: 507 integration, 87 unit, 2 contract |
 | Browser suite | 56 cases in Chromium, Chrome, Firefox and WebKit |
 | Marketing site | `landing/`, React 19 + TypeScript + Vite, bilingual, no CMS |
 | Demo | dedicated `demo` tenant, curated seed, daily container refresh |

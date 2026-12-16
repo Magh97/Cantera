@@ -113,15 +113,19 @@ if ($ValidateOnly) {
 # starts, so no child process inherits it and it is never written to the service configuration.
 $previousConnection = $env:ConnectionStrings__Default
 $previousRuntimePassword = $env:CANTERA_RUNTIME_PASSWORD
+$previousRuntimeFile = $env:CANTERA_RUNTIME_CONNECTION_FILE
+$runtimeFile = Join-Path ([System.IO.Path]::GetTempPath()) ("cantera-runtime-" + [Guid]::NewGuid().ToString('N') + ".txt")
 $runtimeConnection = $null
 
 try {
     $env:ConnectionStrings__Default = $ConnectionString
     $env:CANTERA_RUNTIME_PASSWORD = $RuntimePassword
+    $env:CANTERA_RUNTIME_CONNECTION_FILE = $runtimeFile
 
-    $output = & $worker '--ensure-runtime-role'
+    & $worker '--ensure-runtime-role' | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'The worker could not create the runtime role cantera_app.' }
-    $runtimeConnection = ($output | Select-Object -Last 1).Trim()
+    if (-not (Test-Path $runtimeFile)) { throw 'The worker did not write the runtime connection string.' }
+    $runtimeConnection = (Get-Content $runtimeFile -Raw).Trim()
 
     & $worker '--migrate' | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'The worker could not apply the database migrations.' }
@@ -129,6 +133,8 @@ try {
 finally {
     $env:ConnectionStrings__Default = $previousConnection
     $env:CANTERA_RUNTIME_PASSWORD = $previousRuntimePassword
+    $env:CANTERA_RUNTIME_CONNECTION_FILE = $previousRuntimeFile
+    Remove-Item $runtimeFile -Force -ErrorAction SilentlyContinue
 }
 
 if (-not $runtimeConnection -or -not $runtimeConnection.StartsWith('Host=')) {

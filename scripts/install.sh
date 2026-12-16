@@ -84,8 +84,19 @@ fi
 # S-03. Create or refresh cantera_app and apply the pending migrations before the service starts.
 # The owner connection travels only in the worker's environment; it is removed before the API
 # starts and is never written to the service configuration or the world-readable unit files.
-RUNTIME_CONNECTION="$(ConnectionStrings__Default="$CONNECTION" CANTERA_RUNTIME_PASSWORD="$RUNTIME_PASSWORD" \
-    "$WORKER" --ensure-runtime-role | tail -n1)"
+RUNTIME_FILE="$(mktemp)"
+chmod 600 "$RUNTIME_FILE"
+
+if ! ConnectionStrings__Default="$CONNECTION" CANTERA_RUNTIME_PASSWORD="$RUNTIME_PASSWORD" \
+    CANTERA_RUNTIME_CONNECTION_FILE="$RUNTIME_FILE" \
+    "$WORKER" --ensure-runtime-role >/dev/null; then
+    rm -f "$RUNTIME_FILE"
+    echo "The worker could not create the runtime role cantera_app." >&2
+    exit 1
+fi
+
+RUNTIME_CONNECTION="$(cat "$RUNTIME_FILE")"
+rm -f "$RUNTIME_FILE"
 
 if [[ "$RUNTIME_CONNECTION" != Host=* ]]; then
     echo "The worker did not return the runtime connection string." >&2

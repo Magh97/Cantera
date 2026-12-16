@@ -82,52 +82,6 @@ public sealed class AdminActionApproval
         };
     }
 
-    public void Approve(Guid actorId, DateTimeOffset now)
-    {
-        EnsureCanDecide(actorId);
-
-        Status = AdminApprovalStatus.Approved;
-        DecidedBy = actorId;
-        DecidedAt = now;
-        DecisionReason = null;
-    }
-
-    public void Reject(Guid actorId, string? reason, DateTimeOffset now)
-    {
-        EnsureCanDecide(actorId);
-
-        if (string.IsNullOrWhiteSpace(reason))
-        {
-            throw new DomainException(
-                ErrorCodes.ValidationFailed,
-                "A rejection needs its reason.",
-                field: "reason");
-        }
-
-        Status = AdminApprovalStatus.Rejected;
-        DecidedBy = actorId;
-        DecidedAt = now;
-        DecisionReason = reason.Trim();
-    }
-
-    private void EnsureCanDecide(Guid actorId)
-    {
-        if (Status != AdminApprovalStatus.Pending)
-        {
-            throw new DomainException(
-                ErrorCodes.Conflict,
-                "This approval has already been decided.");
-        }
-
-        if (actorId == RequestedBy)
-        {
-            throw new DomainException(
-                ErrorCodes.SecondAdministratorRequired,
-                "A second administrator has to decide this request.",
-                field: "approver");
-        }
-    }
-
     private static string? Clean(string? reason) =>
         string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
 }

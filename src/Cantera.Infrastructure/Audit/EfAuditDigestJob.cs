@@ -50,6 +50,7 @@ public sealed class EfAuditDigestJob(
 
         if (File.Exists(targetPath))
         {
+            _ = await LoadVerifiedAsync(directory, target, cancellationToken);
             return new AuditDigestResult(target, targetPath, 0, Created: false);
         }
 
@@ -89,7 +90,8 @@ public sealed class EfAuditDigestJob(
 
         if (File.Exists(path))
         {
-            return (path, await ReadChainHashAsync(path, cancellationToken), 0, false);
+            var existing = await LoadVerifiedAsync(directory, day, cancellationToken);
+            return (path, existing.ChainHash, 0, false);
         }
 
         var from = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
@@ -132,7 +134,8 @@ public sealed class EfAuditDigestJob(
             }
             catch (IOException) when (File.Exists(path))
             {
-                return (path, await ReadChainHashAsync(path, cancellationToken), 0, false);
+                var existing = await LoadVerifiedAsync(directory, day, cancellationToken);
+                return (path, existing.ChainHash, 0, false);
             }
         }
         finally
@@ -146,7 +149,7 @@ public sealed class EfAuditDigestJob(
         return (path, chainHash, entries.Count, true);
     }
 
-    private static async Task<(DateOnly Date, string ChainHash)?> LastDigestAsync(
+    private async Task<(DateOnly Date, string ChainHash)?> LastDigestAsync(
         string directory, DateOnly upTo, CancellationToken cancellationToken)
     {
         if (!Directory.Exists(directory))
@@ -155,7 +158,6 @@ public sealed class EfAuditDigestJob(
         }
 
         DateOnly? latestDate = null;
-        string? latestPath = null;
 
         foreach (var candidate in Directory.EnumerateFiles(directory, "*.json"))
         {
@@ -170,32 +172,107 @@ public sealed class EfAuditDigestJob(
             if (latestDate is null || date > latestDate)
             {
                 latestDate = date;
-                latestPath = candidate;
             }
         }
 
-        return latestPath is null
-            ? null
-            : (latestDate!.Value, await ReadChainHashAsync(latestPath, cancellationToken));
-    }
-
-    private static async Task<string> ReadChainHashAsync(string path, CancellationToken cancellationToken)
-    {
-        await using var stream = File.OpenRead(path);
-        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-
-        var chain = document.RootElement.TryGetProperty("chainHash", out var value)
-            && value.ValueKind == JsonValueKind.String
-                ? value.GetString()
-                : null;
-
-        if (string.IsNullOrWhiteSpace(chain))
+        if (latestDate is null)
         {
-            throw new InvalidOperationException($"The audit digest '{path}' has no chain hash.");
+            return null;
         }
 
-        return chain;
+        var verified = await LoadVerifiedAsync(directory, latestDate.Value, cancellationToken);
+        return (latestDate.Value, verified.ChainHash);
     }
+
+    /// <summary>
+    /// Reads a digest, verifies its signature and checks that its chain link points at the previous
+    /// day's verified digest. A forged file, a deleted day in the middle of the chain or a broken
+    /// link stops the worker instead of being silently adopted as the next previous hash.
+    /// </summary>
+    private async Task<VerifiedDigest> LoadVerifiedAsync(
+        string directory, DateOnly day, CancellationToken cancellationToken)
+    {
+        var file = await ReadVerifiedFileAsync(directory, day, cancellationToken);
+
+        if (file.PreviousChainHash is null)
+        {
+            foreach (var candidate in Directory.EnumerateFiles(directory, "*.json"))
+            {
+                var name = Path.GetFileNameWithoutExtension(candidate);
+
+                if (DateOnly.TryParseExact(name, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var earlier)
+                    && earlier < day)
+                {
+                    throw new InvalidOperationException(
+                        $"The audit digest '{FileName(day)}' has no previous hash but earlier digests exist.");
+                }
+            }
+        }
+        else
+        {
+            var previousDay = day.AddDays(-1);
+            var previousPath = Path.Combine(directory, FileName(previousDay));
+
+            if (!File.Exists(previousPath))
+            {
+                throw new InvalidOperationException(
+                    $"The audit digest chain is missing {FileName(previousDay)} before {FileName(day)}.");
+            }
+
+            var previous = await ReadVerifiedFileAsync(directory, previousDay, cancellationToken);
+
+            if (!string.Equals(previous.ChainHash, file.PreviousChainHash, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    $"The audit digest chain between {FileName(previousDay)} and {FileName(day)} does not match.");
+            }
+        }
+
+        return new VerifiedDigest(file.ChainHash);
+    }
+
+    private async Task<DigestFile> ReadVerifiedFileAsync(
+        string directory, DateOnly day, CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(directory, FileName(day));
+        await using var stream = File.OpenRead(path);
+        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        var root = document.RootElement;
+
+        var previousElement = root.TryGetProperty("previousChainHash", out var previousValue)
+            ? previousValue
+            : default;
+
+        var file = new DigestFile(
+            root.GetProperty("version").GetInt32(),
+            root.GetProperty("tenantId").GetString() ?? string.Empty,
+            root.GetProperty("date").GetString() ?? string.Empty,
+            root.GetProperty("from").GetString() ?? string.Empty,
+            root.GetProperty("to").GetString() ?? string.Empty,
+            root.GetProperty("entryCount").GetInt32(),
+            previousElement.ValueKind == JsonValueKind.String ? previousElement.GetString() : null,
+            root.GetProperty("chainHash").GetString() ?? string.Empty,
+            root.GetProperty("signature").GetString() ?? string.Empty);
+
+        if (!string.Equals(file.Date, FileNameWithoutExtension(day), StringComparison.Ordinal)
+            || !string.Equals(
+                file.TenantId.Replace("-", string.Empty, StringComparison.Ordinal),
+                Path.GetFileName(directory),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"The audit digest '{path}' does not belong to this day and tenant.");
+        }
+
+        if (string.IsNullOrWhiteSpace(file.ChainHash)
+            || !signer.Verify(CanonicalPayload(file), file.Signature))
+        {
+            throw new InvalidOperationException($"The audit digest '{path}' has an invalid signature.");
+        }
+
+        return file;
+    }
+
+    private sealed record VerifiedDigest(string ChainHash);
 
     private static string ChainHash(
         Guid tenantId,

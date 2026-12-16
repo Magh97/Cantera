@@ -87,7 +87,7 @@ public sealed class ClamAvUploadScanner : IUploadScanner
                 .GetString(response.ToArray())
                 .Trim('\0', '\r', '\n', ' ');
 
-            if (answer.EndsWith("OK", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(answer, "stream: OK", StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }

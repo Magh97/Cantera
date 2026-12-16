@@ -47,6 +47,15 @@ public sealed class AdminApprovalTests : IClassFixture<PostgresFixture>
         Assert.Equal(targetEmail, approval.TargetLabel);
         Assert.Equal("Offboarding", approval.Reason);
 
+        // A second request for the same action and target is the same pending approval.
+        var duplicate = await requester.PatchAsJsonAsync(
+            $"/api/v1/users/{target.Id}",
+            new { active = false, reason = "Again" },
+            CancellationToken.None);
+        Assert.Equal(HttpStatusCode.Accepted, duplicate.StatusCode);
+        var duplicateApproval = await duplicate.Content.ReadFromJsonAsync<ApprovalBody>(CancellationToken.None);
+        Assert.Equal(approval.Id, duplicateApproval!.Id);
+
         // The same administrator cannot be the second signature.
         var self = await requester.PostAsJsonAsync(
             $"/api/v1/admin-approvals/{approval.Id}/approve", new { }, CancellationToken.None);

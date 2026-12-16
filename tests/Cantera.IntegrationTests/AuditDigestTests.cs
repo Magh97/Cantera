@@ -117,6 +117,23 @@ public sealed class AuditDigestTests : IClassFixture<PostgresFixture>, IDisposab
         Assert.False((await RunAsync(_fixture.Globex.Id)).Created);
     }
 
+    [Fact]
+    public async Task Tampering_with_a_digest_is_refused_before_it_can_be_chained()
+    {
+        _fixture.Clock.UtcNow = new DateTimeOffset(2032, 5, 2, 12, 0, 0, TimeSpan.Zero);
+        await SeedAuditAsync(_fixture.Reports.Id, new DateTimeOffset(2032, 5, 1, 9, 0, 0, TimeSpan.Zero), "tamper");
+
+        var written = await RunAsync(_fixture.Reports.Id);
+        Assert.True(written.Created);
+
+        var text = await File.ReadAllTextAsync(written.FilePath);
+        var tampered = System.Text.Json.Nodes.JsonNode.Parse(text)!;
+        tampered["entryCount"] = 2;
+        await File.WriteAllTextAsync(written.FilePath, tampered.ToJsonString());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => RunAsync(_fixture.Reports.Id));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root))
