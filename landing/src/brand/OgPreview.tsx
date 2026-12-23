@@ -12,18 +12,18 @@ const copy: Record<Lang, {
   steps: string[]
 }> = {
   es: {
-    kicker: 'SITIO COMUNITARIO',
-    title: 'Reclutamiento y selección, con evidencia en cada paso.',
-    sub: 'Autoinstalable · Datos en su servidor · Documentación en el repositorio',
+    kicker: 'RECLUTAMIENTO Y SELECCIÓN AUTOINSTALABLE',
+    title: 'Cada contratación deja un expediente.',
+    sub: 'Solicitud, aprobaciones, vacante, entrevistas, oferta y contrato registrado. PostgreSQL 18 en tu servidor.',
     card: 'Recorrido de contratación',
-    steps: ['01 / Solicitud', '02 / Aprobación', '03 / Colocación'],
+    steps: ['01 / Solicitud', '02 / Aprobación', '03 / Contrato y colocación'],
   },
   en: {
-    kicker: 'COMMUNITY SITE',
-    title: 'Recruiting and selection, with evidence at every step.',
-    sub: 'Self-hosted · Data on your server · Docs in the repository',
+    kicker: 'SELF-HOSTED RECRUITING AND HIRING',
+    title: 'Every hire leaves a record.',
+    sub: 'Request, approvals, vacancy, interviews, offer and registered contract. PostgreSQL 18 on your server.',
     card: 'Hiring flow',
-    steps: ['01 / Request', '02 / Approval', '03 / Placement'],
+    steps: ['01 / Request', '02 / Approval', '03 / Contract and placement'],
   },
 }
 

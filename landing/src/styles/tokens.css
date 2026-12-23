@@ -1,8 +1,17 @@
 /* ============================================================ Cantera landing tokens
-   Composition: [T 60% Typographic Swiss-Grid Editorial + E 30% Editorial Print + U 10% Utilitarian Gov].
-   60-30-10 palette: 60% paper/stone neutrals, 30% ink text and hard rules, 10% olive accent.
-   Hard 1-2px rules, radii 0-2px, no shadows, no decorative gradients. Every light-surface ink value
-   clears WCAG AA (>= 4.5:1) on both --bg-paper and --bg-stone. */
+   Direction: "Corte de cantera" — the page as a sequence of cuts of the real system.
+   Composition (3-layer rule):
+     Macro-layout   60% — T. Typographic Swiss-Grid Editorial (asymmetric 12-col cuts, ruled
+                         rows and tables, strict alignment, zero floating cards)
+     Component      30% — E. Editorial Print (IBM Plex Serif 600 only on the hero H1,
+                         paper/stone surfaces, 1px hairlines, flat controls)
+     Overlay        10% — U. Utilitarian Gov (44px targets, AA focus ring, native dialog,
+                         flat ink backdrop, plain-language status copy)
+   Anti-clash guardrails: one palette (paper/stone/ink/olive) across the three layers; one
+   corner philosophy (0-2px radii, no pills); one density (editorial, never terminal-dense);
+   no glass, no shadows, no gradients. Mono only for commands, paths and real dates/versions.
+   60-30-10: 60% paper/stone neutrals, 30% ink text and 1px rules, 10% olive accent.
+   Every ink value clears WCAG AA (>= 4.5:1) on --bg-paper and --bg-stone. */
 :root {
   /* Surfaces (60%) */
   --bg-paper: #f5f4f0;
@@ -20,13 +29,13 @@
   --ink-light: #c4c5be;
   --ink-subtle: #b8bab2;
 
-  /* Dark surfaces (inverted bands only) */
+  /* Dark aliases (brand preview and social card only; the landing has no dark bands) */
   --dark-bg: #1b1d19;
   --dark-raised: #262822;
   --dark-input: #33362f;
   --dark-border: #4a4d45;
 
-  /* Rules */
+  /* Rules (1px) */
   --rule-soft: #dcdbd5;
   --rule-main: #c4c5be;
   --rule-outline: #8a8c84;
@@ -45,7 +54,9 @@
   --state-error: #a8492c;
   --mark-navy: #1f2940;
 
-  /* Type: IBM Plex trio, self-hosted through @fontsource (see main.tsx) */
+  /* Type: IBM Plex trio, self-hosted through @fontsource (see main.tsx).
+     Serif 600: hero H1 only. Sans: H2/H3 600 and body 17/27.
+     Mono: commands, paths and real dates/versions only. */
   --font-serif: 'IBM Plex Serif', Georgia, 'Times New Roman', serif;
   --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
@@ -81,6 +92,8 @@
   --wrap-w: 1200px;
   --gutter: clamp(20px, 4vw, 48px);
   --header-h: 64px;
+  --section-y: clamp(56px, 7vw, 104px);
+  --notch: 16px; /* 16px step cut derived from the C mark, used on two non-interactive figures */
   --hairline: 1px;
   --hairline-strong: 2px;
   --focus-ring: 2px;

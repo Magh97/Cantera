@@ -4,6 +4,10 @@ All notable changes to this documentation set. Format follows Keep a Changelog; 
 
 ## [Unreleased]
 
+### Changed
+
+- The community landing adopts the **Corte de cantera** direction: a 7/5 hero with the real `candidato.png` capture and two actions (GitHub code, install on your server); sections for the hiring flow (five steps, six roles, three modes), a single stone band with real captures in a native dialog, a decisions-and-limits table, real installation steps with PowerShell/bash blocks and a copy button, and a community section with `@Magh97`, ways to take part and a map of real repository links. The bilingual ES/EN copy lives in `landing/src/i18n/copy.ts` (151 keys in tú/you, no defensive meta-discourse or sales framing), the numbered rails, decorative mono labels and dark bands are removed, and the tokens/styles follow the paper-stone-ink-olive palette with 1 px rules, 2 px radii and no shadows or gradients. The social-card sources (`/og`, `/og/en`) carry the new copy; `landing/public/og.png` and `og-en.png` are pending regeneration.
+
 ### Security
 
 - Post-remediation review hardening: G3 approval decisions now claim the row with a conditional update (one concurrent approver/rejector wins, the requester can never claim it, and a failed action releases the claim back to pending); concurrent duplicate requests return the existing pending row after catching the partial-index conflict; G4 verifies each digest's signature, day/tenant binding and previous-day chain link before chaining another day (a forged or missing digest stops the worker); ClamAV accepts only the exact `stream: OK` answer; `--ensure-runtime-role` writes the runtime connection to the restricted temp file named by `CANTERA_RUNTIME_CONNECTION_FILE` instead of stdout and both installers delete it after reading. Residual G3-R documented: the second signature is account-based and administrator lifecycle changes are not in the queue; administrator MFA and audit remain required until identity-backed step-up or lifecycle approval closes it.

@@ -1,12 +1,12 @@
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
 import { useLanguage } from './i18n/LanguageContext'
-import { ComoFunciona } from './sections/ComoFunciona'
-import { InstalacionComunidad } from './sections/InstalacionComunidad'
-import { Limites } from './sections/Limites'
-import { Portada } from './sections/Portada'
-import { Principios } from './sections/Principios'
-import { QueEs } from './sections/QueEs'
+import { Comunidad } from './sections/Comunidad'
+import { Decisiones } from './sections/Decisiones'
+import { Hero } from './sections/Hero'
+import { Instalacion } from './sections/Instalacion'
+import { PorDentro } from './sections/PorDentro'
+import { Recorrido } from './sections/Recorrido'
 
 export default function App() {
   const { t } = useLanguage()
@@ -18,12 +18,12 @@ export default function App() {
       </a>
       <Header />
       <main id="contenido">
-        <Portada />
-        <QueEs />
-        <Principios />
-        <ComoFunciona />
-        <Limites />
-        <InstalacionComunidad />
+        <Hero />
+        <Recorrido />
+        <PorDentro />
+        <Decisiones />
+        <Instalacion />
+        <Comunidad />
       </main>
       <Footer />
     </div>

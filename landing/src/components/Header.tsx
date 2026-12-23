@@ -7,12 +7,12 @@ import { LanguageSwitch } from './LanguageSwitch'
 
 export const REPO_URL = 'https://github.com/Magh97/Cantera'
 
-const navItems: { href: string; num: string; key: CopyKey }[] = [
-  { href: '#que-es', num: '01', key: 'nav.what' },
-  { href: '#principios', num: '02', key: 'nav.principles' },
-  { href: '#como-funciona', num: '03', key: 'nav.how' },
-  { href: '#limites', num: '04', key: 'nav.limits' },
-  { href: '#instalacion', num: '05', key: 'nav.install' },
+const navItems: { href: string; key: CopyKey }[] = [
+  { href: '#recorrido', key: 'nav.recorrido' },
+  { href: '#por-dentro', key: 'nav.porDentro' },
+  { href: '#decisiones', key: 'nav.decisiones' },
+  { href: '#instalacion', key: 'nav.instalacion' },
+  { href: '#comunidad', key: 'nav.comunidad' },
 ]
 
 export function Header() {
@@ -32,9 +32,6 @@ export function Header() {
         <nav className="header-nav" aria-label={t('nav.label')}>
           {navItems.map((item) => (
             <a key={item.href} href={item.href}>
-              <span className="header-nav__num" aria-hidden="true">
-                {item.num}
-              </span>
               {t(item.key)}
             </a>
           ))}
@@ -69,9 +66,6 @@ export function Header() {
         <nav className="wrap mobile-menu__nav" aria-label={t('nav.label')}>
           {navItems.map((item) => (
             <a key={item.href} href={item.href} onClick={close}>
-              <span className="header-nav__num" aria-hidden="true">
-                {item.num}
-              </span>
               {t(item.key)}
             </a>
           ))}

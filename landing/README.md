@@ -1,8 +1,9 @@
 # Cantera landing
 
-The community site for Cantera: a standalone React 19 + TypeScript + Vite site, bilingual
-Spanish / English, with no CMS and no backend. It does not sell software and has no demo
-request form; it is a static page that explains the project and points to the repository.
+The community site for Cantera, built with the **Corte de cantera** direction: a standalone React 19
++ TypeScript + Vite site, bilingual Spanish / English, with no CMS and no backend. It does not sell
+software and has no demo request form; it is a static page that shows the real application and
+points to the repository, its documentation and its issues.
 
 ```bash
 cd landing
@@ -73,6 +74,40 @@ After copy changes, regenerate `public/og.png` and `public/og-en.png` from those
 `embudo.png`, `candidato.png`, `tiempos.png`, `aprobacion.png`, `colocaciones.png`,
 `aprobaciones.png`, `vacante.png`, `vacantes.png`, `busqueda.png` and `entrevistas.png`. They
 show the Spanish interface and seeded demo data (the Acme tenant); no customer data is shown.
+
+## Page structure
+
+The page is a sequence of cuts of the real system, not a numbered editorial template:
+
+1. **Hero (7/5).** Claim "Cada contratación deja un expediente." / "Every hire leaves a record.",
+   short lead, GitHub and install actions, three verifiable facts, and a real detail of
+   `public/product/candidato.png` with its caption and a link to the full image.
+2. **El recorrido.** Five steps from request to placement, the six roles that take part and short
+   notes for company, agency and candidate portal.
+3. **Por dentro.** One full-bleed stone band with `aprobacion.png` plus `embudo.png` and
+   `colocaciones.png`; clicking opens a native `<dialog>` with the full capture (Escape, close
+   button and backdrop close it and return focus).
+4. **Decisiones y límites.** One table (Decisión · En la práctica · Límite) with six rows, an
+   out-of-scope list and links to the ADRs and issues.
+5. **Instalación.** Four real steps, the tested times already recorded in `CHANGELOG.md`, a link
+   to `docs/OPERATIONS.md`, and two real command blocks (PowerShell and bash) with a per-block
+   copy button and copied/error states.
+6. **Comunidad.** Maintainer `@Magh97`, three ways to take part (issue, local setup, ADR
+   discussion) and a repository map with links to Roadmap, V2, Changelog, ADR, Onboarding,
+   Operations and Actions. No invented contributors, releases, stars or Discussions.
+
+## Copy and design
+
+- All visible text lives in `src/i18n/copy.ts`, with 151 keys in Spanish and English; the English
+  map is typed against the Spanish keys, so a missing translation fails the build.
+- Palette: paper `#f5f4f0`, stone `#efeeea`, ink `#1b1d19`, body `#4f514a`, olive `#4d4f34`.
+  IBM Plex is self-hosted: Serif 600 only on the hero H1, Sans for H2/H3 and body, Mono only for
+  commands, paths, dates and versions.
+- 12-column asymmetric cuts (`7/5 → 5/7 → 8/4 → 4/8`), 1 px borders, 2 px radii, no shadows and no
+  gradients; a 16 px step notch derived from the C mark on two non-interactive figures.
+- `public/og.png` and `public/og-en.png` still hold the previous renders; the `/og` and `/og/en`
+  sources in `src/brand/OgPreview.tsx` already carry the new copy and the PNGs are pending
+  regeneration.
 
 ## Project links
 
