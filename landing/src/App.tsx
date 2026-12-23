@@ -1,17 +1,12 @@
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
-import { TrustBar } from './components/TrustBar'
 import { useLanguage } from './i18n/LanguageContext'
-import { Audiences } from './sections/Audiences'
-import { Demo } from './sections/Demo'
-import { FaqSection } from './sections/FaqSection'
-import { Hero, Problem, Solution } from './sections/Intro'
-import { Legal } from './sections/Legal'
-import { Features, HowItWorks } from './sections/Product'
-import { ProductShots } from './sections/ProductShots'
-import { Impact, Testimonials } from './sections/Proof'
-import { Pricing } from './sections/Pricing'
-import { Integrations, Security } from './sections/Security'
+import { ComoFunciona } from './sections/ComoFunciona'
+import { InstalacionComunidad } from './sections/InstalacionComunidad'
+import { Limites } from './sections/Limites'
+import { Portada } from './sections/Portada'
+import { Principios } from './sections/Principios'
+import { QueEs } from './sections/QueEs'
 
 export default function App() {
   const { t } = useLanguage()
@@ -23,22 +18,12 @@ export default function App() {
       </a>
       <Header />
       <main id="contenido">
-        <Hero />
-        <TrustBar />
-        <Problem />
-        <Solution />
-        <Features />
-        <HowItWorks />
-        <ProductShots />
-        <Audiences />
-        <Security />
-        <Integrations />
-        <Impact />
-        <Testimonials />
-        <Pricing />
-        <FaqSection />
-        <Demo />
-        <Legal />
+        <Portada />
+        <QueEs />
+        <Principios />
+        <ComoFunciona />
+        <Limites />
+        <InstalacionComunidad />
       </main>
       <Footer />
     </div>

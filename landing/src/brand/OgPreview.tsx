@@ -12,18 +12,18 @@ const copy: Record<Lang, {
   steps: string[]
 }> = {
   es: {
-    kicker: 'SISTEMA DE RECLUTAMIENTO Y SELECCIÓN',
-    title: 'Software de reclutamiento y selección para empresas y agencias.',
-    sub: 'Modular. Sistemático. De la base al talento seleccionado.',
-    card: 'Flujo de contratación',
-    steps: ['01 / Solicitud', '02 / Evaluación', '03 / Contratación'],
+    kicker: 'SITIO COMUNITARIO',
+    title: 'Reclutamiento y selección, con evidencia en cada paso.',
+    sub: 'Autoinstalable · Datos en su servidor · Documentación en el repositorio',
+    card: 'Recorrido de contratación',
+    steps: ['01 / Solicitud', '02 / Aprobación', '03 / Colocación'],
   },
   en: {
-    kicker: 'RECRUITMENT & SELECTION SYSTEM',
-    title: 'Recruitment and selection software for companies and agencies.',
-    sub: 'Modular. Systematic. From the quarry to the selected talent.',
+    kicker: 'COMMUNITY SITE',
+    title: 'Recruiting and selection, with evidence at every step.',
+    sub: 'Self-hosted · Data on your server · Docs in the repository',
     card: 'Hiring flow',
-    steps: ['01 / Requisition', '02 / Evaluation', '03 / Hiring'],
+    steps: ['01 / Request', '02 / Approval', '03 / Placement'],
   },
 }
 

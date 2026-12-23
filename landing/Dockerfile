@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 
-# The marketing site is static: Vite builds it once, nginx serves the result. It is not part of
+# The community site is static: Vite builds it once, nginx serves the result. It is not part of
 # the on-premise binary (ADR-0001); this image exists so the site can be raised next to the rest
-# of the stack with one command, and so the hosted deployment has a shape to grow into.
+# of the stack with one command.
 #
-#   docker build --build-arg VITE_DEMO_ENDPOINT=https://forms.example/api/demo -t cantera-landing .
+#   docker build -t cantera-landing .
 #   docker run --rm -p 8080:8080 cantera-landing
 
 # -------------------------------------------------------------- client
@@ -17,11 +17,6 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
-
-# Vite inlines the demo endpoint at build time. Empty is a supported value: the form simulates
-# success and says so on screen.
-ARG VITE_DEMO_ENDPOINT=""
-ENV VITE_DEMO_ENDPOINT=$VITE_DEMO_ENDPOINT
 
 RUN npm run build
 

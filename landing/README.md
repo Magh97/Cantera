@@ -1,8 +1,8 @@
 # Cantera landing
 
-A standalone React 19 + TypeScript + Vite marketing site for Cantera. It has no CMS and no
-backend: the demo form posts to `VITE_DEMO_ENDPOINT` when it is set and simulates success when it
-is not, and says so on screen.
+The community site for Cantera: a standalone React 19 + TypeScript + Vite site, bilingual
+Spanish / English, with no CMS and no backend. It does not sell software and has no demo
+request form; it is a static page that explains the project and points to the repository.
 
 ```bash
 cd landing
@@ -15,9 +15,9 @@ npm run preview  # serve dist/ on http://localhost:4174
 ## GitHub Pages
 
 `https://magh97.github.io/Cantera/` is published by `.github/workflows/pages.yml` on every push to
-`master` that touches `landing/`. The workflow builds the Vite site with `VITE_BASE_PATH=/Cantera/`,
-audits dependencies, uploads `landing/dist` with `actions/upload-pages-artifact` and deploys it with
-`actions/deploy-pages`.
+`master` that touches `landing/` (and on manual dispatch). The workflow builds the Vite site with
+`VITE_BASE_PATH=/Cantera/`, runs `npm audit --omit=dev`, uploads `landing/dist` with
+`actions/upload-pages-artifact` and deploys it with `actions/deploy-pages`.
 
 To reproduce the Pages build locally:
 
@@ -46,25 +46,11 @@ docker run --rm -p 8080:8080 cantera-landing
 
 - **The profile keeps `docker compose up` unchanged.** The landing is outside the product
   boundary (ADR-0001): it depends on no service and no normal `up` starts it.
-- **`VITE_DEMO_ENDPOINT` is a build argument**, because Vite inlines it at build time.
-  `VITE_DEMO_ENDPOINT=https://forms.example/api/demo docker compose --profile landing build landing`
-  produces an image that posts; leaving it empty produces the simulated success with its note.
 - **The port is yours**: `LANDING_PORT=8090 docker compose --profile landing up -d landing`.
 - **nginx runs unprivileged** (uid 101, port 8080) and serves `/healthz` for the healthcheck.
   Fingerprinted files under `/assets/` are cached for a year; `index.html` is not cached.
-
-## What is deliberate in this v1
-
-- **Bilingual ES / EN in place**, remembered in `localStorage`, no reload. The document `lang`
-  and the meta description follow the language. Copy lives in `src/i18n/copy.ts`; a missing
-  translation is a compile error.
-- **Decorative mocks are `aria-hidden`** and their labels are translated, so switching language
-  never leaves half a screen in Spanish and a screen reader is not flooded with fake data.
-- **No external assets**: fonts are self-hosted (`@fontsource` IBM Plex, same family as the
-  product) and the hero is a CSS quarry texture, not a hotlinked stock photo.
-- **Accessible by default**: AA contrast tokens, a real mobile menu, a disclosure FAQ that hides
-  closed answers from the accessibility tree, and a form with inline errors linked through
-  `aria-describedby` / `aria-invalid` and focus moved to the first invalid field.
+- **The image is static**: no environment variables are needed at build or run time, and there is
+  no form or backend to configure.
 
 ## Brand
 
@@ -79,39 +65,17 @@ The mark is **direction C**, the mirrored quarry step. Sources:
 - `public/og-en.png` — the English card, rendered from `/og/en`.
 
 `npm run dev` serves the brand page at `/brand` and the OG source at `/og` (`/og/en` in English).
+After copy changes, regenerate `public/og.png` and `public/og-en.png` from those routes.
 
 ## Product screenshots
 
-`public/product/` holds real captures of the running app at 1440×900 (2×), used in the
-"See it from the inside" section: `embudo.png`, `candidato.png`, `tiempos.png`,
-`aprobacion.png` and `colocaciones.png`. Also kept for other uses: `aprobaciones.png`,
-`vacante.png`, `vacantes.png`, `busqueda.png` and `entrevistas.png`. They show the Spanish
-interface, the demo tenant (Acme) and realistic demo names; no customer data is shown. The
-approval shot is a pending replacement with a fixed approver, and the placements belong to the
-demo client Norte Sur; both are seeded demo rows, not real records.
+`public/product/` holds real captures of the running app at 1440×900 (2×):
+`embudo.png`, `candidato.png`, `tiempos.png`, `aprobacion.png`, `colocaciones.png`,
+`aprobaciones.png`, `vacante.png`, `vacantes.png`, `busqueda.png` and `entrevistas.png`. They
+show the Spanish interface and seeded demo data (the Acme tenant); no customer data is shown.
 
-## Honest placeholders (replace before launch)
+## Project links
 
-The page says what is not real yet instead of inventing it:
-
-- **Client logos**: six labelled "Logo de cliente (pendiente)" slots in the trust bar.
-- **Testimonials**: three cards marked "Ejemplo" plus a visible note.
-- **Pricing**: "A consultar" / "A medida", no invented figures.
-- **Legal**: real `#privacidad`, `#terminos` and `#transparencia` sections that state the text is
-  in preparation. They are anchors, not dead links to `#demo`.
-- **OG image**: generated from `/og`; regenerate `public/og.png` after copy changes.
-
-## Configure the demo endpoint
-
-Create `landing/.env.local`:
-
-```bash
-VITE_DEMO_ENDPOINT=https://example.com/api/demo
-```
-
-Without it, the form validates and shows a success message with a "demo mode" note.
-
-## Not included yet
-
-Analytics, a CRM integration, and the final legal text. These are content or backend tasks, not
-layout.
+- Repository: <https://github.com/Magh97/Cantera>
+- Documentation: <https://github.com/Magh97/Cantera/tree/master/docs>
+- Issues: <https://github.com/Magh97/Cantera/issues>

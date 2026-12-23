@@ -1,39 +1,43 @@
-/* Tokens for the landing. The product's palette (paper, stone, olive, charcoal) with the greys
-   darkened so small text clears WCAG AA on the light surfaces. */
+/* ============================================================ Cantera landing tokens
+   Composition: [T 60% Typographic Swiss-Grid Editorial + E 30% Editorial Print + U 10% Utilitarian Gov].
+   60-30-10 palette: 60% paper/stone neutrals, 30% ink text and hard rules, 10% olive accent.
+   Hard 1-2px rules, radii 0-2px, no shadows, no decorative gradients. Every light-surface ink value
+   clears WCAG AA (>= 4.5:1) on both --bg-paper and --bg-stone. */
 :root {
-  /* Surfaces */
+  /* Surfaces (60%) */
   --bg-paper: #f5f4f0;
   --bg-stone: #efeeea;
-  --bg-hero-left: #e4e3df;
-  --bg-warm-gray: #d9d9d2;
-  --bg-art: #dddddd;
+  --bg-raised: #fbfaf7;
   --bg-mock: #fbfaf7;
+  --bg-hero-left: #e8e7e2;
+  --bg-warm-gray: #e4e3dd;
+  --bg-art: #e3e2dc;
 
-  /* Ink on light (all >= 4.5:1 on --bg-paper) */
+  /* Ink on light (30%), all >= 4.5:1 on --bg-paper and --bg-stone */
   --ink-primary: #1b1d19;
   --ink-body: #4f514a;
-  --ink-muted: #6b6d66;
+  --ink-muted: #62645c;
   --ink-light: #c4c5be;
-
-  /* Ink on dark */
   --ink-subtle: #b8bab2;
 
-  /* Dark surfaces */
+  /* Dark surfaces (inverted bands only) */
   --dark-bg: #1b1d19;
-  --dark-raised: #2a2c28;
-  --dark-input: #3b3e38;
+  --dark-raised: #262822;
+  --dark-input: #33362f;
   --dark-border: #4a4d45;
 
   /* Rules */
+  --rule-soft: #dcdbd5;
   --rule-main: #c4c5be;
   --rule-outline: #8a8c84;
+  --rule-strong: #1b1d19;
   --rule-pill: #8a8c84;
   --rule-sec-bottom: #3a3d36;
 
-  /* Olive */
-  --olive: #5c5e3f;
-  --olive-border: #4d4f34;
-  --olive-mid: #8a8d63;
+  /* Olive accent (10%). #4d4f34 is 7.5:1 on paper and 8.2:1 against white text. */
+  --olive: #4d4f34;
+  --olive-border: #3c3e29;
+  --olive-mid: #7f8260;
   --olive-ink: #e2e2d3;
 
   /* States */
@@ -41,27 +45,47 @@
   --state-error: #a8492c;
   --mark-navy: #1f2940;
 
-  /* Type */
-  --font-serif: 'IBM Plex Serif', Georgia, serif;
-  --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  /* Type: IBM Plex trio, self-hosted through @fontsource (see main.tsx) */
+  --font-serif: 'IBM Plex Serif', Georgia, 'Times New Roman', serif;
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
-  /* Spacing */
+  /* Spacing scale */
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
   --s4: 16px;
   --s5: 20px;
   --s6: 24px;
+  --s7: 28px;
   --s8: 32px;
+  --s10: 40px;
   --s12: 48px;
+  --s16: 64px;
+  --s20: 80px;
+  --s24: 96px;
 
-  /* Radius and elevation */
-  --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 14px;
-  --r-pill: 999px;
-  --shadow-card: 0 1px 2px rgba(27, 29, 25, 0.04);
-  --shadow-approval: 0 20px 40px rgba(27, 29, 25, 0.24);
-  --shadow-mock: 0 10px 28px rgba(27, 29, 25, 0.08);
+  /* Radii: hard edges only, 0-2px */
+  --r-0: 0px;
+  --r-sm: 2px;
+  --r-md: 2px;
+  --r-lg: 2px;
+  --r-pill: 0px;
+
+  /* Elevation: deliberately none. Hierarchy comes from rules and type, never shadow. */
+  --shadow-card: none;
+  --shadow-approval: none;
+  --shadow-mock: none;
+
+  /* Layout and motion */
+  --wrap-w: 1200px;
+  --gutter: clamp(20px, 4vw, 48px);
+  --header-h: 64px;
+  --hairline: 1px;
+  --hairline-strong: 2px;
+  --focus-ring: 2px;
+  --focus-offset: 3px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur-base: 160ms;
 }

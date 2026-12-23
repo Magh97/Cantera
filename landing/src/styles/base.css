@@ -1,3 +1,6 @@
+/* ============================================================ Reset and document base
+   Kept intentionally small: layout and component surfaces live in app.css. */
+
 *,
 *::before,
 *::after {
@@ -6,20 +9,29 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--header-h) + 20px);
   background-color: var(--bg-paper);
   color: var(--ink-primary);
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   font-feature-settings: 'tnum' 1;
 }
 
 body {
   margin: 0;
+  min-height: 100vh;
   background-color: var(--bg-paper);
   color: var(--ink-primary);
-  overflow-x: hidden;
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+main {
+  display: block;
 }
 
 a {
@@ -35,92 +47,111 @@ textarea {
   color: inherit;
 }
 
+button {
+  cursor: pointer;
+}
+
 h1,
 h2,
 h3,
 h4,
+h5,
+h6,
 p,
 ul,
+ol,
+dl,
+dd,
+dt,
 figure,
+figcaption,
 blockquote {
   margin: 0;
 }
 
-ul {
+ul,
+ol {
   list-style: none;
   padding: 0;
 }
 
-/* A closed disclosure must leave the accessibility tree, and our grid panels would otherwise
-   keep it. This guarantees the hidden attribute wins over any display rule. */
+img,
+svg,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+img {
+  height: auto;
+}
+
+/* A closed disclosure must leave the accessibility tree; a grid or flex rule would otherwise
+   keep it visible. */
 [hidden] {
   display: none !important;
 }
 
-:focus-visible {
-  outline: 2px solid var(--olive);
-  outline-offset: 2px;
-}
-
-.skip-link {
-  position: absolute;
-  left: 16px;
-  top: -80px;
-  z-index: 100;
-  padding: 10px 16px;
-  border-radius: var(--r-sm);
-  background-color: var(--dark-bg);
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.skip-link:focus {
-  top: 12px;
-}
-
-.wrapper {
-  width: 90%;
-  max-width: 1660px;
-  margin: 0 auto;
-}
-
-/* The header is sticky, so an anchor must not land under it. */
+/* Anchors land clear of the sticky header. */
 section[id],
-article[id],
-div[id='demo'] {
-  scroll-margin-top: 80px;
+article[id] {
+  scroll-margin-top: calc(var(--header-h) + 16px);
+}
+
+::selection {
+  background-color: var(--olive);
+  color: #ffffff;
+}
+
+/* One visible focus treatment everywhere. Contexts on dark or olive surfaces override
+   --focus-ring-color so the ring keeps 3:1 against the surface behind it. */
+:focus-visible {
+  outline: var(--focus-ring) solid var(--focus-ring-color, var(--olive));
+  outline-offset: var(--focus-offset);
 }
 
 .serif {
   font-family: var(--font-serif);
 }
 
-.sec-title {
-  font-family: var(--font-serif);
-  font-size: 52px;
-  line-height: 55px;
-  font-weight: 500;
-  letter-spacing: -1.3px;
-  color: var(--ink-primary);
-}
-
-.sec-title--light {
+/* Skip link: off-canvas until focused, then a solid ink plate under the fixed top edge. */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: var(--s4);
+  z-index: 200;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--s5);
+  border: var(--hairline-strong) solid var(--olive-border);
+  border-radius: var(--r-sm);
+  background-color: var(--dark-bg);
   color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  transition: top var(--dur-fast) var(--ease-out);
 }
 
-.sec-desc {
-  font-size: 15px;
-  line-height: 23px;
-  color: var(--ink-body);
-}
-
-.sec-desc--light {
-  color: var(--ink-subtle);
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: var(--s3);
+  outline: var(--focus-ring) solid var(--olive);
+  outline-offset: var(--focus-offset);
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

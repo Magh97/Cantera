@@ -129,20 +129,16 @@ services:
     volumes:
       - storage:/app/storage
 
-  # The marketing site. Static, standalone and outside the product boundary: it talks to no API,
+  # The community site. Static, standalone and outside the product boundary: it talks to no API,
   # so it depends on nothing and a normal `docker compose up` never starts it.
   #
   #   docker compose --profile landing up -d --build landing
   #   open http://localhost:8080
-  #
-  # VITE_DEMO_ENDPOINT is inlined by Vite at build time, so changing it needs a rebuild.
   landing:
     image: cantera-landing:dev
     build:
       context: ./landing
       dockerfile: Dockerfile
-      args:
-        VITE_DEMO_ENDPOINT: '${VITE_DEMO_ENDPOINT:-}'
     profiles: ['landing']
     restart: unless-stopped
     ports:
