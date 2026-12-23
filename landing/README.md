@@ -93,12 +93,12 @@ The page is a sequence of cuts of the real system, not a numbered editorial temp
    to `docs/OPERATIONS.md`, and two real command blocks (PowerShell and bash) with a per-block
    copy button and copied/error states.
 6. **Comunidad.** Maintainer `@Magh97`, three ways to take part (issue, local setup, ADR
-   discussion) and a repository map with links to Roadmap, V2, Changelog, ADR, Onboarding,
+   discussion) and a repository map with links to Roadmap, V2, Changelog, Releases, ADR, Onboarding,
    Operations and Actions. No invented contributors, releases, stars or Discussions.
 
 ## Copy and design
 
-- All visible text lives in `src/i18n/copy.ts`, with 151 keys in Spanish and English; the English
+- All visible text lives in `src/i18n/copy.ts`, with 153 keys in Spanish and English; the English
   map is typed against the Spanish keys, so a missing translation fails the build.
 - Palette: paper `#f5f4f0`, stone `#efeeea`, ink `#1b1d19`, body `#4f514a`, olive `#4d4f34`.
   IBM Plex is self-hosted: Serif 600 only on the hero H1, Sans for H2/H3 and body, Mono only for
@@ -114,3 +114,4 @@ The page is a sequence of cuts of the real system, not a numbered editorial temp
 - Repository: <https://github.com/Magh97/Cantera>
 - Documentation: <https://github.com/Magh97/Cantera/tree/master/docs>
 - Issues: <https://github.com/Magh97/Cantera/issues>
+- Releases: <https://github.com/Magh97/Cantera/releases>

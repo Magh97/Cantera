@@ -53,8 +53,9 @@ real system at different scales, not a numbered editorial template.
    to `docs/OPERATIONS.md`, and two real command blocks (PowerShell and bash) with a per-block
    copy button and visible copied/error states.
 6. **Comunidad.** Maintainer `@Magh97`, three concrete ways to take part (issue, local setup,
-   ADR discussion) and a repository map linking Roadmap, V2, Changelog, ADR, Onboarding,
-   Operations and Actions. No invented contributors, releases, stars or Discussions.
+   ADR discussion) and a repository map linking Roadmap, V2, Changelog, Releases, ADR,
+   Onboarding, Operations and Actions. No invented contributors, stars or Discussions; the
+   Releases row links to the published `v2.2.0` release.
 7. **Footer.** Brand, tagline, links Código / Documentación / Issues / Cambios and back to top,
    without repeating "Sitio comunitario".
 
@@ -75,7 +76,7 @@ factual, with no meta-discourse or defensive negations.
 
 ## Consequences
 
-- **Documents that change:** `landing/src/i18n/copy.ts` (151 keys ES/EN), six section components
+- **Documents that change:** `landing/src/i18n/copy.ts` (153 keys ES/EN), six section components
   under `landing/src/sections/`, `Header.tsx`, `Footer.tsx`, `App.tsx`, `Icon.tsx`, the styles under
   `landing/src/styles/` (`tokens.css`, `base.css`, `app.css`), `landing/index.html` metadata and
   JSON-LD, `landing/src/brand/OgPreview.tsx`, `landing/README.md`, and `CHANGELOG.md`. This note is
@@ -95,6 +96,9 @@ factual, with no meta-discourse or defensive negations.
 - **Accessibility debt is now explicit:** the dialog uses `showModal()`, Escape handling and
   focus return; large screenshots and 44 px targets must be checked in a real browser, not only in
   the build.
+- **Releases:** the repository had no tags or releases when the redesign was published. A
+  `v2.2.0` tag and GitHub Release were then created on the existing commit (no binaries attached),
+  and the community map links to `https://github.com/Magh97/Cantera/releases`.
 - **Reversibility:** high. The change is static content and styles; reverting the commit restores
   the previous site with no data migration.
 
@@ -116,7 +120,7 @@ A reviewer can assert each item true or false:
       "VITE_DEMO_ENDPOINT", "Sitio comunitario", "no vende", "no pretende", "no son eslóganes".
 - [ ] Every external link in the community section resolves to an existing path in
       `github.com/Magh97/Cantera` or `Magh97`; no link points to a non-existent LICENSE, release,
-      discussion or contributor page.
+      discussion or contributor page, and the Releases row opens the published `v2.2.0` release.
 - [ ] `python scripts/check-slop.py .` reports 0 gate errors, and `git diff --check` is clean.
 - [ ] The diff adds no service or container and no runtime dependency beyond the existing static
       build; the Pages workflow still publishes `landing/dist` on push to `master`.

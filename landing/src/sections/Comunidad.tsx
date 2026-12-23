@@ -30,6 +30,11 @@ const repoMap: { href: string; label: CopyKey; desc: CopyKey }[] = [
     desc: 'comunidad.mapChangelogD',
   },
   {
+    href: 'https://github.com/Magh97/Cantera/releases',
+    label: 'comunidad.mapReleases',
+    desc: 'comunidad.mapReleasesD',
+  },
+  {
     href: ADR_URL,
     label: 'comunidad.mapAdr',
     desc: 'comunidad.mapAdrD',
