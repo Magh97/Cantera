@@ -12,6 +12,23 @@ npm run build    # type-check and bundle to dist/
 npm run preview  # serve dist/ on http://localhost:4174
 ```
 
+## GitHub Pages
+
+`https://magh97.github.io/Cantera/` is published by `.github/workflows/pages.yml` on every push to
+`master` that touches `landing/`. The workflow builds the Vite site with `VITE_BASE_PATH=/Cantera/`,
+audits dependencies, uploads `landing/dist` with `actions/upload-pages-artifact` and deploys it with
+`actions/deploy-pages`.
+
+To reproduce the Pages build locally:
+
+```bash
+cd landing
+VITE_BASE_PATH=/Cantera/ npm run build
+```
+
+In PowerShell: `$env:VITE_BASE_PATH = '/Cantera/'; npm run build; Remove-Item Env:VITE_BASE_PATH`.
+Without `VITE_BASE_PATH` the build keeps `/`, which is what local preview and the Docker image use.
+
 ## Containers
 
 The site is static, so the image is a Vite build followed by nginx; nothing else runs in it.

@@ -1,3 +1,4 @@
+import { asset } from '../asset'
 import { Icon } from '../components/Icon'
 import type { CopyKey } from '../i18n/copy'
 import { useLanguage } from '../i18n/LanguageContext'
@@ -11,7 +12,7 @@ import './product-shots.css'
 export function ProductShots() {
   const { t } = useLanguage()
 
-  const alt = (title: CopyKey, body: CopyKey) => `${t(title)} — ${t(body)}`
+  const alt = (title: CopyKey, body: CopyKey) => `${t(title)} â€” ${t(body)}`
 
   return (
     <section className="product-shots" id="producto">
@@ -30,7 +31,7 @@ export function ProductShots() {
 
         <figure className="product-shot product-shot--hero">
           <img
-            src="/product/embudo.png"
+            src={asset('/product/embudo.png')}
             alt={alt('product.c1t', 'product.c1d')}
             width={1440}
             height={900}
@@ -45,7 +46,7 @@ export function ProductShots() {
         <div className="product-shots__grid">
           <figure className="product-shot">
             <img
-              src="/product/candidato.png"
+              src={asset('/product/candidato.png')}
               alt={alt('product.c2t', 'product.c2d')}
               width={1440}
               height={900}
@@ -59,7 +60,7 @@ export function ProductShots() {
 
           <figure className="product-shot">
             <img
-              src="/product/tiempos.png"
+              src={asset('/product/tiempos.png')}
               alt={alt('product.c3t', 'product.c3d')}
               width={1440}
               height={900}
@@ -73,7 +74,7 @@ export function ProductShots() {
 
           <figure className="product-shot">
             <img
-              src="/product/aprobacion.png"
+              src={asset('/product/aprobacion.png')}
               alt={alt('product.c4t', 'product.c4d')}
               width={1440}
               height={900}
@@ -87,7 +88,7 @@ export function ProductShots() {
 
           <figure className="product-shot">
             <img
-              src="/product/colocaciones.png"
+              src={asset('/product/colocaciones.png')}
               alt={alt('product.c5t', 'product.c5d')}
               width={1440}
               height={900}

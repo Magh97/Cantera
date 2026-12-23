@@ -1,10 +1,11 @@
+import { asset } from '../asset'
 import { Mark } from './Mark'
 import './brand.css'
 
 const palette: { name: string; hex: string }[] = [
   { name: 'Papel', hex: '#F5F4F0' },
   { name: 'Piedra', hex: '#EFEEEA' },
-  { name: 'Gris cálido', hex: '#D9D9D2' },
+  { name: 'Gris cÃ¡lido', hex: '#D9D9D2' },
   { name: 'Tinta', hex: '#1B1D19' },
   { name: 'Oliva', hex: '#5C5E3F' },
   { name: 'Oliva claro', hex: '#E2E2D3' },
@@ -18,11 +19,11 @@ export function BrandPreview() {
   return (
     <div className="brand-preview">
       <header className="brand__header">
-        <p className="brand__eyebrow">CANTERA · IDENTIDAD</p>
+        <p className="brand__eyebrow">CANTERA Â· IDENTIDAD</p>
         <h1>Marca Cantera</h1>
         <p className="brand__lead">
-          Dirección C: escalón espejado. Tres estratos con la banda superior subiendo hacia la
-          derecha; el corte de la cantera en un bloque sólido.
+          DirecciÃ³n C: escalÃ³n espejado. Tres estratos con la banda superior subiendo hacia la
+          derecha; el corte de la cantera en un bloque sÃ³lido.
         </p>
       </header>
 
@@ -37,7 +38,7 @@ export function BrandPreview() {
       </section>
 
       <section className="brand__variant">
-        <h2>Tamaños y fondos</h2>
+        <h2>TamaÃ±os y fondos</h2>
         <div className="brand__row">
           <figure className="brand__tile">
             <Mark size={96} title="Cantera 96 px" />
@@ -70,12 +71,12 @@ export function BrandPreview() {
         <h2>Aplicaciones</h2>
         <div className="brand__row">
           <figure className="brand__tile brand__tile--wide">
-            <img src="/brand/app-icon-c.svg" alt="App icon de Cantera" width={128} height={128} />
+            <img src={asset('/brand/app-icon-c.svg')} alt="App icon de Cantera" width={128} height={128} />
             <figcaption>App icon</figcaption>
           </figure>
           <figure className="brand__tile brand__tile--wide">
             <img
-              src="/brand/export/app-icon-c-1024.png"
+              src={asset('/brand/export/app-icon-c-1024.png')}
               alt="App icon de Cantera a 1024 px"
               width={128}
               height={128}
@@ -83,11 +84,11 @@ export function BrandPreview() {
             <figcaption>PNG 1024</figcaption>
           </figure>
           <figure className="brand__tile brand__tile--wide">
-            <img src="/favicon-32.png" alt="Favicon de Cantera a 32 px" width={32} height={32} />
+            <img src={asset('/favicon-32.png')} alt="Favicon de Cantera a 32 px" width={32} height={32} />
             <figcaption>Favicon 32</figcaption>
           </figure>
           <figure className="brand__tile brand__tile--wide">
-            <img src="/favicon-16.png" alt="Favicon de Cantera a 16 px" width={16} height={16} />
+            <img src={asset('/favicon-16.png')} alt="Favicon de Cantera a 16 px" width={16} height={16} />
             <figcaption>Favicon 16</figcaption>
           </figure>
         </div>
@@ -107,7 +108,7 @@ export function BrandPreview() {
       </section>
 
       <footer className="brand__foot">
-        SVG en <code>landing/public/brand/</code> · OG en <code>landing/public/og.png</code> ·
+        SVG en <code>landing/public/brand/</code> Â· OG en <code>landing/public/og.png</code> Â·
         wordmark en IBM Plex Serif Medium
       </footer>
     </div>
